@@ -16,12 +16,14 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - SECURITY.md and this changelog.
 
 ### Changed
+- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - Recall matches different forms of a word, so "tests", "testing" and "tested" all count as "test" when deciding whether a lesson fits. On the memory-file bench, recall@1 went from 32/40 to 34/40, with no new wrong lessons and no change on unrelated questions.
 - README rewritten in plain language, starting from a developer lesson you can run in 30 seconds, and positioned as instinct for any agent or harness.
 
 ## 0.2.1 - 2026-12-01
 
 ### Changed
+- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - The skill opens with the decision an agent has to make and the outcome it can learn from.
 - The README walks through a first decision, a lasting bank and the Claude to Codex handoff.
 
@@ -35,6 +37,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - Published to crates.io as `instinct-cli`.
 
 ### Changed
+- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - Faster warm offline recall.
 
 ### Fixed
@@ -43,6 +46,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## 0.1.2 - 2026-11-30
 
 ### Changed
+- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - The lesson studio, replay and three-round test share the Koščák Labs visual system. The HTML downloads carry their own fonts and styles.
 
 ## 0.1.1 - 2026-11-30

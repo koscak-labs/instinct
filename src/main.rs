@@ -1535,20 +1535,29 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
                     )
                 })
                 .unwrap_or_default();
-            format!(
-                "{}\n  VALIDITY: {}{}{standing}",
-                render(d),
-                if eligibility::unverified(&d.meta) {
-                    "source claim not independently verified"
-                } else {
-                    "verified within recorded scope"
-                },
-                if d.meta.state == "candidate" || d.meta.source == "mined" {
-                    "; candidate, check original evidence"
-                } else {
-                    ""
-                }
-            )
+            // A lesson that already paid off twice (the `instinct instincts` bar) is an instinct: tell the
+            // agent to act on it instead of re-checking the original evidence every time.
+            let validity = if d.hits >= 2 && d.strength() >= 0.6 {
+                format!(
+                    "proven in use ({} hits, {} misses); act on it unless the reconsider condition applies",
+                    d.hits, d.misses
+                )
+            } else {
+                format!(
+                    "{}{}",
+                    if eligibility::unverified(&d.meta) {
+                        "source claim not independently verified"
+                    } else {
+                        "verified within recorded scope"
+                    },
+                    if d.meta.state == "candidate" || d.meta.source == "mined" {
+                        "; candidate, check original evidence"
+                    } else {
+                        ""
+                    }
+                )
+            };
+            format!("{}\n  VALIDITY: {validity}{standing}", render(d))
         })
         .collect::<Vec<_>>()
         .join("\n\n");
@@ -1605,6 +1614,8 @@ fn decision_packet(methods: &[Discovery]) -> Json {
                 ),
                 ("hits".into(), Json::Num(d.hits.into())),
                 ("misses".into(), Json::Num(d.misses.into())),
+                // Same bar as `instinct instincts`: paid off twice, strength 0.6 or more. Hosts can act on it.
+                ("proven".into(), Json::Bool(d.hits >= 2 && d.strength() >= 0.6)),
                 (
                     "evidence_status".into(),
                     Json::Str(
