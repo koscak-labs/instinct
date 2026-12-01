@@ -124,7 +124,7 @@ fn missing_and_empty_files() {
     }
     let (code, _, err) = run(&["audit"], None);
     assert_eq!(code, 2);
-    assert!(err.contains("no FILE"), "{err}");
+    assert!(err.contains("no memory file found") && err.contains("instinct audit path/to/CLAUDE.md"), "{err}");
     // a file with only headings and code has no rules but still audits
     let none = d.join("none.md");
     std::fs::write(&none, "# Only a heading\n\n```\n- code\n```\n").unwrap();

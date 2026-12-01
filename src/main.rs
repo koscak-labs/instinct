@@ -1115,14 +1115,13 @@ fn bank_scope_note(meta: &eligibility::Meta) -> String {
     .map(|(k, _)| *k)
     .collect();
     format!(
-        "candidate, unverified{}",
+        "new lesson, strength 0.50 until hits and misses come in{}",
         if missing.is_empty() {
-            "; explicit applicability recorded".into()
+            "; scoped to the project, persona, harness, version and machine you gave".into()
+        } else if missing.len() == 5 {
+            "; applies in every project (add --project to limit it)".into()
         } else {
-            format!(
-                "; unspecified applicability (not isolated on these dimensions): {}",
-                missing.join(", ")
-            )
+            format!("; not limited by {} (optional)", missing.join(", "))
         }
     )
 }
@@ -1150,13 +1149,14 @@ fn op_bank_as(path: &PathBuf, b: BankIn, source: &str) -> Result<String, String>
     }
     let scope_note = bank_scope_note(&d0.meta);
     let embedding = embed("search_document: ", &d0.text()).unwrap_or_default();
-    let note = if embedding.is_empty() {
-        " (no embedding: lexical recall for this entry)"
+    // Embeddings are optional and off by default, so only mention them when they were asked for and failed.
+    let note = if embedding.is_empty() && std::env::var_os("INSTINCT_OLLAMA").is_some() {
+        " (embedding failed: word recall only for this entry)"
     } else {
         ""
     };
     append(path, &Discovery { embedding, ..d0 }.to_line())?;
-    Ok(format!("banked {id}{note}; {scope_note}"))
+    Ok(format!("banked {id} ({scope_note}){note}"))
 }
 
 fn render(d: &Discovery) -> String {
@@ -1310,6 +1310,23 @@ fn anchors(text: &str) -> HashSet<String> {
             concepts::canon(&folded).or_else(|| is_anchor_word(&w).then_some(folded))
         })
         .collect()
+}
+
+/// The trigger gate's view of a text: each anchor token with the number of distinct words that map to it.
+/// A word outside the synonym groups is its own token with count 1. Words in one group ("test", "suite")
+/// share the group's token, and the count keeps them as two words.
+fn anchor_counts(text: &str) -> HashMap<String, usize> {
+    let mut words: HashMap<String, HashSet<String>> = HashMap::new();
+    for w in tokens(text) {
+        let folded = fold_word(&w);
+        let token = match concepts::canon(&folded) {
+            Some(c) => c,
+            None if is_anchor_word(&w) => folded.clone(),
+            None => continue,
+        };
+        words.entry(token).or_default().insert(folded);
+    }
+    words.into_iter().map(|(k, v)| (k, v.len())).collect()
 }
 
 /// Anchors too common in the bank to count as the discriminating one: in more than 10% of the lessons'
@@ -1544,7 +1561,7 @@ fn rank_methods(
     // the answer does not take a slot, so top-k carries k DIFFERENT lessons.
     let fold: f32 = env_or("INSTINCT_FOLD", "0").parse().unwrap_or(0.0);
     let mut picked: Vec<usize> = Vec::with_capacity(k.min(all.len()));
-    let cues = anchors(q);
+    let cues = anchor_counts(q);
     let common = common_anchors(all);
     let brief = brief::Brief::parse(q);
     let roles = brief_action::TaskRoles::parse(q);
@@ -1567,11 +1584,20 @@ fn rank_methods(
             all[i].hits,
             quiet.contains(&all[i].id),
         );
-        let trigger_matches =
-            |trigger: &str| {
-                let shared: Vec<String> = anchors(trigger).intersection(&cues).cloned().collect();
-                shared.len() >= 2 && (common.is_empty() || shared.iter().any(|a| !common.contains(a)))
-            };
+        let trigger_matches = |trigger: &str| {
+            // Count shared words, not shared tokens: "test suite" on both sides is two words even though
+            // both map to one synonym token. A token contributes as many matches as the side with fewer
+            // distinct words in it, so one synonym can never stand in for two different words.
+            let mut shared = 0;
+            let mut rare = common.is_empty();
+            for (token, n) in anchor_counts(trigger) {
+                if let Some(m) = cues.get(&token) {
+                    shared += n.min(*m);
+                    rare |= !common.contains(&token);
+                }
+            }
+            shared >= 2 && rare
+        };
         let strong_trigger =
             trigger_matches(&all[i].when)
                 || trigger_matches(&all[i].title)
@@ -3041,8 +3067,8 @@ mod reliable_tests {
         assert!(bank_scope_note(&d.meta).contains("applicability harness, applicability version"));
         let d = bank_discovery(bank_input(), &eligibility::Scope::default()).unwrap();
         assert_eq!(d.id, make_id(&d.title, &d.found));
-        assert!(bank_scope_note(&d.meta)
-            .contains("project, persona, applicability harness, applicability version"));
+        // Nothing scoped: the note says the lesson applies everywhere rather than listing five field names.
+        assert!(bank_scope_note(&d.meta).contains("applies in every project"));
         assert_eq!(
             eligibility::eligible(&d.meta, &eligibility::Scope::default(), 1, None, 0, false),
             Err("candidate_match_unproven")

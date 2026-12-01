@@ -24,7 +24,7 @@ It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode a
 
 ## See it in 30 seconds
 
-Save a lesson, then describe a situation where it applies:
+Install first with `cargo install --locked instinct-cli` (or a prebuilt binary, see [Install](#install)). Then save a lesson and describe a situation where it applies:
 
 ```sh
 export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"   # a throwaway bank for this try-out; skip it to use your real one
@@ -58,6 +58,8 @@ instinct hit in-ux8hsjq --note 'offline run passed'
 ```
 
 Strength goes from 0.50 to 0.67. Two misses silence a lesson with no hits. This one has a hit, so it takes three, and then recall stops returning it. Its history stays in the file.
+
+When you are done, run `unset INSTINCT_STORE` so the next commands use your real bank (`~/.local/share/instinct/bank.hxdb`) instead of the throwaway one.
 
 ## What it saves your agents
 
