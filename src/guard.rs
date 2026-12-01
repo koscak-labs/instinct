@@ -21,6 +21,7 @@ pub struct Event {
     pub situation: String,
     pub cwd: Option<String>,
     pub format: Format,
+    pub session: Option<String>,
 }
 
 fn first_str<'a>(v: &'a Json, keys: &[&str]) -> Option<&'a str> {
@@ -68,6 +69,7 @@ pub fn parse(input: &str) -> Option<Event> {
         situation: format!("tool_{} {target}", name.to_lowercase()),
         cwd: event.get("cwd").and_then(Json::as_str).map(str::to_owned),
         format,
+        session: first_str(&event, &["session_id", "sessionId"]).and_then(session::clean),
     })
 }
 
@@ -111,10 +113,18 @@ pub fn run(a: &Args) {
     }
     let scope = eligibility::prompt_scope(a.opt("project"), event.cwd.as_deref());
     let timer = meter::start(&path, "guard");
-    if let Ok((lesson, ids)) = op_recall_data(&path, &event.situation, 1, &scope) {
+    let sid = event.session.as_deref();
+    let seen = sid.map(|s| session::delivered_ids(&path, s)).unwrap_or_default();
+    if let Ok(mut methods) = recall_methods(&path, &event.situation, 1 + seen.len().min(10), &scope) {
+        methods.retain(|d| !seen.contains(&d.id));
+        methods.truncate(1);
+        let (lesson, ids) = render_recall(&methods);
         let out = if lesson.trim().is_empty() { String::new() } else { render(&lesson, &event.format) };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());
+        }
+        if let (Some(s), false) = (sid, out.is_empty()) {
+            session::record_delivered(&path, s, &ids);
         }
         if !out.is_empty() {
             println!("{out}");
