@@ -8,6 +8,10 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
 - `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.
 - `instinct check receipt|replay --input FILE|-`: canonical supplied-fact decision identity and recomputation, with bounded replay-envelope overhead. Hashes are not authentication or authorization; no receipt ledger is written by these commands.
+- `instinct prompt` notices when your message corrects the agent ("no, use pnpm", "I told you, tests live in tests/") and adds one line, once per session (`C` in `<store>.sessions`), asking the agent to save it with `instinct bank` unless it is a one-off. A verdict question takes the line first; `INSTINCT_CORRECTIONS=0` turns it off. The detector is a std-only heuristic in `src/corrections.rs`.
+
+### Changed
+- The tripwire command matcher behind `instinct guard` is now authored in Helix (`src/tripwire.hlx`, exported to `src/tripwire.rs`). Behaviour is unchanged: a differential test compares it with a frozen copy of the previous Rust on 872,000 generated cases with no differences. [Measurements](docs/helix-showcase.md#tripwire-matcher-in-helix)
 
 ## 0.3.3 - 2026-12-01
 

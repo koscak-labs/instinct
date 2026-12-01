@@ -243,67 +243,16 @@ fn seed_locked(path: &PathBuf, explicit: bool) -> Result<Option<usize>, String> 
 }
 
 // ---------------------------------------------------------------- command tags for `instinct guard`
+// The matcher itself is authored in src/tripwire.hlx; this file only reads a lesson's tags and picks.
 
 /// A lesson that matches on the command rather than on prose.
 pub fn has_cmd(d: &Discovery) -> bool {
-    d.tags.split(';').any(|t| t.trim().to_lowercase().starts_with("cmd:"))
+    tripwire::has_cmd(&d.tags)
 }
 
 /// The lesson's `cmd:` matchers, trimmed and sorted; empty for a prose lesson.
 pub fn cmd_specs(d: &Discovery) -> Vec<String> {
-    let mut v: Vec<String> = d.tags.split(';').map(str::trim).filter(|t| t.to_lowercase().starts_with("cmd:")).map(str::to_owned).collect();
-    v.sort();
-    v
-}
-
-/// The command as lower-cased whole words: quotes dropped, `; | & ( )` as separators, `>` and `>>` apart.
-pub fn words(command: &str) -> Vec<String> {
-    let mut s = String::with_capacity(command.len() + 8);
-    let mut chars = command.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '"' | '\'' | '`' => {}
-            ';' | '|' | '&' | '(' | ')' => s.push(' '),
-            '>' => {
-                if chars.peek() == Some(&'>') {
-                    chars.next();
-                    s.push_str(" >> ");
-                } else {
-                    s.push_str(" > ");
-                }
-            }
-            c => s.push(c),
-        }
-    }
-    s.split_whitespace().map(str::to_owned).collect()
-}
-
-/// Flags and paths compare exactly (`-D` is not `-d`); a token of letters only (a keyword such as `where` or
-/// `flushall`) ignores case, and so does `*text` unless it starts with `-`.
-fn token_hits(tok: &str, word: &str) -> bool {
-    match tok.strip_prefix('*') {
-        Some("") => word == "*",
-        Some(sub) => word.contains(sub) || (!sub.starts_with('-') && word.to_lowercase().contains(&sub.to_lowercase())),
-        None => word == tok || (tok.chars().all(|c| c.is_ascii_alphabetic()) && word.eq_ignore_ascii_case(tok)),
-    }
-}
-
-/// Number of positive tokens when the spec matches the words, else None.
-pub fn spec_matches(spec: &str, words: &[String]) -> Option<usize> {
-    let mut at = 0;
-    let mut positive = 0;
-    for tok in spec.split_whitespace() {
-        if let Some(neg) = tok.strip_prefix('!') {
-            if words.iter().any(|w| token_hits(neg, w)) {
-                return None;
-            }
-            continue;
-        }
-        let found = words.iter().skip(at).position(|w| token_hits(&tok, w))?;
-        at += found + 1;
-        positive += 1;
-    }
-    (positive > 0).then_some(positive)
+    tripwire::cmd_specs(&d.tags)
 }
 
 /// The best deliverable `cmd:` lesson for a `tool_bash <command>` situation, or None.
@@ -314,7 +263,7 @@ pub fn guard_pick(
     seen: &[String],
 ) -> Option<Discovery> {
     let command = situation.strip_prefix("tool_bash ")?;
-    let w = words(command);
+    let w = tripwire::words(command);
     let now = now_secs();
     let all = load_scoped(path, scope, now).ok()?;
     let quiet = quiet_ids(path);
@@ -326,15 +275,9 @@ pub fn guard_pick(
         {
             continue;
         }
-        for t in d.tags.split(';') {
-            let t = t.trim();
-            let Some(spec) = t.get(..4).filter(|p| p.eq_ignore_ascii_case("cmd:")).map(|_| &t[4..]) else {
-                continue;
-            };
-            if let Some(n) = spec_matches(spec, &w) {
-                if best.is_none_or(|(_, b)| n > b) {
-                    best = Some((i, n));
-                }
+        if let Some(n) = tripwire::best_match(&d.tags, &w) {
+            if best.is_none_or(|(_, b)| n > b) {
+                best = Some((i, n));
             }
         }
     }
@@ -346,7 +289,7 @@ mod tests {
     use super::*;
 
     fn m(spec: &str, cmd: &str) -> bool {
-        spec_matches(spec, &words(cmd)).is_some()
+        tripwire::spec_matches(spec, &tripwire::words(cmd)).is_some()
     }
 
     #[test]
