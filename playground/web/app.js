@@ -116,7 +116,8 @@ function parseShared(hash) {
 const shq = (v) => "'" + v.replaceAll("'", "'\\''") + "'";
 
 function bankCommand(d) {
-  return ["instinct bank", ...["title", "when", "found", "how", "evidence"].map((k) => "--" + k + " " + shq(d[k]))].join(" ");
+  const keys = ["title", "when", "found", "how", "evidence", ...(d.reconsider ? ["reconsider"] : [])];
+  return ["instinct bank", ...keys.map((k) => "--" + k + " " + shq(d[k]))].join(" ");
 }
 
 async function copyText(text) {
@@ -174,7 +175,7 @@ function lessonCard(d) {
   };
   cmd.onclick = async () => {
     const text = bankCommand(d);
-    const hint = el("p", { class: "hint" }, "Needs the instinct CLI. ", el("a", { href: "https://github.com/koscak-labs/instinct#install-instinct", text: "Install it" }), ".");
+    const hint = el("p", { class: "hint" }, "Needs the instinct CLI. ", el("a", { href: "https://github.com/koscak-labs/instinct#install", text: "Install it" }), ".");
     show((await copyText(text)) ? "Command copied." : "Copy this command:", text, hint);
   };
   const apply = (kind) => () => {
