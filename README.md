@@ -253,6 +253,8 @@ Instinct starts to pay off as the list grows, and when a lesson stops being true
 
 The memory file never misses a lesson it contains. Instinct missed 4 of 40, all of them questions worded differently from the lesson. No model read either version, so this measures what reaches the prompt and not what the agent does with it. [Lessons, questions and every result](bench/flat-file/README.md) · `cargo run --release --locked --offline --example flatfile`
 
+What the agent does with it is measured separately, in a pre-registered agent benchmark: 360 fresh Claude Haiku sessions, 30 tasks plus 10 where no lesson applies. At 80 lessons, pasting them all into CLAUDE.md got the right first move more often (82%) than Instinct (60 to 66%). Instinct used 18 to 27% fewer input tokens. No setup applied a lesson where none fit. [Tasks, frozen hashes, raw receipts and regrade scripts](bench/proof/README.md)
+
 ## How recall works
 
 ```mermaid
