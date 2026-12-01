@@ -1,0 +1,25 @@
+name: Share a community instinct
+description: Teach another agent a first move you have actually used.
+title: "Community instinct — "
+body:
+  - type: textarea
+    id: cue
+    attributes:
+      label: What situation should the agent recognize?
+      description: Give one example in the words you would actually use.
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: What first move worked, and how did you check?
+      description: Link a public example or include a small synthetic case anyone can repeat. Credit the people who found it.
+    validations:
+      required: true
+  - type: textarea
+    id: exception
+    attributes:
+      label: When would following it be a mistake?
+      description: Give a changed detail that would call for a different action, and a nearby request where the bank should stay silent. Use only material you can share publicly.
+    validations:
+      required: true

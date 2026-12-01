@@ -1,0 +1,24 @@
+# Build an independent, opt-in community bank from reviewed public examples.
+AAC # use super::{helix_db, json_out, parse_json, Json}
+AAC # use std::{collections::HashSet, path::Path}
+AAA # pub(super) fn create(path: &Path) -> Result<usize, String>
+AAC # let Json::Arr(lessons) = parse_json(include_str!("../community/lessons.json"))? else { return Err("expected community lessons".into()) }
+AAC # let mut ids = HashSet::new()
+AAC # let mut journal = String::new()
+AGA # for lesson in lessons
+AAC # let field = |key| lesson.get(key).and_then(Json::as_str).filter(|s| !s.trim().is_empty()).ok_or_else(|| format!("community lesson missing {key}"))
+AAC # let id = field("id")?
+CAA # if !id.starts_with("public-") || !ids.insert(id.to_owned())
+AAC # return Err(format!("invalid or duplicate community ID: {id}"))
+TTT # end
+TAC # let mut row = vec![("kind".into(), Json::Str("discovery".into())), ("source".into(), Json::Str("community".into())),
+TAC # ("state".into(), Json::Str("candidate".into())), ("evidence_status".into(), Json::Str("unverified".into()))];
+AGA # for key in ["id","title","when","how","found","reconsider","tags"]
+AAC # row.push((key.into(), Json::Str(field(key)?.into())))
+TTT # end
+AAC # row.push(("evidence".into(), Json::Str(format!("{} — {}", field("author")?, field("evidence")?))))
+AAC # journal.push_str(&json_out(&Json::Obj(row)))
+AAC # journal.push('\n')
+TTT # end
+TAC # helix_db::import(path, &journal)
+TTT # end

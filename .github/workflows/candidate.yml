@@ -25,6 +25,8 @@ jobs:
         run: cargo build --release --locked --offline --target x86_64-unknown-linux-gnu --bin instinct
       - name: Exercise native Helix DB migration, recovery and resident recall
         run: INSTINCT_TEST_BIN="$PWD/target/x86_64-unknown-linux-gnu/release/instinct" node --test tests/helix-db.test.mjs
+      - name: Check community cues against a resident MCP process
+        run: python3 bench/community/verify.py target/x86_64-unknown-linux-gnu/release/instinct
       - name: Exercise first-run experience and package the release
         run: |
           set -eu
@@ -39,7 +41,7 @@ jobs:
           node tools/offline-preview.mjs docs/replay/index.html dist/try-instinct.html
           node tools/offline-preview.mjs docs/test/index.html dist/instinct-test.html
           cp docs/test/agent-handoff.mp4 dist/agent-handoff.mp4
-          cp -r docs src runtime tools examples skills tests CRATE.md Cargo.toml Cargo.lock README.md RELEASE.md CONTRIBUTING.md LICENSE NOTICE dist/instinct/
+          cp -r docs src runtime tools examples skills tests community CRATE.md Cargo.toml Cargo.lock README.md RELEASE.md CONTRIBUTING.md LICENSE NOTICE dist/instinct/
           cp -r bench/. dist/instinct/bench/
           dist/instinct/instinct demo
           (cd dist && tar czf instinct-linux-x86_64.tar.gz instinct)

@@ -6,7 +6,7 @@
 
 Instinct helps an AI agent **learn from what happened and make a better next decision**. It records the move that worked, the evidence and the condition that would make it wrong. When a familiar situation comes up, even a fresh agent can act on that experience. A confirmed success strengthens the lesson. A miss gives the agent a reason to reconsider.
 
-[Take the blind test](https://koscak.ai/instinct/test/) · [Make your own lesson](https://koscak.ai/instinct/#studio) · [Rust crate](https://crates.io/crates/instinct-cli) · [Community instincts](https://github.com/koscak-labs/instinct/pull/16)
+[Take the blind test](https://koscak.ai/instinct/test/) · [Make your own lesson](https://koscak.ai/instinct/#studio) · [Rust crate](https://crates.io/crates/instinct-cli) · [Community instincts](community/README.md)
 
 ## Install Instinct
 
@@ -56,9 +56,13 @@ The trial used fictional rosters. In the native-tool run, Codex retrieved the ri
 
 [![The recorded handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
 
-Have a lesson another agent should learn? The opt-in community bank is open for review. Each proposed instinct needs a recognizable situation, a first move, evidence and an exception. [Join the community bank review](https://github.com/koscak-labs/instinct/pull/16) · [Contribute to Helix DB](https://github.com/koscak-labs/instinct/blob/main/CONTRIBUTING.md)
-
 Created by Filip Koščák (@philphauler) at Koščák Labs.
+
+## Community instincts
+
+Two attendees share a name on a badge list. A prompt might tell your agent to be careful. A banked instinct gives it a first move someone has checked on a real task. Match the update on a stable attendee ID, then verify the final sheet. If the ID can change, reconsider. Retrieval finds the lesson. Its evidence and exception help the agent decide whether to use it.
+
+Try the optional starter bank from this checkout, or bring a lesson of your own. The examples live in a separate file and start with zero personal successes. [Try the community bank](community/README.md) · [Share an instinct](https://github.com/koscak-labs/instinct/issues/new?title=Community%20instinct%20%E2%80%94%20&body=%23%23%20Situation%0AWhat%20decision%20did%20the%20agent%20face%3F%0A%0A%23%23%20First%20move%20and%20outcome%0AWhat%20worked%2C%20and%20how%20did%20you%20check%3F%20Include%20a%20public%20example%20and%20credit%20its%20author.%0A%0A%23%23%20Exception%0AWhat%20change%20would%20make%20this%20move%20wrong%3F%0A%0A%23%23%20Near%20miss%0AWhen%20should%20the%20bank%20stay%20silent%3F)
 
 ## Does it change what agents do?
 

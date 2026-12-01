@@ -277,6 +277,36 @@ test('fresh agent first choices for observed and standing project instructions',
   }
 });
 
+test('community examples are opt-in, scoped to their file and carry no earned feedback', t => {
+  const {native,dir,run,decide}=fixture(t);
+  const community=join(dir,'community.hxdb');
+  const lessons = JSON.parse(readFileSync(new URL('../community/lessons.json', import.meta.url), 'utf8'));
+  assert.ok(run(native,'community','--to',community).includes(`with ${lessons.length} community examples`));
+  assert.equal(new Set(lessons.map(lesson => lesson.id)).size, lessons.length);
+  assert.equal(existsSync(native),false);
+  for (const [q,id] of [
+    ['fix a typo in approved copy','public-approved-copy'],
+    ['print name badges from a changing roster with duplicate names','public-roster-identity'],
+    ['choose pricing copy edits under standing editorial approval','public-standing-approval'],
+  ]) {
+    const [match]=decide(community,q);
+    assert.equal(match.id,id);
+    assert.equal(match.source,'community');
+    assert.equal(match.hits,0);
+    assert.equal(match.misses,0);
+    assert.equal(match.standing_instruction,null);
+    assert.ok(match.reconsider_if);
+    assert.match(match.evidence,/https:\/\/github.com\/koscak-labs\/instinct\//);
+    assert.deepEqual(decide(native,q),[]);
+  }
+  for(const q of ['plan a hiking route','set up an email mailbox','sort the grocery list']) {
+    assert.deepEqual(decide(community,q),[]);
+  }
+  const bytes=readFileSync(community);
+  assert.throws(()=>run(native,'community','--to',community));
+  assert.deepEqual(readFileSync(community),bytes);
+});
+
 test('machine-only methods share a bank while portable IDs and resident scope stay stable', t => {
   const {native,legacy,run,options}=fixture(t);
   const fields=['--title','Preview export','--when','preview export folder','--found','Viewer read an older export',
