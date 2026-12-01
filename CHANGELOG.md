@@ -5,7 +5,8 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
-- Setup for any agent or harness in `docs/connect.md`: the skill for 79 agents through `npx skills`, MCP config for about 20 agents, prompt hooks, and a shell block for `AGENTS.md`.
+- `instinct guard`, a tripwire for tool calls. Before the agent runs a command, it looks for a saved lesson about that action and adds it as a warning. It never blocks, and it stays silent when nothing fits. It runs as a PreToolUse hook in Claude Code and Codex, and `instinct-autorecall` registers it for shell tools.
+- Setup for any agent or harness in `docs/connect.md`: the skill for 79 agents through `npx skills`, MCP config for about 20 agents, prompt and tool hooks, and a shell block for `AGENTS.md`.
 - Claude Code plugin marketplace in the repo. `/plugin marketplace add koscak-labs/instinct` then `/plugin install instinct@koscak-labs` installs the skill and the MCP server. `instinct-autorecall` is a separate, opt-in plugin for the prompt hook.
 - Release workflow that builds `instinct` for macOS (arm64 and x86_64), Linux (x86_64 and arm64) and Windows on every `v*` tag, with one SHA256SUMS file.
 - `cargo binstall instinct-cli` support, starting with the first release built by that workflow.
