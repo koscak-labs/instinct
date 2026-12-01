@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
+mod audit;
 mod guard;
 mod meter;
 mod rehearsal;
@@ -2114,7 +2115,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats [--since 7d|30d|all] [--json|--share] | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | guard [--project PROJECT] [--format text|json] | mcp";
+const USAGE: &str = "usage: audit FILE... [--share] [--json] [--k N] (grade by tokens per prompt: A <= 400, B <= 1000, C <= 2500, D <= 5000, F above) | import FILE... [--project P] [--apply] | migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats [--since 7d|30d|all] [--json|--share] | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | guard [--project PROJECT] [--format text|json] | mcp";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -2142,6 +2143,12 @@ fn run(argv: &[String]) -> Result<(), String> {
             return Err("usage: instinct demo [quoted situation]".into());
         }
         return demo::run(argv.get(1).map(String::as_str));
+    }
+    if cmd == "audit" {
+        return audit::run_audit(&argv[1..]);
+    }
+    if cmd == "import" {
+        return audit::run_import(&argv[1..]);
     }
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
     if cmd == "guard" {

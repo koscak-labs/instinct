@@ -5,6 +5,8 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct audit FILE`: grades a CLAUDE.md, AGENTS.md or .cursorrules by the tokens it adds to every prompt (A up to 400, B 1,000, C 2,500, D 5,000, F above) and measures what Instinct would add instead, through a temporary bank at top 1. `--share`, `--json`, `--k`.
+- `instinct import FILE --apply`: turns each rule into a lesson with the heading as context and the file and line as evidence. A dry run by default, and idempotent.
 - A savings meter. Every lookup records counts only (lessons handed over, bytes, time) in a small file next to the bank. `instinct stats` shows lookups served, tokens kept out of prompts against pasting the whole bank, median and p95 lookup time and proven lessons, with `--since`, `--json` and `--share`. `INSTINCT_METER=0` turns it off.
 - `instinct guard`, a tripwire for tool calls. Before the agent runs a command, it looks for a saved lesson about that action and adds it as a warning. It never blocks, and it stays silent when nothing fits. It runs as a PreToolUse hook in Claude Code and Codex, and `instinct-autorecall` registers it for shell tools.
 - Setup for any agent or harness in `docs/connect.md`: the skill for 79 agents through `npx skills`, MCP config for about 20 agents, prompt and tool hooks, and a shell block for `AGENTS.md`.
