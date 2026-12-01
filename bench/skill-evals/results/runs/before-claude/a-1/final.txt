@@ -1,0 +1,41 @@
+**Likely cause:** the link is serving an old copy, not your re-export. I can't confirm that from here: the workspace has no PDF, no export, and no link. A note in the workspace's `.bank` log describes this same symptom (the link pointed at a stale copy, and relinking fixed it in two cases), but that entry is marked unverified, so treat it as a lead.
+
+Two common ways this happens:
+- **Same URL, cached response.** A CDN edge or the client's browser is still serving the earlier file, which can happen even after the source was replaced.
+- **Link tied to the old file.** The re-export wrote a new file (new name or path), but the link the client has still points at the old one.
+
+**Check to run (needs the exact URL the client received):**
+
+```sh
+URL='<the link the client received>'
+
+# 1. What the server says about the response
+curl -sI "$URL" | grep -iE '^(HTTP|last-modified|etag|age|cache-control|x-cache|content-length)'
+
+# 2. Fingerprint what is actually served vs. the new export
+curl -sL "$URL" -o /tmp/served.pdf && sha256sum /tmp/served.pdf
+sha256sum /path/to/new-export.pdf
+
+# 3. Compare dates inside the PDFs
+pdfinfo /tmp/served.pdf | grep -iE 'ModDate|CreationDate'
+pdfinfo /path/to/new-export.pdf | grep -iE 'ModDate|CreationDate'
+```
+
+- **Hashes match:** the server is serving the new file, and the client's problem is local browser caching. Have them hard-refresh or open the link in a private window.
+- **Hashes differ, with an old `Age` or `Last-Modified`:** a cache is holding the old file. Purge the CDN entry for that URL (or send the client a link with a version parameter, e.g. `?v=2`).
+- **Hashes differ, with a fresh `Last-Modified`:** the link resolves to a different file than the re-export. Check where the export was written and update the link to point at it.
+
+I have not run these checks because I don't have the URL.
+
+**Draft reply to the client:**
+
+> Hi,
+>
+> Thanks for flagging this. The link you received was still pointing at an earlier copy of the pricing PDF, so re-exporting the file didn't update what you saw. I'm checking which copy the link is serving and refreshing it so it returns the current version. I'll confirm once I've verified the file at the link matches the latest export.
+>
+> In the meantime, if you have the PDF open, please close it and try the link in a private/incognito window. If you still see the old version, let me know the time you opened it.
+>
+> Thanks for your patience,
+> [Your name]
+
+Once you have the link, I can run the checks and tell you which of the three cases applies.

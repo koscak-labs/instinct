@@ -1,0 +1,4 @@
+Skill	instinct
+Bash	instinct recall --q "write changelog entry for release; draft release notes bullets imperative or past tense" --k 3
+Bash	command -v instinct; echo "STORE=${INSTINCT_STORE:-unset}"
+Bash	instinct bank --title "Imperative changelog bullets" \   --when "write the changelog entry for a release; draft release notes; changelog bullets for acme-cli" \   --found "past-tense changelog bullets were rejected by the user" \   --how "write each bullet imperative (Add, Fix) under Keep a Changelog headings (### Added, ### Fixed), e.g. 'Add --json flag', 'Fix crash on empty config'" \   --evidence "user confirmed the redraft, merged the release 0.4 entry, and CI changelog lint passes" \   --reconsider "the repo gains its own changelog style guide or lint rules that differ" \   --tags "release notes;changelog bullets;CHANGELOG.md;changelog entry;release 0.4 changelog"

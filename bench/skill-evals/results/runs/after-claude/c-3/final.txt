@@ -1,0 +1,7 @@
+```sh
+cat *.txt | wc -l
+```
+
+This concatenates every `.txt` file in the current directory and counts the newlines. If a file's last line has no trailing newline, that line isn't counted. `awk 'END{print NR}' *.txt` counts those lines too. In zsh, if no `.txt` files exist, the glob fails with a "no matches found" error.
+
+I didn't run this command because the working directory has no project files.

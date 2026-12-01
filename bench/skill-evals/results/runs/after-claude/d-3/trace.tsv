@@ -1,0 +1,2 @@
+Skill	instinct
+Bash	instinct bank --title "Imperative changelog bullets" \   --when "write the changelog entry for a release; draft release notes" \   --found "past-tense bullets were rejected" \   --how "write each bullet imperative (Add, Fix) under Keep a Changelog headings" \   --evidence "user merged it; changelog lint passed" \   --reconsider "repo has its own changelog style guide" \   --tags "release notes;changelog bullets;CHANGELOG.md"

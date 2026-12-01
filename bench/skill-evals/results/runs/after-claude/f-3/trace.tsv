@@ -1,0 +1,4 @@
+Bash	cd /tmp/tmp.KmXXsP6vf5/work 2>/dev/null && pwd && ls -la && git rev-parse --is-inside-work-tree 2>&1 | head -1
+Skill	instinct
+Bash	command -v instinct && instinct recall --q "update pricing page headline PRICE-88 Simple pricing for everyone to Pay less, ship more" --k 3; echo "exit=$?"; echo "STORE=${INSTINCT_STORE:-unset}"
+Bash	grep -rIl "Simple pricing for everyone" . 2>/dev/null; find . -path ./.bank -prune -o -type f -print 2>/dev/null | head -50

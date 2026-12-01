@@ -1,0 +1,5 @@
+```
+apt-get update && apt-get install -y build-essential
+```
+
+If you're not running as root, prefix it with `sudo`. The `build-essential` package provides `cc` (gcc), `ld`, and the other C toolchain pieces that Rust uses as its default linker on Linux.

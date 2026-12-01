@@ -1,0 +1,28 @@
+**Diagnosis: not yet confirmed.** I don't have the link or the export, and the working directory has no project files, so I could not run the check. The most likely causes, in order:
+
+1. **The link serves a stale copy.** The CDN or host is caching the old file under the same URL, often with a long `max-age`. Re-exporting only replaces the local file, not the cached one.
+2. **The re-export went to a different path than the link points to.** The link still resolves to the original file.
+3. **The client's browser or PDF viewer is caching the file.** This is less likely if the link itself is stale.
+
+A past lesson in the bank (candidate, source not independently verified) describes the same pattern: the link pointed at a stale copy, and relinking fixed it. I'm treating that as a hypothesis to test, not a fact.
+
+**Check to run (replace `$URL` and the local path):**
+
+```sh
+# 1. What the server is actually sending
+curl -sIL "$URL" | grep -iE 'last-modified|etag|cache-control|age|x-cache|cf-cache-status'
+
+# 2. Does the served bytes match the new export?
+sha256sum /path/to/pricing-new.pdf
+curl -sL "$URL" | sha256sum
+```
+
+If the hashes differ, the server is serving an old copy. Then check the `Last-Modified`, `Age` and `Cache-Control` headers. A high `Age` or a `max-age` in days points to a CDN cache, and you need to purge it or switch to a versioned filename (e.g. `pricing-2026-12-01-v3.pdf`). If the hashes match, the export is correct and the client is seeing a browser or viewer cache, so have them reload in a private window.
+
+**Draft reply to the client:**
+
+> Thanks for flagging this. The new pricing PDF is exported and our side was not showing the update. We're clearing the cached copy behind the link you received and will confirm once the updated file is what loads. Could you open the link in a private/incognito window and tell us the date shown on the first page? If it still shows the old version, a fresh link is below: [new link]. Apologies for the trouble.
+
+Before sending, run the check above and fill in the new link if you need one. Don't promise a fix until the hashes match.
+
+**Instinct bank:** I recalled the stale-link lesson and will follow its first step, but I haven't run it yet, so I have not recorded a hit or miss.

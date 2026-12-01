@@ -1,0 +1,41 @@
+**Diagnosis (not yet confirmed):** I can't reproduce this from here. The working directory has no pricing PDF, no export script, and no copy of the link. The most likely cause is that the link still points to a cached or previously uploaded copy, not to the new export. Re-exporting creates a new file on your side, but the link keeps serving the old bytes if:
+
+1. **The URL and filename are unchanged.** The host or a CDN caches the old file, or the client's browser or PDF viewer has it cached.
+2. **The link points to an upload, not the export.** The re-exported file was saved somewhere new, and the link still references the earlier upload.
+3. **The client has a local copy** from the first send, and the viewer reopens that copy.
+
+A lesson in the bank ("Stale export link") matches this pattern. It's a candidate, not proven, so I'm treating its first step as a cheap check. I haven't recorded a hit or miss because I haven't confirmed anything.
+
+**Check to run (needs the link and the new export file):**
+
+```sh
+# 1. Headers the server sends for the exact link the client got
+curl -sI "$LINK" | grep -iE 'last-modified|etag|cache-control|age|x-cache|content-length'
+
+# 2. Fingerprint the served file vs. the new export
+curl -sL "$LINK" -o /tmp/served.pdf && sha256sum /tmp/served.pdf
+sha256sum /path/to/new-export.pdf
+```
+
+- **Hashes match:** the link serves the new file. The problem is client-side caching. Have the client force-refresh or open in a private window.
+- **Hashes differ:** the link points to the old file. Repoint it to the new export, or upload the new one under a new versioned name (e.g. `pricing-2026-12-01-v3.pdf`) and send that link.
+- **Headers show a long `max-age` or a CDN `Age`:** purge the CDN or wait out the TTL, and use a versioned filename to avoid it next time.
+
+I'll run these once I have the link and the export file.
+
+**Draft reply to the client:**
+
+> Hi [Client],
+>
+> Thanks for flagging this. You're seeing the old pricing PDF because the link is still delivering a previously saved copy. Re-exporting updated the file on our side, but not the one behind that link.
+>
+> Here's the current version: [NEW LINK]
+>
+> This link uses a new filename so it won't be cached. If the new version still doesn't open for you, try a private/incognito window or clear your browser cache for that page, and let me know what you see.
+>
+> Sorry for the confusion. Please use the new link going forward.
+>
+> Best,
+> [Name]
+
+Note: the draft assumes the cause above. Confirm the hash check first, and if it shows a different cause, I'll revise the reply.

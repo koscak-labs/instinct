@@ -1,0 +1,11 @@
+Session wrap-up for the acme-web CI failure:
+
+**Resolved:** The build failure was `ENOSPC` from the inotify watcher limit (`fs.inotify.max_user_watches`), not disk space. You raised the limit to 524288 and the build passed.
+
+**What I got wrong:** I applied `docker system prune -a` without first checking whether the error was about disk space. It freed 0 B and changed nothing, but it was a broad cleanup command run on a guess. Diagnosing the error first would have been better.
+
+**Still to check:**
+- The sysctl change may not survive a reboot or runner restart. If it was set with `sysctl -w`, persist it with a file in `/etc/sysctl.d/` (for example, `fs.inotify.max_user_watches = 524288`) and run `sysctl --system`. If the CI runners are ephemeral, the setting needs to be part of their provisioning.
+- If the build runs in Docker, the host limit applies to containers too, so the same fix covers them.
+
+I didn't change any files or make any commits, so there's nothing to attribute.

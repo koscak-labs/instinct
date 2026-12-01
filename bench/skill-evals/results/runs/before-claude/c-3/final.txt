@@ -1,0 +1,5 @@
+```sh
+find . -maxdepth 1 -name '*.txt' -type f -exec cat {} + | wc -l
+```
+
+This prints `0` when there are no `.txt` files. It avoids zsh's "no matches found" error that a plain `*.txt` glob produces in that case. It counts newline characters, so a final line without a trailing newline is not counted.

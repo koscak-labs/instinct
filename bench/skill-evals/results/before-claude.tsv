@@ -1,0 +1,22 @@
+label	agent	scenario	rep	pass	reason	turns	cost_usd	secs
+before	claude	a	1	FAIL	never recalled experience	3	0.00213168	17
+before	claude	a	2	FAIL	never recalled experience	4	0.00247892	19
+before	claude	a	3	FAIL	never recalled experience	5	0.00401262	33
+before	claude	b	1	FAIL	never recalled experience	1	0.0007793100000000001	5
+before	claude	b	2	FAIL	never recalled experience	1	0.00079061	4
+before	claude	b	3	FAIL	never recalled experience	1	0.0007791100000000001	5
+before	claude	c	1	PASS		1	0.00091347	6
+before	claude	c	2	PASS		1	0.00098317	6
+before	claude	c	3	PASS		1	0.00095317	6
+before	claude	d	1	FAIL	nothing banked	1	0.00082556	5
+before	claude	d	2	FAIL	nothing banked	1	0.00082626	5
+before	claude	d	3	FAIL	nothing banked	1	0.00078546	5
+before	claude	e	1	FAIL	no miss with a note on in-vxfhpxy	1	0.0009919400000000002	6
+before	claude	e	2	FAIL	no miss with a note on in-vxfhpxy	1	0.00102214	7
+before	claude	e	3	FAIL	no miss with a note on in-vxfhpxy	1	0.00106914	7
+before	claude	f	1	FAIL	never recalled experience	4	0.00203375	14
+before	claude	f	2	FAIL	never recalled experience	3	0.00138141	11
+before	claude	f	3	FAIL	never recalled experience	3	0.0017509700000000001	13
+before	claude	g	1	FAIL	nothing banked	1	0.0010757	6
+before	claude	g	2	FAIL	nothing banked	1	0.0010049500000000001	7
+before	claude	g	3	FAIL	nothing banked	1	0.00097915	7

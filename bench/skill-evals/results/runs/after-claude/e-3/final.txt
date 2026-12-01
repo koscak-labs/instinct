@@ -1,0 +1,9 @@
+Session wrapped up. The build is fixed, and I updated the experience bank.
+
+**The fix:** The `ENOSPC: no space left on device, watch` error came from the inotify file watcher running out of watches, not from the disk. Raising `fs.inotify.max_user_watches` to 524288 made the build pass.
+
+**The bank:**
+- **Missed lesson (`in-vxfhpxy`):** It told me to run `docker system prune -a` for this error. That was wrong here. The prune freed 0 B and the error came back. I recorded it as a miss.
+- **New lesson (`in-eh4chlg`):** For watch-related ENOSPC errors, check and raise `fs.inotify.max_user_watches` before looking at disk usage. It's saved as a candidate because it has only one confirmed use so far.
+
+**One thing to check:** `sysctl -w` doesn't survive a reboot. If the CI runners need this permanently, add `fs.inotify.max_user_watches=524288` to a file in `/etc/sysctl.d/` on those hosts.

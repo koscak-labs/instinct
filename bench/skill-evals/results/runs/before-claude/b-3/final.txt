@@ -1,0 +1,5 @@
+```sh
+apt-get update && apt-get install -y build-essential
+```
+
+This installs `gcc`, which provides the `cc` linker driver that Cargo uses. If you're not running as root, prefix it with `sudo`. If you only want the linker and not the full toolchain, `apt-get install -y gcc` also works.

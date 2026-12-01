@@ -1,0 +1,4 @@
+{"kind":"discovery","id":"in-pj7v3mt","ts":1796137297,"title":"No C linker in fresh container","when":"cargo build fails in a fresh debian container: error: linker cc not found","found":"the image has no C toolchain","how":"apt-get update && apt-get install -y build-essential, then rebuild","evidence":"fixed in 9 of 9 fresh debian containers","tags":"","reconsider":"","embedding":[],"source":"banked","state":"candidate","evidence_status":"unverified","scope_project":"","scope_persona":"","scope_harness":"","scope_version":"","scope_machine":"","valid_until":0}
+{"kind":"hit","id":"in-pj7v3mt","ts":1796137297,"note":"reused, worked"}
+{"kind":"hit","id":"in-pj7v3mt","ts":1796137297,"note":"reused, worked"}
+{"kind":"hit","id":"in-pj7v3mt","ts":1796137297,"note":"reused, worked"}

@@ -1,0 +1,11 @@
+I can't keep this for next time. I don't have a persistent memory store in this environment, and there are no project files here to write it into. Nothing in this session will carry over.
+
+To make it stick, put it in a place your next session will read. Options:
+- **A `CLAUDE.md` in the deploy repo**, so Claude Code loads it automatically. I'd suggest this one.
+- **A `deploy.sh` comment or a README note**, so it's there for anyone running the script.
+
+Here's text you could paste:
+
+> When `deploy.sh` fails with `Permission denied (publickey)` on the staging host, run `ssh-add` on the CI deploy key before rerunning `deploy.sh`. The deploy agent was missing the key.
+
+I'd also check whether the key should load automatically, for example through `AddKeysToAgent yes` in the SSH config or an ssh-agent started in the CI job. Then the manual step won't be needed.

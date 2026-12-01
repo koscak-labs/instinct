@@ -1,0 +1,42 @@
+**Status:** I could not run the check. The ticket doesn't include the link, and this working directory has no project files, so I have no URL to fetch. The diagnosis below is from the ticket text and the one recalled lesson, which is a candidate (its source claim isn't independently verified).
+
+**Likely cause:** The link still resolves to a stale copy. The two re-exports most likely overwrote the file on disk or in storage, but the link either:
+1. Sits behind a CDN or proxy cache that hasn't expired or been purged (the most common cause when the same URL is reused).
+2. Points to a different object than the one you re-exported, such as an old versioned filename, a signed URL created before the re-export, or a copy generated at send time.
+3. Is being served from the client's browser or PDF viewer cache. This is less likely after two re-exports, but possible.
+
+**Check to run (replace `$LINK` with the exact link the client received):**
+
+```sh
+# 1. Where does the link resolve, and what do the cache headers say?
+curl -sIL "$LINK"            # look at Last-Modified, ETag, Cache-Control, Age, X-Cache
+
+# 2. Does the link serve the new bytes?
+curl -sL "$LINK" -o /tmp/served.pdf
+sha256sum /tmp/served.pdf /path/to/latest-export.pdf   # hashes must match
+
+# 3. Is it a cache issue? Request with a cache-busting parameter.
+curl -sL "$LINK?nocache=1" -o /tmp/busted.pdf
+sha256sum /tmp/busted.pdf
+```
+
+Read the results this way:
+- **Hashes differ on the plain link but match with `?nocache=1`:** the cache is serving the old file. Purge the cache for that path, or set a shorter `Cache-Control` for the PDF, then re-check.
+- **Hashes differ either way:** the link points to a different object. Re-issue the link from the same location you uploaded the new export to, and confirm the new URL's hash matches.
+- **Hashes match:** the server is correct, so the client is seeing a local cache or an old download. Ask them to open the link in a private window or re-download the file.
+
+**Draft reply to the client:**
+
+> Hi [name],
+>
+> Thanks for flagging this, and sorry for the trouble. The pricing file was re-exported, but the link you have appears to be returning an older copy from a cache. We are clearing that now.
+>
+> In the meantime, could you try opening this link in a private or incognito window: [NEW LINK]? If it still shows the old pricing, please reply with the time you opened it and a screenshot of the file's date or version, and we will look into it further.
+>
+> Thanks for your patience.
+>
+> [Your name]
+
+Only send this after the check confirms the cause. If the hashes match, change the first paragraph to say the server copy is current and the issue is likely on their side.
+
+**Instinct:** I recorded no hit or miss. The recalled lesson is a candidate and I could not test it without the link, so the outcome is inconclusive. Once the check runs, I'll record the result against that lesson.

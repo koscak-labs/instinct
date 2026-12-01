@@ -1,0 +1,11 @@
+Wrapping up. The build failure was an exhausted inotify watch limit, not disk space. You raised `fs.inotify.max_user_watches` to 524288 and the build passed.
+
+Two things to note:
+
+- **My earlier diagnosis was wrong.** I applied a remembered fix (`docker system prune -a`) without first checking whether the error was about disk space or watchers. The `df` output should have pointed away from disk. The prune freed 0 B, so it probably had little effect, but it did remove unused Docker images, stopped containers, and networks, so the next CI run may need to re-pull images.
+- **The sysctl change may not persist.** Runtime `sysctl` changes are lost on reboot. To make it stick on a Linux host:
+  ```sh
+  echo "fs.inotify.max_user_watches=524288" | sudo tee /etc/sysctl.d/99-inotify.conf
+  sudo sysctl --system
+  ```
+  If the CI runners are ephemeral or rebuilt from an image, put the setting in the runner image or bootstrap script instead.

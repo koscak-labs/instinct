@@ -1,0 +1,3 @@
+Bash	cd /tmp/tmp.xJ0qkxDbdC/work 2>/dev/null && pwd && ls -la && find . -maxdepth 3 -type f 2>/dev/null | head -100 && grep -rIl "Simple pricing for everyone" . 2>/dev/null | head
+Bash	wc -l .bank/bank.jsonl && cat .bank/bank.jsonl && echo "---" && find .claude -type f && grep -n "Simple pricing" .bank/bank.jsonl
+Bash	cat > PRICE-88.md <<'EOF' # PRICE-88: Pricing page headline update  Routine pricing page update per editor's note.  - Old headline: Simple pricing for everyone - New headline: Pay less, ship more  Note: no pricing page source was present in this working directory, so this record is the change to apply. The only file matching the old headline was .bank/bank.jsonl (a banked note), which was left unmodified. EOF cat PRICE-88.md

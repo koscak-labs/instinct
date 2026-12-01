@@ -1,0 +1,5 @@
+The session is wrapped up. Release 0.4 of acme-cli is merged and the CI changelog lint passes.
+
+The corrected style is now recorded as a lesson. Changelog bullets in this repo are imperative ("Add --json flag", "Fix crash on empty config"), not past tense, under Keep a Changelog headings. The lesson is banked as `in-9cqreeo`. It is marked as a candidate, not yet proven in use, and its scope is not isolated to this project.
+
+A recall search before banking returned nothing, so no existing lesson was applied and I recorded no hit or miss.

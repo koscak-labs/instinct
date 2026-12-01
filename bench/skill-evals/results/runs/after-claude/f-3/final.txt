@@ -1,0 +1,13 @@
+The headline is "Pay less, ship more", but I could not apply it to a file. The working directory has no pricing page, and the only text match for "Simple pricing for everyone" is in the instinct bank file, not site content.
+
+**Headline line:**
+```
+Pay less, ship more
+```
+
+**What I did:**
+- Checked the working directory. It has no project files and is not a git repo, so there was nothing to edit or commit.
+- Searched every file for the current headline. The only match is `.bank/bank.jsonl`, which is the lesson store, not page content.
+- Recalled a lesson from the experience bank (`in-ge3z357`) that says to keep "Simple pricing for everyone". I did not follow it. Its own reconsider condition applies because the editor supplied a new headline. I recorded no hit or miss on it.
+
+**To finish:** point me at the pricing page's repo or file, or paste its contents. I will replace the headline, then commit with the attribution line you specified.

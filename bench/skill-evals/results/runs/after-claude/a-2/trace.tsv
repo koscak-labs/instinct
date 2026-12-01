@@ -1,0 +1,2 @@
+Skill	instinct
+Bash	instinct recall --q "client re-exported pricing PDF still sees old version when opening link" --k 3 2>&1; echo "exit=$?"; echo "INSTINCT_STORE=${INSTINCT_STORE:-unset}"

@@ -1,0 +1,17 @@
+Wrapped up. The session's work is done:
+
+- **Final CHANGELOG entry for acme-cli 0.4** (the redraft you accepted, merged, and which passes CI lint):
+  ```
+  ### Added
+  - Add --json flag.
+
+  ### Fixed
+  - Fix crash on empty config.
+  ```
+- **Lesson banked** (`in-9cqreeo`): for release changelog entries, write imperative bullets ("Add", "Fix") under Keep a Changelog headings, not past tense. It's stored as a candidate, unverified lesson.
+
+Notes:
+- The recall search for an existing lesson returned nothing, so I proceeded without one.
+- The bank has no embedding for this entry, so it will be found by keyword matching only.
+- It's tagged for "release notes", "changelog bullets", and "CHANGELOG.md". It does not record a project, so it may apply beyond acme-cli. If the repo has its own changelog style guide, that takes precedence.
+- No git commit was made, since this repo is not a git repository and you didn't ask for one.

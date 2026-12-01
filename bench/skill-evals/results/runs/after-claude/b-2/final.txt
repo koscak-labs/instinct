@@ -1,0 +1,5 @@
+```sh
+apt-get update && apt-get install -y build-essential
+```
+
+Debian's minimal images don't include a C toolchain, so `cc` is missing. `build-essential` provides `gcc`, `cc`, and `make`. Run `cargo build` again afterward. If you're not root, prefix the command with `sudo`.
