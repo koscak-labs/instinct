@@ -17,6 +17,7 @@ mod outcomes;
 mod meter;
 mod eval;
 mod mine;
+mod starter;
 mod rehearsal;
 mod trust;
 mod research;
@@ -35,6 +36,10 @@ mod helix_db;
 mod journal;
 #[allow(dead_code)]
 mod recall_index;
+// A browser has no filesystem: the verified index snapshot exists only in the native engine.
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
+mod snapshot;
 use journal::append;
 
 const DEFAULT_MODEL: &str = "nomic-embed-text";
@@ -629,18 +634,7 @@ impl Discovery {
     /// (default 3) and INSTINCT_W_TITLE (default 1) — and `text()` above stays as the embedding input,
     /// so every stored vector remains aligned. With the defaults this equals `text()`.
     fn lex_text(&self) -> String {
-        let ww = env_or("INSTINCT_W_WHEN", "3")
-            .parse::<usize>()
-            .unwrap_or(3)
-            .clamp(0, 12);
-        let wt = env_or("INSTINCT_W_TITLE", "1")
-            .parse::<usize>()
-            .unwrap_or(1)
-            .clamp(0, 12);
-        let body = env_or("INSTINCT_W_BODY", "1")
-            .parse::<usize>()
-            .unwrap_or(1)
-            .clamp(0, 1);
+        let (ww, wt, body) = lex_weights();
         let mut s = String::with_capacity(
             self.when.len() * ww + self.title.len() * wt + self.found.len() + self.how.len() + 16,
         );
@@ -729,8 +723,34 @@ pub(crate) fn ensure_default_dir(path: &std::path::Path) -> Result<(), String> {
     b.create(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))
 }
 
-/// Fold the append-only event log: discovery lines create entries, hit/miss lines count against them.
+/// Set by the commands that run once and exit (`prompt`, `guard`, `recall`).
+#[allow(dead_code)]
+static ONE_SHOT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The three field weights that shape the lexical text (`when` repeats, title repeats, body on or off).
+/// The index snapshot is keyed on them, so a bench that changes one never reads a stale token list.
+fn lex_weights() -> (usize, usize, usize) {
+    let ww = env_or("INSTINCT_W_WHEN", "3").parse::<usize>().unwrap_or(3).clamp(0, 12);
+    let wt = env_or("INSTINCT_W_TITLE", "1").parse::<usize>().unwrap_or(1).clamp(0, 12);
+    let body = env_or("INSTINCT_W_BODY", "1").parse::<usize>().unwrap_or(1).clamp(0, 1);
+    (ww, wt, body)
+}
+
+/// A cold load that leaves a verified index snapshot behind for the next `prompt`, `guard` or `recall`.
 fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    let key = snapshot::key(path);
+    let all = load_plain(path)?;
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some(key) = &key {
+        snapshot::store(path, key, &all);
+    }
+    Ok(all)
+}
+
+/// Fold the append-only event log: discovery lines create entries, hit/miss lines count against them.
+/// This is the cold load without the snapshot write, for commands that append straight after reading.
+fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
     let text = journal::read(path)?;
     let mut out: Vec<Discovery> = Vec::new();
     let mut superseded: Vec<(String, String)> = Vec::new();
@@ -1172,11 +1192,20 @@ fn op_bank(path: &PathBuf, b: BankIn) -> Result<String, String> {
 
 /// Same write with another origin. `instinct mine --apply` banks as "mined", which the engine recalls only after a hit.
 fn op_bank_as(path: &PathBuf, b: BankIn, source: &str) -> Result<String, String> {
-    let mut d0 = bank_discovery(b, &eligibility::env_scope())?;
+    op_bank_in(path, b, source, &eligibility::env_scope())
+}
+
+/// `instinct starter --apply` banks as "community" with an empty scope context, so the pack is portable.
+/// A community lesson is not a candidate: it ships reviewed with public evidence, so it can be delivered at once.
+fn op_bank_in(path: &PathBuf, b: BankIn, source: &str, context: &eligibility::Scope) -> Result<String, String> {
+    let mut d0 = bank_discovery(b, context)?;
     d0.meta.source = source.into();
+    if source == "community" {
+        d0.meta.state = "community".into();
+    }
     let id = d0.id.clone();
     let _lock = journal::identity_lock(path)?;
-    if let Some(existing) = load(path)?.iter().find(|d| d.id == id) {
+    if let Some(existing) = load_plain(path)?.iter().find(|d| d.id == id) {
         if scope_identity(&existing.meta) != scope_identity(&d0.meta) {
             return Err(
                 "bank identity collision across applicability scopes; nothing written".into(),
@@ -1369,12 +1398,17 @@ fn anchor_counts(text: &str) -> HashMap<String, usize> {
     words.into_iter().map(|(k, v)| (k, v.len())).collect()
 }
 
+/// The rare-word gate applies from 20 lessons up, unless `INSTINCT_RARE=0`.
+fn rare_gate_on(lessons: usize) -> bool {
+    lessons >= 20 && env_or("INSTINCT_RARE", "1") != "0"
+}
+
 /// Anchors too common in the bank to count as the discriminating one: in more than 10% of the lessons'
 /// trigger texts (when, title, tags). Empty when the gate is off (`INSTINCT_RARE=0`) or the bank has
 /// fewer than 20 lessons, where a document frequency means nothing. The trigger gate then needs at least
 /// one shared anchor outside this set, so two generic words ("page", "release") cannot open it alone.
 fn common_anchors(all: &[Discovery]) -> HashSet<String> {
-    if all.len() < 20 || env_or("INSTINCT_RARE", "1") == "0" {
+    if !rare_gate_on(all.len()) {
         return HashSet::new();
     }
     let mut df: HashMap<String, usize> = HashMap::new();
@@ -1472,6 +1506,23 @@ fn recall_methods(
     k: usize,
     scope: &eligibility::Scope,
 ) -> Result<Vec<Discovery>, String> {
+    // A verified snapshot of this exact bank answers without reading, verifying or tokenizing it again.
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Some((all, pos, index)) = snapshot::key(path).and_then(|key| snapshot::open(path, &key, scope, now_secs())) {
+        let picked = rank_methods_with(
+            path,
+            q,
+            k,
+            scope,
+            &all,
+            |action| snapshot::scores(&index, &pos, all.len(), action),
+            || if rare_gate_on(all.len()) { snapshot::common_anchors(&index, &pos, all.len()) } else { HashSet::new() },
+        );
+        if ONE_SHOT.load(std::sync::atomic::Ordering::Relaxed) {
+            std::mem::forget((all, index));
+        }
+        return picked;
+    }
     let all = load_scoped(path, scope, now_secs())?;
     rank_methods(path, q, k, scope, &all, |action| score_discoveries(action, &all))
 }
@@ -1494,6 +1545,19 @@ fn rank_methods(
     scope: &eligibility::Scope,
     all: &[Discovery],
     lexical_scores: impl FnOnce(&str) -> Vec<f32>,
+) -> Result<Vec<Discovery>, String> {
+    rank_methods_with(path, q, k, scope, all, lexical_scores, || common_anchors(all))
+}
+
+/// `common` supplies the anchors too common to count (see `common_anchors`); a snapshot answers it from stored counts.
+fn rank_methods_with(
+    path: &PathBuf,
+    q: &str,
+    k: usize,
+    scope: &eligibility::Scope,
+    all: &[Discovery],
+    lexical_scores: impl FnOnce(&str) -> Vec<f32>,
+    common: impl FnOnce() -> HashSet<String>,
 ) -> Result<Vec<Discovery>, String> {
     meter::note_eligible(all);
     if all.is_empty() || q.trim().is_empty() {
@@ -1602,7 +1666,7 @@ fn rank_methods(
     let fold: f32 = env_or("INSTINCT_FOLD", "0").parse().unwrap_or(0.0);
     let mut picked: Vec<usize> = Vec::with_capacity(k.min(all.len()));
     let cues = anchor_counts(q);
-    let common = common_anchors(all);
+    let common = common();
     let brief = brief::Brief::parse(q);
     let roles = brief_action::TaskRoles::parse(q);
     let excluded = |d: &Discovery| {
@@ -1912,7 +1976,7 @@ fn op_mark(
     outcome_id: &str,
 ) -> Result<String, String> {
     let _lock = journal::identity_lock(path)?;
-    let entry = load(path)?
+    let entry = load_plain(path)?
         .into_iter()
         .find(|d| d.id == id)
         .ok_or_else(|| format!("no discovery with id {id}"))?;
@@ -1950,7 +2014,7 @@ fn op_review(
         return Err("review requires state quarantined|candidate, reason and source-ref; does not grant verified status".into());
     }
     let _lock = journal::identity_lock(path)?;
-    if !load(path)?.iter().any(|d| d.id == id) {
+    if !load_plain(path)?.iter().any(|d| d.id == id) {
         return Err("unknown active lesson".into());
     }
     append(path,&format!("{{\"kind\":\"review\",\"id\":\"{}\",\"ts\":{},\"state\":\"{state}\",\"evidence_status\":\"unverified\",\"reason\":\"{}\",\"source_ref\":\"{}\"}}",escape_json(id),now_secs(),escape_json(reason),escape_json(reference)))?;
@@ -2454,6 +2518,9 @@ everyday
   research check --kind ramsey-core|room-swap --input FILE|-
                            check the exact problem and return a scoped decision as JSON
   research learn|status --kind KIND [--project P]  save a research method or see its observed use
+  starter [--apply] [--json] [--store PATH]
+                           the community tripwire pack: lessons for classic agent disasters (rm -rf on
+                           an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   demo [SITUATION]         a short tour in a temporary bank
   skill [--guide]          print the agent skill
 
@@ -2521,6 +2588,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     if cmd == "import" {
         return audit::run_import(&argv[1..]);
     }
+    if cmd == "starter" {
+        return starter::run(&argv[1..]);
+    }
     if cmd == "mine" {
         return mine::run(&argv[1..]);
     }
@@ -2530,6 +2600,10 @@ fn run(argv: &[String]) -> Result<(), String> {
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
+    }
+    // These run once and exit: the lessons read for the lookup are not worth freeing one by one.
+    if matches!(cmd, "prompt" | "guard" | "recall") {
+        ONE_SHOT.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     if cmd != "guard" && matches!(argv.get(1).map(String::as_str), Some("--help" | "-h")) {
         println!("{USAGE}");
