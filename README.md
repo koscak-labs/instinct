@@ -8,6 +8,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/crates/l/instinct-cli.svg" alt="License: Apache-2.0"></a>
 </p>
 
+**English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
 # Instinct
 
 **Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
