@@ -1312,6 +1312,28 @@ fn anchors(text: &str) -> HashSet<String> {
         .collect()
 }
 
+/// Anchors too common in the bank to count as the discriminating one: in more than 10% of the lessons'
+/// trigger texts (when, title, tags). Empty when the gate is off (`INSTINCT_RARE=0`) or the bank has
+/// fewer than 20 lessons, where a document frequency means nothing. The trigger gate then needs at least
+/// one shared anchor outside this set, so two generic words ("page", "release") cannot open it alone.
+fn common_anchors(all: &[Discovery]) -> HashSet<String> {
+    if all.len() < 20 || env_or("INSTINCT_RARE", "1") == "0" {
+        return HashSet::new();
+    }
+    let mut df: HashMap<String, usize> = HashMap::new();
+    for d in all {
+        let mut seen = anchors(&d.when);
+        seen.extend(anchors(&d.title));
+        for t in d.tags.split(';') {
+            seen.extend(anchors(t));
+        }
+        for a in seen {
+            *df.entry(a).or_insert(0) += 1;
+        }
+    }
+    df.into_iter().filter(|(_, c)| c * 10 > all.len()).map(|(a, _)| a).collect()
+}
+
 /// One tag phrase from a title's distinctive words (first four, in order, no repeats), used when a lesson is
 /// banked without tags. Fewer than two distinctive words cannot satisfy the two-word trigger, so no tag.
 fn title_tag(title: &str) -> String {
@@ -1523,6 +1545,7 @@ fn rank_methods(
     let fold: f32 = env_or("INSTINCT_FOLD", "0").parse().unwrap_or(0.0);
     let mut picked: Vec<usize> = Vec::with_capacity(k.min(all.len()));
     let cues = anchors(q);
+    let common = common_anchors(all);
     let brief = brief::Brief::parse(q);
     let roles = brief_action::TaskRoles::parse(q);
     let excluded = |d: &Discovery| {
@@ -1545,7 +1568,10 @@ fn rank_methods(
             quiet.contains(&all[i].id),
         );
         let trigger_matches =
-            |trigger: &str| anchors(trigger).intersection(&cues).take(2).count() == 2;
+            |trigger: &str| {
+                let shared: Vec<String> = anchors(trigger).intersection(&cues).cloned().collect();
+                shared.len() >= 2 && (common.is_empty() || shared.iter().any(|a| !common.contains(a)))
+            };
         let strong_trigger =
             trigger_matches(&all[i].when)
                 || trigger_matches(&all[i].title)

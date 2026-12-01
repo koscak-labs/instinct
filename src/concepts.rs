@@ -2,8 +2,8 @@
 //! first word is the canonical token. The table is not tuned to any bench; a group that causes a false
 //! positive is removed, never reworded around one query.
 //!
-//! Opt-in: both uses are on only when `INSTINCT_CONCEPTS=1` (unset, 0 or anything else is off, because on
-//! the holdout bench the groups added wrong lessons along with correct ones):
+//! On by default together with the rare-word gate (the pair scored highest on the holdout bench); only
+//! `INSTINCT_CONCEPTS=0` turns both uses off:
 //!  - the trigger gate (`anchors`) maps each word to its canonical token on both sides, so "RAM" and
 //!    "memory" count as one shared anchor, and short words (ram, pod, oom) count through their canonical form;
 //!  - BM25 expands the query with the members of the groups its words belong to, and nothing else.
@@ -93,7 +93,7 @@ pub(super) fn group_count() -> usize {
 }
 
 pub(super) fn enabled() -> bool {
-    std::env::var("INSTINCT_CONCEPTS").map(|v| v == "1").unwrap_or(false)
+    std::env::var("INSTINCT_CONCEPTS").map(|v| v != "0").unwrap_or(true)
 }
 
 /// folded word -> group index
