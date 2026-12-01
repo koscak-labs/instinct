@@ -10,8 +10,9 @@
 use super::*;
 use std::path::Path;
 
-pub const MINE_HELP: &str = "usage: instinct mine [PATHS...] [--since 7d] [--project P] [--min-confidence 0.6] [--apply] [--json]\n\
+pub const MINE_HELP: &str = "usage: instinct mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--min-confidence 0.6] [--apply] [--json]\n\
 Mines lessons from sessions you already had. No model, nothing leaves the machine.\n\
+Mining finds candidates; you decide what to bank.\n\
 PATHS are transcript files or folders (*.jsonl). With none, reads ~/.claude/projects/*/*.jsonl and\n\
 ~/.codex/sessions/**/*.jsonl.\n\
   correction window  the user rejects or corrects the agent (\"no, don't ...\", \"that's wrong\", \"actually ...\")\n\
@@ -21,9 +22,15 @@ Each candidate: when = the user's words, found = what failed, how = what worked,
 line, tags include mined. Keys, tokens, passwords and env dumps are redacted or skipped.\n\
   --since 7d         only files modified in the last N m/h/d/w\n\
   --project P        only paths containing P; --apply also scopes the lessons to project P\n\
+  --limit N          show and bank at most N candidates, highest confidence first (default 10);\n\
+                     the rest are counted, not shown\n\
   --min-confidence   drop candidates below this score (default 0.6; 0 shows all)\n\
-  --apply            bank new candidates into INSTINCT_STORE as source: mined (default is a dry run)\n\
+  --apply            bank the shown candidates into the default bank (or --store PATH) as source: mined;\n\
+                     the default is a dry run\n\
+  --store PATH       bank file to dedupe against and write to (default: INSTINCT_STORE or the usual bank)\n\
   --json             print the candidates and counts as JSON\n\
+Windows that touch credentials or access (authorized_keys, ~/.ssh, .netrc, .env files, sshpass, passwd,\n\
+keychains, gpg or age keys, sudoers, chmod 777) are never mined; they are counted as skipped.\n\
 Candidates already in the bank, or repeated in this run, are not added again.";
 
 struct Opts {
@@ -31,9 +38,15 @@ struct Opts {
     since: Option<u64>,
     project: String,
     min_conf: f64,
+    limit: usize,
+    store: Option<String>,
     apply: bool,
     json: bool,
     help: bool,
+}
+
+fn parse_limit(v: &str) -> Result<usize, String> {
+    v.parse().ok().filter(|n: &usize| *n >= 1).ok_or_else(|| "--limit needs a number of 1 or more".to_string())
 }
 
 fn parse_since(v: &str) -> Result<u64, String> {
@@ -57,6 +70,8 @@ fn opts(argv: &[String]) -> Result<Opts, String> {
         since: None,
         project: String::new(),
         min_conf: 0.6,
+        limit: 10,
+        store: None,
         apply: false,
         json: false,
         help: false,
@@ -77,6 +92,10 @@ fn opts(argv: &[String]) -> Result<Opts, String> {
             "--help" | "-h" => o.help = true,
             "--since" => o.since = Some(parse_since(&value("--since")?)?),
             "--project" => o.project = value("--project")?,
+            "--limit" => o.limit = parse_limit(&value("--limit")?)?,
+            "--store" => o.store = Some(value("--store")?),
+            _ if a.starts_with("--limit=") => o.limit = parse_limit(&value("--limit")?)?,
+            _ if a.starts_with("--store=") => o.store = Some(value("--store")?),
             "--min-confidence" => {
                 o.min_conf = value("--min-confidence")?
                     .parse()
@@ -580,6 +599,7 @@ struct Skips {
     env_dump: usize,
     rejected: usize,
     script: usize,
+    credentials: usize,
     low_confidence: usize,
 }
 
@@ -620,6 +640,31 @@ fn transient(text: &str) -> bool {
     ["timed out", "timeout", "connection refused", "connection reset", "rate limit", "429", "503", "temporarily", "try again", "network is unreachable", "could not resolve"]
         .iter()
         .any(|m| t.contains(m))
+}
+
+/// Commands or paths that change credentials or access. Such windows are never mined, whatever happened next.
+fn touches_credentials(s: &str) -> bool {
+    let t = s.to_lowercase();
+    const MARKERS: [&str; 18] = [
+        "authorized_keys", ".ssh/", ".ssh ", "~/.ssh", ".netrc", "sshpass", "passwd", "keychain", ".gnupg",
+        "gpg ", "gpg2 ", "age-keygen", "id_rsa", "id_ed25519", "sudoers", "chmod 777", "chmod -r 777", "ssh-keygen",
+    ];
+    if MARKERS.iter().any(|m| t.contains(m)) || t.ends_with(".ssh") || t.ends_with("gpg") {
+        return true;
+    }
+    // .env, .env.local, /app/.env : a dotenv file, not words like ".envelope"
+    let mut from = 0;
+    while let Some(i) = t[from..].find(".env") {
+        let at = from + i;
+        let before_ok = at == 0 || t[..at].ends_with(|c: char| c.is_whitespace() || "/'\"=:~".contains(c));
+        let after = &t[at + 4..];
+        let after_ok = after.is_empty() || after.starts_with(|c: char| c.is_whitespace() || "'\"./;|&)".contains(c));
+        if before_ok && after_ok {
+            return true;
+        }
+        from = at + 4;
+    }
+    false
 }
 
 fn user_rejected(text: &str) -> bool {
@@ -693,6 +738,10 @@ fn mine_events(evs: &[Ev], file: &str, min: f64, skips: &mut Skips) -> Vec<Lesso
         if fail.cmd.is_empty() || fail.text == "Edit" || fail.text == "Write" {
             continue;
         }
+        if touches_credentials(&fail.cmd) {
+            skips.credentials += 1;
+            continue;
+        }
         // a heredoc or multi-line script is a one-off program, not a command someone would reuse
         let one_line = fail.cmd.trim();
         if one_line.contains('\n') || one_line.contains("<<") || one_line.chars().count() > 240 {
@@ -725,6 +774,10 @@ fn mine_events(evs: &[Ev], file: &str, min: f64, skips: &mut Skips) -> Vec<Lesso
                 || norm(&fix.cmd) == norm(&fail.cmd)
             {
                 continue;
+            }
+            if touches_credentials(&fix.cmd) {
+                skips.credentials += 1;
+                break;
             }
             let xw = word_set(&fix.cmd);
             if (fw.intersection(&xw).count() as f64) / (fw.len().max(1) as f64) < 0.3 {
@@ -802,6 +855,10 @@ fn mine_events(evs: &[Ev], file: &str, min: f64, skips: &mut Skips) -> Vec<Lesso
             }
         }
         let after = &evs[i + 1..end];
+        if touches_credentials(&action.cmd) || after.iter().any(|e| e.kind == Kind::ToolUse && touches_credentials(&e.cmd)) {
+            skips.credentials += 1;
+            continue;
+        }
         let test = after.iter().find_map(|e| {
             if e.kind != Kind::ToolResult || e.err {
                 return None;
@@ -934,9 +991,16 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         println!("{MINE_HELP}");
         return Ok(());
     }
-    let store = std::env::var("INSTINCT_STORE").ok().filter(|p| !p.is_empty()).map(PathBuf::from);
-    if o.apply && store.is_none() {
-        return Err("INSTINCT_STORE is not set: --apply needs a bank to write into".into());
+    let store = match &o.store {
+        Some(p) => Some(PathBuf::from(p)),
+        None => default_store().ok(),
+    };
+    if o.apply {
+        match &store {
+            Some(p) if o.store.is_none() && std::env::var_os("INSTINCT_STORE").is_none_or(|v| v.is_empty()) => ensure_default_dir(p)?,
+            Some(_) => {}
+            None => return Err("no home directory found: --apply needs a bank; set INSTINCT_STORE".into()),
+        }
     }
     let mut files = Vec::new();
     if o.paths.is_empty() {
@@ -992,6 +1056,8 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         }
     }
     new.sort_by(|a, b| b.1.confidence.partial_cmp(&a.1.confidence).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
+    let cut = new.len().saturating_sub(o.limit);
+    new.truncate(o.limit);
 
     let mut banked = 0;
     if o.apply {
@@ -1016,9 +1082,9 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             })
             .collect();
         println!(
-            "{{\"mode\":\"{}\",\"transcripts\":{scanned},\"unreadable\":{unreadable},\"candidates\":{},\"already_banked\":{dup_bank},\"repeated_in_run\":{dup_run},\"banked\":{banked},\"redactions\":{redactions},\"skipped\":{{\"no_success\":{},\"probe\":{},\"transient\":{},\"env_dump\":{},\"rejected\":{},\"script\":{},\"low_confidence\":{}}},\"lessons\":[{}]}}",
+            "{{\"mode\":\"{}\",\"transcripts\":{scanned},\"unreadable\":{unreadable},\"candidates\":{},\"cut_by_limit\":{cut},\"already_banked\":{dup_bank},\"repeated_in_run\":{dup_run},\"banked\":{banked},\"redactions\":{redactions},\"skipped\":{{\"no_success\":{},\"probe\":{},\"transient\":{},\"env_dump\":{},\"rejected\":{},\"script\":{},\"credentials\":{},\"low_confidence\":{}}},\"lessons\":[{}]}}",
             if o.apply { "apply" } else { "dry-run" },
-            new.len(), skips.no_success, skips.probe, skips.transient, skips.env_dump, skips.rejected, skips.script, skips.low_confidence,
+            new.len(), skips.no_success, skips.probe, skips.transient, skips.env_dump, skips.rejected, skips.script, skips.credentials, skips.low_confidence,
             list.join(",")
         );
         return Ok(());
@@ -1040,9 +1106,12 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         if o.apply { "banked:" } else { "would bank:" },
         if o.apply { banked } else { new.len() },
     );
+    if cut > 0 {
+        println!("{cut} more candidate(s) found and cut by --limit {} (raise it to see them)", o.limit);
+    }
     println!(
-        "skipped: {} correction(s) with no success, {} probe, {} transient, {} user-rejected, {} env dump, {} one-off script, {} below confidence {}",
-        skips.no_success, skips.probe, skips.transient, skips.rejected, skips.env_dump, skips.script, skips.low_confidence, o.min_conf
+        "skipped: {} correction(s) with no success, {} probe, {} transient, {} user-rejected, {} env dump, {} one-off script, {} credentials, {} below confidence {}",
+        skips.no_success, skips.probe, skips.transient, skips.rejected, skips.env_dump, skips.script, skips.credentials, skips.low_confidence, o.min_conf
     );
     Ok(())
 }

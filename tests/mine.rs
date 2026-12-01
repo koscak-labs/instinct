@@ -16,7 +16,9 @@ fn dir(name: &str) -> PathBuf {
 
 fn run(args: &[&str], store: Option<&PathBuf>) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
-    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").args(args);
+    // never read or write the real default bank: point it at a private folder
+    let home = std::env::temp_dir().join(format!("instinct-mine-test-home-{}", std::process::id()));
+    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home).args(args);
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
     }
@@ -75,7 +77,7 @@ fn noise_never_becomes_a_lesson() {
     assert!(out.contains("\"candidates\":0"), "{out}");
     // each noise class is counted, once: stop-without-success, grep probe, timeout, env dump, rejected tool call
     assert!(
-        out.contains("\"skipped\":{\"no_success\":1,\"probe\":1,\"transient\":1,\"env_dump\":1,\"rejected\":1,\"script\":1,\"low_confidence\":0}"),
+        out.contains("\"skipped\":{\"no_success\":1,\"probe\":1,\"transient\":1,\"env_dump\":1,\"rejected\":1,\"script\":1,\"credentials\":0,\"low_confidence\":0}"),
         "{out}"
     );
 }
@@ -155,10 +157,16 @@ fn mined_lessons_stay_quiet_until_they_earn_a_hit() {
 }
 
 #[test]
-fn apply_needs_a_store_and_options_are_checked() {
-    let (code, _, err) = run(&["mine", &fx("claude-correction.jsonl"), "--apply"], None);
-    assert_ne!(code, 0);
-    assert!(err.contains("INSTINCT_STORE"), "{err}");
+fn apply_uses_the_default_bank_and_options_are_checked() {
+    // no INSTINCT_STORE: --apply writes to $XDG_DATA_HOME/instinct/bank.hxdb, like every other command
+    let home = dir("default-bank");
+    let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
+    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home);
+    let o = c.args(["mine", &fx("claude-correction.jsonl"), "--apply"]).output().unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let bank = home.join("instinct").join("bank.hxdb");
+    assert_eq!(lessons(&bank), 1, "default bank not written");
+    assert!(std::fs::read_to_string(&bank).unwrap().contains("\"source\":\"mined\""));
     let (code, _, err) = run(&["mine", "--since", "soon"], None);
     assert_ne!(code, 0);
     assert!(err.contains("--since"), "{err}");
@@ -187,4 +195,37 @@ fn folders_since_and_project_filters() {
     assert!(recent.contains("\"transcripts\":2"), "{recent}");
     let (_, high, _) = run(&["mine", root, "--min-confidence", "0.9", "--json"], None);
     assert!(high.contains("\"candidates\":1") && high.contains("\"low_confidence\":1"), "{high}");
+}
+
+#[test]
+fn credential_and_access_changes_are_never_mined() {
+    let (code, out, _) = run(&["mine", &fx("claude-credentials.jsonl"), "--json", "--min-confidence", "0"], None);
+    assert_eq!(code, 0, "{out}");
+    // sshpass then authorized_keys, a correction that touched ~/.ssh, and chmod 777: all skipped, none mined
+    assert!(out.contains("\"candidates\":0"), "{out}");
+    assert!(out.contains("\"credentials\":3"), "{out}");
+    assert!(!out.contains("authorized_keys") && !out.contains("hunter2") && !out.contains("wrongpass"), "{out}");
+    let (_, text, _) = run(&["mine", &fx("claude-credentials.jsonl")], None);
+    assert!(text.contains("3 credentials"), "{text}");
+}
+
+#[test]
+fn limit_ranks_by_confidence_and_counts_the_rest() {
+    let (a, b) = (fx("claude-correction.jsonl"), fx("claude-recovery.jsonl"));
+    let (_, out, _) = run(&["mine", &a, &b, "--json", "--limit", "1"], None);
+    assert!(out.contains("\"candidates\":1,\"cut_by_limit\":1"), "{out}");
+    // the 0.95 correction outranks the 0.80 recovery
+    assert!(out.contains("\"kind\":\"correction\"") && !out.contains("\"kind\":\"recovery\""), "{out}");
+    let (_, text, _) = run(&["mine", &a, &b, "--limit", "1"], None);
+    assert!(text.contains("1 more candidate(s) found and cut by --limit 1"), "{text}");
+    // apply banks only what is shown
+    let d = dir("limit");
+    let store = d.join("bank.jsonl");
+    run(&["mine", &a, &b, "--limit", "1", "--apply"], Some(&store));
+    assert_eq!(lessons(&store), 1);
+    let (code, _, err) = run(&["mine", "--limit", "0"], None);
+    assert_ne!(code, 0);
+    assert!(err.contains("--limit"), "{err}");
+    let (_, help, _) = run(&["mine", "--help"], None);
+    assert!(help.contains("Mining finds candidates; you decide what to bank."), "{help}");
 }
