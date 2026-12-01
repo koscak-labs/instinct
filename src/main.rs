@@ -8,6 +8,7 @@ use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod guard;
+mod meter;
 mod rehearsal;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
@@ -1218,9 +1219,11 @@ fn op_reembed_when(path: &PathBuf) -> Result<String, String> {
     ))
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 fn op_recall(path: &PathBuf, q: &str, k: usize) -> Result<String, String> {
     op_recall_scoped(path, q, k, &eligibility::env_scope())
 }
+#[cfg_attr(not(test), allow(dead_code))]
 fn op_recall_scoped(
     path: &PathBuf,
     q: &str,
@@ -1346,6 +1349,7 @@ fn rank_methods(
     all: &[Discovery],
     lex: Vec<f32>,
 ) -> Result<Vec<Discovery>, String> {
+    meter::note_eligible(all);
     if all.is_empty() || q.trim().is_empty() {
         return Ok(Vec::new());
     }
@@ -1524,44 +1528,79 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
     let ids = methods.iter().map(|d| d.id.clone()).collect();
     let text = methods
         .iter()
-        .map(|d| {
-            let standing = d
-                .standing
-                .as_ref()
-                .map(|instruction| {
-                    format!(
-                        "\n  STANDING INSTRUCTION ({}): {}",
-                        instruction.reference, instruction.text
-                    )
-                })
-                .unwrap_or_default();
-            // A lesson that already paid off twice (the `instinct instincts` bar) is an instinct: tell the
-            // agent to act on it instead of re-checking the original evidence every time.
-            let validity = if d.hits >= 2 && d.strength() >= 0.6 {
-                format!(
-                    "proven in use ({} hits, {} misses); act on it unless the reconsider condition applies",
-                    d.hits, d.misses
-                )
-            } else {
-                format!(
-                    "{}{}",
-                    if eligibility::unverified(&d.meta) {
-                        "source claim not independently verified"
-                    } else {
-                        "verified within recorded scope"
-                    },
-                    if d.meta.state == "candidate" || d.meta.source == "mined" {
-                        "; candidate, check original evidence"
-                    } else {
-                        ""
-                    }
-                )
-            };
-            format!("{}\n  VALIDITY: {validity}{standing}", render(d))
-        })
+        .map(render_entry)
         .collect::<Vec<_>>()
         .join("\n\n");
     (text, ids)
+}
+
+/// Byte length of `render_entry(d)` without building it (the meter needs it for every eligible lesson on every
+/// lookup). A test pins it to `render_entry(d).len()`.
+fn render_len(d: &Discovery) -> usize {
+    fn digits(n: u32) -> usize {
+        n.checked_ilog10().map_or(1, |l| l as usize + 1)
+    }
+    let s = d.strength();
+    if !(0.0..9.995).contains(&s) {
+        return render_entry(d).len();
+    }
+    let mut n = "[".len() + d.id.len() + "] ".len() + d.title.len() + "  (strength ".len() + 4
+        + ", ".len() + digits(d.hits) + " hit / ".len() + digits(d.misses) + " miss)".len()
+        + "\n  WHEN: ".len() + d.when.len() + "\n  FOUND: ".len() + d.found.len()
+        + "\n  HOW: ".len() + d.how.len() + "\n  EVIDENCE: ".len() + d.evidence.len();
+    for (key, v) in [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &d.tags)] {
+        if !v.is_empty() {
+            n += "\n  ".len() + key.len() + ": ".len() + v.len();
+        }
+    }
+    n += "\n  VALIDITY: ".len();
+    if d.hits >= 2 && s >= 0.6 {
+        n += VALID_PROVEN_HEAD.len() + digits(d.hits) + " hits, ".len() + digits(d.misses)
+            + VALID_PROVEN_TAIL.len();
+    } else {
+        n += if eligibility::unverified(&d.meta) { VALID_UNVERIFIED } else { VALID_VERIFIED }.len();
+        if d.meta.state == "candidate" || d.meta.source == "mined" {
+            n += VALID_CANDIDATE.len();
+        }
+    }
+    if let Some(i) = &d.standing {
+        n += "\n  STANDING INSTRUCTION (".len() + i.reference.len() + "): ".len() + i.text.len();
+    }
+    n
+}
+
+const VALID_UNVERIFIED: &str = "source claim not independently verified";
+const VALID_VERIFIED: &str = "verified within recorded scope";
+const VALID_CANDIDATE: &str = "; candidate, check original evidence";
+const VALID_PROVEN_HEAD: &str = "proven in use (";
+const VALID_PROVEN_TAIL: &str = " misses); act on it unless the reconsider condition applies";
+
+fn render_entry(d: &Discovery) -> String {
+    let standing = d
+        .standing
+        .as_ref()
+        .map(|instruction| {
+            format!(
+                "\n  STANDING INSTRUCTION ({}): {}",
+                instruction.reference, instruction.text
+            )
+        })
+        .unwrap_or_default();
+    format!("{}\n  VALIDITY: {}{standing}", render(d), validity_text(d))
+}
+
+/// A lesson that already paid off twice (the `instinct instincts` bar) is an instinct: tell the agent to
+/// act on it instead of re-checking the original evidence every time.
+fn validity_text(d: &Discovery) -> String {
+    if d.hits >= 2 && d.strength() >= 0.6 {
+        format!("{VALID_PROVEN_HEAD}{} hits, {}{VALID_PROVEN_TAIL}", d.hits, d.misses)
+    } else {
+        format!(
+            "{}{}",
+            if eligibility::unverified(&d.meta) { VALID_UNVERIFIED } else { VALID_VERIFIED },
+            if d.meta.state == "candidate" || d.meta.source == "mined" { VALID_CANDIDATE } else { "" }
+        )
+    }
 }
 
 /// A synchronous adapter for any host's pre-decision step. No model call or feedback side effect.
@@ -1573,8 +1612,13 @@ fn decision_context(
     if situation.trim().is_empty() {
         return Err("decide requires a situation via --q".into());
     }
+    let timer = meter::start(path, "decide");
     let methods = recall_methods(path, situation, 2, scope)?;
-    Ok(json_out(&decision_packet(&methods)))
+    let out = json_out(&decision_packet(&methods));
+    if let Some(t) = timer {
+        t.finish(methods.len(), out.len());
+    }
+    Ok(out)
 }
 
 fn decision_packet(methods: &[Discovery]) -> Json {
@@ -1743,7 +1787,7 @@ fn op_reembed(path: &PathBuf) -> Result<String, String> {
     ))
 }
 
-fn op_stats(path: &PathBuf) -> Result<String, String> {
+fn op_stats(path: &PathBuf, a: &Args) -> Result<String, String> {
     let all = load(path)?;
     let inst = all
         .iter()
@@ -1752,7 +1796,7 @@ fn op_stats(path: &PathBuf) -> Result<String, String> {
     let emb = all.iter().filter(|d| !d.embedding.is_empty()).count();
     let hits: u32 = all.iter().map(|d| d.hits).sum();
     let misses: u32 = all.iter().map(|d| d.misses).sum();
-    Ok(format!(
+    let line = format!(
         "store {} · {} discoveries ({} embedded) · {} instincts · {} hits / {} misses",
         path.display(),
         all.len(),
@@ -1760,7 +1804,22 @@ fn op_stats(path: &PathBuf) -> Result<String, String> {
         inst,
         hits,
         misses
-    ))
+    );
+    let share = a.flag("share");
+    let since = a
+        .opt("since")
+        .filter(|s| !s.starts_with("--"))
+        .unwrap_or(if share { "7d" } else { "all" });
+    let window = meter::parse_since(since)?;
+    let totals = meter::read(path, window, now_secs());
+    let bank = meter::Bank { hits, misses, proven: inst };
+    Ok(if a.flag("json") {
+        meter::json(&totals, &bank, since)
+    } else if share {
+        meter::share(&totals, &bank, since)
+    } else {
+        format!("{line}\n{}", meter::block(&totals, &bank, since))
+    })
 }
 
 /// Re-serialise a parsed Json value.
@@ -1930,9 +1989,13 @@ fn mcp_call(
                     *dest = v;
                 }
             }
+            let timer = meter::start(path, "mcp");
             return recall_index::recall(cache, path, &s("q"), k.clamp(1, 20), &scope).map(
                 |methods| {
                     let (r, ids) = render_recall(&methods);
+                    if let Some(t) = timer {
+                        t.finish(ids.len(), r.len());
+                    }
                     (
                         if r.is_empty() {
                             "(nothing banked matches)".into()
@@ -2051,7 +2114,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | guard [--project PROJECT] [--format text|json] | mcp";
+const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats [--since 7d|30d|all] [--json|--share] | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | guard [--project PROJECT] [--format text|json] | mcp";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -2157,9 +2220,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             let query = event.get("prompt").and_then(Json::as_str).unwrap_or("");
             let cwd = event.get("cwd").and_then(Json::as_str);
             let scope = eligibility::prompt_scope(a.opt("project"), cwd);
-            op_recall_scoped(&path, query, 1, &scope)?
+            meter::recall_text(&path, "prompt", query, 1, &scope)?
         }
-        "recall" => op_recall(&path, &a.text("q", &mut stdin_used)?, a.num("k", 5))?,
+        "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(
             &path,
             a.pos.first().ok_or("review ID required")?,
@@ -2175,7 +2238,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             a.opt("outcome-id").unwrap_or(""),
         )?,
         "instincts" => op_instincts(&path, a.num("min-hits", 2) as u32)?,
-        "stats" => op_stats(&path)?,
+        "stats" => op_stats(&path, &a)?,
         "reembed" => {
             if a.flag("when") {
                 op_reembed_when(&path)?
@@ -2429,6 +2492,37 @@ mod reliable_tests {
         ));
         fs::create_dir_all(&p).unwrap();
         p.join("bank.jsonl")
+    }
+    #[test]
+    fn render_len_matches_the_rendered_bytes() {
+        let p = fixture();
+        let mut with_everything = bank_input();
+        with_everything.title = "čas \"quoted\" ünïcode".into();
+        with_everything.tags = "a,b".into();
+        with_everything.reconsider = "if it changes".into();
+        with_everything.applicability_machine = Some("box-1".into());
+        with_everything.when = "fixture condition two".into();
+        op_bank(&p, bank_input()).unwrap();
+        op_bank(&p, with_everything).unwrap();
+        let all = load(&p).unwrap();
+        for d in &all {
+            op_mark(&p, "hit", &d.id, "", "").unwrap();
+        }
+        op_mark(&p, "miss", &all[0].id, "", "").unwrap();
+        for _ in 0..11 {
+            op_mark(&p, "hit", &all[1].id, "", "").unwrap();
+        }
+        let all = load(&p).unwrap();
+        assert_eq!(all.len(), 2);
+        for d in &all {
+            assert_eq!(render_len(d), render_entry(d).len(), "{}", render_entry(d));
+        }
+        assert!(all.iter().any(|d| d.hits >= 10), "two-digit hit counts covered");
+        assert!(
+            all.iter().any(|d| render_entry(d).contains("proven in use"))
+                && all.iter().any(|d| !render_entry(d).contains("proven in use")),
+            "both the proven and the unproven validity line are covered"
+        );
     }
     #[test]
     fn lexical_score_preserves_lengths_case_and_repeated_terms() {

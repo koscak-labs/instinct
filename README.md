@@ -70,6 +70,21 @@ Strength goes from 0.50 to 0.67. Two misses silence a lesson with no hits. This 
 
 These are small, scripted tests on one machine, and they measure what reaches the agent more than what it does with it. In one run, framing the lesson for the agent made replies slower end to end (9.7 to 13.9 s against 3.0 to 5.2 s unaided), so measure it on your own work. [Transfer experiment](bench/README.md)
 
+### See your own numbers
+
+Every lookup adds one line of counts to a small file next to your bank: how many lessons it handed over, how many bytes, and how long it took. It never stores your questions or lessons. `instinct stats` adds it up:
+
+```text
+Savings, all recorded time:
+  lookups served       50 (40 found a lesson, 10 found nothing)
+  kept out of prompts  318,760 bytes versus pasting the whole bank each time, about 79.7k tokens (estimate, about 4 bytes per token)
+  lookup time          1.0 ms median, 1.1 ms p95
+  hits / misses        24 / 0 recorded on the bank
+  lessons proven       8 (2+ hits, strength 0.6 or more)
+```
+
+`instinct stats --share` turns that into one line you can post. Set `INSTINCT_METER=0` to turn the meter off.
+
 ## Tripwires before risky commands
 
 Instinct can also speak up right before your agent acts. `instinct guard` runs as a pre-tool hook. When the agent is about to run a command that a saved lesson is about, the lesson reaches the agent as a warning. It never blocks the command, and it stays silent when nothing fits.
@@ -203,7 +218,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |
-| `instinct stats` | Count lessons, hits and misses in the current bank. |
+| `instinct stats` | What Instinct saved you: lookups served, tokens kept out of prompts, lookup time, proven lessons. `--since 7d`, `--json`, `--share`. |
 | `instinct export --store BANK` | Print every event in a bank as JSON lines. |
 
 If a value starts with two dashes, attach it with an equals sign: `--found='--line: color-mix(...)'`.
