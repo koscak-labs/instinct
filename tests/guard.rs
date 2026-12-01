@@ -33,7 +33,10 @@ fn guard(store: Option<&PathBuf>, args: &[&str], stdin: &str) -> (i32, String) {
         c.env("INSTINCT_STORE", s);
     }
     let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    // A hook may finish before reading everything; a closed pipe is not a test failure.
+    if let Err(e) = child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "unexpected write error: {e}");
+    }
     let out = child.wait_with_output().unwrap();
     assert!(out.stderr.is_empty(), "guard must not write stderr: {}", String::from_utf8_lossy(&out.stderr));
     (out.status.code().unwrap(), String::from_utf8(out.stdout).unwrap())

@@ -24,6 +24,7 @@ Measured at 80 lessons and 60 questions: about 249 bytes added per question agai
 - [Memory file versus Instinct bank](https://github.com/koscak-labs/instinct/blob/main/bench/flat-file/README.md): every number, including where Instinct loses
 - [Storage and lookup timings](https://github.com/koscak-labs/instinct/blob/main/docs/helix-showcase.md)
 - [Claude to Codex handoff test](https://github.com/koscak-labs/instinct/blob/main/bench/relay/README.md)
+- [Census of 2,500 public memory files](https://github.com/koscak-labs/instinct/blob/main/bench/memory-file-census/README.md): the median adds about 784 tokens to every prompt
 
 ## Optional
 

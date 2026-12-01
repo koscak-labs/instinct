@@ -177,7 +177,7 @@ The hook reads your prompt and working folder, finds at most one lesson, and add
 
 ## Instinct vs CLAUDE.md and AGENTS.md
 
-If you have a handful of rules, put them in `CLAUDE.md` or `AGENTS.md` and stop there. In our [Claude to Codex handoff test](bench/relay/README.md), pasting the lesson straight into the prompt worked as well as Instinct. Not sure how big yours is? Run `instinct audit CLAUDE.md`, or [grade it in your browser](https://koscak-labs.github.io/instinct/playground/). When the list has grown, `instinct import CLAUDE.md --apply` turns each rule into a lesson.
+We measured 2,500 public memory files: the median adds about 784 tokens to every prompt, and the median `CLAUDE.md` about 1,043 ([census](bench/memory-file-census/README.md)). If you have a handful of rules, put them in `CLAUDE.md` or `AGENTS.md` and stop there. In our [Claude to Codex handoff test](bench/relay/README.md), pasting the lesson straight into the prompt worked as well as Instinct. Not sure how big yours is? Run `instinct audit CLAUDE.md`, or [grade it in your browser](https://koscak-labs.github.io/instinct/playground/). When the list has grown, `instinct import CLAUDE.md --apply` turns each rule into a lesson.
 
 Instinct starts to pay off as the list grows, and when a lesson stops being true. We put 80 developer lessons in one memory file and in an Instinct bank, then asked 60 questions. Forty of them have a matching lesson and twenty are unrelated:
 
