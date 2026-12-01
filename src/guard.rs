@@ -94,11 +94,12 @@ pub fn render(lesson: &str, format: &Format) -> String {
 
 /// Never returns an error: every failure is silence with exit 0.
 pub fn run(a: &Args) {
-    let Ok(path) = store_path(a) else { return };
+    // Drain the payload before anything can return early, so the harness never writes into a closed pipe.
     let mut input = String::new();
     if std::io::stdin().take(1 << 20).read_to_string(&mut input).is_err() {
         return;
     }
+    let Ok(path) = store_path(a) else { return };
     let Some(mut event) = parse(&input) else { return };
     match a.opt("format") {
         Some("text") => event.format = Format::Text,
