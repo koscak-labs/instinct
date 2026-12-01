@@ -333,4 +333,24 @@ mod explore_tests {
         assert!(parse_line("100\tsid\tX\tin-1").is_none());
         assert!(parse_line("garbage").is_none());
     }
+
+    #[test]
+    fn deliveries_and_records_share_one_parser_and_held_lines_are_not_deliveries() {
+        let dir = std::env::temp_dir().join(format!("instinct-session-unit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = dir.join("bank.hxdb");
+        let text = "100\ta\tD\tin-1\tp\n110\ta\tH\tin-2\tp\n120\tb\tD\tin-1\n130\tb\tR\t-\nbroken line\n140\tc\tD\tin-3\tg\n";
+        std::fs::write(file(&store), text).unwrap();
+        assert_eq!(records(&store).len(), 5, "garbled lines are skipped");
+        assert_eq!(
+            deliveries(&store),
+            vec![(100, "a".into(), "in-1".into()), (120, "b".into(), "in-1".into()), (140, "c".into(), "in-3".into())]
+        );
+        let a = seen(&store, "a");
+        assert_eq!(a.delivered, vec![("in-1".to_string(), 100)]);
+        assert_eq!(a.held, vec!["in-2".to_string()]);
+        assert_eq!(delivered_ids(&store, "a"), vec!["in-1".to_string(), "in-2".to_string()]);
+        assert!(seen(&store, "b").reminded);
+    }
 }

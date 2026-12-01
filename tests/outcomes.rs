@@ -334,3 +334,64 @@ fn explore_share_is_close_to_the_requested_share() {
     let share = held as f64 / n as f64;
     assert!((0.15..0.35).contains(&share), "withheld share {share} for 0.25");
 }
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+    }
+}
+
+/// Homes for the two harnesses, filled from the fixture week, so `eval` finds the transcripts by itself.
+fn harness_homes(store: &Path) -> (String, String) {
+    let root = store.parent().unwrap().join("homes");
+    copy_dir(&fixtures().join("claude"), &root.join("claude/projects/p"));
+    copy_dir(&fixtures().join("codex"), &root.join("codex/sessions/2026/11/28"));
+    (root.join("claude").to_string_lossy().into_owned(), root.join("codex").to_string_lossy().into_owned())
+}
+
+#[test]
+fn eval_counts_only_real_deliveries_and_points_at_outcomes() {
+    let (store, [l1, ..]) = week("eval-suggest");
+    let (code, out) = run(&store, &["eval", "--since", "all"], "", &[("HOME", "/nonexistent")]);
+    assert_eq!(code, 0, "{out}");
+    // 13 delivered lines in the record; the 7 withheld (H) lines are not deliveries
+    assert!(out.contains("Delivery record: 13 deliveries in 13 sessions."), "{out}");
+    assert!(out.contains(&format!("{l1}  Cargo registry mirror outage\n      delivered 6 times")), "{out}");
+    // the automatic way to judge them, dry run first
+    assert!(out.contains("Judge them from the session transcripts: look first, then record."), "{out}");
+    let dry = out.find("instinct outcomes --since all\n").expect("dry run suggestion");
+    let apply = out.find("instinct outcomes --since all --apply\n").expect("apply suggestion");
+    assert!(dry < apply, "{out}");
+    // and the by-hand commands stay
+    assert!(out.contains(&format!("instinct hit {l1} --note")), "{out}");
+}
+
+#[test]
+fn eval_reports_the_explore_comparison_when_held_lines_exist() {
+    let (store, _) = week("eval-explore");
+    let (claude, codex) = harness_homes(&store);
+    let env = [("CLAUDE_CONFIG_DIR", claude.as_str()), ("CODEX_HOME", codex.as_str()), ("HOME", "/nonexistent")];
+    let (code, out) = run(&store, &["eval", "--since", "all"], "", &env);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Withheld vs delivered (INSTINCT_EXPLORE)"), "{out}");
+    assert!(out.contains("prompt, corrections in the next 3 turns: delivered 16.7% (1/6) vs withheld 25.0% (1/4)"), "{out}");
+    assert!(out.contains("tripwire, failed share of the next 8 calls: delivered 7.7% (1/13) vs withheld 22.2% (2/9)"), "{out}");
+    assert!(out.contains("caveat: only 6 delivered and 4 withheld observations"), "{out}");
+    let (code, json) = run(&store, &["eval", "--since", "all", "--json"], "", &env);
+    assert_eq!(code, 0, "{json}");
+    assert!(json.contains("\"explore\":{\"delivered\":13,\"withheld\":7,\"lessons\":2,"), "{json}");
+}
+
+#[test]
+fn eval_has_no_explore_section_without_held_lines() {
+    let store = temp("eval-no-explore");
+    let id = bank(&store, "Cargo registry mirror outage", "the cargo registry mirror is down", "fetch fails", "use the vendored dir");
+    let (_, _) = run(&store, &["prompt"], &prompt_json("sess-plain", "the cargo registry mirror is down again"), &[]);
+    let (code, out) = run(&store, &["eval", "--since", "all"], "", &[("HOME", "/nonexistent")]);
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("INSTINCT_EXPLORE"), "{out}");
+    assert!(out.contains(&format!("{id}  Cargo registry mirror outage")), "{out}");
+    let (_, json) = run(&store, &["eval", "--since", "all", "--json"], "", &[("HOME", "/nonexistent")]);
+    assert!(json.contains("\"explore\":null"), "{json}");
+}

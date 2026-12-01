@@ -146,6 +146,11 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     let deliveries_total: u32 = per.values().sum();
     let sessions_total = delivered.iter().filter(|d| d.0 >= floor).map(|d| d.1.as_str()).collect::<HashSet<_>>().len();
     let record_start = delivered.iter().map(|d| d.0).min();
+    // The explore arm: only when the hooks withheld something (INSTINCT_EXPLORE) is there anything to compare.
+    let explore = session::records(path)
+        .iter()
+        .any(|r| r.kind == session::Kind::Held && r.ts >= floor)
+        .then(|| outcomes::evaluate(path, &outcomes::Options { since: floor, now, transcripts: Vec::new() }));
 
     let rows: Vec<Row> = lessons
         .iter()
@@ -262,7 +267,7 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     if a.flag("json") {
         return Ok(json(
             since, now, lessons.len(), &paid, &misled, &to_quarantine, &unjudged, &never, &dups, &totals, &bank,
-            &actions, &applied, tracked, deliveries_total, sessions_total,
+            &actions, &applied, tracked, deliveries_total, sessions_total, explore.as_ref(),
         ));
     }
 
@@ -341,6 +346,13 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     if unjudged.is_empty() {
         o.push_str("  Every delivered lesson has a verdict.\n");
     }
+    if !unjudged.is_empty() {
+        o.push_str(&format!(
+            "  Judge them from the session transcripts: look first, then record.\n      {}\n      {}\n  Or one by one:\n",
+            cmd(format!("outcomes --since {since}")),
+            cmd(format!("outcomes --since {since} --apply")),
+        ));
+    }
     for r in &unjudged {
         o.push_str(&format!(
             "  {}  {}\n      delivered {}, no hit or miss recorded\n      {}\n      {}\n",
@@ -350,6 +362,13 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
             cmd(format!("hit {} --note '…'", r.id)),
             cmd(format!("miss {} --note '…'", r.id)),
         ));
+    }
+
+    if let Some(r) = &explore {
+        o.push_str("\nWithheld vs delivered (INSTINCT_EXPLORE)\n");
+        for line in outcomes::comparison_text(r).lines() {
+            o.push_str(&format!("  {line}\n"));
+        }
     }
 
     o.push_str(&format!("\nNever fired ({})\n", never.len()));
@@ -430,6 +449,7 @@ fn json(
     tracked: bool,
     deliveries: u32,
     sessions: usize,
+    explore: Option<&outcomes::Report>,
 ) -> String {
     let list = |rows: &[&Row], extra: &dyn Fn(&Row) -> Vec<(String, Json)>| {
         Json::Arr(
@@ -500,6 +520,10 @@ fn json(
             ),
         ),
         ("applied_quarantine".into(), Json::Arr(applied.iter().map(|(id, why)| id_reason(id, why)).collect())),
+        (
+            "explore".into(),
+            explore.map_or(Json::Null, |r| parse_json(&outcomes::comparison_json(r)).unwrap_or(Json::Null)),
+        ),
     ]);
     json_out(&doc)
 }

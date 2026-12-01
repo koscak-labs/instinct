@@ -925,6 +925,9 @@ pub fn apply(store: &Path, report: &Report) -> Applied {
 /// `7d`, `36h`, `90m`, `2w`, or a bare number of days, as seconds.
 pub fn parse_since(v: &str) -> Result<u64, String> {
     let v = v.trim();
+    if v == "all" {
+        return Ok(36_500 * 86_400);
+    }
     let (num, unit) = match v.char_indices().find(|(_, c)| !c.is_ascii_digit()) {
         Some((i, _)) => v.split_at(i),
         None => (v, "d"),
@@ -973,6 +976,33 @@ fn short(s: &str) -> &str {
     s.get(..8).unwrap_or(s)
 }
 
+/// The delivered-against-withheld block: counts, difference, z and the small-n caveat. Empty when nothing was
+/// withheld. Used by `instinct outcomes` and `instinct eval`.
+pub fn comparison_text(r: &Report) -> String {
+    let c = &r.comparison;
+    let lines: Vec<String> = [
+        compare_lines("prompt, corrections in the next 3 turns", "", &c.prompt_delivered, &c.prompt_held, false),
+        compare_lines("tripwire, failed share of the next 8 calls", "", &c.guard_delivered, &c.guard_held, true),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let mut o = String::new();
+    if !lines.is_empty() {
+        o.push_str(&format!(
+            "delivered vs withheld, same lessons ({} lesson(s) with both arms)\n{}\n",
+            c.lessons.len(),
+            lines.join("\n")
+        ));
+        if let Some(b) = r.base_error_rate {
+            o.push_str(&format!("  base failure rate over all tool calls read: {}\n", pct(b)));
+        }
+    } else if r.held() > 0 {
+        o.push_str("delivered vs withheld: no lesson has a finished window in both arms yet\n");
+    }
+    o
+}
+
 pub fn render_text(r: &Report, days_label: &str, applied: Option<&Applied>) -> String {
     let mut o = format!(
         "instinct outcomes: {days_label}, {} delivered, {} withheld, {} transcript(s) read\n",
@@ -1002,26 +1032,7 @@ pub fn render_text(r: &Report, days_label: &str, applied: Option<&Applied>) -> S
             x.evidence
         ));
     }
-    let c = &r.comparison;
-    let lines: Vec<String> = [
-        compare_lines("prompt, corrections in the next 3 turns", "", &c.prompt_delivered, &c.prompt_held, false),
-        compare_lines("tripwire, failed share of the next 8 calls", "", &c.guard_delivered, &c.guard_held, true),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    if !lines.is_empty() {
-        o.push_str(&format!(
-            "delivered vs withheld, same lessons ({} lesson(s) with both arms)\n{}\n",
-            c.lessons.len(),
-            lines.join("\n")
-        ));
-        if let Some(b) = r.base_error_rate {
-            o.push_str(&format!("  base failure rate over all tool calls read: {}\n", pct(b)));
-        }
-    } else if r.held() > 0 {
-        o.push_str("delivered vs withheld: no lesson has a finished window in both arms yet\n");
-    }
+    o.push_str(&comparison_text(r));
     match applied {
         Some(a) => {
             o.push_str(&format!(
@@ -1108,6 +1119,25 @@ pub fn render_json(r: &Report, applied: Option<&Applied>) -> String {
         rates_json(&c.guard_held),
         z(&c.guard_delivered, &c.guard_held, true),
         rows.join(",")
+    )
+}
+
+/// The comparison as one JSON object, for `instinct eval --json`.
+pub fn comparison_json(r: &Report) -> String {
+    let c = &r.comparison;
+    let z = |v: Option<f64>| v.map_or("null".to_owned(), |v| format!("{v:.3}"));
+    format!(
+        "{{\"delivered\":{},\"withheld\":{},\"lessons\":{},\"prompt\":{{\"delivered\":{},\"withheld\":{},\"z\":{}}},\"guard\":{{\"delivered\":{},\"withheld\":{},\"z\":{}}},\"base_error_rate\":{},\"small_n\":{SMALL_N}}}",
+        r.delivered(),
+        r.held(),
+        c.lessons.len(),
+        rates_json(&c.prompt_delivered),
+        rates_json(&c.prompt_held),
+        z(two_proportion_z(c.prompt_delivered.corrected, c.prompt_delivered.windows, c.prompt_held.corrected, c.prompt_held.windows)),
+        rates_json(&c.guard_delivered),
+        rates_json(&c.guard_held),
+        z(two_proportion_z(c.guard_delivered.errors, c.guard_delivered.tools, c.guard_held.errors, c.guard_held.tools)),
+        r.base_error_rate.map_or("null".to_owned(), |b| format!("{b:.4}")),
     )
 }
 
