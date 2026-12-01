@@ -68,6 +68,73 @@ function el(tag, attrs = {}, ...kids) {
   return n;
 }
 
+// Sharing. A link carries one lesson as base64url JSON in the hash. It is untrusted input:
+// sizes are capped, fields are checked, and everything is written with textContent.
+const CAPS = { title: 120, when: 300, found: 600, how: 600, evidence: 600, reconsider: 600 };
+const REQUIRED = ["title", "when", "found", "how", "evidence"];
+const MAX_HASH = 6000;
+
+function b64urlEncode(text) {
+  let bin = "";
+  for (const b of enc.encode(text)) bin += String.fromCharCode(b);
+  return btoa(bin).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+}
+
+function b64urlDecode(str) {
+  if (!/^[A-Za-z0-9_-]*$/.test(str)) throw new Error("not base64url");
+  const pad = "=".repeat((4 - (str.length % 4)) % 4);
+  const bin = atob(str.replaceAll("-", "+").replaceAll("_", "/") + pad);
+  return dec.decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+function shareLink(d) {
+  const lesson = {};
+  for (const k of Object.keys(CAPS)) lesson[k] = d[k] || "";
+  return location.origin + location.pathname + location.search + "#lesson=" + b64urlEncode(JSON.stringify(lesson));
+}
+
+// Returns a clean lesson object, or null when the hash holds no valid shared lesson.
+function parseShared(hash) {
+  const m = /^#lesson=(.+)$/.exec(hash);
+  if (!m || m[1].length > MAX_HASH) return null;
+  try {
+    const raw = JSON.parse(b64urlDecode(m[1]));
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const out = {};
+    for (const [k, cap] of Object.entries(CAPS)) {
+      const v = raw[k] === undefined ? "" : raw[k];
+      if (typeof v !== "string" || v.length > cap) return null;
+      out[k] = v.trim();
+    }
+    return REQUIRED.every((k) => out[k]) ? out : null;
+  } catch {
+    return null;
+  }
+}
+
+// Single-quote a value for a POSIX shell: close the quote, add an escaped quote, reopen.
+const shq = (v) => "'" + v.replaceAll("'", "'\\''") + "'";
+
+function bankCommand(d) {
+  return ["instinct bank", ...["title", "when", "found", "how", "evidence"].map((k) => "--" + k + " " + shq(d[k]))].join(" ");
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const t = el("textarea", { "aria-hidden": "true" });
+    t.value = text;
+    document.body.append(t);
+    t.select();
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { /* blocked */ }
+    t.remove();
+    return ok;
+  }
+}
+
 const pct = (s) => Math.round(s * 100) + "%";
 const stat = (d) => `${d.hits} hit${d.hits === 1 ? "" : "s"} · ${d.misses} miss${d.misses === 1 ? "" : "es"} · strength ${pct(d.strength)}`;
 
@@ -88,10 +155,28 @@ function lessonCard(d) {
       el("dt", { text: "When" }), el("dd", { text: d.when }),
       el("dt", { text: "Try first" }), el("dd", { text: d.found }),
       el("dt", { text: "How found" }), el("dd", { text: d.how }),
-      el("dt", { text: "Evidence" }), el("dd", { text: d.evidence })));
+      el("dt", { text: "Evidence" }), el("dd", { text: d.evidence }),
+      ...(d.reconsider ? [el("dt", { text: "Change course" }), el("dd", { text: d.reconsider })] : [])));
   const hit = el("button", { class: "small", type: "button", text: "It helped (hit)" });
   const miss = el("button", { class: "small ghost", type: "button", text: "It did not (miss)" });
   const act = el("div", { class: "actions" }, hit, miss, meter);
+  const share = el("button", { class: "small ghost", type: "button", text: "Share this lesson" });
+  const cmd = el("button", { class: "small ghost", type: "button", text: "Copy as command" });
+  const extra = el("div", { class: "actions" }, share, cmd);
+  const shown = el("div", { "aria-live": "polite" });
+  const show = (label, text, hint) => {
+    shown.replaceChildren(el("p", { class: "hint", text: label }), el("pre", { class: "copied", text }));
+    if (hint) shown.append(hint);
+  };
+  share.onclick = async () => {
+    const link = shareLink(d);
+    show((await copyText(link)) ? "Link copied. Anyone who opens it gets this lesson." : "Copy this link:", link);
+  };
+  cmd.onclick = async () => {
+    const text = bankCommand(d);
+    const hint = el("p", { class: "hint" }, "Needs the instinct CLI. ", el("a", { href: "https://github.com/koscak-labs/instinct#install-instinct", text: "Install it" }), ".");
+    show((await copyText(text)) ? "Command copied." : "Copy this command:", text, hint);
+  };
   const apply = (kind) => () => {
     const u = record(d.id, kind);
     meter.textContent = stat(u);
@@ -101,17 +186,17 @@ function lessonCard(d) {
   };
   hit.onclick = apply("hit");
   miss.onclick = apply("miss");
-  card.append(act);
+  card.append(act, extra, shown);
   return card;
 }
 
-function renderBank() {
+function renderBank(highlightId) {
   const ul = $("bank");
   ul.replaceChildren();
   for (const d of call({ op: "list" })) {
     const t = el("div", { class: "t", text: d.title });
     if (d.quiet) t.append(el("span", { class: "tag q", text: "quiet" }));
-    ul.append(el("li", { class: d.quiet ? "quiet" : "" },
+    ul.append(el("li", { class: (d.quiet ? "quiet " : "") + (d.id === highlightId ? "shared" : "") },
       el("div", {}, t, el("div", { class: "w", text: d.when })),
       el("div", { class: "stat", text: stat(d) })));
   }
@@ -139,7 +224,7 @@ $("bank-form").addEventListener("submit", (e) => {
   tick();
   const lesson = {
     op: "bank", title: $("b-title").value, when: $("b-when").value, found: $("b-found").value,
-    how: $("b-how").value, evidence: $("b-evidence").value,
+    how: $("b-how").value, evidence: $("b-evidence").value, reconsider: $("b-reconsider").value,
   };
   try {
     const r = call(lesson);
@@ -161,12 +246,34 @@ $("reset").addEventListener("click", () => {
   showMsg("Reset. The six sample lessons are back.", false);
 });
 
+function loadShared() {
+  const note = $("shared");
+  let id;
+  if (location.hash.startsWith("#lesson=")) {
+    const lesson = parseShared(location.hash);
+    if (lesson) {
+      tick();
+      const r = call({ op: "bank", ...lesson });
+      id = r.id;
+      if (r.new) { log.push({ op: "bank", ...lesson }); writeLog(log); }
+      note.textContent = "Shared lesson. Recall it below.";
+      note.hidden = false;
+      $("q").value = lesson.when;
+    } else {
+      note.textContent = "That shared link could not be read, so nothing was added.";
+      note.hidden = false;
+    }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  renderBank(id);
+}
+
 try {
   const { instance } = await WebAssembly.instantiateStreaming(fetch("./instinct_playground.wasm"));
   x = instance.exports;
   log = readLog();
   boot();
-  renderBank();
+  loadShared();
 } catch (err) {
   $("bank").replaceChildren(el("li", { text: "The engine did not load: " + err.message }));
 }
