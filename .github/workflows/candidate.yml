@@ -13,6 +13,7 @@ jobs:
         run: |
           result=$(cargo run --quiet --locked --offline --example helix-db -- examples/first-db.hlx)
           test "$result" = 'Keep the approved headline | ok=1 corrupt=0 corrupt_keys=[]'
+          cargo run --quiet --locked --offline --example helix-db -- examples/verified-recovery.hlx
       - run: node --test tests/preview.test.mjs
       - run: node --test --test-concurrency=1 tests/challenge-browser.mjs tests/instinct-test.mjs tests/studio-browser.mjs
       - run: python3 bench/relay/verify.py

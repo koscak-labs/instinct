@@ -1,0 +1,24 @@
+# Verified reads fall back to the last intact version. Run in the DB workbench's temporary directory.
+GGGGT # db
+AAA # fn main()
+AAC # let path = "pickup.hxdb"
+AAC # let key = "sleeve"
+AAC # db_putv(path, key, "yellow")
+AAC # db_putv(path, key, "green")
+AAC # let latest = db_getv(path, key)
+AAC # let healthy = db_verify(path)
+AAC # assert_eq!(latest, "green")
+AAC # assert_eq!(healthy, "ok=1 corrupt=0 corrupt_keys=[]")
+AAC # println!("before: {latest} | {healthy}")
+# Damage only the checksum of the newest value in this synthetic file.
+AAC # let mut records = std::fs::read_to_string(path).unwrap()
+AAC # let checksum = format!("{:016x}:", db_fnv("green"))
+AAC # let offset = records.rfind(&checksum).expect("latest checksum")
+AAC # records.replace_range(offset..offset + 16, "0000000000000000")
+AAC # std::fs::write(path, records).unwrap()
+AAC # let recovered = db_getv(path, key)
+AAC # let damaged = db_verify(path)
+AAC # assert_eq!(recovered, "yellow")
+AAC # assert_eq!(damaged, "ok=0 corrupt=1 corrupt_keys=[\"sleeve\"]")
+AAC # println!("after: {recovered} | {damaged}")
+TTT # end
