@@ -44,9 +44,12 @@ fn audit_numbers_on_fixture() {
     assert!(out.contains("\"grade\":\"B\""), "{out}");
     assert!(out.contains("\"unrelated_questions\":5,\"unrelated_empty\":5"), "{out}");
     assert!(out.contains("\"own_rule_found\":35"), "{out}");
+    assert!(out.contains("top 1, temporary bank"), "{out}");
+    let (_, k5, _) = run(&["audit", FIXTURE, "--json", "--k", "5"], None);
+    assert!(k5.contains("top 5, temporary bank"), "{k5}");
     let (_, text, _) = run(&["audit", FIXTURE], None);
     assert!(text.contains("about 4 bytes per token"));
-    assert!(text.contains("A <= 400, B <= 1000, C <= 2000, D <= 4000"));
+    assert!(text.contains("A <= 400, B <= 1000, C <= 2500, D <= 5000"));
     let (_, share, _) = run(&["audit", "--share", FIXTURE], None);
     assert_eq!(share.trim().lines().count(), 1, "{share}");
     assert!(share.contains("grade B"), "{share}");

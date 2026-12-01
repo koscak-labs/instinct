@@ -7,8 +7,8 @@
 use super::*;
 
 /// Grade thresholds on estimated tokens added to every prompt: (inclusive upper bound, letter).
-const GRADES: [(usize, &str); 4] = [(400, "A"), (1000, "B"), (2000, "C"), (4000, "D")];
-const GRADE_HELP: &str = "grade by tokens added to every prompt: A <= 400, B <= 1000, C <= 2000, D <= 4000, F above 4000";
+const GRADES: [(usize, &str); 4] = [(400, "A"), (1000, "B"), (2500, "C"), (5000, "D")];
+const GRADE_HELP: &str = "grade by tokens added to every prompt: A <= 400, B <= 1000, C <= 2500, D <= 5000, F above 5000";
 
 pub const AUDIT_HELP: &str = "usage: instinct audit FILE... [--share] [--json]\n\
 Grades memory files (CLAUDE.md, AGENTS.md, .cursorrules): bytes, estimated tokens added to every prompt\n\
@@ -17,7 +17,8 @@ bank and measures lookups: the mean bytes one lookup adds, and how often unrelat
 Nothing is written outside a temporary directory.\n\
   --share  print one line you could post\n\
   --json   print the numbers as JSON\n\
-grade by tokens added to every prompt: A <= 400, B <= 1000, C <= 2000, D <= 4000, F above 4000";
+  --k N    lessons a lookup returns (default 1, what the prompt hook hands over)\n\
+grade by tokens added to every prompt: A <= 400, B <= 1000, C <= 2500, D <= 5000, F above 5000";
 
 pub const IMPORT_HELP: &str = "usage: instinct import FILE... [--project P] [--apply]\n\
 Turns each rule (bullet, numbered item or rule line) into a lesson: title from the first words,\n\
@@ -220,6 +221,7 @@ struct Opts {
     apply: bool,
     help: bool,
     project: String,
+    k: usize,
 }
 
 /// Own parser: the shared one would let `--share FILE` swallow the file as the switch's value.
@@ -231,6 +233,7 @@ fn opts(argv: &[String]) -> Result<Opts, String> {
         apply: false,
         help: false,
         project: String::new(),
+        k: 1,
     };
     let mut i = 0;
     while i < argv.len() {
@@ -243,6 +246,10 @@ fn opts(argv: &[String]) -> Result<Opts, String> {
             "--project" => {
                 i += 1;
                 o.project = argv.get(i).ok_or("--project needs a value")?.clone();
+            }
+            "--k" => {
+                i += 1;
+                o.k = argv.get(i).and_then(|v| v.parse().ok()).filter(|n: &usize| *n >= 1).ok_or("--k needs a number of 1 or more")?;
             }
             _ if a.starts_with("--project=") => o.project = a["--project=".len()..].to_string(),
             _ if a.starts_with("--") => return Err(format!("unknown option {a}")),
@@ -374,7 +381,7 @@ fn query_words(text: &str) -> String {
     plain(text).split_whitespace().take(12).collect::<Vec<_>>().join(" ")
 }
 
-fn measure(sources: &[Source]) -> Result<Option<Measure>, String> {
+fn measure(sources: &[Source], k: usize) -> Result<Option<Measure>, String> {
     let rules: Vec<(&Source, &Rule)> = sources
         .iter()
         .flat_map(|s| s.parsed.rules.iter().map(move |r| (s, r)))
@@ -387,12 +394,12 @@ fn measure(sources: &[Source]) -> Result<Option<Measure>, String> {
     let dir = std::env::temp_dir().join(format!("instinct-audit-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).map_err(|e| format!("temp dir: {e}"))?;
-    let result = measure_in(&dir.join("bank.hxdb"), &rules);
+    let result = measure_in(&dir.join("bank.hxdb"), &rules, k);
     let _ = fs::remove_dir_all(&dir);
     result.map(Some)
 }
 
-fn measure_in(path: &PathBuf, rules: &[(&Source, &Rule)]) -> Result<Measure, String> {
+fn measure_in(path: &PathBuf, rules: &[(&Source, &Rule)], k: usize) -> Result<Measure, String> {
     const PROJECT: &str = "instinct-audit";
     let scope = eligibility::Scope {
         project: PROJECT.into(),
@@ -411,7 +418,7 @@ fn measure_in(path: &PathBuf, rules: &[(&Source, &Rule)]) -> Result<Measure, Str
             qs.push(plain(&r.heading));
         }
         for q in qs {
-            let found = recall_methods(path, &q, 5, &scope)?;
+            let found = recall_methods(path, &q, k, &scope)?;
             bytes += render_recall(&found).0.len();
             lookups += 1;
             if q == own && found.iter().any(|d| &d.id == id) {
@@ -421,7 +428,7 @@ fn measure_in(path: &PathBuf, rules: &[(&Source, &Rule)]) -> Result<Measure, Str
     }
     let mut empty = 0;
     for q in CONTROLS {
-        if recall_methods(path, q, 5, &scope)?.is_empty() {
+        if recall_methods(path, q, k, &scope)?.is_empty() {
             empty += 1;
         }
     }
@@ -458,7 +465,7 @@ pub fn run_audit(argv: &[String]) -> Result<(), String> {
     let rules: usize = sources.iter().map(|s| s.parsed.rules.len()).sum();
     let sections: usize = sources.iter().map(|s| s.parsed.sections).sum();
     let letter = grade(tokens);
-    let m = measure(&sources)?;
+    let m = measure(&sources, o.k)?;
     let m_tokens = m.as_ref().map(|m| (m.mean_bytes / 4.0).ceil() as usize);
 
     if o.json {
@@ -477,7 +484,8 @@ pub fn run_audit(argv: &[String]) -> Result<(), String> {
             .join(",");
         let inst = match &m {
             Some(m) => format!(
-                "{{\"method\":\"lexical recall, top 5, temporary bank\",\"lookups\":{},\"mean_lookup_bytes\":{:.1},\"mean_lookup_tokens\":{},\"own_rule_found\":{},\"unrelated_questions\":{},\"unrelated_empty\":{}}}",
+                "{{\"method\":\"lexical recall, top {}, temporary bank\",\"lookups\":{},\"mean_lookup_bytes\":{:.1},\"mean_lookup_tokens\":{},\"own_rule_found\":{},\"unrelated_questions\":{},\"unrelated_empty\":{}}}",
+                o.k,
                 m.lookups,
                 m.mean_bytes,
                 m_tokens.unwrap_or(0),
@@ -538,8 +546,9 @@ pub fn run_audit(argv: &[String]) -> Result<(), String> {
     match (&m, m_tokens) {
         (Some(m), Some(mt)) => {
             println!(
-                "Through Instinct (measured: rules imported into a temporary bank, {} lookups, lexical recall, top 5)",
-                m.lookups
+                "Through Instinct (measured: rules imported into a temporary bank, {} lookups, lexical recall, top {})",
+                m.lookups,
+                o.k
             );
             println!(
                 "  one lookup  adds {:.0} bytes on average, about {} tokens ({}% of the file)",
@@ -552,8 +561,8 @@ pub fn run_audit(argv: &[String]) -> Result<(), String> {
                 commas(mt * 100)
             );
             println!(
-                "  own rule    came back top 5 for {} of {} rule-word lookups (best case: the query is the rule's own wording)",
-                m.hits, rules
+                "  own rule    came back in the top {} for {} of {} rule-word lookups (best case: the query is the rule's own wording)",
+                o.k, m.hits, rules
             );
             println!(
                 "  unrelated   {} of {} control questions got nothing",
@@ -623,8 +632,8 @@ mod tests {
         assert_eq!(grade(400), "A");
         assert_eq!(grade(401), "B");
         assert_eq!(grade(1000), "B");
-        assert_eq!(grade(2000), "C");
-        assert_eq!(grade(4000), "D");
-        assert_eq!(grade(4001), "F");
+        assert_eq!(grade(2500), "C");
+        assert_eq!(grade(5000), "D");
+        assert_eq!(grade(5001), "F");
     }
 }
