@@ -479,7 +479,7 @@ pub fn run_audit(argv: &[String]) -> Result<(), String> {
         if o.files.is_empty() {
             let cwd = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_else(|_| ".".into());
             return Err(format!(
-                "no FILE given and none of {} found in {cwd}",
+                "no memory file found in {cwd} (looked for {}). Name one instead: instinct audit path/to/CLAUDE.md",
                 MEMORY_FILES.join(", ")
             ));
         }

@@ -57,7 +57,7 @@ $ instinct bank --title "cargo test hangs on integration suite" \
     --found "the integration tests share a port" \
     --how "run cargo test -- --test-threads=1" \
     --evidence "suite finished in 41s after the flag" --tags rust,testing
-banked in-ysjytei (no embedding: lexical recall for this entry); candidate, unverified; ...
+banked in-ysjytei (new lesson, strength 0.50 until hits and misses come in; applies in every project (add --project to limit it))
 $ instinct recall --q "cargo test hangs and never finishes in this repo"
 [in-ysjytei] cargo test hangs on integration suite  (strength 0.50, 0 hit / 0 miss)
   WHEN: cargo test hangs and never finishes in this repo

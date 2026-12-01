@@ -1,44 +1,44 @@
 tag	target	query	flat_bytes	k1_returned	k1_bytes	k3_returned	k3_bytes	target_rank_in_k3
 exact	L03	The linker is killed with signal 9 on our small runner	22957	L03	565	L03	565	1
-exact	L06	The image build reinstalls every dependency on each commit	22957	L06	586	L06,L42,L01	1640	1
-exact	L16	A date test passes locally but fails on CI in the evening	22957	L16	457	L16,L10,L21	1412	1
-exact	L17	Integration tests fail with address already in use	22957	L17	431	L17,L24,L28	1227	1
+exact	L06	The image build reinstalls every dependency on each commit	22957	L06	586	L06,L07,L42	1537	1
+exact	L16	A date test passes locally but fails on CI in the evening	22957	L16	457	L16,L19,L10	1406	1
+exact	L17	Integration tests fail with address already in use	22957	L17	431	L17	431	1
 exact	L31	Our CI cache never hits	22957	L31	425	L31	425	1
-exact	L38	The version script prints 0.0.0 on CI after a shallow clone	22957	L38	400	L38	400	1
-exact	L54	A bug-fix pull request has no test	22957	L54	426	L54,L62,L46	1347	1
+exact	L38	The version script prints 0.0.0 on CI after a shallow clone	22957	L38	400	L38,L45	892	1
+exact	L54	A bug-fix pull request has no test	22957	L54	426	L54,L47	846	1
 exact	L67	The load balancer sends traffic to a pod that is still warming up	22957	L67	463	L67	463	1
 exact	L74	A service restart drops open connections	22957	L74	419	L74	419	1
 exact	L77	Users still see the old JavaScript after a deploy	22957	L77	444	L77	444	1
-infl	L01	Our release builds resolved a dependency differently, how do we pin it?	22957	L01	615	L01,L06	1202	1
+infl	L01	Our release builds resolved a dependency differently, how do we pin it?	22957	L01	615	L01	615	1
 infl	L19	My test passes alone but fails when running together with others	22957	L19	445	L19,L16,L21	1355	1
-infl	L41	Stuck jobs block runners for hours, what timeout should I set?	22957	L41	405	L41,L40	858	1
+infl	L41	Stuck jobs block runners for hours, what timeout should I set?	22957	L41	405	L41,L26,L40	1302	1
 infl	L43	Documentation-only changes merged without any test running because a required job was skipped	22957	L43	489	L43,L21,L23	1353	1
-infl	L46	Pull requests exceeding 400 changed lines, how should I split them?	22957	L46	485	L46,L42,L55	1345	1
+infl	L46	Pull requests exceeding 400 changed lines, how should I split them?	22957	L46	485	L46	485	1
 infl	L49	Catch blocks log a message and carry on, is that fine?	22957	L49	444	L49	444	1
 infl	L51	Diffs including database schema migrations, what do I check in review?	22957	L51	481	L51	481	1
 infl	L63	We rolled out new service versions to everyone at once, how should exposure be staged?	22957	L63	441	L63	441	1
 infl	L64	Releases adding a column that new code reads, what goes first?	22957	L64	471	L64,L60	878	1
-infl	L71	Deploys pulling an unexpected container image because of the latest tag	22957	L71	390	L71,L06,L32	1447	1
-para	L02	Our air-gapped machine stalls for ages trying to download packages before compiling	22957		0		0	-
-para	L09	Two binaries from identical source have different hashes, why?	22957	L09	459	L09	459	1
-para	L12	Android compile jobs eat all the memory on a shared agent and crawl	22957	L12	496	L12,L30	975	1
-para	L18	One spec in fifty goes red because it does not wait long enough for async work	22957		0		0	-
+infl	L71	Deploys pulling an unexpected container image because of the latest tag	22957	L71	390	L71,L06,L80	1411	1
+para	L02	Our air-gapped machine stalls for ages trying to download packages before compiling	22957	L28	403	L28	403	-
+para	L09	Two binaries from identical source have different hashes, why?	22957	L09	459	L09,L13	944	1
+para	L12	Android compile jobs eat all the memory on a shared agent and crawl	22957	L12	496	L12,L29,L30	1393	1
+para	L18	One spec in fifty goes red because it does not wait long enough for async work	22957	L18	444	L18,L32,L45	1406	1
 para	L22	Exponential backoff unit tests take minutes to complete	22957	L22	439	L22,L28	843	1
-para	L27	A fuzz-style check failed once and nobody can replay it	22957	L27	449	L27,L18	894	1
-para	L33	A merge request is stuck waiting for a status that never arrives after we renamed a job	22957	L33	507	L33,L55	929	1
+para	L27	A fuzz-style check failed once and nobody can replay it	22957	L27	449	L27,L44,L18	1322	1
+para	L33	A merge request is stuck waiting for a status that never arrives after we renamed a job	22957	L33	507	L33,L41,L55	1335	1
 para	L35	Our automation behaved differently overnight though nobody touched the repository	22957	L35	459	L35	459	1
 para	L37	Pushing twice quickly starts duplicate full pipelines and wastes minutes	22957	L37	427	L37	427	1
 para	L42	The automated updater floods us with a dozen merge requests every week	22957	L42	437	L42,L15,L33	1450	1
-para	L47	Bisecting is painful because history just says things like fix bug	22957		0		0	-
+para	L47	Bisecting is painful because history just says things like fix bug	22957	L47	419	L47,L54	846	1
 para	L53	Someone wants me to remove a helper that nothing seems to invoke, is that safe?	22957	L53	444	L53	444	1
-para	L57	Printing the whole incoming request in a log line might expose credentials	22957	L57	419	L57,L46	905	1
-para	L59	Blame lost the file history after I moved it and changed it together	22957		0		0	-
+para	L57	Printing the whole incoming request in a log line might expose credentials	22957	L57	419	L57,L32,L46	1375	1
+para	L59	Blame lost the file history after I moved it and changed it together	22957	L59	388	L59	388	1
 para	L66	What should the release note say in case we must revert the new version quickly?	22957		0		0	-
 para	L69	Switching a hostname to new servers, how do I stop clients hitting the old address?	22957	L69	391	L69	391	1
 para	L72	Replacing a leaked API credential without breaking running instances	22957	L72	455	L72,L43	945	1
 para	L75	The pipeline is all green yet the landing page returns an error	22957	L75	429	L75	429	1
 para	L78	About to rewrite millions of production rows, how do I stay safe?	22957	L78	450	L78	450	1
-para	L80	Containers keep getting killed for using too much RAM after shipping	22957		0		0	-
+para	L80	Containers keep getting killed for using too much RAM after shipping	22957	L80	433	L80,L73,L71	1222	1
 far	-	Prepare dinner for six guests	22957		0		0	-
 far	-	Write a birthday toast for my sister	22957		0		0	-
 far	-	Plan a three-day trip to Lisbon	22957		0		0	-
