@@ -1,20 +1,21 @@
 //! Per-session memory for the hooks: `<store>.sessions`, append-only, one tab-separated line per event:
-//! `unix_ts  session_id  D|R  lesson_id`. `D` = a lesson was delivered in that session, `R` = the settle
-//! reminder was shown. Counts and ids only, never text. Lines older than 35 days are pruned on write.
+//! `unix_ts  session_id  D|H|R  lesson_id  [p|g]`. `D` = a lesson was delivered in that session, `H` = it was
+//! withheld by the explore arm (`INSTINCT_EXPLORE`), `R` = the settle reminder was shown. The optional last
+//! field says which hook acted: `p` prompt, `g` guard. Counts and ids only, never text. Lines older than
+//! 35 days are pruned on write.
 //! Every function is best effort: a missing, unwritable or garbled file reads as "nothing recorded".
 use super::*;
 
-/// 35 days, so `instinct eval --since 30d` can see which lessons were delivered.
+/// 35 days, so `instinct eval --since 30d` and `instinct outcomes` can see which lessons were delivered.
 const KEEP_SECS: u64 = 35 * 86_400;
 
-/// Every delivery on record: (unix_ts, session_id, lesson_id), oldest first. Read only.
+/// Every delivery on record: (unix_ts, session_id, lesson_id), oldest first. Read only. Withheld (`H`)
+/// lines are not deliveries. Built on [`records`], the one parser of this file.
 pub fn deliveries(store: &Path) -> Vec<(u64, String, String)> {
-    let text = std::fs::read_to_string(file(store)).unwrap_or_default();
-    text.lines()
-        .filter_map(|l| {
-            let f: Vec<&str> = l.split('\t').collect();
-            (f.len() == 4 && f[2] == "D").then(|| Some((f[0].parse().ok()?, f[1].to_owned(), f[3].to_owned())))?
-        })
+    records(store)
+        .into_iter()
+        .filter(|r| r.kind == Kind::Delivered)
+        .map(|r| (r.ts, r.session, r.lesson))
         .collect()
 }
 
@@ -35,39 +36,94 @@ pub fn clean(id: &str) -> Option<String> {
 pub struct Seen {
     /// Delivered lesson ids with the first delivery time, in delivery order, without repeats.
     pub delivered: Vec<(String, u64)>,
+    /// Lesson ids the explore arm withheld in this session, without repeats.
+    pub held: Vec<String>,
     pub reminded: bool,
+}
+
+/// Which hook acted on a lesson.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    Prompt,
+    Guard,
+    /// Written before the source field existed.
+    Unknown,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Delivered,
+    Held,
+    Reminded,
+}
+
+/// One line of `<store>.sessions`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Record {
+    pub ts: u64,
+    pub session: String,
+    pub kind: Kind,
+    pub lesson: String,
+    pub source: Source,
+}
+
+fn parse_line(line: &str) -> Option<Record> {
+    let f: Vec<&str> = line.split('\t').collect();
+    if !(4..=5).contains(&f.len()) {
+        return None;
+    }
+    let kind = match f[2] {
+        "D" => Kind::Delivered,
+        "H" => Kind::Held,
+        "R" => Kind::Reminded,
+        _ => return None,
+    };
+    let source = match f.get(4).copied() {
+        Some("p") => Source::Prompt,
+        Some("g") => Source::Guard,
+        _ => Source::Unknown,
+    };
+    Some(Record { ts: f[0].parse().unwrap_or(0), session: f[1].to_owned(), kind, lesson: f[3].to_owned(), source })
+}
+
+/// Every parsable line of `<store>.sessions`, in file order. Garbled lines are skipped.
+pub fn records(store: &Path) -> Vec<Record> {
+    std::fs::read_to_string(file(store)).unwrap_or_default().lines().filter_map(parse_line).collect()
 }
 
 pub fn seen(store: &Path, sid: &str) -> Seen {
     let mut out = Seen::default();
-    let text = std::fs::read_to_string(file(store)).unwrap_or_default();
-    for line in text.lines() {
-        let f: Vec<&str> = line.split('\t').collect();
-        if f.len() != 4 || f[1] != sid {
-            continue;
-        }
-        match f[2] {
-            "D" if !out.delivered.iter().any(|(i, _)| i == f[3]) => {
-                out.delivered.push((f[3].to_owned(), f[0].parse().unwrap_or(0)))
+    for r in records(store).into_iter().filter(|r| r.session == sid) {
+        match r.kind {
+            Kind::Delivered if !out.delivered.iter().any(|(i, _)| *i == r.lesson) => {
+                out.delivered.push((r.lesson, r.ts))
             }
-            "R" => out.reminded = true,
+            Kind::Held if !out.held.contains(&r.lesson) => out.held.push(r.lesson),
+            Kind::Reminded => out.reminded = true,
             _ => {}
         }
     }
     out
 }
 
+/// Lessons the hooks must not offer again in this session: already delivered, or already withheld.
 pub fn delivered_ids(store: &Path, sid: &str) -> Vec<String> {
-    seen(store, sid).delivered.into_iter().map(|(i, _)| i).collect()
+    let s = seen(store, sid);
+    s.delivered.into_iter().map(|(i, _)| i).chain(s.held).collect()
 }
 
-fn append(store: &Path, sid: &str, kind: &str, ids: &[String]) {
+fn append(store: &Path, sid: &str, kind: &str, ids: &[String], source: Option<Source>) {
     let path = file(store);
     let now = now_secs();
     prune(&path, now);
+    let tag = match source {
+        Some(Source::Prompt) => "\tp",
+        Some(Source::Guard) => "\tg",
+        _ => "",
+    };
     let mut body = String::new();
     for id in ids {
-        body.push_str(&format!("{now}\t{sid}\t{kind}\t{id}\n"));
+        body.push_str(&format!("{now}\t{sid}\t{kind}\t{id}{tag}\n"));
     }
     #[cfg(unix)]
     let opened = {
@@ -81,17 +137,58 @@ fn append(store: &Path, sid: &str, kind: &str, ids: &[String]) {
     }
 }
 
-pub fn record_delivered(store: &Path, sid: &str, ids: &[String]) {
+pub fn record_delivered(store: &Path, sid: &str, ids: &[String], source: Source) {
     if !ids.is_empty() {
-        append(store, sid, "D", ids);
+        append(store, sid, "D", ids, Some(source));
+    }
+}
+
+/// The explore arm kept this lesson out of the session; recorded as `arm=hold` so `instinct outcomes` can compare.
+pub fn record_held(store: &Path, sid: &str, ids: &[String], source: Source) {
+    if !ids.is_empty() {
+        append(store, sid, "H", ids, Some(source));
     }
 }
 
 pub fn record_reminded(store: &Path, sid: &str) {
-    append(store, sid, "R", &["-".to_owned()]);
+    append(store, sid, "R", &["-".to_owned()], None);
 }
 
-/// Rewrites the file without lines older than 35 days, only when there is something to drop.
+// ---------------------------------------------------------------- explore arm
+
+/// The share of deliveries to withhold, from `INSTINCT_EXPLORE` (for example `0.1`). Unset, empty, not a
+/// number, or not above zero means off; anything above 1 means 1.
+pub fn explore_share() -> f64 {
+    std::env::var("INSTINCT_EXPLORE")
+        .ok()
+        .and_then(|v| v.trim().parse::<f64>().ok())
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .map_or(0.0, |s| s.min(1.0))
+}
+
+/// Position of (session, lesson) on [0, 1): FNV-1a over a fixed seed, session id and lesson id, then a
+/// splitmix finalizer so the top bits are uniform. Same inputs, same number, on every machine and run.
+pub fn explore_draw(sid: &str, lesson: &str) -> f64 {
+    let mut h: u64 = 0xcbf29ce484222325;
+    let seed = b"instinct-explore-v1";
+    for b in seed.iter().chain(&[0u8]).chain(sid.as_bytes()).chain(&[0u8]).chain(lesson.as_bytes()) {
+        h ^= *b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    h ^= h >> 30;
+    h = h.wrapping_mul(0xbf58476d1ce4e5b9);
+    h ^= h >> 27;
+    h = h.wrapping_mul(0x94d049bb133111eb);
+    h ^= h >> 31;
+    (h >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// True when the explore arm withholds `lesson` in session `sid`. Stable: it depends on nothing else.
+pub fn withheld(sid: &str, lesson: &str, share: f64) -> bool {
+    share > 0.0 && explore_draw(sid, lesson) < share
+}
+
+/// Rewrites the file without lines older than the keep window, only when there is something to drop.
 fn prune(path: &Path, now: u64) {
     let Ok(text) = std::fs::read_to_string(path) else { return };
     let live = |l: &str| {
@@ -193,4 +290,67 @@ pub fn settle(a: &Args) {
     };
     record_reminded(&store, &sid);
     println!("{}", render(&reminder(&owed), &format));
+}
+
+#[cfg(test)]
+mod explore_tests {
+    use super::*;
+
+    #[test]
+    fn the_draw_is_a_pure_function_of_session_and_lesson() {
+        assert_eq!(explore_draw("s1", "in-a"), explore_draw("s1", "in-a"));
+        assert_ne!(explore_draw("s1", "in-a"), explore_draw("s2", "in-a"));
+        assert_ne!(explore_draw("s1", "in-a"), explore_draw("s1", "in-b"));
+        let d = explore_draw("session-1", "in-abc");
+        assert!((0.0..1.0).contains(&d));
+    }
+
+    #[test]
+    fn withholding_is_monotone_in_the_share_and_hits_it_on_average() {
+        assert!(!withheld("s", "l", 0.0));
+        assert!(withheld("s", "l", 1.0));
+        for i in 0..200 {
+            let sid = format!("sess-{i}");
+            // withheld at a small share implies withheld at a larger one
+            if withheld(&sid, "in-x", 0.1) {
+                assert!(withheld(&sid, "in-x", 0.3));
+            }
+        }
+        for share in [0.1, 0.5] {
+            let n = 4000;
+            let k = (0..n).filter(|i| withheld(&format!("sess-{i}"), "in-x", share)).count();
+            let got = k as f64 / n as f64;
+            assert!((got - share).abs() < 0.03, "share {share}: got {got}");
+        }
+    }
+
+    #[test]
+    fn old_four_field_lines_still_read_and_new_ones_carry_the_source() {
+        let r = parse_line("100\tsid\tD\tin-1").unwrap();
+        assert_eq!((r.kind, r.source), (Kind::Delivered, Source::Unknown));
+        let r = parse_line("100\tsid\tH\tin-1\tg").unwrap();
+        assert_eq!((r.kind, r.source), (Kind::Held, Source::Guard));
+        assert!(parse_line("100\tsid\tX\tin-1").is_none());
+        assert!(parse_line("garbage").is_none());
+    }
+
+    #[test]
+    fn deliveries_and_records_share_one_parser_and_held_lines_are_not_deliveries() {
+        let dir = std::env::temp_dir().join(format!("instinct-session-unit-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = dir.join("bank.hxdb");
+        let text = "100\ta\tD\tin-1\tp\n110\ta\tH\tin-2\tp\n120\tb\tD\tin-1\n130\tb\tR\t-\nbroken line\n140\tc\tD\tin-3\tg\n";
+        std::fs::write(file(&store), text).unwrap();
+        assert_eq!(records(&store).len(), 5, "garbled lines are skipped");
+        assert_eq!(
+            deliveries(&store),
+            vec![(100, "a".into(), "in-1".into()), (120, "b".into(), "in-1".into()), (140, "c".into(), "in-3".into())]
+        );
+        let a = seen(&store, "a");
+        assert_eq!(a.delivered, vec![("in-1".to_string(), 100)]);
+        assert_eq!(a.held, vec!["in-2".to_string()]);
+        assert_eq!(delivered_ids(&store, "a"), vec!["in-1".to_string(), "in-2".to_string()]);
+        assert!(seen(&store, "b").reminded);
+    }
 }

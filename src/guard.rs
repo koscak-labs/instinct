@@ -118,13 +118,20 @@ pub fn run(a: &Args) {
     if let Ok(mut methods) = recall_methods(&path, &event.situation, 1 + seen.len().min(10), &scope) {
         methods.retain(|d| !seen.contains(&d.id));
         methods.truncate(1);
+        // The explore arm: withhold a stable share by hash of session and lesson, and record it as held.
+        if let (Some(s), Some(d)) = (sid, methods.first()) {
+            if session::withheld(s, &d.id, session::explore_share()) {
+                session::record_held(&path, s, std::slice::from_ref(&d.id), session::Source::Guard);
+                methods.clear();
+            }
+        }
         let (lesson, ids) = render_recall(&methods);
         let out = if lesson.trim().is_empty() { String::new() } else { render(&lesson, &event.format) };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());
         }
         if let (Some(s), false) = (sid, out.is_empty()) {
-            session::record_delivered(&path, s, &ids);
+            session::record_delivered(&path, s, &ids, session::Source::Guard);
         }
         if !out.is_empty() {
             println!("{out}");
