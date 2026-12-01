@@ -1,5 +1,5 @@
-//! Synonym groups: a paraphrase that shares no words with a lesson still finds it, an unrelated query stays
-//! silent, and `INSTINCT_CONCEPTS=0` turns the groups off.
+//! Synonym groups are opt-in (`INSTINCT_CONCEPTS=1`): a paraphrase that shares no words with a lesson finds it only
+//! with the groups on, and unrelated queries stay silent either way.
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -14,14 +14,14 @@ fn store(name: &str) -> PathBuf {
     dir.join("bank.hxdb")
 }
 
-fn instinct(store: &PathBuf, concepts_off: bool, args: &[&str]) -> String {
+fn instinct(store: &PathBuf, concepts_on: bool, args: &[&str]) -> String {
     let mut c = Command::new(bin());
     for (k, _) in std::env::vars_os().filter(|(k, _)| k.to_string_lossy().starts_with("INSTINCT_")) {
         c.env_remove(k);
     }
     c.env("INSTINCT_STORE", store).args(args);
-    if concepts_off {
-        c.env("INSTINCT_CONCEPTS", "0");
+    if concepts_on {
+        c.env("INSTINCT_CONCEPTS", "1");
     }
     let out = c.output().unwrap();
     assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr));
@@ -49,9 +49,9 @@ const PARAPHRASE: &str = "Containers keep getting killed for using too much RAM"
 fn paraphrase_finds_the_lesson_only_with_concepts() {
     let s = store("para");
     bank_pods(&s);
-    let on = instinct(&s, false, &["recall", &format!("--q={PARAPHRASE}"), "--k=1"]);
+    let on = instinct(&s, true, &["recall", &format!("--q={PARAPHRASE}"), "--k=1"]);
     assert!(on.contains("Set memory requests and limits"), "concepts on: {on}");
-    let off = instinct(&s, true, &["recall", &format!("--q={PARAPHRASE}"), "--k=1"]);
+    let off = instinct(&s, false, &["recall", &format!("--q={PARAPHRASE}"), "--k=1"]);
     assert!(!off.contains("Set memory requests and limits"), "concepts off: {off}");
 }
 
@@ -60,7 +60,9 @@ fn unrelated_query_stays_silent() {
     let s = store("silent");
     bank_pods(&s);
     for q in ["Plan a three-day trip to Lisbon", "Write a haiku about autumn rain"] {
-        let out = instinct(&s, false, &["recall", &format!("--q={q}"), "--k=3"]);
-        assert!(!out.contains("Set memory requests and limits"), "{q}: {out}");
+        for on in [false, true] {
+            let out = instinct(&s, on, &["recall", &format!("--q={q}"), "--k=3"]);
+            assert!(!out.contains("Set memory requests and limits"), "{q} (concepts on: {on}): {out}");
+        }
     }
 }

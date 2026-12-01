@@ -96,8 +96,8 @@ impl Engine {
         }
         cmd.env("INSTINCT_STORE", &self.store).args(args);
         // FLATFILE_CONCEPTS=0 measures the same binary with the synonym groups off (INSTINCT_CONCEPTS=0).
-        if env::var("FLATFILE_CONCEPTS").map(|v| v == "0").unwrap_or(false) {
-            cmd.env("INSTINCT_CONCEPTS", "0");
+        if let Ok(v) = env::var("FLATFILE_CONCEPTS") {
+            cmd.env("INSTINCT_CONCEPTS", v);
         }
         let t = Instant::now();
         let out = cmd.output().expect("start instinct");

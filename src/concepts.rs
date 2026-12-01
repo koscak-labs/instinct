@@ -2,7 +2,8 @@
 //! first word is the canonical token. The table is not tuned to any bench; a group that causes a false
 //! positive is removed, never reworded around one query.
 //!
-//! Two uses, both off when `INSTINCT_CONCEPTS=0`:
+//! Opt-in: both uses are on only when `INSTINCT_CONCEPTS=1` (unset, 0 or anything else is off, because on
+//! the holdout bench the groups added wrong lessons along with correct ones):
 //!  - the trigger gate (`anchors`) maps each word to its canonical token on both sides, so "RAM" and
 //!    "memory" count as one shared anchor, and short words (ram, pod, oom) count through their canonical form;
 //!  - BM25 expands the query with the members of the groups its words belong to, and nothing else.
@@ -92,7 +93,7 @@ pub(super) fn group_count() -> usize {
 }
 
 pub(super) fn enabled() -> bool {
-    std::env::var("INSTINCT_CONCEPTS").map(|v| v != "0").unwrap_or(true)
+    std::env::var("INSTINCT_CONCEPTS").map(|v| v == "1").unwrap_or(false)
 }
 
 /// folded word -> group index
@@ -125,6 +126,10 @@ pub(super) fn canon(folded: &str) -> Option<String> {
     if !enabled() {
         return None;
     }
+    canon_any(folded)
+}
+
+fn canon_any(folded: &str) -> Option<String> {
     index().get(folded).map(|&g| super::fold_word(GROUPS[g][0]))
 }
 
@@ -146,6 +151,10 @@ pub(super) fn expand(query: &str) -> String {
     if !enabled() {
         return query.to_string();
     }
+    expand_any(query)
+}
+
+fn expand_any(query: &str) -> String {
     let mut seen: Vec<usize> = Vec::new();
     for w in super::tokens(query) {
         if let Some(&g) = index().get(&super::fold_word(&w)) {
@@ -185,7 +194,7 @@ mod tests {
 
     #[test]
     fn synonyms_share_a_canonical_token() {
-        let c = |w: &str| canon(&super::super::fold_word(w));
+        let c = |w: &str| canon_any(&super::super::fold_word(w));
         for (a, b) in [
             ("ram", "memory"),
             ("pods", "containers"),
@@ -203,10 +212,10 @@ mod tests {
 
     #[test]
     fn expansion_adds_only_group_members() {
-        let q = expand("Containers keep getting killed");
+        let q = expand_any("Containers keep getting killed");
         assert!(q.starts_with("Containers keep getting killed"));
         assert!(q.contains(" pod ") && q.contains(" docker"));
         assert!(!q.contains(" memory"));
-        assert_eq!(expand("Plan a trip to Lisbon"), "Plan a trip to Lisbon");
+        assert_eq!(expand_any("Plan a trip to Lisbon"), "Plan a trip to Lisbon");
     }
 }
