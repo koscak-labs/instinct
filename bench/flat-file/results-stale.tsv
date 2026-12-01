@@ -1,0 +1,9 @@
+arm	lesson	query	state	in_top1	in_top3	bytes	returned
+B_instinct	L16	A date test passes locally but fails on CI in the evening	before_3_misses	true	true	1329	L16,L10,L21
+B_instinct	L16	A date test passes locally but fails on CI in the evening	after_3_misses_k1	false	false	465	L10
+B_instinct	L16	A date test passes locally but fails on CI in the evening	after_3_misses_k3	false	false	1305	L10,L21,L18
+A_flat_file	L16	A date test passes locally but fails on CI in the evening	after_3_misses	n/a	true	22957	(whole file)
+B_instinct	L63	We rolled out new service versions to everyone at once, how should exposure be staged?	before_3_misses	true	true	417	L63
+B_instinct	L63	We rolled out new service versions to everyone at once, how should exposure be staged?	after_3_misses_k1	false	false	0	
+B_instinct	L63	We rolled out new service versions to everyone at once, how should exposure be staged?	after_3_misses_k3	false	false	0	
+A_flat_file	L63	We rolled out new service versions to everyone at once, how should exposure be staged?	after_3_misses	n/a	true	22957	(whole file)
