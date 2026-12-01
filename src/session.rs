@@ -265,8 +265,8 @@ pub fn render(text: &str, format: &Format) -> String {
 /// True when something happened after a delivery at `since` (unix seconds) that shows whether the lesson
 /// worked: a tool call, or a user prompt after the one that brought the lesson. The delivering prompt can be
 /// stamped a few seconds either side of the hook, so prompts from five seconds before count, and two are needed.
-pub fn outcome_observable(t: &crate::outcomes::Transcript, since: u64) -> bool {
-    use crate::outcomes::Ev;
+pub fn outcome_observable(t: &super::outcomes::Transcript, since: u64) -> bool {
+    use super::outcomes::Ev;
     let after = |ts: &u64| *ts >= since.saturating_sub(5);
     let tools = t.evs.iter().any(|(ts, e)| *ts >= since && matches!(e, Ev::Tool { .. }));
     let prompts = t.evs.iter().filter(|(ts, e)| after(ts) && matches!(e, Ev::Prompt(_))).count();
@@ -299,7 +299,7 @@ pub fn settle(a: &Args) {
     // With a readable transcript, ask only if a tool ran or the user wrote again after the first owed
     // delivery. Without one, ask as before. Staying silent records nothing, so a later Stop can still ask.
     if let Some(path) = event.get("transcript_path").and_then(Json::as_str) {
-        if let Some(t) = crate::outcomes::load_transcript(Path::new(path), &sid) {
+        if let Some(t) = super::outcomes::load_transcript(Path::new(path), &sid) {
             let since = state
                 .delivered
                 .iter()
