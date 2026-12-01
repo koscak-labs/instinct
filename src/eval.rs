@@ -7,9 +7,6 @@ use super::*;
 const DAY: u64 = 86_400;
 /// A lesson banked less than a day ago has not had a chance to fire yet.
 const GRACE: u64 = DAY;
-/// Two `when` lines are near-duplicates when they share this share of the shorter one's anchor words.
-const DUP_SHARE: f64 = 0.7;
-const DUP_MIN_SHARED: usize = 3;
 
 struct Row {
     id: String,
@@ -35,29 +32,9 @@ impl Row {
     fn proven(&self) -> bool {
         eligibility::promoted(self.hits_all, self.misses_all, 2)
     }
-    /// Payoff strength before the window began (what the lesson had earned until then).
-    fn strength_before(&self) -> Option<f32> {
-        let (h, m) = (self.hits_all.saturating_sub(self.hits_w), self.misses_all.saturating_sub(self.misses_w));
-        (h + m > 0).then(|| eligibility::strength(h, m))
-    }
-    fn strength_now(&self) -> f32 {
-        eligibility::strength(self.hits_all, self.misses_all)
-    }
     /// Why this lesson should be quarantined, if it should.
     fn quarantine_reason(&self) -> Option<String> {
-        if self.quarantined {
-            return None;
-        }
-        if self.misses_w >= 2 && self.hits_w == 0 {
-            return Some(format!("{} misses and no hits in the window", self.misses_w));
-        }
-        let now = self.strength_now();
-        match self.strength_before() {
-            Some(before) if self.misses_w > 0 && now < 0.5 && now < before - 0.15 => {
-                Some(format!("strength fell from {before:.2} to {now:.2}"))
-            }
-            _ => None,
-        }
+        trust::quarantine_reason(self.quarantined, self.hits_w, self.misses_w, self.hits_all, self.misses_all)
     }
 }
 
@@ -115,11 +92,6 @@ fn dq(s: &str) -> String {
 
 fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
-}
-
-fn overlap(a: &HashSet<String>, b: &HashSet<String>) -> (usize, f64) {
-    let shared = a.intersection(b).count();
-    (shared, shared as f64 / a.len().min(b.len()).max(1) as f64)
 }
 
 struct Action {
@@ -196,16 +168,10 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     let mut dups: Vec<(&Row, &Row, usize, &str)> = Vec::new();
     for (i, x) in live.iter().enumerate() {
         for y in &live[i + 1..] {
-            let (shared, share) = overlap(&x.anchors, &y.anchors);
-            if shared >= DUP_MIN_SHARED && share >= DUP_SHARE {
-                // keep the lesson with more hits, then more deliveries; the other is the one to merge away
-                let (keep, drop, why) = if y.hits_all != x.hits_all {
-                    if y.hits_all > x.hits_all { (*y, *x, "more hits") } else { (*x, *y, "more hits") }
-                } else if y.deliveries != x.deliveries {
-                    if y.deliveries > x.deliveries { (*y, *x, "delivered more") } else { (*x, *y, "delivered more") }
-                } else {
-                    (*x, *y, "listed first")
-                };
+            let shared = x.anchors.intersection(&y.anchors).count();
+            if trust::near_duplicate(shared, x.anchors.len().min(y.anchors.len())) {
+                let (second, why) = trust::duplicate_keep(x.hits_all, y.hits_all, x.deliveries, y.deliveries);
+                let (keep, drop) = if second { (*y, *x) } else { (*x, *y) };
                 dups.push((keep, drop, shared, why));
             }
         }

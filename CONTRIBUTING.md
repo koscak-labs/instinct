@@ -30,7 +30,7 @@ Portable lessons can be proposed in the [community instincts PR](https://github.
 ## Choose a contribution
 
 - **Build the database.** Edit [the public runtime](runtime/helix-db.rs). A change here runs in both the workbench and the shipping engine. Start with `db_putv`, `db_getv` and `db_verify`. Bring a failing fixture and show the result after your change.
-- **Review the language integration.** Trace how [an event is stored](src/helix_db.hlx) or how [an agent finds it](src/recall_index.hlx). Include the smallest Helix example that triggers the behavior. For changes beyond the public workbench subset, submit the Helix source and an expected result. Maintainers re-export those modules with the full compiler.
+- **Review the language integration.** Trace how [an event is stored](src/helix_db.hlx) or how [an agent finds it](src/recall_index.hlx). To see what decides what an agent is told, read the trust rules in [src/trust.hlx](src/trust.hlx): what counts as helped or misled, and when a lesson is quarantined. Include the smallest Helix example that triggers the behavior. For changes beyond the public workbench subset, submit the Helix source and an expected result. Maintainers re-export those modules with the full compiler.
 - **Test a real decision.** Share a synthetic or anonymized cue, a successful method, and a different situation where applying it would be wrong. Compare empty-bank and learned outcomes, include misses, and identify what you actually checked. The [badge handoff](bench/relay/README.md) shows the setup.
 
 [Pick a starter issue](https://github.com/koscak-labs/instinct/labels/good%20first%20issue) · [File a Helix review or reproduction](https://github.com/koscak-labs/instinct/issues/new?template=helix-review.yml)

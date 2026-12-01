@@ -17,6 +17,7 @@ mod meter;
 mod eval;
 mod mine;
 mod rehearsal;
+mod trust;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
