@@ -8,18 +8,18 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - Lesson index, off by default: with `INSTINCT_INDEX=1` (or `instinct prompt --index`) the first prompt of a session also carries one block, the line "Instinct lessons: if one fits, run `instinct show ID` for the method" and then `ID | title | when` for each lesson recall could deliver (your bank and the project bank, in scope, not quiet, past the same eligibility gate as recall), strongest first, at most 6 KB. Later prompts are unchanged, and with the switch off the output is byte-identical. Once per session, recorded as an `I` line in `<store>.sessions` (ids only).
 - `instinct show ID [ID...]` prints the full lessons the way `recall` does, from your bank or the project bank.
 - A pre-registered benchmark, `bench/proof/`: 40 tasks x 3 repeats x 3 arms (empty, all 80 lessons in CLAUDE.md, Instinct) on Claude Haiku 5.5, with the hashes of the tasks, scoring key and analysis plan committed before the first run, plus an addendum for the index (arms C2 and D, 240 more runs). Reported as measured: CLAUDE.md was more accurate than Instinct and than the index at 80 lessons, and Instinct read 18 to 27% fewer input tokens. See `bench/proof/README.md` and `bench/proof/README-D.md`.
-
-## 0.3.4 - 2026-12-01
+- `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
+- `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.
+- `instinct check receipt|replay --input FILE|-`: canonical supplied-fact decision identity and recomputation, with bounded replay-envelope overhead. Hashes are not authentication or authorization; no receipt ledger is written by these commands.
+- `hit --check` (and MCP feedback `check:true`) apply to your own bank only: on a team lesson they refuse with "nothing recorded"; plain `hit` still records in the project bank.
 
 ### Fixed
 - Observed checks recognize macOS's fixed `/var`, `/tmp`, and `/etc` system aliases above the named root without permitting arbitrary symlink ancestors. Windows check-verified feedback explicitly refuses before recording anything; pure checks and ordinary feedback are unchanged. Unix success tests and unsupported-platform refusal tests are separate.
 
+## 0.3.4 - 2026-12-01
+
 ### Added
-- `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
-- `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.
-- `instinct check receipt|replay --input FILE|-`: canonical supplied-fact decision identity and recomputation, with bounded replay-envelope overhead. Hashes are not authentication or authorization; no receipt ledger is written by these commands.
 - Team memory: lessons shared through your repo. `instinct team init` creates `.instinct/lessons.jsonl` with a `merge=union` rule; `instinct bank --team` writes there, the hooks and the MCP server read it after your own bank, and `instinct hit|miss` on a team lesson record their evidence in the same file, so it survives `git merge`. The reader ignores file order and counts a repeated line once, skips an unreadable line with a stderr note, and `INSTINCT_TEAM=0` turns it off. `instinct doctor` shows the project bank and its lesson count. At 2,000 team lessons a hook takes about 7 ms (prompt) and 10 ms (guard), median.
-- `hit --check` (and MCP feedback `check:true`) apply to your own bank only: on a team lesson they refuse with "nothing recorded"; plain `hit` still records in the project bank.
 - `instinct prompt` notices when your message corrects the agent ("no, use pnpm", "I told you, tests live in tests/") and adds one line, once per session (`C` in `<store>.sessions`), asking the agent to save it with `instinct bank` unless it is a one-off. A verdict question takes the line first; `INSTINCT_CORRECTIONS=0` turns it off. The detector is a std-only heuristic in `src/corrections.rs`.
 
 ### Changed
