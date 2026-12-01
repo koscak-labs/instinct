@@ -284,11 +284,16 @@ fn project_bank_lessons_are_indexed_and_can_be_shown() {
     let (code, out, err) = at(&["bank", "--team", "--title", "Drain the queue first", "--when", "migrating while the queue drains", "--found", "f", "--how", "pause the workers", "--evidence", "seen"], "");
     assert_eq!(code, 0, "{out}{err}");
     let team_id = out.split_whitespace().nth(1).unwrap().to_owned();
-    let event = format!("{{\"session_id\":\"t1\",\"cwd\":\"{}\",\"prompt\":\"{UNRELATED}\"}}", repo.display());
+    // A Windows path holds backslashes, which a JSON string must escape; Claude Code sends valid JSON.
+    let cwd = repo.display().to_string().replace('\\', "\\\\");
+    let event = format!("{{\"session_id\":\"t1\",\"cwd\":\"{cwd}\",\"prompt\":\"{UNRELATED}\"}}");
     let (code, block, err) = at(&["prompt"], &event);
-    assert_eq!(code, 0, "{err}");
-    assert!(block.starts_with(HEADER), "{block}");
-    assert!(block.contains(&format!("{team_id} | Drain the queue first | migrating while the queue drains")), "{block}");
+    assert_eq!(code, 0, "stderr: {err}");
+    assert!(block.starts_with(HEADER), "stdout: {block:?} stderr: {err:?} event: {event}");
+    assert!(
+        block.contains(&format!("{team_id} | Drain the queue first | migrating while the queue drains")),
+        "stdout: {block:?} stderr: {err:?}"
+    );
     let (code, shown, err) = at(&["show", &team_id], "");
     assert_eq!(code, 0, "{err}");
     assert!(shown.contains("HOW: pause the workers"), "{shown}");
