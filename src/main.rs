@@ -837,6 +837,13 @@ fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
     Ok(out)
 }
 
+// wasm32-unknown-unknown has no clock (SystemTime::now traps): the browser host supplies it.
+#[cfg(target_arch = "wasm32")]
+fn now_secs() -> u64 {
+    playground_api::clock()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -2143,6 +2150,134 @@ fn main() {
     if let Err(e) = run(&argv) {
         eprintln!("instinct: {e}");
         process::exit(2);
+    }
+}
+
+/// Browser playground surface: the real banking, BM25 + RRF ranking, eligibility and quiet rules over an
+/// in-memory bank. Compiled only for wasm32, so native builds do not contain it. One JSON request in,
+/// one JSON reply out; `playground/` wraps `handle` in raw `extern "C"` exports.
+#[cfg(target_arch = "wasm32")]
+pub mod playground_api {
+    use super::*;
+    use std::cell::RefCell;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static CLOCK: AtomicU64 = AtomicU64::new(0);
+    thread_local! { static BANK: RefCell<Vec<Discovery>> = const { RefCell::new(Vec::new()) }; }
+
+    pub fn clock() -> u64 {
+        CLOCK.load(Ordering::Relaxed)
+    }
+
+    fn view(d: &Discovery) -> Json {
+        let s = |t: &str| Json::Str(t.to_string());
+        Json::Obj(vec![
+            ("id".into(), s(&d.id)),
+            ("title".into(), s(&d.title)),
+            ("when".into(), s(&d.when)),
+            ("found".into(), s(&d.found)),
+            ("how".into(), s(&d.how)),
+            ("evidence".into(), s(&d.evidence)),
+            ("hits".into(), Json::Num(d.hits.into())),
+            ("misses".into(), Json::Num(d.misses.into())),
+            ("strength".into(), Json::Num(d.strength().into())),
+            (
+                "quiet".into(),
+                Json::Bool(eligibility::quiet(d.hits, d.misses)),
+            ),
+        ])
+    }
+
+    fn run(req: &Json) -> Result<Json, String> {
+        let f = |k: &str| req.get(k).and_then(Json::as_str).unwrap_or("").to_string();
+        let scope = eligibility::Scope::default();
+        match f("op").as_str() {
+            "clock" => {
+                CLOCK.store(req.get("now").and_then(Json::as_f64).unwrap_or(0.0) as u64, Ordering::Relaxed);
+                Ok(Json::Null)
+            }
+            "reset" => {
+                BANK.with(|b| b.borrow_mut().clear());
+                Ok(Json::Null)
+            }
+            "bank" => {
+                let d = bank_discovery(
+                    BankIn {
+                        title: f("title"),
+                        when: f("when"),
+                        found: f("found"),
+                        how: f("how"),
+                        evidence: f("evidence"),
+                        reconsider: f("reconsider"),
+                        tags: f("tags"),
+                        project: String::new(),
+                        persona: String::new(),
+                        applicability_harness: String::new(),
+                        applicability_version: String::new(),
+                        applicability_machine: None,
+                    },
+                    &scope,
+                )?;
+                let note = bank_scope_note(&d.meta);
+                let id = d.id.clone();
+                let fresh = BANK.with(|b| {
+                    let mut b = b.borrow_mut();
+                    if b.iter().any(|x| x.id == id) {
+                        false
+                    } else {
+                        b.push(d);
+                        true
+                    }
+                });
+                Ok(Json::Obj(vec![
+                    ("id".into(), Json::Str(id)),
+                    ("new".into(), Json::Bool(fresh)),
+                    ("note".into(), Json::Str(note)),
+                ]))
+            }
+            "recall" => {
+                let q = f("q");
+                let k = req.get("k").and_then(Json::as_f64).unwrap_or(1.0) as usize;
+                let now = now_secs();
+                let all: Vec<Discovery> = BANK.with(|b| {
+                    b.borrow()
+                        .iter()
+                        .filter(|d| eligibility::scope_check(&d.meta, &scope, now).is_ok())
+                        .cloned()
+                        .collect()
+                });
+                let lex = bm25(&q, &all.iter().map(Discovery::lex_text).collect::<Vec<_>>());
+                let picked = rank_methods(&PathBuf::new(), &q, k, &scope, &all, lex)?;
+                Ok(Json::Arr(picked.iter().map(view).collect()))
+            }
+            kind @ ("hit" | "miss") => {
+                let id = f("id");
+                BANK.with(|b| {
+                    let mut b = b.borrow_mut();
+                    let d = b
+                        .iter_mut()
+                        .find(|d| d.id == id)
+                        .ok_or_else(|| format!("no discovery with id {id}"))?;
+                    if kind == "hit" {
+                        d.hits += 1;
+                    } else {
+                        d.misses += 1;
+                    }
+                    Ok(view(d))
+                })
+            }
+            "list" => Ok(BANK.with(|b| Json::Arr(b.borrow().iter().map(view).collect()))),
+            other => Err(format!("unknown op {other:?}")),
+        }
+    }
+
+    /// `request` is one JSON object with an `op`; the reply is `{"ok":...}` or `{"error":"..."}`.
+    pub fn handle(request: &str) -> String {
+        let out = parse_json(request).and_then(|req| run(&req));
+        json_out(&match out {
+            Ok(v) => Json::Obj(vec![("ok".into(), v)]),
+            Err(e) => Json::Obj(vec![("error".into(), Json::Str(e))]),
+        })
     }
 }
 
