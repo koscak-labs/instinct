@@ -25,6 +25,12 @@ jobs:
         run: cargo build --release --locked --offline --target x86_64-unknown-linux-gnu --bin instinct
       - name: Exercise native Helix DB migration, recovery and resident recall
         run: INSTINCT_TEST_BIN="$PWD/target/x86_64-unknown-linux-gnu/release/instinct" node --test tests/helix-db.test.mjs
+      - name: Check that the release respects changed briefs
+        run: |
+          cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
+          python3 bench/changed-brief/verify.py "$cli"
+          python3 bench/changed-brief/holdout/run.py "$cli" --require-all
+          python3 bench/changed-brief/agents/verify.py --binary "$cli"
       - name: Exercise first-run experience and package the release
         run: |
           set -eu

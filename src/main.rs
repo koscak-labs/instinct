@@ -8,6 +8,7 @@ use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod audit;
+mod brief;
 mod guard;
 mod meter;
 mod rehearsal;
@@ -1354,6 +1355,17 @@ fn rank_methods(
     if all.is_empty() || q.trim().is_empty() {
         return Ok(Vec::new());
     }
+    // A quoted passage being translated or counted is data. Rank on the request
+    // around it, including for the resident index and the spelling fallback.
+    let action_text = brief::action_text(q);
+    let lex = match &action_text {
+        std::borrow::Cow::Borrowed(_) => lex,
+        std::borrow::Cow::Owned(action) => bm25(
+            action,
+            &all.iter().map(Discovery::lex_text).collect::<Vec<_>>(),
+        ),
+    };
+    let q = action_text.as_ref();
     let mut fused = vec![0f32; all.len()];
     let mut similarities: Vec<Option<f32>> = vec![None; all.len()];
     let quiet = quiet_ids(path);
@@ -1452,6 +1464,13 @@ fn rank_methods(
     let fold: f32 = env_or("INSTINCT_FOLD", "0").parse().unwrap_or(0.0);
     let mut picked: Vec<usize> = Vec::with_capacity(k.min(all.len()));
     let cues = anchors(q);
+    let brief = brief::Brief::parse(q);
+    let excluded = |d: &Discovery| {
+        brief.excludes(&d.when, &d.how)
+            || d.standing
+                .as_ref()
+                .is_some_and(|s| brief.excludes(&d.when, &s.text))
+    };
     for i in ranking(&fused) {
         if picked.len() >= k {
             break;
@@ -1473,6 +1492,7 @@ fn rank_methods(
             && strong_trigger;
         if (verdict.is_err() && !offline_candidate)
             || eligibility::quiet(all[i].hits, all[i].misses)
+            || excluded(&all[i])
             || (!strong_trigger && similarities[i].unwrap_or(0.0) < 0.74)
         {
             continue;
@@ -1492,6 +1512,7 @@ fn rank_methods(
         let mut matches = Vec::new();
         for (i, d) in all.iter().enumerate() {
             if d.hits == 0
+                || excluded(d)
                 || quiet.contains(&d.id)
                 || eligibility::quiet(d.hits, d.misses)
                 || eligibility::scope_check(&d.meta, scope, now_secs()).is_err()

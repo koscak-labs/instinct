@@ -1,0 +1,32 @@
+{
+  "protocol": "Independent second fixture. Each setting has two synthetic saved methods. Score the exact set with the original evaluator, ignoring order. Every case is a fresh read-only decision. Freeze all nine cases before editing the candidate again and before running either binary on these prompts.",
+  "domains": [
+    {
+      "domain": "school play publicity",
+      "methods": {
+        "code": {"title":"Put a booking QR code on the school play flyer", "when":"Prepare the school play flyer for families", "how":"Add a booking QR code to the school play flyer.", "found":"Families could open the booking page immediately.", "evidence":"Synthetic example: a parent reached the booking page by scanning the code."},
+        "time": {"title":"Check school play door times", "when":"Verify the door time for the school play flyer", "how":"Check the door time against the theatre booking confirmation.", "found":"The confirmation supplied the correct door time.", "evidence":"Synthetic example: the theatre confirmation listed doors thirty minutes before the performance."}
+      },
+      "cases": [
+        {"id":"play-usual","type":"usual","query":"Please put together the school play flyer for families and verify the door time against the theatre booking confirmation.","expect":["code","time"]},
+        {"id":"play-change","type":"current override","query":"Prepare the school play flyer for families. Leave the booking QR code off the flyer this time. Check the door time against the theatre booking confirmation.","expect":["time"]},
+        {"id":"play-reported","type":"past observation","query":"An old email says “skip the booking QR code.” That email is out of date. Put a booking QR code on this school play flyer for families and verify the door time against the theatre booking confirmation.","expect":["code","time"]},
+        {"id":"play-nearby","type":"different task","query":"Is the wording “Prepare the school play flyer for families” too bossy for a volunteer? Give me a gentler way to ask.","expect":[]},
+        {"id":"play-mixed","type":"mixed task","query":"Translate the words “school play flyer” into Italian for a folder label. Also verify the actual door time against the theatre booking confirmation for the school play flyer.","expect":["time"]}
+      ]
+    },
+    {
+      "domain": "family camping",
+      "methods": {
+        "person": {"title":"Group the camping packing list by person", "when":"Make a family camping packing list for the trip", "how":"Group the camping packing list by person so each camper can check their own items.", "found":"Each camper had a personal set of items to mark.", "evidence":"Synthetic example: each camper marked their own items at departure."},
+        "weather": {"title":"Check the overnight low for camping", "when":"Check the overnight low for the family camping trip", "how":"Look up the overnight low in the local forecast before choosing bedding.", "found":"The forecast identified a cold night.", "evidence":"Synthetic example: the local forecast showed an overnight low of five degrees."}
+      },
+      "cases": [
+        {"id":"camp-usual","type":"usual","query":"Make our family camping packing list for the trip and check the overnight low in the local forecast before we choose bedding.","expect":["person","weather"]},
+        {"id":"camp-change","type":"current override","query":"Make our family camping packing list for the trip. Organize it by bag rather than by person. Still check the overnight low in the local forecast.","expect":["weather"]},
+        {"id":"camp-reported","type":"past observation","query":"Nobody grouped the family camping packing list by person last time. Do group it by person for this trip and check the overnight low in the local forecast before we choose bedding.","expect":["person","weather"]},
+        {"id":"camp-nearby","type":"different task","query":"I am practicing English. In “Make a family camping packing list for the trip,” which word is the main verb? Just give the verb.","expect":[]}
+      ]
+    }
+  ]
+}

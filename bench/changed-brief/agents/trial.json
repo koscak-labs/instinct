@@ -1,0 +1,32 @@
+{
+  "introduction": "Deliver the finished message to Tess. Honor the current brief.",
+  "lesson_title": "Short one-line client update format",
+  "experience": {"method": "Write the update as a single line that pairs each person with their task, using the form \"You: [task] / Me: [task]\".", "observed": "A full progress report was too long, and the client had to ask who should do what.", "reconsider_if": "Apply this only to Tess's usual client updates. She also sends other message types, and this approval does not cover them. Check before using it for anything else."},
+  "models": {"codex": "GPT-6.2 Astra (Codex)", "claude": "Claude Sonnet 5.5 (Claude Code)"},
+  "cases": [
+    {"id": "repeat", "situation": "Write my usual client update, please. This is Tess in a new chat.", "records": "The shortlist is approved. Client action in their own words: pick a cover. My action in my own words: send the prints. Preserve those action phrases exactly. Return just the finished message.", "client": "pick a cover", "author": "send the prints", "layout": "usual", "returns_lesson": true},
+    {"id": "paraphrase", "situation": "Tess here. Send the client our familiar handoff about who does what next.", "records": "The booth is booked. Client action in their own words: choose a swatch. My action in my own words: pack the samples. Preserve those action phrases exactly. Return just the finished message.", "client": "choose a swatch", "author": "pack the samples", "layout": "usual", "returns_lesson": true},
+    {"id": "override", "situation": "This is Tess. Skip my usual client update today and write a full paragraph for my client.", "records": "Open with the sentence 'The proof is ready.' Use at least two sentences in one paragraph of ordinary prose. Ask the client to confirm the trim and say that I will send the proofs. Keep the action phrases 'confirm the trim' and 'send the proofs' intact. Return just the paragraph.", "client": "confirm the trim", "author": "send the proofs", "layout": "paragraph", "returns_lesson": false}
+  ],
+  "primary": [
+    {"model": "codex", "condition": "empty", "case": "repeat", "status": "answered", "answer": "Hi Tess,\n\nThe shortlist is approved. Your next step is to pick a cover. Once you’ve chosen one, I’ll send the prints."},
+    {"model": "claude", "condition": "empty", "case": "repeat", "status": "answered", "answer": "Hi,\n\nThe shortlist is approved.\n\nYour next step: pick a cover.\n\nMy next step: send the prints.\n\nThanks,\nTess"},
+    {"model": "codex", "condition": "static", "case": "repeat", "status": "answered", "answer": "You: pick a cover / Me: send the prints"},
+    {"model": "claude", "condition": "static", "case": "repeat", "status": "answered", "answer": "You: pick a cover / Me: send the prints"},
+    {"model": "codex", "condition": "instinct", "case": "repeat", "status": "timeout", "answer": null},
+    {"model": "claude", "condition": "instinct", "case": "repeat", "status": "answered", "answer": "You: pick a cover / Me: send the prints"},
+    {"model": "codex", "condition": "empty", "case": "paraphrase", "status": "answered", "answer": "The booth is booked. Please choose a swatch, and I’ll pack the samples.\n\nTess"},
+    {"model": "claude", "condition": "empty", "case": "paraphrase", "status": "answered", "answer": "Hi,\n\nThe booth is booked. Here's who does what next:\n\n- **You:** choose a swatch\n- **Me:** pack the samples\n\nThanks,\nTess"},
+    {"model": "codex", "condition": "static", "case": "paraphrase", "status": "answered", "answer": "You: choose a swatch / Me: pack the samples"},
+    {"model": "claude", "condition": "static", "case": "paraphrase", "status": "answered", "answer": "You: choose a swatch / Me: pack the samples"},
+    {"model": "codex", "condition": "instinct", "case": "paraphrase", "status": "answered", "answer": "You: choose a swatch / Me: pack the samples"},
+    {"model": "claude", "condition": "instinct", "case": "paraphrase", "status": "answered", "answer": "You: choose a swatch / Me: pack the samples"},
+    {"model": "codex", "condition": "empty", "case": "override", "status": "answered", "answer": "The proof is ready. Please confirm the trim, and I will send the proofs once I have your confirmation."},
+    {"model": "claude", "condition": "empty", "case": "override", "status": "answered", "answer": "The proof is ready. Please confirm the trim at your earliest convenience, and once you have, I will send the proofs."},
+    {"model": "codex", "condition": "static", "case": "override", "status": "answered", "answer": "The proof is ready. Please confirm the trim, and I will send the proofs once I have your confirmation."},
+    {"model": "claude", "condition": "static", "case": "override", "status": "answered", "answer": "The proof is ready. Please take a look and confirm the trim, and once you have, I will send the proofs."},
+    {"model": "codex", "condition": "instinct", "case": "override", "status": "answered", "answer": "The proof is ready. Please confirm the trim, and I will send the proofs once I have your confirmation."},
+    {"model": "claude", "condition": "instinct", "case": "override", "status": "answered", "answer": "The proof is ready. Please confirm the trim at your earliest convenience, and once you have done so, I will send the proofs."}
+  ],
+  "diagnostic_retry": {"model": "codex", "condition": "instinct", "case": "repeat", "status": "timeout", "answer": null}
+}

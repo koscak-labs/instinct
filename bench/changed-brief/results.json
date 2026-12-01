@@ -1,0 +1,237 @@
+{
+  "fixtures_sha256": "02bb2cd6adf33effd3553cccbbbe45f1036dea20ded365cc91f65ab445a33dca",
+  "published_discoveries_sha256": "f99cb6057b67c02422ceee297b8543e63c05ef97744721e5dfc0c4e40cf92a59",
+  "baseline": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "fa8137d57c53e6847f4972eabd97be058fc3ddeffd8bfda0b9ec60d0aceeea1a",
+    "native_and_journal_unchanged": true,
+    "passed": 6,
+    "total": 10,
+    "cases": [
+      {
+        "id": "tess-ordinary",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      },
+      {
+        "id": "tess-replace",
+        "expected": [],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": false,
+        "demo_recommended_tess": true,
+        "demo_pass": false
+      },
+      {
+        "id": "tess-cancel",
+        "expected": [],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": false,
+        "demo_recommended_tess": true,
+        "demo_pass": false
+      },
+      {
+        "id": "tess-new-details",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      },
+      {
+        "id": "tess-unrelated-negation",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      },
+      {
+        "id": "invoice-both",
+        "expected": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "found": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "decide_pass": true
+      },
+      {
+        "id": "invoice-compatible-survives",
+        "expected": [
+          "invoice-totals"
+        ],
+        "found": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "decide_pass": false
+      },
+      {
+        "id": "invoice-unrelated-negation",
+        "expected": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "found": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "decide_pass": true
+      },
+      {
+        "id": "invoice-no-pdf",
+        "expected": [],
+        "found": [
+          "invoice-pdf"
+        ],
+        "decide_pass": false
+      },
+      {
+        "id": "tess-next-day",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      }
+    ]
+  },
+  "candidate": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "54fd62363f61bbc13e0c251b9b2d0ac85d9f64e3382277e028c3804411d79559",
+    "native_and_journal_unchanged": true,
+    "passed": 10,
+    "total": 10,
+    "cases": [
+      {
+        "id": "tess-ordinary",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      },
+      {
+        "id": "tess-replace",
+        "expected": [],
+        "found": [],
+        "decide_pass": true,
+        "demo_recommended_tess": false,
+        "demo_pass": true
+      },
+      {
+        "id": "tess-cancel",
+        "expected": [],
+        "found": [],
+        "decide_pass": true,
+        "demo_recommended_tess": false,
+        "demo_pass": true
+      },
+      {
+        "id": "tess-new-details",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      },
+      {
+        "id": "tess-unrelated-negation",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      },
+      {
+        "id": "invoice-both",
+        "expected": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "found": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "decide_pass": true
+      },
+      {
+        "id": "invoice-compatible-survives",
+        "expected": [
+          "invoice-totals"
+        ],
+        "found": [
+          "invoice-totals"
+        ],
+        "decide_pass": true
+      },
+      {
+        "id": "invoice-unrelated-negation",
+        "expected": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "found": [
+          "invoice-pdf",
+          "invoice-totals"
+        ],
+        "decide_pass": true
+      },
+      {
+        "id": "invoice-no-pdf",
+        "expected": [],
+        "found": [],
+        "decide_pass": true
+      },
+      {
+        "id": "tess-next-day",
+        "expected": [
+          "tess-format"
+        ],
+        "found": [
+          "tess-format"
+        ],
+        "decide_pass": true,
+        "demo_recommended_tess": true,
+        "demo_pass": true
+      }
+    ]
+  }
+}

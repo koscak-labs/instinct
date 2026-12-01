@@ -2,6 +2,8 @@
 
 The short commit IDs in the benchmark reports identify pre-release experiments. This public snapshot includes their inputs, recorded outputs and graders. The earlier Git history is private.
 
+When an agent already knows the usual method, can it recognize an exception? The [changed-brief benchmark](changed-brief/README.md) includes native CLI comparisons, an unseen test and responses from two agents.
+
 ## Discovery
 
 The original Instinct bank contains a discovery about word overlap as a proxy for whether a retrieved lesson helped: joining independent outcome labels to the same examples exposed the misleading signal. A later exposure audit supplied a related method: distinguish selected, delivered and timely events before interpreting outcomes. The public examples reconstruct these ideas on invented data. No historical sessions or bank exports are bundled.
