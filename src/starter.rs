@@ -265,7 +265,7 @@ pub fn guard_pick(
     let command = situation.strip_prefix("tool_bash ")?;
     let w = tripwire::words(command);
     let now = now_secs();
-    let all = load_scoped(path, scope, now).ok()?;
+    let all = load_scoped_for_cmd(path, scope, now).ok()?;
     let quiet = quiet_ids(path);
     let mut best: Option<(usize, usize)> = None;
     for (i, d) in all.iter().enumerate() {

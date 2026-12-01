@@ -129,6 +129,7 @@ pub fn run(a: &Args) {
     if event.format == Format::Silent {
         return;
     }
+    super::team::set_cwd(event.cwd.as_deref());
     let scope = eligibility::prompt_scope(a.opt("project"), event.cwd.as_deref());
     let timer = meter::start(&path, "guard");
     let sid = event.session.as_deref();
