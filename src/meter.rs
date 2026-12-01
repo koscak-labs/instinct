@@ -231,12 +231,13 @@ pub fn share(t: &Totals, bank: &Bank, since: &str) -> String {
         return format!("Instinct has no metered lookups in {} yet.", window_label(since));
     }
     format!(
-        "Instinct kept about {} tokens out of my agents' prompts in {} (estimate against pasting the whole bank, about {BYTES_PER_TOKEN} bytes per token): {} lookups, {} median, {} proven lessons.",
+        "Instinct kept about {} tokens out of my agents' prompts in {} (estimate against pasting the whole bank, about {BYTES_PER_TOKEN} bytes per token): {} lookups, {} median, {} proven {}.",
         short(t.kept_out / BYTES_PER_TOKEN),
         window_label(since),
         commas(t.lookups),
         ms(t.median_us),
-        bank.proven
+        bank.proven,
+        if bank.proven == 1 { "lesson" } else { "lessons" }
     )
 }
 
