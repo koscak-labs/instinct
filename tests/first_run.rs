@@ -31,9 +31,11 @@ impl Fresh {
         Fresh { root }
     }
 
-    /// Where the default bank lands: `$XDG_DATA_HOME/instinct/bank.hxdb` (the folder does not exist yet).
+    /// Where the default bank lands (the folder does not exist yet): `$XDG_DATA_HOME/instinct/bank.hxdb`,
+    /// or `%LOCALAPPDATA%\instinct\bank.hxdb` on Windows, matching `default_store`.
     fn bank(&self) -> PathBuf {
-        self.root.join("data").join("instinct").join("bank.hxdb")
+        let base = if cfg!(windows) { "local" } else { "data" };
+        self.root.join(base).join("instinct").join("bank.hxdb")
     }
 
     fn cmd(&self, args: &[&str]) -> Command {

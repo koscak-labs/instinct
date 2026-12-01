@@ -1,5 +1,13 @@
 # Instinct releases
 
+## 0.3.1
+
+**Protection from the first command.** A fresh install used to stay silent until you banked a lesson or found `instinct starter --apply`. Now the first time the prompt or tool hook meets a bank that does not exist yet, it banks the 36 starter tripwires and tells you once. The next `rm -rf "$BUILD_DIR"/*`, `git push --force` or `DROP TABLE` your agent tries gets a warning.
+
+- **You see the tripwire too.** A fired tripwire now shows one line in your terminal, "Instinct tripwire: <title> (advisory, nothing was blocked)", besides the context the agent receives, which is unchanged. Claude Code shows it; Codex documents the same `systemMessage` field (not yet checked in a live Codex session).
+- **Opt out with `INSTINCT_STARTER=0`.** No seeding and no file. Existing banks are never touched, and other commands never seed.
+- **Checked live.** In real Claude Code sessions with only the Instinct hooks, 3 of 3 fresh runs created the bank with 36 tripwires on the first prompt and warned on the agent's `rm -rf` on a variable. Two and eight concurrent first calls end with exactly 36 lessons.
+
 ## 0.3.0
 
 **Instinct now tells you whether it helped.** One local memory of what worked for every agent you use, and now it also judges and measures itself, catches risky commands before they run, and works with no setup.

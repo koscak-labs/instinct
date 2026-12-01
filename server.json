@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://koscak.ai/instinct/",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "packages": [
     {
       "registryType": "cargo",
       "identifier": "instinct-cli",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "transport": { "type": "stdio" },
       "packageArguments": [
         { "type": "positional", "value": "mcp" }
