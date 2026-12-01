@@ -2304,6 +2304,8 @@ hooks and agents
   prompt [--project P]     UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
                            pre-tool hook: warns when a saved lesson fits the command
+  settle [--format claude|codex|text]
+                           Stop hook: asks once per session for a hit or miss on a lesson it used
 
 maintenance
   import FILE... [--project P] [--apply]
@@ -2352,7 +2354,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
-        "instincts", "stats", "reembed", "unsupersede", "retract", "mcp", "guard",
+        "instincts", "stats", "reembed", "unsupersede", "retract", "mcp", "guard", "settle",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
