@@ -1,11 +1,11 @@
 [package]
 name = "instinct-cli"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
 authors = ["Filip Koščák"]
-description = "Local-first RAG memory for AI agents. Give Claude Code, Codex and MCP agents the methods your last agent earned, backed by embedded Helix DB."
+description = "Help AI agents learn from outcomes and make better next decisions. Portable agent skill and Rust CLI for Claude Code, Codex and MCP, powered by Helix DB."
 repository = "https://github.com/koscak-labs/instinct"
 homepage = "https://koscak.ai/instinct/"
 readme = "CRATE.md"
