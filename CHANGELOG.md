@@ -10,6 +10,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - `instinct stats` no longer counts tripwire checks as keeping the whole bank out of a prompt, and what tripwires add is subtracted from the savings.
 
 ### Added
+- `instinct eval [--since 7d|30d|all] [--json] [--apply-quarantine]`: what the bank did for you, from the journal, the meter and the delivery record. It lists lessons that paid off, lessons that misled (and which to quarantine), lessons delivered but never judged with the exact `hit`/`miss` commands, lessons never delivered with a `dream` check of a reworded `when`, near-duplicate lessons, the savings, and the next three actions. It only reads; `--apply-quarantine` is the one write and prints what it did. The delivery record is now kept for 35 days instead of 24 hours.
 - Spells: `/instinct:learn`, `/instinct:recall`, `/instinct:grade`, `/instinct:stats` and `/instinct:wrong` in the Claude Code plugin, plus Codex prompts and Gemini CLI commands for the same five (`docs/spells.md`).
 - Works with no setup. Without `INSTINCT_STORE`, the bank lives at `$XDG_DATA_HOME/instinct/bank.hxdb` or `~/.local/share/instinct/bank.hxdb` (`%LOCALAPPDATA%\instinct\bank.hxdb` on Windows), created private. Help is grouped and readable, and `--help` never touches a store.
 - MCP `initialize` returns usage instructions, tool descriptions say when to call them, and `prompts/list` serves learn, recall, worked, wrong, grade and saved.
@@ -43,6 +44,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## 0.2.0 - 2026-12-01
 
 ### Added
+- `instinct eval [--since 7d|30d|all] [--json] [--apply-quarantine]`: what the bank did for you, from the journal, the meter and the delivery record. It lists lessons that paid off, lessons that misled (and which to quarantine), lessons delivered but never judged with the exact `hit`/`miss` commands, lessons never delivered with a `dream` check of a reworded `when`, near-duplicate lessons, the savings, and the next three actions. It only reads; `--apply-quarantine` is the one write and prints what it did. The delivery record is now kept for 35 days instead of 24 hours.
 - Machine-specific lessons with `INSTINCT_MACHINE` and `--applicability-machine`.
 - Standing instructions from the bank owner (`instinct default`) and rehearsal of a changed request (`instinct dream`).
 - `instinct skill` prints the packaged skill for any harness.
@@ -63,10 +65,12 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## 0.1.1 - 2026-11-30
 
 ### Added
+- `instinct eval [--since 7d|30d|all] [--json] [--apply-quarantine]`: what the bank did for you, from the journal, the meter and the delivery record. It lists lessons that paid off, lessons that misled (and which to quarantine), lessons delivered but never judged with the exact `hit`/`miss` commands, lessons never delivered with a `dream` check of a reworded `when`, near-duplicate lessons, the savings, and the next three actions. It only reads; `--apply-quarantine` is the one write and prints what it did. The delivery record is now kept for 35 days instead of 24 hours.
 - The Instinct Test, a three-round game where you predict which runs finished the job.
 - `instinct prompt --project NAME` keeps one project name across checkouts.
 
 ## 0.1.0 - 2026-11-27
 
 ### Added
+- `instinct eval [--since 7d|30d|all] [--json] [--apply-quarantine]`: what the bank did for you, from the journal, the meter and the delivery record. It lists lessons that paid off, lessons that misled (and which to quarantine), lessons delivered but never judged with the exact `hit`/`miss` commands, lessons never delivered with a `dream` check of a reworded `when`, near-duplicate lessons, the savings, and the next three actions. It only reads; `--apply-quarantine` is the one write and prints what it did. The delivery record is now kept for 35 days instead of 24 hours.
 - First public release under Apache-2.0: the `instinct` CLI, the portable skill, the MCP server, the Claude Code prompt hook and the embedded `.hxdb` store.
