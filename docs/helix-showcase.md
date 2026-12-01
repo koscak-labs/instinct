@@ -20,6 +20,8 @@ if m.valid_until != 0 && now > m.valid_until {
 
 In the same function, the engine checks project, persona, harness and version when a discovery carries those restrictions. That lets a general method travel while a project-specific rule stays in scope. Helix also authors the durable journal operations, the payoff calculation and promotion threshold. The Rust engine folds historical rows, ranks candidate lessons and serves the CLI and MCP. The demo and backtest runner are authored in Helix. [Helix policy](../src/eligibility.hlx) · [Generated Rust](../src/eligibility.rs) · [Rust engine](../src/main.rs) · [Helix journal](../src/journal.hlx) · [Helix demo](../src/demo.hlx)
 
+When two lessons are merged, Instinct checks which observations they share. If two agents report the same approval with the same `outcome_id`, it counts once. Two independent approvals can earn promotion. Conflicting verdicts for the same observation earn neither a hit nor a miss. Older feedback without an outcome ID is counted per recorded event because its identity is unknown. The same replay supplies the CLI, MCP and evaluation report. [Helix consolidation source](../src/consolidation.hlx)
+
 ## Try a decision
 
 ```sh
@@ -36,7 +38,7 @@ The backtest measures agent behavior with different experience supplied. A langu
 The public DB runtime is in [runtime/helix-db.rs](../runtime/helix-db.rs). The shipping adapter and public workbench compile that same file. Runtime contributions can be built and tested from this checkout. The reference compiler is private. Its revision for this release is `362aee7385f2f61a603d4ba6b413a70788602324` (`hxc 2.201.1-alphaprime`). Maintainers can reproduce the Instinct exports with that compiler and `rustfmt 1.9.0-stable (59807616e 2026-04-14)`:
 
 ```sh
-for unit in src/journal src/eligibility src/helix_db src/recall_index src/demo src/rehearsal src/brief src/brief_action src/trust src/snapshot bench/storage tools/db-workbench; do
+for unit in src/journal src/eligibility src/helix_db src/recall_index src/demo src/rehearsal src/brief src/brief_action src/trust src/snapshot src/consolidation bench/storage tools/db-workbench; do
   hxc export-rust "$unit.hlx" || exit 1
   rustfmt --edition 2021 "$unit.rs" || exit 1
 done

@@ -102,7 +102,7 @@ TAC # o.extend_from_slice(s.as_bytes())
 TTT # end
 
 AAA # fn header(key: &Key) -> Vec<u8>
-AAC # let mut o = b"INSTIDX1".to_vec()
+AAC # let mut o = b"INSTIDX2".to_vec()
 AAC # put_str(&mut o, env!("CARGO_PKG_VERSION"))
 AAC # put_u64(&mut o, key.len)
 AAC # put_u64(&mut o, key.a)
@@ -485,4 +485,18 @@ AAC # out.insert(String::from_utf8_lossy(&b[ix.ablob + word(b, ix.aoff + i * 4).
 TTT # end
 TTT # end
 TAC # out
+TTT # end
+
+# Previously consolidated entries can differ even when the file, weights and crate version all match.
+TAC # #[test]
+AAA # fn legacy_snapshot_with_a_valid_checksum_is_rejected()
+AAC # let key = Key { len: 0, a: 10, b: 20, weights: [1, 2, 1, 1] }
+AAC # let current = encode(&key, &[])
+AAC # let n = check(&current, &key).expect("current snapshot is valid")
+AAC # let mut previous = current[..n].to_vec()
+AAC # previous[..8].copy_from_slice(b"INSTIDX1")
+AAC # let (a, b) = mix(&previous)
+AAC # put_u64(&mut previous, a)
+AAC # put_u64(&mut previous, b)
+AAC # assert_eq!(check(&previous, &key), None)
 TTT # end

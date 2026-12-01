@@ -93,6 +93,140 @@ test('native earned cue can tolerate a typo, abstain on ambiguity and survive co
   assert.deepEqual(decide(native,typo), []);
 });
 
+// These are historical journal operations. Migration must preserve their rows while
+// reconstructing the evidence available to each *currently active* lesson.
+function consolidatedBank(t, members, history) {
+  const bank = fixture(t);
+  const lessons = members.map(({id, ...metadata}) => ({
+    ...bank.discovery, id, ...metadata,
+  }));
+  writeFileSync(bank.legacy, [...lessons, ...history].map(row => JSON.stringify(row)).join('\n') + '\n');
+  bank.run(bank.legacy, 'migrate', '--to', bank.native);
+  function counts(id, store = bank.native) {
+    const row = bank.decide(store, bank.discovery.when).find(lesson => lesson.id === id);
+    assert.ok(row, 'expected a recalled lesson with id ' + id);
+    return [row.hits, row.misses];
+  }
+  return {...bank, counts};
+}
+
+test('consolidation counts a shared outcome once after migration and concurrent canonical retries', async t => {
+  const bank = consolidatedBank(t, [{id:'first'}, {id:'second'}, {id:'canonical'}], [
+    {kind:'hit', id:'first', outcome_id:'reader-accepted'},
+    {kind:'hit', id:'second', outcome_id:'reader-accepted'},
+    {kind:'supersede', id:'first', by:'canonical'},
+    {kind:'supersede', id:'second', by:'canonical'},
+  ]);
+  assert.deepEqual(bank.counts('canonical'), [1, 0], 'one observed result in the native store');
+  assert.deepEqual(bank.counts('canonical', bank.legacy), [1, 0], 'the historical store agrees');
+  assert.doesNotMatch(bank.run(bank.native, 'instincts'), /\[canonical ·/);
+  const history = bank.run(bank.native, 'export');
+  const cli = promisify(execFile);
+  await Promise.all(Array.from({length: 8}, () => cli(executable,
+    ['hit', 'canonical', '--outcome-id', 'reader-accepted', '--store', bank.native], bank.options)));
+  assert.deepEqual(bank.counts('canonical'), [1, 0]);
+  assert.equal(bank.run(bank.native, 'export'), history, 'an acknowledged retry appends nothing');
+  assert.throws(() => bank.run(bank.native, 'miss', 'canonical', '--outcome-id', 'reader-accepted'));
+  assert.equal(bank.run(bank.native, 'export'), history, 'a conflicting retry appends nothing');
+
+  bank.run(bank.native, 'hit', 'canonical', '--outcome-id', 'second-reader-accepted');
+  assert.deepEqual(bank.counts('canonical'), [2, 0]);
+  assert.match(bank.run(bank.native, 'instincts'), /\[canonical · 2 hits/);
+});
+
+test('consolidation traverses a chain once in either edge order and unsupersede restores its contribution', t => {
+  for (const downstreamFirst of [true, false]) {
+    const upstream = {kind:'supersede', id:'leaf', by:'middle'};
+    const downstream = {kind:'supersede', id:'middle', by:'canonical'};
+    const edges = downstreamFirst ? [downstream, upstream, upstream] : [upstream, upstream, downstream];
+    const bank = consolidatedBank(t, [{id:'leaf'}, {id:'middle'}, {id:'canonical'}], [
+      {kind:'hit', id:'leaf'},  // Older receipts without outcome IDs still count once per row.
+      {kind:'miss', id:'middle', outcome_id:'editor-declined'},
+      ...edges,
+    ]);
+    assert.deepEqual(bank.counts('canonical'), [1, 1], 'each member contributes exactly once');
+    bank.run(bank.native, 'unsupersede', 'middle');
+    bank.run(bank.native, 'unsupersede', 'middle');
+    assert.deepEqual(bank.counts('canonical'), [0, 0], 'old aggregate is not copied into the canonical lesson');
+    assert.deepEqual(bank.counts('middle'), [1, 1], 'the restored branch owns its observations');
+    assert.equal(bank.run(bank.native, 'instincts').trim(), '');
+  }
+});
+
+test('consolidation keeps disputed verdicts neutral and dates a shared outcome to its earliest live receipt', t => {
+  const hour = 3600;
+  const now = Math.floor(Date.now() / 1000);
+  const old = now - 10 * 24 * hour;
+  const recent = now - hour;
+  const bank = consolidatedBank(t, [{id:'first'}, {id:'second'}, {id:'third'}, {id:'canonical'}], [
+    {kind:'hit', id:'first', outcome_id:'same-approval', ts:old},
+    {kind:'hit', id:'second', outcome_id:'same-approval', ts:recent},
+    {kind:'hit', id:'third', outcome_id:'same-approval', ts:recent},
+    {kind:'retract', of:'hit', id:'third', ts:recent},
+    {kind:'hit', id:'first', outcome_id:'disputed-review', ts:recent},
+    {kind:'miss', id:'second', outcome_id:'disputed-review', ts:recent},
+    ...['first','second','third'].map(id => ({kind:'supersede', id, by:'canonical'})),
+  ]);
+  const report = since => JSON.parse(bank.run(bank.native, 'eval', '--since', since, '--json'));
+  function assertPaid(since, expected) {
+    const {paid_off, misled} = report(since);
+    assert.deepEqual(paid_off.map(row => [row.id, row.hits, row.misses, row.proven]), expected);
+    assert.deepEqual(misled, [], 'a disputed report is not a recorded failure');
+  }
+  assert.deepEqual(bank.counts('canonical'), [1, 0], 'another origin still supports the approval');
+  assertPaid('7d', []);
+  assertPaid('all', [['canonical', 1, 0, false]]);
+  bank.run(bank.native, 'hit', 'canonical', '--outcome-id', 'independent-approval');
+  assertPaid('7d', [['canonical', 1, 0, true]]);
+  assertPaid('all', [['canonical', 2, 0, true]]);
+  assert.deepEqual(bank.counts('canonical'), [2, 0]);
+});
+
+test('a cycle, a missing target and two incompatible targets cannot earn a surviving lesson credit', async t => {
+  const members = ['first', 'peer', 'dangling', 'ambiguous', 'left', 'right'].map(id => ({id}));
+  const bank = consolidatedBank(t, members, [
+    ...['first','peer','dangling','ambiguous'].map(id => ({kind:'hit', id, outcome_id:'approval-' + id})),
+    {kind:'supersede', id:'first', by:'peer'},
+    {kind:'supersede', id:'peer', by:'first'},
+    {kind:'supersede', id:'dangling', by:'unavailable'},
+    {kind:'supersede', id:'ambiguous', by:'left'},
+    {kind:'supersede', id:'ambiguous', by:'right'},
+  ]);
+  assert.deepEqual(bank.counts('left'), [0, 0]);
+  assert.deepEqual(bank.counts('right'), [0, 0]);
+  bank.run(bank.native, 'unsupersede', 'ambiguous');
+  assert.deepEqual(bank.counts('ambiguous'), [1, 0]);
+  bank.run(bank.native, 'unsupersede', 'peer');
+  assert.deepEqual(bank.counts('peer'), [2, 0]);
+
+  const recall = residentRecall(t, bank.native);
+  const first = await recall('studio', bank.discovery.when);
+  assert.match(first.content[0].text, /\[peer\][^\n]*2 hit/);
+  bank.run(bank.native, 'unsupersede', 'first');
+  const second = await recall('studio', bank.discovery.when);
+  assert.match(second.content[0].text, /\[peer\][^\n]*1 hit/);
+});
+
+for (const [label, donorMetadata, review] of [
+  ['another project', {scope_project:'other-studio'}, []],
+  ['a separate persona', {scope_persona:'other-persona'}, []],
+  ['a harness-specific method', {scope_harness:'other-harness'}, []],
+  ['a version-specific method', {scope_version:'other-version'}, []],
+  ['a machine-specific method', {kind:'machine_discovery', scope_machine:'other-machine'}, []],
+  ['a quarantined lesson', {}, [{kind:'review', id:'donor', state:'quarantined', reason:'retired method'}]],
+]) {
+  test('consolidation cannot promote a canonical lesson using evidence from ' + label, t => {
+    const bank = consolidatedBank(t, [{id:'donor', ...donorMetadata}, {id:'canonical'}], [
+      {kind:'hit', id:'donor', outcome_id:'accept-1'},
+      {kind:'hit', id:'donor', outcome_id:'accept-2'},
+      {kind:'supersede', id:'donor', by:'canonical'},
+      ...review,
+    ]);
+    assert.deepEqual(bank.counts('canonical'), [0, 0]);
+    assert.doesNotMatch(bank.run(bank.native, 'instincts'), /\[canonical ·/);
+  });
+}
+
 function residentRecall(t, native) {
   const child = spawn(executable,['mcp'],{env:{...env,INSTINCT_STORE:native},stdio:['pipe','pipe','pipe']});
   t.after(() => { child.stdin.end(); child.kill(); });

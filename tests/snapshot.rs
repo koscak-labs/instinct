@@ -112,7 +112,7 @@ fn assert_same(store: &Path, env: &[(&str, &str)]) -> usize {
 
 fn header_len(path: &Path) -> u64 {
     let b = std::fs::read(path).unwrap();
-    assert_eq!(&b[..8], b"INSTIDX1");
+    assert_eq!(&b[..8], b"INSTIDX2");
     let version = u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize;
     assert_eq!(&b[12..12 + version], env!("CARGO_PKG_VERSION").as_bytes(), "the snapshot names the engine that wrote it");
     u64::from_le_bytes(b[12 + version..20 + version].try_into().unwrap())

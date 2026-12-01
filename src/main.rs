@@ -11,6 +11,8 @@ mod audit;
 mod brief;
 mod brief_action;
 mod concepts;
+#[allow(dead_code)]
+mod consolidation;
 mod guard;
 mod session;
 mod outcomes;
@@ -516,7 +518,7 @@ struct Discovery {
     embedding: Vec<f32>,
     hits: u32,
     misses: u32,
-    outcomes: HashMap<String, bool>,
+    outcomes: HashMap<String, Option<bool>>,
     standing: Option<StandingInstruction>,
     meta: eligibility::Meta,
 }
@@ -711,10 +713,15 @@ fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
 /// Fold the append-only event log: discovery lines create entries, hit/miss lines count against them.
 /// This is the cold load without the snapshot write, for commands that append straight after reading.
 fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
+    fold_bank(path, |_, _, _| {})
+}
+
+fn fold_bank(path: &PathBuf, observe: impl FnMut(&str, u64, bool)) -> Result<Vec<Discovery>, String> {
     let text = journal::read(path)?;
     let mut out: Vec<Discovery> = Vec::new();
-    let mut superseded: Vec<(String, String)> = Vec::new();
-    let mut retired: Vec<String> = Vec::new();
+    let mut superseded = HashMap::new();
+    let mut retired = HashSet::new();
+    let mut history: HashMap<usize, Vec<consolidation::Mark>> = HashMap::new();
     // id -> position in `out`: every event row resolves its discovery in O(1) instead of a linear scan
     // (0.2.2: the scans cost ~6M string compares per load at 5.4k rows; dedupe added another ~2M).
     let mut idx: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
@@ -766,25 +773,22 @@ fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
             Some(k @ ("hit" | "miss")) => {
                 let id = s("id");
                 if let Some(&i) = idx.get(&id) {
-                    let d = &mut out[i];
-                    let paid_off = k == "hit";
-                    if let Some(key) = v
-                        .get("outcome_id")
-                        .and_then(Json::as_str)
-                        .filter(|k| !k.is_empty())
-                    {
-                        match d.outcomes.entry(key.to_owned()) {
+                    let hit = k == "hit";
+                    let key = s("outcome_id");
+                    if !key.is_empty() {
+                        match out[i].outcomes.entry(key.clone()) {
                             std::collections::hash_map::Entry::Vacant(slot) => {
-                                slot.insert(paid_off);
+                                slot.insert(Some(hit));
                             }
                             std::collections::hash_map::Entry::Occupied(_) => continue,
                         }
                     }
-                    if paid_off {
-                        d.hits += 1
-                    } else {
-                        d.misses += 1
-                    }
+                    history.entry(i).or_default().push(consolidation::Mark {
+                        ts: v.get("ts").and_then(Json::as_f64).unwrap_or(0.0) as u64,
+                        hit,
+                        key,
+                        withdrawn: false,
+                    });
                 }
             }
             Some("review") => {
@@ -833,31 +837,29 @@ fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
                 if let Some(&i) = idx.get(&s("id")) {
                     out[i].standing = None;
                 }
-                superseded.push((s("id"), s("by")));
+                consolidation::supersede(&mut superseded, s("id"), s("by"));
             }
             Some("unsupersede") => {
                 let id = s("id");
-                superseded.retain(|(m, _)| *m != id);
+                superseded.remove(&id);
             }
             // Curated out from its wiki page (lapis-instinct-pages `curation: retire`): history stays, it leaves recall.
             Some("retire") => {
                 if let Some(&i) = idx.get(&s("id")) {
                     out[i].standing = None;
                 }
-                retired.push(s("id"));
+                retired.insert(s("id"));
             }
             Some("unretire") => {
                 let id = s("id");
-                retired.retain(|m| *m != id);
+                retired.remove(&id);
             }
             // Cancels one earlier hit/miss (wrong-argument marks); history stays append-only.
             Some("retract") => {
-                let id = s("id");
-                if let Some(&i) = idx.get(&id) {
-                    let d = &mut out[i];
+                if let Some(marks) = idx.get(&s("id")).and_then(|i| history.get_mut(i)) {
                     match s("of").as_str() {
-                        "hit" => d.hits = d.hits.saturating_sub(1),
-                        "miss" => d.misses = d.misses.saturating_sub(1),
+                        "hit" => consolidation::retract(marks, true),
+                        "miss" => consolidation::retract(marks, false),
                         _ => {}
                     }
                 }
@@ -876,22 +878,7 @@ fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
             _ => {}
         }
     }
-    for (member, by) in &superseded {
-        let Some(mi) = out.iter().position(|d| &d.id == member) else {
-            continue;
-        };
-        let (h, m) = (out[mi].hits, out[mi].misses);
-        if let Some(c) = out.iter_mut().find(|d| &d.id == by) {
-            c.hits += h;
-            c.misses += m;
-        }
-    }
-    let gone: HashSet<&String> = superseded
-        .iter()
-        .map(|(m, _)| m)
-        .chain(retired.iter())
-        .collect();
-    out.retain(|d| !gone.contains(&d.id));
+    consolidation::finish(&mut out, &idx, &superseded, &retired, history, observe);
     Ok(out)
 }
 
@@ -1735,28 +1722,22 @@ fn recall_once_per_session(
     scope: &eligibility::Scope,
     sid: Option<&str>,
 ) -> Result<(String, Vec<String>), String> {
-    let seen = sid.map(|s| session::delivered_ids(path, s)).unwrap_or_default();
+    let previous = sid.map(|s| session::seen(path, s)).unwrap_or_default();
+    let seen = previous.lesson_ids();
     let timer = meter::start(path, kind);
     let mut methods = recall_methods(path, q, 1 + seen.len().min(10), scope)?;
     methods.retain(|d| !seen.contains(&d.id));
     methods.truncate(1);
-    // The explore arm: a stable hash of session and lesson withholds a small share and records it as held.
-    if let (Some(s), Some(d)) = (sid, methods.first()) {
-        if session::withheld(s, &d.id, session::explore_share()) {
-            session::record_held(path, s, std::slice::from_ref(&d.id), session::Source::Prompt);
-            methods.clear();
-        }
+    // Check an earlier delivery before claiming this one so a prompt never asks about its own lesson.
+    let followup = match (kind, sid) {
+        ("prompt", Some(s)) => session::followup(path, s, &previous),
+        _ => None,
+    };
+    if let Some(s) = sid {
+        methods.retain(|d| session::claim_lesson(path, s, &d.id, session::Source::Prompt));
     }
     let (text, ids) = render_recall(&methods);
     let text = if ids.is_empty() { text } else { format!("{SELECT_FOR_TASK}\n{text}") };
-    // Ask about an earlier lesson on the next prompt instead of at Stop. The user's new message is the
-    // best evidence of whether it worked, and the question rides on a turn that is happening anyway, so the
-    // agent's last answer stays its last answer. Once per session, and only before this prompt's delivery
-    // is recorded, so a lesson is never asked about in the same turn it arrives.
-    let followup = match (kind, sid) {
-        ("prompt", Some(s)) => session::followup(path, s),
-        _ => None,
-    };
     let text = match followup {
         Some(f) if text.trim().is_empty() => f,
         Some(f) => format!("{text}\n\n{f}"),
@@ -1764,9 +1745,6 @@ fn recall_once_per_session(
     };
     if let Some(t) = timer {
         t.finish(ids.len(), text.len());
-    }
-    if let Some(s) = sid {
-        session::record_delivered(path, s, &ids, session::Source::Prompt);
     }
     Ok((text, ids))
 }
@@ -1952,7 +1930,10 @@ fn op_mark(
         .ok_or_else(|| format!("no discovery with id {id}"))?;
     let key = outcome_id.trim();
     if let Some(&paid_off) = entry.outcomes.get(key) {
-        if paid_off != (kind == "hit") {
+        if paid_off.is_none() {
+            return Err("conflicting reports for this outcome; nothing recorded".into());
+        }
+        if paid_off != Some(kind == "hit") {
             return Err("outcome already recorded with a different verdict".into());
         }
         return Ok(format!("outcome already recorded for {id}"));
@@ -2946,6 +2927,55 @@ mod reliable_tests {
         fs::create_dir_all(&p).unwrap();
         p.join("bank.jsonl")
     }
+    #[test]
+    fn consolidated_counts_match_reverse_reachability_on_every_four_lesson_graph() {
+        // Four possible targets or no edge for each member: 5^4 graphs, including cycles.
+        const N: usize = 4;
+        let p = fixture();
+        let mut rows = Vec::new();
+        let mut expected = HashMap::new();
+        for graph in 0..(N + 1).pow(N as u32) {
+            let id = |i| format!("g{graph}-{i}");
+            let edges: [usize; N] = std::array::from_fn(|i| graph / (N + 1).pow(i as u32) % (N + 1));
+            for (i, &target) in edges.iter().enumerate() {
+                let member = id(i);
+                rows.push(format!(r#"{{"kind":"discovery","id":"{member}"}}"#));
+                rows.push(format!(r#"{{"kind":"hit","id":"{member}"}}"#));
+                let (verdict, key) = match i {
+                    0 | 1 => ("hit", "shared"),
+                    2 => ("miss", "other"),
+                    _ => ("hit", "other"),
+                };
+                rows.push(format!(r#"{{"kind":"{verdict}","id":"{member}","outcome_id":"{key}"}}"#));
+                if target != N {
+                    rows.push(format!(r#"{{"kind":"supersede","id":"{member}","by":"{}"}}"#, id(target)));
+                }
+            }
+
+            // Independent oracle: expand a set backwards from each visible root.
+            for root in (0..N).filter(|i| edges[*i] == N) {
+                let mut family = HashSet::from([root]);
+                for _ in 0..N {
+                    for (member, to) in edges.iter().enumerate() {
+                        if family.contains(to) {
+                            family.insert(member);
+                        }
+                    }
+                }
+                let shared = family.contains(&0) || family.contains(&1);
+                let yes = family.contains(&3);
+                let no = family.contains(&2);
+                let hits = family.len() as u32 + u32::from(shared) + u32::from(yes && !no);
+                expected.insert(id(root), (hits, u32::from(no && !yes)));
+            }
+        }
+        fs::write(&p, rows.join("\n")).unwrap();
+        let actual: HashMap<_, _> = load_plain(&p).unwrap().into_iter()
+            .map(|entry| (entry.id, (entry.hits, entry.misses))).collect();
+        fs::remove_dir_all(p.parent().unwrap()).unwrap();
+        assert_eq!(actual, expected);
+    }
+
     #[test]
     fn render_len_matches_the_rendered_bytes() {
         let p = fixture();
