@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- Spells: `/instinct:learn`, `/instinct:recall`, `/instinct:grade`, `/instinct:stats` and `/instinct:wrong` in the Claude Code plugin, plus Codex prompts and Gemini CLI commands for the same five (`docs/spells.md`).
 - `instinct audit FILE`: grades a CLAUDE.md, AGENTS.md or .cursorrules by the tokens it adds to every prompt (A up to 400, B 1,000, C 2,500, D 5,000, F above) and measures what Instinct would add instead, through a temporary bank at top 1. `--share`, `--json`, `--k`.
 - `instinct import FILE --apply`: turns each rule into a lesson with the heading as context and the file and line as evidence. A dry run by default, and idempotent.
 - A savings meter. Every lookup records counts only (lessons handed over, bytes, time) in a small file next to the bank. `instinct stats` shows lookups served, tokens kept out of prompts against pasting the whole bank, median and p95 lookup time and proven lessons, with `--since`, `--json` and `--share`. `INSTINCT_METER=0` turns it off.

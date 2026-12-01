@@ -169,6 +169,8 @@ For automatic lookup in Claude Code, install `instinct-autorecall@koscak-labs`, 
 
 The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session. The plugins use `~/.local/share/instinct/bank.hxdb` when `INSTINCT_STORE` is not set.
 
+**Spells.** The Claude Code plugin adds five one-word commands: `/instinct:learn` saves the fix that just worked, `/instinct:recall` shows what fits now, `/instinct:grade` grades this repo's memory file, `/instinct:stats` shows what Instinct saved, and `/instinct:wrong` marks the last lesson as a miss. The same spells for Codex and Gemini CLI are in [docs/spells.md](docs/spells.md).
+
 **Two agents, one project.** If your agents work in different folders on the same project, save lessons with `--project lantern-studio` and set the hook to `instinct prompt --project lantern-studio`. Without `--project`, the hook uses the session's working folder. A lesson saved without a project shows up in every project that uses the same file.
 
 **Two machines.** A laptop and a build server can share one workflow and still use different paths. Set `INSTINCT_MACHINE=laptop` on the laptop and save machine-specific lessons with `--applicability-machine laptop`. Those lessons only show up on that machine. [Two-machine example](skills/instinct/references/architecture.md#machine-specific-experience)
