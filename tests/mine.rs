@@ -75,7 +75,7 @@ fn noise_never_becomes_a_lesson() {
     assert!(out.contains("\"candidates\":0"), "{out}");
     // each noise class is counted, once: stop-without-success, grep probe, timeout, env dump, rejected tool call
     assert!(
-        out.contains("\"skipped\":{\"no_success\":1,\"probe\":1,\"transient\":1,\"env_dump\":1,\"rejected\":1,\"low_confidence\":0}"),
+        out.contains("\"skipped\":{\"no_success\":1,\"probe\":1,\"transient\":1,\"env_dump\":1,\"rejected\":1,\"script\":1,\"low_confidence\":0}"),
         "{out}"
     );
 }

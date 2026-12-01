@@ -10,7 +10,7 @@
 use super::*;
 use std::path::Path;
 
-pub const MINE_HELP: &str = "usage: instinct mine [PATHS...] [--since 7d] [--project P] [--min-confidence 0.5] [--apply] [--json]\n\
+pub const MINE_HELP: &str = "usage: instinct mine [PATHS...] [--since 7d] [--project P] [--min-confidence 0.6] [--apply] [--json]\n\
 Mines lessons from sessions you already had. No model, nothing leaves the machine.\n\
 PATHS are transcript files or folders (*.jsonl). With none, reads ~/.claude/projects/*/*.jsonl and\n\
 ~/.codex/sessions/**/*.jsonl.\n\
@@ -21,7 +21,7 @@ Each candidate: when = the user's words, found = what failed, how = what worked,
 line, tags include mined. Keys, tokens, passwords and env dumps are redacted or skipped.\n\
   --since 7d         only files modified in the last N m/h/d/w\n\
   --project P        only paths containing P; --apply also scopes the lessons to project P\n\
-  --min-confidence   drop candidates below this score (default 0.5; 0 shows all)\n\
+  --min-confidence   drop candidates below this score (default 0.6; 0 shows all)\n\
   --apply            bank new candidates into INSTINCT_STORE as source: mined (default is a dry run)\n\
   --json             print the candidates and counts as JSON\n\
 Candidates already in the bank, or repeated in this run, are not added again.";
@@ -56,7 +56,7 @@ fn opts(argv: &[String]) -> Result<Opts, String> {
         paths: Vec::new(),
         since: None,
         project: String::new(),
-        min_conf: 0.5,
+        min_conf: 0.6,
         apply: false,
         json: false,
         help: false,
@@ -390,13 +390,14 @@ fn redact_token(tok: &str, prev: &[String], count: &mut usize) -> String {
         format!("{head}{s}{tail}")
     };
     // user:password@host in a URL
-    if let Some(at) = core.find('@') {
-        if let Some(scheme) = core.find("://") {
-            let creds = &core[scheme + 3..at];
+    if let Some(scheme) = core.find("://") {
+        let rest = &core[scheme + 3..];
+        if let Some(at) = rest.find('@') {
+            let creds = &rest[..at];
             if let Some(colon) = creds.find(':') {
-                if scheme + 3 < at && colon + 1 < creds.len() {
+                if !creds.contains('/') && colon + 1 < creds.len() {
                     let keep = &core[..scheme + 3 + colon + 1];
-                    return mark(&format!("{keep}[REDACTED]{}", &core[at..]));
+                    return mark(&format!("{keep}[REDACTED]{}", &rest[at..]));
                 }
             }
         }
@@ -578,6 +579,7 @@ struct Skips {
     transient: usize,
     env_dump: usize,
     rejected: usize,
+    script: usize,
     low_confidence: usize,
 }
 
@@ -622,7 +624,7 @@ fn transient(text: &str) -> bool {
 
 fn user_rejected(text: &str) -> bool {
     let t = text.to_lowercase();
-    t.contains("doesn't want to proceed") || t.contains("was rejected") || t.contains("interrupted by user") || t.contains("request interrupted")
+    t.contains("hook error") || t.contains("doesn't want to proceed") || t.contains("was rejected") || t.contains("interrupted by user") || t.contains("request interrupted")
 }
 
 const PROBES: [&str; 12] = ["grep", "rg", "egrep", "fgrep", "diff", "test", "[", "cmp", "pgrep", "which", "command", "type"];
@@ -689,6 +691,12 @@ fn mine_events(evs: &[Ev], file: &str, min: f64, skips: &mut Skips) -> Vec<Lesso
         let Some(&ui) = by_id.get(r.id.as_str()) else { continue };
         let fail = &evs[ui];
         if fail.cmd.is_empty() || fail.text == "Edit" || fail.text == "Write" {
+            continue;
+        }
+        // a heredoc or multi-line script is a one-off program, not a command someone would reuse
+        let one_line = fail.cmd.trim();
+        if one_line.contains('\n') || one_line.contains("<<") || one_line.chars().count() > 240 {
+            skips.script += 1;
             continue;
         }
         let head = head_word(&fail.cmd);
@@ -1008,9 +1016,9 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             })
             .collect();
         println!(
-            "{{\"mode\":\"{}\",\"transcripts\":{scanned},\"unreadable\":{unreadable},\"candidates\":{},\"already_banked\":{dup_bank},\"repeated_in_run\":{dup_run},\"banked\":{banked},\"redactions\":{redactions},\"skipped\":{{\"no_success\":{},\"probe\":{},\"transient\":{},\"env_dump\":{},\"rejected\":{},\"low_confidence\":{}}},\"lessons\":[{}]}}",
+            "{{\"mode\":\"{}\",\"transcripts\":{scanned},\"unreadable\":{unreadable},\"candidates\":{},\"already_banked\":{dup_bank},\"repeated_in_run\":{dup_run},\"banked\":{banked},\"redactions\":{redactions},\"skipped\":{{\"no_success\":{},\"probe\":{},\"transient\":{},\"env_dump\":{},\"rejected\":{},\"script\":{},\"low_confidence\":{}}},\"lessons\":[{}]}}",
             if o.apply { "apply" } else { "dry-run" },
-            new.len(), skips.no_success, skips.probe, skips.transient, skips.env_dump, skips.rejected, skips.low_confidence,
+            new.len(), skips.no_success, skips.probe, skips.transient, skips.env_dump, skips.rejected, skips.script, skips.low_confidence,
             list.join(",")
         );
         return Ok(());
@@ -1033,8 +1041,8 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         if o.apply { banked } else { new.len() },
     );
     println!(
-        "skipped: {} correction(s) with no success, {} probe, {} transient, {} user-rejected, {} env dump, {} below confidence {}",
-        skips.no_success, skips.probe, skips.transient, skips.rejected, skips.env_dump, skips.low_confidence, o.min_conf
+        "skipped: {} correction(s) with no success, {} probe, {} transient, {} user-rejected, {} env dump, {} one-off script, {} below confidence {}",
+        skips.no_success, skips.probe, skips.transient, skips.rejected, skips.env_dump, skips.script, skips.low_confidence, o.min_conf
     );
     Ok(())
 }

@@ -24,3 +24,7 @@
 {"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"r1","is_error":true,"content":"The user doesn't want to proceed with this tool use. The tool use was rejected."}]}}
 {"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"r2","name":"Bash","input":{"command":"rm -rf build/cache/tmp"}}]}}
 {"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"r2","content":""}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"s1","name":"Bash","input":{"command":"python3 - <<'PY'\nprint(open('notes.txt').read())\nPY"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"s1","is_error":true,"content":"FileNotFoundError: notes.txt"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"s2","name":"Bash","input":{"command":"python3 - <<'PY'\nprint(open('docs/notes.txt').read())\nPY"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"s2","content":"hello"}]}}
