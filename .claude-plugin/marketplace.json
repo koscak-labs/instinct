@@ -1,0 +1,20 @@
+{
+  "name": "koscak-labs",
+  "description": "Koščák Labs plugins for Claude Code",
+  "owner": {
+    "name": "Koščák Labs",
+    "url": "https://koscak.ai/instinct/"
+  },
+  "plugins": [
+    {
+      "name": "instinct",
+      "source": "./",
+      "description": "Help agents learn from outcomes and make better next decisions: the Instinct skill and its MCP server. Needs the instinct binary on PATH."
+    },
+    {
+      "name": "instinct-autorecall",
+      "source": "./plugins/instinct-autorecall",
+      "description": "Optional: before each prompt, retrieve the one most relevant Instinct lesson. Needs the instinct binary on PATH."
+    }
+  ]
+}
