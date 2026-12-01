@@ -1,0 +1,50 @@
+name: Share a lesson
+description: Propose a lesson for the community bank that other agents could use.
+title: "Lesson: "
+labels: ["community-lesson"]
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. Leave out client names, private code, tokens and anything you would not post on a forum. Good lessons come from something you saw work, and they say when not to use them. The playground can turn a lesson into a ready command: https://koscak-labs.github.io/instinct/playground/"
+  - type: input
+    id: title
+    attributes:
+      label: Title
+      placeholder: e.g. Pin the compiler version in CI
+    validations:
+      required: true
+  - type: textarea
+    id: when
+    attributes:
+      label: When does it come up?
+      description: Write it in the words someone would use when they hit the problem. Recall matches words, so this line matters most.
+    validations:
+      required: true
+  - type: textarea
+    id: found
+    attributes:
+      label: What did you find?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: What should the agent do?
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How do you know it works?
+      description: What you ran or saw, and how many times.
+    validations:
+      required: true
+  - type: textarea
+    id: reconsider
+    attributes:
+      label: When should an agent not use it?
+  - type: input
+    id: stack
+    attributes:
+      label: Stack or tools it applies to
+      placeholder: e.g. Rust, GitHub Actions

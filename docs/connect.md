@@ -1,0 +1,243 @@
+# Connect Instinct to your agent
+
+Instinct is one command, `instinct`, and one bank file. Any agent that can run that command, or talk to an MCP server, can use it. Install the command first (see the [README](../README.md#install)), set `INSTINCT_STORE` to your bank file, then pick the first route your agent supports:
+
+1. **Plugin.** Claude Code installs the skill and the MCP server in two commands.
+2. **Skill folder.** `npx skills add koscak-labs/instinct --skill instinct` installs the skill into [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md). The skill runs `instinct` for the agent, so the command must be on its PATH.
+3. **MCP server.** `instinct mcp` speaks MCP over stdio and gives the agent four tools: save a lesson, look one up, record a hit or miss, and list proven lessons.
+4. **Instructions file.** Paste the snippet at the end of this page into `AGENTS.md` or your agent's own rules file. This works with any agent that can run shell commands.
+
+Each entry below says whether we tested it on Linux on 2026-12-01 or took it from the agent's own documentation. If something here is out of date, or your agent is missing, [open a "Connect another agent" issue](https://github.com/koscak-labs/instinct/issues/new?template=connect-agent.yml) with the config that worked.
+
+Desktop apps started from a dock or menu often do not see your shell's PATH. If an app cannot find `instinct`, put the full path from `which instinct` in `command`.
+
+## At a glance
+
+| Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |
+| --- | --- | --- | --- | --- |
+| Claude Code | plugin or `claude mcp add` | `.claude/skills/` | `UserPromptSubmit` hook | tested here |
+| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` in `hooks.json` | MCP tested here |
+| OpenCode | `opencode.json` | `.opencode/skills/`, `.agents/skills/` | plugins only | tested here |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json` | `.github/skills/`, `.agents/skills/` | `userPromptSubmitted` hook | config tested here |
+| VS Code with Copilot | `.vscode/mcp.json` | `.github/skills/`, `.agents/skills/` | | from docs |
+| Cursor | `.cursor/mcp.json` | via `npx skills` | `beforeSubmitPrompt` hook | from docs |
+| Gemini CLI | `~/.gemini/settings.json` | `.gemini/skills/`, `.agents/skills/` | `BeforeAgent` hook | from docs |
+| Qwen Code | `~/.qwen/settings.json` | `.qwen/skills/` | `UserPromptSubmit` hook | from docs |
+| Cline | MCP settings file | via `npx skills` | | from docs |
+| Roo Code | `.roo/mcp.json` | via `npx skills` | | from docs |
+| Kilo Code | `kilo.jsonc` | via `npx skills` | | from docs |
+| Continue | `.continue/mcpServers/` | via `npx skills` | | from docs |
+| Zed | `settings.json` | via `npx skills` | | from docs |
+| JetBrains Junie | `.junie/mcp/mcp.json` | via `npx skills` | | from docs |
+| Kiro | `.kiro/settings/mcp.json` | `.kiro/skills/`, `.agents/skills/` | | from docs |
+| Claude Desktop | `claude_desktop_config.json` | | | from docs |
+| Goose | `~/.config/goose/config.yaml` | via `npx skills` | | from docs |
+| Amp | `amp.mcpServers` in settings | `.agents/skills/` | | from docs |
+| Factory Droid | `droid mcp add` | `.agents/skills/` | | from docs |
+| Windsurf, Warp, Crush | see their MCP docs | via `npx skills` | | from docs |
+| Aider | | | | instructions file |
+
+In every snippet, replace `/home/you/.local/share/instinct/bank.hxdb` with your bank path.
+
+## Claude Code
+
+Tested here. Install the plugin:
+
+```text
+/plugin marketplace add koscak-labs/instinct
+/plugin install instinct@koscak-labs
+```
+
+Add `/plugin install instinct-autorecall@koscak-labs` to look up a lesson on every prompt. Without the plugin, register the server yourself:
+
+```sh
+claude mcp add --transport stdio --scope local instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
+```
+
+For automatic lookup without the plugin, add this to `.claude/settings.local.json`:
+
+```json
+{"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"instinct prompt"}]}]}}
+```
+
+## Codex CLI
+
+Tested here: `codex mcp list` shows the server enabled.
+
+```sh
+codex mcp add instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
+```
+
+That writes this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.instinct]
+command = "instinct"
+args = ["mcp"]
+
+[mcp_servers.instinct.env]
+INSTINCT_STORE = "/home/you/.local/share/instinct/bank.hxdb"
+```
+
+Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit`.
+
+## OpenCode
+
+Tested here: `opencode mcp list` shows `✓ instinct connected` (OpenCode 1.18.35). In `opencode.json`:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "instinct": {
+      "type": "local",
+      "command": ["instinct", "mcp"],
+      "environment": { "INSTINCT_STORE": "/home/you/.local/share/instinct/bank.hxdb" },
+      "enabled": true
+    }
+  }
+}
+```
+
+Skills go in `.opencode/skills/`, `.agents/skills/` or `~/.config/opencode/skills/`.
+
+## GitHub Copilot CLI
+
+Tested here: `copilot mcp list` shows the server (Copilot CLI 1.0.40). In `~/.copilot/mcp-config.json`:
+
+```json
+{
+  "mcpServers": {
+    "instinct": {
+      "type": "local",
+      "command": "instinct",
+      "args": ["mcp"],
+      "env": { "INSTINCT_STORE": "/home/you/.local/share/instinct/bank.hxdb" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+Skills go in `.github/skills/`, `.agents/skills/` or `~/.copilot/skills/`. Its `userPromptSubmitted` hook sends `prompt` and `cwd`, which `instinct prompt` reads. We have not yet checked that Copilot passes the hook's output to the model.
+
+## VS Code with GitHub Copilot
+
+From the [VS Code docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). In `.vscode/mcp.json`, note the `servers` key:
+
+```json
+{
+  "servers": {
+    "instinct": {
+      "type": "stdio",
+      "command": "instinct",
+      "args": ["mcp"],
+      "env": { "INSTINCT_STORE": "/home/you/.local/share/instinct/bank.hxdb" }
+    }
+  }
+}
+```
+
+## Agents that use `mcpServers`
+
+These agents take the same JSON. Only the file differs.
+
+```json
+{
+  "mcpServers": {
+    "instinct": {
+      "command": "instinct",
+      "args": ["mcp"],
+      "env": { "INSTINCT_STORE": "/home/you/.local/share/instinct/bank.hxdb" }
+    }
+  }
+}
+```
+
+| Agent | File |
+| --- | --- |
+| Cursor | `.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` |
+| Gemini CLI | `.gemini/settings.json` in the project, or `~/.gemini/settings.json` |
+| Qwen Code | `.qwen/settings.json` in the project, or `~/.qwen/settings.json` |
+| Cline | MCP Servers, then Configure, in the Cline panel |
+| Roo Code | `.roo/mcp.json` in the project |
+| JetBrains Junie | `.junie/mcp/mcp.json` in the project, or `~/.junie/mcp/mcp.json` |
+| Kiro | `.kiro/settings/mcp.json` in the project, or `~/.kiro/settings/mcp.json` |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows), `~/.config/Claude/claude_desktop_config.json` (Linux) |
+
+Gemini CLI can also look up a lesson on every prompt with a `BeforeAgent` hook, and Qwen Code with `UserPromptSubmit`. Both send `prompt` and `cwd`, and `instinct prompt` accepts that input as is. We have not yet checked how each one passes the output to the model.
+
+## Other formats
+
+**Zed**, in `settings.json`:
+
+```json
+{"context_servers":{"instinct":{"command":"instinct","args":["mcp"],"env":{"INSTINCT_STORE":"/home/you/.local/share/instinct/bank.hxdb"}}}}
+```
+
+**Kilo Code**, in `kilo.jsonc` or `~/.config/kilo/kilo.jsonc`:
+
+```json
+{"mcp":{"instinct":{"type":"local","command":["instinct","mcp"],"environment":{"INSTINCT_STORE":"/home/you/.local/share/instinct/bank.hxdb"}}}}
+```
+
+**Continue**, as `.continue/mcpServers/instinct.yaml`:
+
+```yaml
+name: instinct
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: instinct
+    command: instinct
+    args: ["mcp"]
+    env:
+      INSTINCT_STORE: /home/you/.local/share/instinct/bank.hxdb
+```
+
+**Goose**, in `~/.config/goose/config.yaml`:
+
+```yaml
+extensions:
+  instinct:
+    type: stdio
+    cmd: instinct
+    args: [mcp]
+    envs:
+      INSTINCT_STORE: /home/you/.local/share/instinct/bank.hxdb
+    enabled: true
+```
+
+**Amp**, in `~/.config/amp/settings.json`. Amp only reads the `amp.mcpServers` key, and a server in a workspace file needs `amp mcp approve instinct` once:
+
+```json
+{"amp.mcpServers":{"instinct":{"command":"instinct","args":["mcp"],"env":{"INSTINCT_STORE":"/home/you/.local/share/instinct/bank.hxdb"}}}}
+```
+
+**Factory Droid**:
+
+```sh
+droid mcp add instinct "instinct mcp" --env INSTINCT_STORE=/home/you/.local/share/instinct/bank.hxdb
+```
+
+**Windsurf, Warp and Crush** load MCP servers too, but their config formats changed recently and we have not confirmed them. Use `npx skills add` for the skill, and follow their MCP docs with `instinct` as the command and `mcp` as the argument.
+
+## Any agent with a shell: the instructions file
+
+If your agent can run commands, it can use Instinct with no MCP and no plugin. Paste this into `AGENTS.md` (Codex, Amp, Crush and others read it), `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, `.github/copilot-instructions.md`, or Aider's `CONVENTIONS.md` loaded with `aider --read CONVENTIONS.md`:
+
+```markdown
+## Lessons from earlier sessions (Instinct)
+
+Before a decision that is hard to undo or that you got wrong before, run:
+`instinct recall --q "<the situation in a few plain words>" --k 3`
+Read what comes back. If nothing comes back, carry on.
+
+When you finish something you can check, and you learned a method worth keeping, save it:
+`instinct bank --title "..." --when "..." --found "..." --how "..." --evidence "..."`
+Write `--when` in the words someone would use when they hit the problem again.
+
+When a recalled lesson helped, run `instinct hit ID`. When it was wrong, run `instinct miss ID --note "why"`.
+```
+
+The agent needs `INSTINCT_STORE` set in the environment it runs commands in.

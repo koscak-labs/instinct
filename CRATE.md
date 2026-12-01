@@ -2,39 +2,46 @@
 
 [![Give your AI better instincts. Koščák Labs.](https://raw.githubusercontent.com/koscak-labs/instinct/fbfdb8d0222dd389b8d2f132282197c785a7a898/docs/assets/readme/instinct.jpg)](https://koscak.ai/instinct/)
 
-[![Try the replay](https://raw.githubusercontent.com/koscak-labs/instinct/fbfdb8d0222dd389b8d2f132282197c785a7a898/docs/assets/readme/try.png)](https://koscak.ai/instinct/replay/) [![Install Instinct](https://raw.githubusercontent.com/koscak-labs/instinct/fbfdb8d0222dd389b8d2f132282197c785a7a898/docs/assets/readme/install.png)](https://github.com/koscak-labs/instinct#install-instinct)
+You correct your coding agent on Monday. On Tuesday a fresh session makes the same mistake, and Codex never heard about it at all.
 
-Instinct helps an AI agent **learn from what happened and make a better next decision**. It records the move that worked, the evidence and the condition that would make it wrong. When a familiar situation comes up, even a fresh agent can act on that experience. A confirmed success strengthens the lesson. A miss gives the agent a reason to reconsider.
+Instinct keeps those lessons in one file on your machine. Before a decision, your agent asks it whether something similar has come up before. It gets back the lesson that fits, or nothing if none does. Every agent that points at the same file can use what the others learned. When a lesson keeps turning out wrong, Instinct stops handing it out.
 
-## Install and try it
+It works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI and any other agent that can run a command or talk to an MCP server. It runs offline, and the engine has no third-party dependencies.
 
-With Rust 1.89 or later, run the offline demo.
+## Try it
+
+With Rust 1.89 or later:
 
 ```sh
 cargo install --locked instinct-cli
-instinct demo
+export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"
+
+instinct bank --title 'Run the tests offline' \
+  --when 'Running the test suite in this repo' \
+  --found 'Tests fail when cargo tries to reach crates.io from the CI runner' \
+  --how 'Run cargo test --locked --offline' \
+  --evidence 'CI failed twice online and passed offline'
+
+instinct recall --q 'the test suite keeps failing on CI' --k 1
+instinct hit in-ux8hsjq --note 'offline run passed'
 ```
 
-The agent should use Tess’s accepted format for her usual client update, then set the lesson aside for a birthday toast. The demo uses a disposable bank. Run `instinct skill` for the agent instructions or `instinct skill --guide` to connect a persistent bank. [Set up Claude Code, Codex or another agent](https://github.com/koscak-labs/instinct#install-instinct)
+Recall prints the lesson, and an unrelated question prints nothing. A hit raises the lesson's strength, and after repeated misses it stops being suggested. `instinct demo` runs a short offline story in a throwaway bank.
 
-## How an agent earns an instinct
+## Connect an agent
 
-| At the badge desk | What the agent learns to do |
-| --- | --- |
-| Two guests share a name on a corrected print sheet. | Claude compares the failed run with the accepted sheet. The seat ID distinguishes guests with the same name. |
-| A new event has different guests and another duplicate name. | Codex applies that method to the new roster and checks the four badges against the current desk rules. |
-| The desk changes its pickup rule. | The agent follows the new rule. Past success tells it which assumption to check. |
+- **Claude Code:** `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`.
+- **Codex and other agents:** `npx skills add koscak-labs/instinct --skill instinct`, or print the skill with `instinct skill`.
+- **Any MCP client:** run `instinct mcp` over stdio with `INSTINCT_STORE` set.
 
-The trial used fictional rosters. In the native-tool run, Codex retrieved the right lesson and still asked for the desk note. Given the Instinct skill as well, a fresh Codex applied the lesson and printed all four badges. In a separate control, pasting the lesson directly into the prompt also worked. [Inspect the inputs, controls and outputs](https://github.com/koscak-labs/instinct/tree/main/bench/relay)
+Setup for each agent, the full command list and the limits are in the [README](https://github.com/koscak-labs/instinct#readme).
 
-[![Four correct badges in the Claude to Codex handoff.](https://raw.githubusercontent.com/koscak-labs/instinct/fbfdb8d0222dd389b8d2f132282197c785a7a898/docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
+## Links
 
-## Inside the engine
+- [Try the engine in your browser](https://koscak-labs.github.io/instinct/playground/)
+- [Source and issues](https://github.com/koscak-labs/instinct)
+- [Memory file versus Instinct bench](https://github.com/koscak-labs/instinct/tree/main/bench/flat-file)
+- [Security](https://github.com/koscak-labs/instinct/blob/main/SECURITY.md)
+- MCP Registry name: `mcp-name: io.github.koscak-labs/instinct`
 
-The Rust CLI uses an embedded Helix DB bank and local retrieval to find a relevant lesson at decision time. A lesson carries its scope, observed results, hits, misses and exceptions. The engine supports lexical RAG retrieval offline and optional embeddings. Trusted agents can share a bank through MCP. [Explore the architecture](https://github.com/koscak-labs/instinct/blob/main/skills/instinct/references/architecture.md)
-
-## Contribute an instinct
-
-Have a lesson another agent should learn? The opt-in community bank is open for review. Each proposed instinct needs a recognizable situation, a first move, evidence and an exception. [Join the community bank review](https://github.com/koscak-labs/instinct/pull/16) · [Contribute to Helix DB](https://github.com/koscak-labs/instinct/blob/main/CONTRIBUTING.md)
-
-Created by Filip Koščák at Koščák Labs. [Apache-2.0 license](https://github.com/koscak-labs/instinct/blob/main/LICENSE)
+Made by Filip Koščák at Koščák Labs. Licensed under [Apache-2.0](https://github.com/koscak-labs/instinct/blob/main/LICENSE).
