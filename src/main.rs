@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
+mod guard;
 mod rehearsal;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
@@ -1256,7 +1257,63 @@ fn anchors(text: &str) -> HashSet<String> {
                         | "after"
                 )
         })
+        .map(|w| fold_word(&w))
         .collect()
+}
+
+/// Folds common English word forms onto one key, so "tests", "testing" and "tested" all match
+/// "test", "running" matches "runs" and "updated" matches "update". Both sides of a trigger match go
+/// through this, so the rule only has to be consistent, not linguistically exact. A plural folds a
+/// second time so "warnings" and "warning" share a key. Non-ASCII words are left alone.
+fn fold_word(w: &str) -> String {
+    let once = fold_once(w);
+    if once.len() < w.len() && w.ends_with('s') {
+        fold_once(&once)
+    } else {
+        once
+    }
+}
+
+fn fold_once(w: &str) -> String {
+    if !w.is_ascii() {
+        return w.to_string();
+    }
+    let has_vowel = |s: &str| s.bytes().any(|b| b"aeiouy".contains(&b));
+    let undouble = |s: &str| -> String {
+        let b = s.as_bytes();
+        let n = b.len();
+        if n >= 3 && b[n - 1] == b[n - 2] && !b"aeiouylsz".contains(&b[n - 1]) {
+            s[..n - 1].to_string()
+        } else {
+            s.to_string()
+        }
+    };
+    let n = w.len();
+    if n > 4 && w.ends_with("ies") {
+        return format!("{}y", &w[..n - 3]);
+    }
+    if w.ends_with("sses") {
+        return w[..n - 2].to_string();
+    }
+    if n > 5 && w.ends_with("ing") && has_vowel(&w[..n - 3]) {
+        return undouble(&w[..n - 3]);
+    }
+    if n > 4 && w.ends_with("ed") && has_vowel(&w[..n - 2]) {
+        return undouble(&w[..n - 2]);
+    }
+    if n > 4
+        && w.ends_with("es")
+        && ["x", "ch", "sh", "ss", "z"].iter().any(|t| w[..n - 2].ends_with(t))
+    {
+        return w[..n - 2].to_string();
+    }
+    if n > 3 && w.ends_with('s') && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is") {
+        return w[..n - 1].to_string();
+    }
+    if n > 4 && w.ends_with('e') && !w.ends_with("ee") {
+        return w[..n - 1].to_string();
+    }
+    w.to_string()
 }
 
 fn recall_methods(
@@ -1983,7 +2040,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
+const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | guard [--project PROJECT] [--format text|json] | mcp";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -2013,6 +2070,10 @@ fn run(argv: &[String]) -> Result<(), String> {
         return demo::run(argv.get(1).map(String::as_str));
     }
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
+    if cmd == "guard" {
+        guard::run(&a);
+        return Ok(());
+    }
     let path = store_path(&a)?;
     for (key, env) in [
         ("project", "INSTINCT_PROJECT"),
@@ -2279,6 +2340,51 @@ pub mod playground_api {
             Ok(v) => Json::Obj(vec![("ok".into(), v)]),
             Err(e) => Json::Obj(vec![("error".into(), Json::Str(e))]),
         })
+    }
+}
+
+#[cfg(test)]
+mod fold_tests {
+    use super::*;
+
+    #[test]
+    fn word_forms_share_a_key() {
+        for (a, b) in [
+            ("tests", "test"),
+            ("testing", "test"),
+            ("tested", "test"),
+            ("running", "runs"),
+            ("failing", "fails"),
+            ("failed", "fail"),
+            ("queries", "query"),
+            ("fixes", "fix"),
+            ("passes", "pass"),
+            ("stopped", "stop"),
+            ("warnings", "warning"),
+            ("settings", "setting"),
+            ("updated", "update"),
+            ("updates", "updating"),
+            ("cached", "cache"),
+            ("merging", "merge"),
+            ("writing", "write"),
+            ("issues", "issue"),
+        ] {
+            assert_eq!(fold_word(a), fold_word(b), "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn short_and_non_ascii_words_stay() {
+        for w in ["status", "class", "bonus", "analysis", "string", "zażółć"] {
+            assert_eq!(fold_word(w), w, "{w}");
+        }
+    }
+
+    #[test]
+    fn inflected_question_reaches_the_when_line() {
+        let when = anchors("Running the test suite in this repo");
+        let cues = anchors("how do I run the tests in this repo?");
+        assert!(when.intersection(&cues).count() >= 2, "{when:?} vs {cues:?}");
     }
 }
 

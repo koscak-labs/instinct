@@ -67,8 +67,9 @@ fn engine_path() -> PathBuf {
     }
     let exe = env::current_exe().expect("current exe");
     let p = exe.parent().and_then(Path::parent).expect("target dir").join("instinct");
-    if !p.is_file() {
-        // `cargo run --example` does not build the binary target, so build it once here.
+    {
+        // `cargo run --example` does not build the binary target, so build it here every time.
+        // Cargo makes this a no-op when the binary is fresh, and a stale binary never gets measured.
         let mut c = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()));
         c.args(["build", "--locked", "--offline", "--bin", "instinct"]);
         if p.parent().and_then(|d| d.file_name()).map(|n| n == "release").unwrap_or(false) {

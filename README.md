@@ -10,17 +10,19 @@
 
 # Instinct
 
-You correct your coding agent on Monday. On Tuesday a fresh session makes the same mistake, and Codex never heard about it at all.
+**Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
 
-Instinct keeps those lessons in one file on your machine. When you correct your agent, ask it to save the fix as a short lesson. Before a decision, your agent asks Instinct whether something similar has come up before. It gets back the lesson that fits, or nothing if none does. Every agent that points at the same file can use what the others learned. When you or your agent mark a lesson wrong twice, Instinct stops handing it out.
+You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
 
-It works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI and any other agent that can run a command or talk to an MCP server. It runs offline, and the engine has no third-party dependencies.
+Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, it saves the fix as a short lesson in a file on your machine. Before its next decision, any agent that reads that file gets the one lesson that fits, or nothing. Before a command a lesson is about, Claude Code and Codex get it as a warning. Lessons that keep getting marked wrong stop coming back.
+
+It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
 [![Install Instinct](docs/assets/readme/install.png)](#install)
 
 [Try the engine in your browser](https://koscak-labs.github.io/instinct/playground/). The page runs the same recall code as the CLI, compiled to WebAssembly. Save a lesson, mark it wrong twice, and watch it go quiet. You can share what you built as a link.
 
-## See it work
+## See it in 30 seconds
 
 Save a lesson, then describe a situation where it applies:
 
@@ -57,6 +59,32 @@ instinct hit in-ux8hsjq --note 'offline run passed'
 
 Strength goes from 0.50 to 0.67. Two misses silence a lesson with no hits. This one has a hit, so it takes three, and then recall stops returning it. Its history stays in the file.
 
+## What it saves your agents
+
+| | What we measured | Details |
+| --- | --- | --- |
+| Tokens | At 80 lessons, a lookup adds about 249 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 92 times more. | [Memory-file bench](bench/flat-file/README.md) |
+| Lookup time | A warm lookup through the MCP server takes 0.22 ms at 10,000 lessons. A cold CLI call takes about 5 ms at 100 lessons. | [Storage measurements](docs/helix-showcase.md) |
+| Asking you again | With the lesson available, a fresh Codex printed all four badges. With an empty bank, it stopped and asked for the desk note. | [Handoff test](bench/relay/README.md) |
+| Context per task | Across six first-use tasks, the lessons handed over came to 4,365 bytes, against 13,776 for always including the whole bank. | [First-use replies](bench/first-use/README.md) |
+
+These are small, scripted tests on one machine, and they measure what reaches the agent more than what it does with it. In one run, framing the lesson for the agent made replies slower end to end (9.7 to 13.9 s against 3.0 to 5.2 s unaided), so measure it on your own work. [Transfer experiment](bench/README.md)
+
+## Tripwires before risky commands
+
+Instinct can also speak up right before your agent acts. `instinct guard` runs as a pre-tool hook. When the agent is about to run a command that a saved lesson is about, the lesson reaches the agent as a warning. It never blocks the command, and it stays silent when nothing fits.
+
+```sh
+instinct bank --title 'pkill -f can kill your own shell' \
+  --when 'Stopping a process with pkill -f and a pattern' \
+  --found 'The pattern also matched the shell running the command, so the script died' \
+  --how 'Find the exact PID with pgrep, then kill that PID' \
+  --evidence 'Shell exited mid-script twice' \
+  --tags 'tool_bash pkill;pkill pattern'
+```
+
+Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
+
 ## Install
 
 ### 1. Install the `instinct` command
@@ -79,44 +107,52 @@ mkdir -p -m 700 "$HOME/.local/share/instinct"
 export INSTINCT_STORE="$HOME/.local/share/instinct/bank.hxdb"
 ```
 
-Instinct creates the bank file readable by you alone. The Claude Code plugin uses this same path when `INSTINCT_STORE` is not set, so every project shares one bank unless a lesson is saved with `--project`.
+Instinct creates the bank file readable by you alone. Point every agent at the same file and they share what each one learns.
 
 ### 3. Connect your agent
 
-In Claude Code, install the plugin. It brings the skill and the MCP server:
+For most agents, one command adds the skill. Run it in your project and pick your agent from the list:
+
+```sh
+npx skills add koscak-labs/instinct --skill instinct
+```
+
+The skill tells your agent when to look up a lesson and when to save one. For MCP, hooks or an `AGENTS.md` block instead, see the next section. In Claude Code you can also install everything at once:
 
 ```text
 /plugin marketplace add koscak-labs/instinct
 /plugin install instinct@koscak-labs
 ```
 
-For every other agent, see [Connect your agent](#connect-your-agent) below. Then start a fresh session. The next time you correct your agent and can check the result, ask it to save the lesson.
+Start a fresh session. The next time your agent gets something right that it got wrong before, ask it to save the lesson.
 
-## Connect your agent
+## Connect Claude Code, Codex, Cursor or any other agent
 
-Instinct works with any agent that can run a command or talk to an MCP server. Pick the first route your agent supports:
+Instinct works with anything that can run a command or talk to an MCP server. Pick the first route your agent supports:
 
-| Route | Agents | Setup |
+| Route | Works with | Setup |
 | --- | --- | --- |
-| Plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
-| Skill folder | [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md), including Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp, OpenCode and Warp | `npx skills add koscak-labs/instinct --skill instinct` |
+| Skill | [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md), including Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp, OpenCode and Warp | `npx skills add koscak-labs/instinct --skill instinct` |
 | MCP server | Claude Code, Codex, OpenCode, Copilot CLI, VS Code, Cursor, Gemini CLI, Qwen Code, Cline, Roo Code, Kilo Code, Continue, Zed, Junie, Kiro, Claude Desktop, Goose, Amp and Droid | `instinct mcp` over stdio. [Config for each agent](docs/connect.md) |
+| Prompt hook | Claude Code (tested), plus Codex, Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
+| Tool hook (tripwire) | Claude Code and Codex (payload-tested) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
+| Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
 
-The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent four tools: save a lesson, look one up, record a hit or miss, and list proven lessons. For Claude Code and Codex without the plugin:
+The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent four tools: save a lesson, look one up, record a hit or miss, and list proven lessons. Registering it by hand in Claude Code and Codex:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
 codex mcp add instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
 ```
 
-Claude Code can also look up a lesson on every prompt. Install `instinct-autorecall@koscak-labs`, or add this hook to `.claude/settings.local.json` and start Claude with `INSTINCT_STORE` set:
+For automatic lookup in Claude Code, install `instinct-autorecall@koscak-labs`, or add this hook to `.claude/settings.local.json` and start Claude with `INSTINCT_STORE` set:
 
 ```json
 {"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"instinct prompt"}]}]}}
 ```
 
-The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session.
+The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session. The plugins use `~/.local/share/instinct/bank.hxdb` when `INSTINCT_STORE` is not set.
 
 **Two agents, one project.** If your agents work in different folders on the same project, save lessons with `--project lantern-studio` and set the hook to `instinct prompt --project lantern-studio`. Without `--project`, the hook uses the session's working folder. A lesson saved without a project shows up in every project that uses the same file.
 
@@ -124,7 +160,7 @@ The hook reads your prompt and working folder, finds at most one lesson, and add
 
 **Who you share with.** Anyone who can write to a bank can change what your agents are told. Share a bank only between agents and people you trust, and give everyone else their own file.
 
-## When a memory file is enough
+## Instinct vs CLAUDE.md and AGENTS.md
 
 If you have a handful of rules, put them in `CLAUDE.md` or `AGENTS.md` and stop there. In our [Claude to Codex handoff test](bench/relay/README.md), pasting the lesson straight into the prompt worked as well as Instinct.
 
@@ -132,19 +168,19 @@ Instinct starts to pay off as the list grows, and when a lesson stops being true
 
 | | Memory file | Instinct (`--k 1`) |
 | --- | ---: | ---: |
-| Text added per question, all 60 | 22,957 bytes | 232 bytes |
+| Text added per question, all 60 | 22,957 bytes | 249 bytes |
 | Wrong lessons added, 40 matching questions | 79 per question | 0 |
 | Unrelated questions that got a lesson anyway | 20 of 20 | 1 of 20 |
-| Right lesson ranked first | in the file, unranked | 32 of 40 |
+| Right lesson ranked first | in the file, unranked | 34 of 40 |
 | A lesson after three recorded misses | still in the file | no longer returned |
 
-The memory file never misses a lesson it contains. Instinct missed 8 of 40, mostly questions worded differently from the lesson. No model read either version, so this measures what reaches the prompt and not what the agent does with it. [Lessons, questions and every result](bench/flat-file/README.md) · `cargo run --release --locked --offline --example flatfile`
+The memory file never misses a lesson it contains. Instinct missed 6 of 40, all of them questions worded differently from the lesson. No model read either version, so this measures what reaches the prompt and not what the agent does with it. [Lessons, questions and every result](bench/flat-file/README.md) · `cargo run --release --locked --offline --example flatfile`
 
-## How it decides
+## How recall works
 
 A lesson has five parts: when it applies (`--when`), what was found (`--found`), the method (`--how`), the evidence (`--evidence`), and an optional note on when to reconsider (`--reconsider`).
 
-Lookup matches words. Instinct ranks lessons with BM25 and returns one only when your question shares two words of four or more letters with its `when` line or one of its tags. The words have to match exactly for now, so "tests" does not match "test", and a reworded question can miss a lesson that fits. Until that changes, write the `when` line in the words you would use to ask about it later. To match by meaning as well, run [Ollama](https://ollama.com) and set `INSTINCT_OLLAMA=host:port` and `INSTINCT_EMBED_MODEL`. Lessons saved before that get embeddings when you run `instinct reembed`.
+Lookup matches words. Instinct ranks lessons with BM25 and returns one only when your question shares two words of four or more letters with its `when` line or one of its tags. Common endings are folded, so "tests", "testing" and "tested" all match "test", and "updated" matches "update". Irregular forms (wrote, written) are not, and a question worded very differently can still miss a lesson that fits, so write the `when` line in the words you would use to ask about it later. To match by meaning as well, run [Ollama](https://ollama.com) and set `INSTINCT_OLLAMA=host:port` and `INSTINCT_EMBED_MODEL`. Lessons saved before that get embeddings when you run `instinct reembed`.
 
 Looking a lesson up never changes its score. Only hits and misses do. Strength is (hits + 1) / (hits + misses + 2), so a new lesson starts at 0.50. Repeated misses silence a lesson, and `instinct instincts` lists the ones with at least two hits and a strength of 0.6 or more. You can quarantine a lesson to withdraw it while keeping its evidence, and `instinct retract` undoes a hit or miss recorded by mistake.
 
@@ -164,6 +200,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct default ID --project P --instruction … --source-ref …` | Attach a standing instruction from the bank's owner. `--clear` removes it. |
 | `instinct dream --q USUAL --changed CHANGED` | Show side by side which lessons the usual request and a changed one would get. Records nothing. |
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
+| `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |
 | `instinct stats` | Count lessons, hits and misses in the current bank. |
@@ -173,7 +210,7 @@ If a value starts with two dashes, attach it with an equals sign: `--found='--li
 
 ## Use it from your own code
 
-A host program can ask for lessons before it calls its model and pass them along as data:
+A host program or agent framework can ask for lessons before it calls its model and pass them along as data:
 
 ```python
 import json
@@ -202,11 +239,27 @@ Each match includes the method, the observed result, its evidence status, past h
 
 The [transfer experiment](bench/README.md) has the discovery prompt, the saved lesson, the fresh tasks, the comparison conditions and the timings. More examples are in [use cases](docs/use-cases.md).
 
+## FAQ
+
+**Does Instinct work with my agent?** If your agent can run a shell command or connect to an MCP server, yes. [docs/connect.md](docs/connect.md) has setup for each agent we know, and which ones we tested ourselves.
+
+**How is this different from CLAUDE.md or AGENTS.md?** A memory file goes into every prompt in full, and a wrong rule stays until someone edits it out. Instinct hands over the one lesson that fits, nothing when none does, and drops lessons that keep missing. With a few rules, the memory file is simpler.
+
+**Does it save tokens?** Compared with pasting a memory file into every prompt, yes. At 80 lessons a lookup adds about 249 bytes where the file adds 22,957, and an unrelated question usually adds nothing. With only a few rules the difference is small.
+
+**Is it fast enough to run on every prompt?** A warm lookup through the MCP server takes well under a millisecond, even at 10,000 lessons. A hook that starts the CLI each time takes a few milliseconds.
+
+**Does it send my code or prompts anywhere?** No. Lookup runs on your machine. If you turn on embeddings, the text goes to the Ollama server you point it at.
+
+**Can several agents or people share one bank?** Yes, by pointing them at the same file. Anyone who can write to it can change what your agents are told, so share it only with agents and people you trust.
+
+**What if a lesson is wrong?** Record a miss. Two misses silence a new lesson. You can also quarantine it, and its history stays in the file.
+
 ## Contribute
 
 Have a lesson other agents should learn? [Share it as an issue](https://github.com/koscak-labs/instinct/issues/new?template=share-lesson.yml), or build it in the [playground](https://koscak-labs.github.io/instinct/playground/) and post the link. The [community bank](https://github.com/koscak-labs/instinct/pull/16) is open for review. A good lesson has a situation people will recognize, a first move, evidence and an exception.
 
-Got Instinct working with an agent that is not listed in [docs/connect.md](docs/connect.md)? [Post the config](https://github.com/koscak-labs/instinct/issues/new?template=connect-agent.yml) so the next person can copy it. Questions and show-and-tell go in [Discussions](https://github.com/koscak-labs/instinct/discussions).
+Got Instinct working with an agent or harness that is not listed in [docs/connect.md](docs/connect.md)? [Post the config](https://github.com/koscak-labs/instinct/issues/new?template=connect-agent.yml) so the next person can copy it. Questions and show-and-tell go in [Discussions](https://github.com/koscak-labs/instinct/discussions).
 
 To work on the engine, read [CONTRIBUTING.md](CONTRIBUTING.md) and run the offline tests with `cargo test --locked --offline`. The optional model benchmark needs an authenticated model CLI, jq, mktemp and GNU timeout.
 

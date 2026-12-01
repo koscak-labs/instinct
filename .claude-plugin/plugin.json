@@ -1,7 +1,7 @@
 {
   "name": "instinct",
   "version": "0.2.1",
-  "description": "Help AI agents learn from outcomes and make better next decisions: the Instinct skill and MCP server. Needs the instinct binary on PATH (cargo install instinct-cli).",
+  "description": "Instinct for your AI agent: the skill and the MCP server for a local memory of what worked. Needs the instinct binary on PATH (cargo install instinct-cli).",
   "author": {
     "name": "Filip Koščák",
     "url": "https://koscak.ai/instinct/"
