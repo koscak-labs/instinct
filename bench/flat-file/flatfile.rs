@@ -11,6 +11,7 @@ use std::{
 
 const LESSONS: &str = include_str!("lessons.tsv");
 const QUERIES: &str = include_str!("queries.tsv");
+const HOLDOUT: &str = include_str!("holdout.tsv");
 
 struct Lesson {
     key: String,
@@ -48,9 +49,8 @@ fn parse_lessons() -> Vec<Lesson> {
         .collect()
 }
 
-fn parse_queries() -> Vec<Query> {
-    QUERIES
-        .lines()
+fn parse_queries(src: &str) -> Vec<Query> {
+    src.lines()
         .filter(|l| !l.trim().is_empty())
         .map(|l| {
             let f: Vec<&str> = l.splitn(3, '|').collect();
@@ -95,6 +95,10 @@ impl Engine {
             cmd.env_remove(k);
         }
         cmd.env("INSTINCT_STORE", &self.store).args(args);
+        // FLATFILE_CONCEPTS=0 measures the same binary with the synonym groups off (INSTINCT_CONCEPTS=0).
+        if env::var("FLATFILE_CONCEPTS").map(|v| v == "0").unwrap_or(false) {
+            cmd.env("INSTINCT_CONCEPTS", "0");
+        }
         let t = Instant::now();
         let out = cmd.output().expect("start instinct");
         self.ms += t.elapsed().as_secs_f64() * 1000.0;
@@ -148,7 +152,8 @@ struct Row {
 fn main() {
     let started = Instant::now();
     let lessons = parse_lessons();
-    let queries = parse_queries();
+    let queries = parse_queries(QUERIES);
+    let holdout = parse_queries(HOLDOUT);
     let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/flat-file");
     let dir = env::temp_dir().join(format!("instinct-flatfile-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -181,27 +186,39 @@ fn main() {
         (ids_of(&out).iter().map(|i| by_id.get(i).cloned().unwrap_or(i.clone())).collect(), out.len())
     };
 
-    let mut rows: Vec<Row> = Vec::new();
-    for q in &queries {
-        let (k1, k1_bytes) = recall(&mut eng, &q.text, 1);
-        let (k3, k3_bytes) = recall(&mut eng, &q.text, 3);
-        rows.push(Row { tag: q.tag.clone(), target: q.target.clone(), text: q.text.clone(), flat_bytes: flat.len(), k1, k1_bytes, k3, k3_bytes });
-    }
+    let run_set = |eng: &mut Engine, set: &[Query]| -> Vec<Row> {
+        let mut rows: Vec<Row> = Vec::new();
+        for q in set {
+            let (k1, k1_bytes) = recall(eng, &q.text, 1);
+            let (k3, k3_bytes) = recall(eng, &q.text, 3);
+            rows.push(Row { tag: q.tag.clone(), target: q.target.clone(), text: q.text.clone(), flat_bytes: flat.len(), k1, k1_bytes, k3, k3_bytes });
+        }
+        rows
+    };
+    let rows = run_set(&mut eng, &queries);
+    // The holdout was written before the concept table existed. Same bank, same recall, queried before
+    // the stale-lesson step changes the bank.
+    let hrows = run_set(&mut eng, &holdout);
 
-    // Aggregate per group and arm.
-    let groups: Vec<(&str, Vec<&str>)> = vec![
-        ("all_hit", vec!["exact", "infl", "para"]),
-        ("exact", vec!["exact"]),
-        ("inflected", vec!["infl"]),
-        ("paraphrase", vec!["para"]),
-        ("unrelated_all", vec!["far", "near"]),
-        ("unrelated_far", vec!["far"]),
-        ("unrelated_near_software", vec!["near"]),
+    // Aggregate per group and arm. The last field picks the query set (false = queries.tsv, true = holdout.tsv).
+    let groups: Vec<(&str, Vec<&str>, bool)> = vec![
+        ("all_hit", vec!["exact", "infl", "para"], false),
+        ("exact", vec!["exact"], false),
+        ("inflected", vec!["infl"], false),
+        ("paraphrase", vec!["para"], false),
+        ("unrelated_all", vec!["far", "near"], false),
+        ("unrelated_far", vec!["far"], false),
+        ("unrelated_near_software", vec!["near"], false),
+        ("holdout_paraphrase", vec!["para"], true),
+        ("holdout_unrelated_all", vec!["far", "near"], true),
+        ("holdout_unrelated_far", vec!["far"], true),
+        ("holdout_unrelated_near_software", vec!["near"], true),
     ];
     let mut tsv = String::from("arm\tgroup\tqueries\ttarget_in_top1\ttarget_in_output\tmean_bytes\ttotal_bytes\twrong_lessons_injected\tqueries_that_inject_something\n");
     let mut summary: Vec<(String, String, Agg)> = Vec::new();
-    for (gname, tags) in &groups {
-        let sel: Vec<&Row> = rows.iter().filter(|r| tags.contains(&r.tag.as_str())).collect();
+    for (gname, tags, is_holdout) in &groups {
+        let src = if *is_holdout { &hrows } else { &rows };
+        let sel: Vec<&Row> = src.iter().filter(|r| tags.contains(&r.tag.as_str())).collect();
         let hit_group = sel.first().map(|r| r.target != "-").unwrap_or(false);
         let mut a = Agg::default();
         let mut b1 = Agg::default();
@@ -236,12 +253,14 @@ fn main() {
     fs::write(here.join("results.tsv"), &tsv).unwrap();
 
     // Per-query detail.
-    let mut q = String::from("tag\ttarget\tquery\tflat_bytes\tk1_returned\tk1_bytes\tk3_returned\tk3_bytes\ttarget_rank_in_k3\n");
-    for r in &rows {
-        let rank = r.k3.iter().position(|g| *g == r.target).map(|p| (p + 1).to_string()).unwrap_or("-".into());
-        q.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", r.tag, r.target, r.text, r.flat_bytes, r.k1.join(","), r.k1_bytes, r.k3.join(","), r.k3_bytes, rank));
+    for (file, set) in [("results-queries.tsv", &rows), ("results-holdout.tsv", &hrows)] {
+        let mut q = String::from("tag\ttarget\tquery\tflat_bytes\tk1_returned\tk1_bytes\tk3_returned\tk3_bytes\ttarget_rank_in_k3\n");
+        for r in set {
+            let rank = r.k3.iter().position(|g| *g == r.target).map(|p| (p + 1).to_string()).unwrap_or("-".into());
+            q.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", r.tag, r.target, r.text, r.flat_bytes, r.k1.join(","), r.k1_bytes, r.k3.join(","), r.k3_bytes, rank));
+        }
+        fs::write(here.join(file), &q).unwrap();
     }
-    fs::write(here.join("results-queries.tsv"), &q).unwrap();
 
     // Stale-lesson case: three `miss` feedbacks on one lesson, then ask the same question again.
     let mut st = String::from("arm\tlesson\tquery\tstate\tin_top1\tin_top3\tbytes\treturned\n");
