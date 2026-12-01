@@ -593,33 +593,41 @@ mod fb {
             // hlx:263
             static N: AtomicUsize = AtomicUsize::new(0);
             // hlx:264
-            let root = std::env::temp_dir().join(format!(
-                // hlx:265
-                "instinct-check-observation-{}-{}-{name}",
-                // hlx:266
+            #[cfg(target_os = "macos")]
+            // hlx:265
+            let base = PathBuf::from("/tmp"); // keep Unix socket names below SUN_LEN
+                                              // hlx:266
+            #[cfg(not(target_os = "macos"))]
+            // hlx:267
+            let base = std::env::temp_dir();
+            // hlx:268
+            let root = base.join(format!(
+                // hlx:269
+                "icfb-{}-{}-{name}",
+                // hlx:270
                 std::process::id(),
-                // hlx:267
-                N.fetch_add(1, Ordering::Relaxed) // hlx:268
+                // hlx:271
+                N.fetch_add(1, Ordering::Relaxed) // hlx:272
             ));
-            // hlx:269
+            // hlx:273
             let _ = std::fs::remove_dir_all(&root);
-            // hlx:270
+            // hlx:274
             for d in [
                 "home", "data", "local", "cfg", "state", "cache", "cwd", "in", "stage", "outside",
             ] {
-                // hlx:271
+                // hlx:275
                 std::fs::create_dir_all(root.join(d)).unwrap();
-                // hlx:272
+                // hlx:276
             }
-            // hlx:273
+            // hlx:277
             std::fs::write(
                 root.join("outside").join("OUTSIDE_TARGET_SECRET_731"),
                 b"top secret",
             )
             .unwrap();
-            // hlx:274
+            // hlx:278
             std::fs::create_dir_all(root.join("outside").join("OUTSIDE_DIR_SECRET_731")).unwrap();
-            // hlx:275
+            // hlx:279
             std::fs::write(
                 root.join("outside")
                     .join("OUTSIDE_DIR_SECRET_731")
@@ -627,213 +635,213 @@ mod fb {
                 b"x",
             )
             .unwrap();
-            // hlx:276
+            // hlx:280
             std::fs::write(root.join("home").join("sentinel"), b"home sentinel").unwrap();
-            // hlx:277
-            Env { root }
-            // hlx:278
-        }
-        // hlx:279
-        // an empty observation root inside the staging area
-        // hlx:280
-        fn dir(&self, name: &str) -> PathBuf {
             // hlx:281
-            let p = self.root.join("stage").join(name);
+            Env { root }
             // hlx:282
-            std::fs::create_dir_all(&p).unwrap();
-            // hlx:283
-            p
-            // hlx:284
         }
-        // hlx:285
-        fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        // hlx:283
+        // an empty observation root inside the staging area
+        // hlx:284
+        fn dir(&self, name: &str) -> PathBuf {
+            // hlx:285
+            let p = self.root.join("stage").join(name);
             // hlx:286
-            let p = self.root.join("in").join(name);
+            std::fs::create_dir_all(&p).unwrap();
             // hlx:287
-            std::fs::write(&p, bytes).unwrap();
-            // hlx:288
             p
-            // hlx:289
+            // hlx:288
         }
-        // hlx:290
-        fn snapshot(&self) -> Vec<String> {
+        // hlx:289
+        fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
+            // hlx:290
+            let p = self.root.join("in").join(name);
             // hlx:291
-            let mut acc = Vec::new();
+            std::fs::write(&p, bytes).unwrap();
             // hlx:292
-            walk(&self.root, &self.root, &mut acc);
+            p
             // hlx:293
-            acc
-            // hlx:294
         }
-        // hlx:295
-        fn exec_raw(&self, args: &[&str], stdin: &[u8], envs: &[(&str, &str)], snap: bool) -> Out {
+        // hlx:294
+        fn snapshot(&self) -> Vec<String> {
+            // hlx:295
+            let mut acc = Vec::new();
             // hlx:296
-            let before = if snap { self.snapshot() } else { Vec::new() };
+            walk(&self.root, &self.root, &mut acc);
             // hlx:297
-            let mut c = Command::new(bin());
+            acc
             // hlx:298
+        }
+        // hlx:299
+        fn exec_raw(&self, args: &[&str], stdin: &[u8], envs: &[(&str, &str)], snap: bool) -> Out {
+            // hlx:300
+            let before = if snap { self.snapshot() } else { Vec::new() };
+            // hlx:301
+            let mut c = Command::new(bin());
+            // hlx:302
             c.args(args)
-                // hlx:299
-                .current_dir(self.root.join("cwd"))
-                // hlx:300
-                .env("HOME", self.root.join("home"))
-                // hlx:301
-                .env("XDG_DATA_HOME", self.root.join("data"))
-                // hlx:302
-                .env("XDG_CONFIG_HOME", self.root.join("cfg"))
                 // hlx:303
-                .env("XDG_STATE_HOME", self.root.join("state"))
+                .current_dir(self.root.join("cwd"))
                 // hlx:304
-                .env("XDG_CACHE_HOME", self.root.join("cache"))
+                .env("HOME", self.root.join("home"))
                 // hlx:305
-                .env("LOCALAPPDATA", self.root.join("local"))
+                .env("XDG_DATA_HOME", self.root.join("data"))
                 // hlx:306
-                .env("APPDATA", self.root.join("local"));
-            // hlx:307
-            for (k, _) in std::env::vars() {
+                .env("XDG_CONFIG_HOME", self.root.join("cfg"))
+                // hlx:307
+                .env("XDG_STATE_HOME", self.root.join("state"))
                 // hlx:308
+                .env("XDG_CACHE_HOME", self.root.join("cache"))
+                // hlx:309
+                .env("LOCALAPPDATA", self.root.join("local"))
+                // hlx:310
+                .env("APPDATA", self.root.join("local"));
+            // hlx:311
+            for (k, _) in std::env::vars() {
+                // hlx:312
                 if k.starts_with("INSTINCT_") {
-                    // hlx:309
+                    // hlx:313
                     c.env_remove(k);
-                    // hlx:310
+                    // hlx:314
                 }
-                // hlx:311
+                // hlx:315
             }
-            // hlx:312
+            // hlx:316
             for (k, v) in envs {
-                // hlx:313
+                // hlx:317
                 c.env(k, v);
-                // hlx:314
+                // hlx:318
             }
-            // hlx:315
+            // hlx:319
             c.stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
-            // hlx:316
+            // hlx:320
             let mut child = c.spawn().unwrap();
-            // hlx:317
+            // hlx:321
             let mut si = child.stdin.take().unwrap();
-            // hlx:318
-            let data = stdin.to_vec();
-            // hlx:319
-            let w = std::thread::spawn(move || {
-                // hlx:320
-                let _ = si.write_all(&data);
-                // hlx:321
-            });
             // hlx:322
-            let (tx, rx) = std::sync::mpsc::channel();
+            let data = stdin.to_vec();
             // hlx:323
-            std::thread::spawn(move || {
+            let w = std::thread::spawn(move || {
                 // hlx:324
-                let _ = tx.send(child.wait_with_output());
+                let _ = si.write_all(&data);
                 // hlx:325
             });
             // hlx:326
+            let (tx, rx) = std::sync::mpsc::channel();
+            // hlx:327
+            std::thread::spawn(move || {
+                // hlx:328
+                let _ = tx.send(child.wait_with_output());
+                // hlx:329
+            });
+            // hlx:330
             let o = rx
                 .recv_timeout(Duration::from_secs(180))
                 .expect("instinct check observe hung")
                 .unwrap();
-            // hlx:327
+            // hlx:331
             let _ = w.join();
-            // hlx:328
+            // hlx:332
             if snap {
-                // hlx:329
+                // hlx:333
                 let after = self.snapshot();
-                // hlx:330
+                // hlx:334
                 assert_eq!(
                     before, after,
                     "observation changed the filesystem: {args:?}"
                 );
-                // hlx:331
+                // hlx:335
             }
-            // hlx:332
+            // hlx:336
             Out {
                 code: o.status.code(),
                 out: o.stdout,
                 err: o.stderr,
             }
-            // hlx:333
-        }
-        // hlx:334
-    }
-    // hlx:335
-    impl Drop for Env {
-        // hlx:336
-        fn drop(&mut self) {
             // hlx:337
-            unlock(&self.root);
-            // hlx:338
-            let _ = std::fs::remove_dir_all(&self.root);
-            // hlx:339
         }
+        // hlx:338
+    }
+    // hlx:339
+    impl Drop for Env {
         // hlx:340
-    }
-    // hlx:341
-    // ---------------------------------------------------------------- fixtures built with std only
-    // hlx:342
-    fn put_file(root: &Path, rel: &str) {
-        // hlx:343
-        let p = root.join(rel);
+        fn drop(&mut self) {
+            // hlx:341
+            unlock(&self.root);
+            // hlx:342
+            let _ = std::fs::remove_dir_all(&self.root);
+            // hlx:343
+        }
         // hlx:344
-        if let Some(parent) = p.parent() {
-            // hlx:345
-            std::fs::create_dir_all(parent).unwrap();
-            // hlx:346
-        }
+    }
+    // hlx:345
+    // ---------------------------------------------------------------- fixtures built with std only
+    // hlx:346
+    fn put_file(root: &Path, rel: &str) {
         // hlx:347
-        std::fs::write(p, b"contents").unwrap();
+        let p = root.join(rel);
         // hlx:348
-    }
-    // hlx:349
-    // ---------------------------------------------------------------- policy builder
-    // hlx:350
-    #[derive(Clone)]
-    // hlx:351
-    struct Pol {
-        // hlx:352
-        schema: String,
-        // hlx:353
-        assum: Option<String>,
-        // hlx:354
-        allowed: String,
-        // hlx:355
-        required: Option<String>,
-        // hlx:356
-        scope: Option<String>,
-        // hlx:357
-        limits: Option<String>,
-        // hlx:358
-        extra: String,
-        // hlx:359
-    }
-    // hlx:360
-    fn pol(allowed: &[&str]) -> Pol {
-        // hlx:361
-        Pol {
-            // hlx:362
-            schema: "\"instinct.artifact-policy/v1\"".into(),
-            // hlx:363
-            assum: Some("{\"trusted_quiescent_staging\":true}".into()),
-            // hlx:364
-            allowed: jl(allowed),
-            // hlx:365
-            required: None,
-            // hlx:366
-            scope: None,
-            // hlx:367
-            limits: None,
-            // hlx:368
-            extra: String::new(),
-            // hlx:369
+        if let Some(parent) = p.parent() {
+            // hlx:349
+            std::fs::create_dir_all(parent).unwrap();
+            // hlx:350
         }
-        // hlx:370
+        // hlx:351
+        std::fs::write(p, b"contents").unwrap();
+        // hlx:352
     }
-    // hlx:371
+    // hlx:353
+    // ---------------------------------------------------------------- policy builder
+    // hlx:354
+    #[derive(Clone)]
+    // hlx:355
+    struct Pol {
+        // hlx:356
+        schema: String,
+        // hlx:357
+        assum: Option<String>,
+        // hlx:358
+        allowed: String,
+        // hlx:359
+        required: Option<String>,
+        // hlx:360
+        scope: Option<String>,
+        // hlx:361
+        limits: Option<String>,
+        // hlx:362
+        extra: String,
+        // hlx:363
+    }
+    // hlx:364
+    fn pol(allowed: &[&str]) -> Pol {
+        // hlx:365
+        Pol {
+            // hlx:366
+            schema: "\"instinct.artifact-policy/v1\"".into(),
+            // hlx:367
+            assum: Some("{\"trusted_quiescent_staging\":true}".into()),
+            // hlx:368
+            allowed: jl(allowed),
+            // hlx:369
+            required: None,
+            // hlx:370
+            scope: None,
+            // hlx:371
+            limits: None,
+            // hlx:372
+            extra: String::new(),
+            // hlx:373
+        }
+        // hlx:374
+    }
+    // hlx:375
     // a JSON array of strings; items are already JSON-escaped text
-    // hlx:372
+    // hlx:376
     fn jl(items: &[&str]) -> String {
-        // hlx:373
+        // hlx:377
         format!(
             "[{}]",
             items
@@ -842,160 +850,160 @@ mod fb {
                 .collect::<Vec<_>>()
                 .join(",")
         )
-        // hlx:374
+        // hlx:378
     }
-    // hlx:375
+    // hlx:379
     impl Pol {
-        // hlx:376
-        fn required(mut self, items: &[&str]) -> Pol {
-            // hlx:377
-            self.required = Some(jl(items));
-            // hlx:378
-            self
-            // hlx:379
-        }
         // hlx:380
-        fn scope(mut self, s: &str) -> Pol {
+        fn required(mut self, items: &[&str]) -> Pol {
             // hlx:381
-            self.scope = Some(s.into());
+            self.required = Some(jl(items));
             // hlx:382
             self
             // hlx:383
         }
         // hlx:384
-        fn schema(mut self, s: &str) -> Pol {
+        fn scope(mut self, s: &str) -> Pol {
             // hlx:385
-            self.schema = s.into();
+            self.scope = Some(s.into());
             // hlx:386
             self
             // hlx:387
         }
         // hlx:388
-        fn extra(mut self, s: &str) -> Pol {
+        fn schema(mut self, s: &str) -> Pol {
             // hlx:389
-            self.extra.push_str(s);
+            self.schema = s.into();
             // hlx:390
             self
             // hlx:391
         }
         // hlx:392
-        fn json(&self) -> String {
+        fn extra(mut self, s: &str) -> Pol {
             // hlx:393
-            let mut t = format!("{{\"schema\":{}", self.schema);
+            self.extra.push_str(s);
             // hlx:394
-            if let Some(a) = &self.assum {
-                // hlx:395
-                t.push_str(&format!(",\"assumptions\":{a}"));
-                // hlx:396
-            }
+            self
+            // hlx:395
+        }
+        // hlx:396
+        fn json(&self) -> String {
             // hlx:397
-            t.push_str(&format!(",\"allowed\":{}", self.allowed));
+            let mut t = format!("{{\"schema\":{}", self.schema);
             // hlx:398
-            if let Some(r) = &self.required {
+            if let Some(a) = &self.assum {
                 // hlx:399
-                t.push_str(&format!(",\"required\":{r}"));
+                t.push_str(&format!(",\"assumptions\":{a}"));
                 // hlx:400
             }
             // hlx:401
-            if let Some(s) = &self.scope {
-                // hlx:402
-                t.push_str(&format!(",\"scope\":{s}"));
+            t.push_str(&format!(",\"allowed\":{}", self.allowed));
+            // hlx:402
+            if let Some(r) = &self.required {
                 // hlx:403
+                t.push_str(&format!(",\"required\":{r}"));
+                // hlx:404
             }
-            // hlx:404
-            if let Some(l) = &self.limits {
-                // hlx:405
-                t.push_str(&format!(",\"limits\":{l}"));
+            // hlx:405
+            if let Some(s) = &self.scope {
                 // hlx:406
+                t.push_str(&format!(",\"scope\":{s}"));
+                // hlx:407
             }
-            // hlx:407
-            t.push_str(&self.extra);
             // hlx:408
+            if let Some(l) = &self.limits {
+                // hlx:409
+                t.push_str(&format!(",\"limits\":{l}"));
+                // hlx:410
+            }
+            // hlx:411
+            t.push_str(&self.extra);
+            // hlx:412
             t.push('}');
-            // hlx:409
+            // hlx:413
             t
-            // hlx:410
+            // hlx:414
         }
-        // hlx:411
-    }
-    // hlx:412
-    // ---------------------------------------------------------------- small helpers
-    // hlx:413
-    fn trunc(s: &str) -> String {
-        // hlx:414
-        s.chars().take(500).collect()
         // hlx:415
     }
     // hlx:416
-    fn obj(o: &Out) -> J {
-        // hlx:417
-        let t = o.text();
+    // ---------------------------------------------------------------- small helpers
+    // hlx:417
+    fn trunc(s: &str) -> String {
         // hlx:418
-        parse_json(t.trim())
-            .unwrap_or_else(|e| panic!("stdout is not one JSON value ({e}): {}", trunc(&t)))
+        s.chars().take(500).collect()
         // hlx:419
     }
     // hlx:420
-    fn sf<'a>(j: &'a J, k: &str) -> &'a str {
+    fn obj(o: &Out) -> J {
         // hlx:421
+        let t = o.text();
+        // hlx:422
+        parse_json(t.trim())
+            .unwrap_or_else(|e| panic!("stdout is not one JSON value ({e}): {}", trunc(&t)))
+        // hlx:423
+    }
+    // hlx:424
+    fn sf<'a>(j: &'a J, k: &str) -> &'a str {
+        // hlx:425
         j.get(k)
             .and_then(J::as_str)
             .unwrap_or_else(|| panic!("missing string field {k} in {}", trunc(&to_s(j))))
-        // hlx:422
-    }
-    // hlx:423
-    fn is_root() -> bool {
-        // hlx:424
-        let probe = std::env::temp_dir().join(format!("instinct-fb-probe-{}", std::process::id()));
-        // hlx:425
-        let _ = std::fs::remove_dir_all(&probe);
         // hlx:426
-        std::fs::create_dir_all(&probe).unwrap();
-        // hlx:427
-        std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    // hlx:427
+    fn is_root() -> bool {
         // hlx:428
-        let readable = std::fs::read_dir(&probe).is_ok();
+        let probe = std::env::temp_dir().join(format!("instinct-fb-probe-{}", std::process::id()));
         // hlx:429
-        let _ = std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755));
-        // hlx:430
         let _ = std::fs::remove_dir_all(&probe);
+        // hlx:430
+        std::fs::create_dir_all(&probe).unwrap();
         // hlx:431
-        readable
+        std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o000)).unwrap();
         // hlx:432
-    }
-    // hlx:433
-    fn has_hex64(s: &str) -> bool {
+        let readable = std::fs::read_dir(&probe).is_ok();
+        // hlx:433
+        let _ = std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755));
         // hlx:434
-        let b = s.as_bytes();
+        let _ = std::fs::remove_dir_all(&probe);
         // hlx:435
-        let mut run = 0;
+        readable
         // hlx:436
-        for &c in b {
-            // hlx:437
-            if matches!(c, b'0'..=b'9' | b'a'..=b'f') {
-                // hlx:438
-                run += 1;
-                // hlx:439
-                if run >= 64 {
-                    // hlx:440
-                    return true;
-                    // hlx:441
-                }
-            // hlx:442
-            } else {
-                // hlx:443
-                run = 0;
-                // hlx:444
-            }
-            // hlx:445
-        }
-        // hlx:446
-        false
-        // hlx:447
     }
-    // hlx:448
+    // hlx:437
+    fn has_hex64(s: &str) -> bool {
+        // hlx:438
+        let b = s.as_bytes();
+        // hlx:439
+        let mut run = 0;
+        // hlx:440
+        for &c in b {
+            // hlx:441
+            if matches!(c, b'0'..=b'9' | b'a'..=b'f') {
+                // hlx:442
+                run += 1;
+                // hlx:443
+                if run >= 64 {
+                    // hlx:444
+                    return true;
+                    // hlx:445
+                }
+            // hlx:446
+            } else {
+                // hlx:447
+                run = 0;
+                // hlx:448
+            }
+            // hlx:449
+        }
+        // hlx:450
+        false
+        // hlx:451
+    }
+    // hlx:452
     const LEGACY_EVAL_KEYS: [&str; 16] = [
-        // hlx:449
+        // hlx:453
         "schema",
         "since",
         "generated",
@@ -1006,90 +1014,90 @@ mod fb {
         "misled",
         "to_quarantine",
         "delivered_never_judged",
-        // hlx:450
+        // hlx:454
         "never_fired",
         "near_duplicates",
         "savings",
         "next_actions",
         "applied_quarantine",
         "explore",
-        // hlx:451
+        // hlx:455
     ];
-    // hlx:452
+    // hlx:456
     fn key_list(j: &J) -> Vec<String> {
-        // hlx:453
-        match j {
-            // hlx:454
-            J::Obj(v) => v.iter().map(|(k, _)| k.clone()).collect(),
-            // hlx:455
-            _ => panic!("object"),
-            // hlx:456
-        }
         // hlx:457
+        match j {
+            // hlx:458
+            J::Obj(v) => v.iter().map(|(k, _)| k.clone()).collect(),
+            // hlx:459
+            _ => panic!("object"),
+            // hlx:460
+        }
+        // hlx:461
     }
-    // hlx:458
+    // hlx:462
     // the same tree without lock files, which the contract allows to appear
-    // hlx:459
+    // hlx:463
     fn tree(env: &Env) -> Vec<String> {
-        // hlx:460
+        // hlx:464
         env.snapshot()
             .into_iter()
             .filter(|l| !l.to_lowercase().contains("lock"))
             .collect()
-        // hlx:461
-    }
-    // hlx:462
-    // ---------------------------------------------------------------- the fixture: a bank, a lesson, a staging root
-    // hlx:463
-    #[derive(Debug, Clone)]
-    // hlx:464
-    struct Sum {
         // hlx:465
-        present: bool,
-        // hlx:466
-        total: u64,
-        // hlx:467
-        claimed: u64,
-        // hlx:468
-        verified: u64,
+    }
+    // hlx:466
+    // ---------------------------------------------------------------- the fixture: a bank, a lesson, a staging root
+    // hlx:467
+    #[derive(Debug, Clone)]
+    // hlx:468
+    struct Sum {
         // hlx:469
-        downgraded: u64,
+        present: bool,
         // hlx:470
-        invalid: u64,
+        total: u64,
         // hlx:471
-    }
-    // hlx:472
-    struct Fx {
+        claimed: u64,
+        // hlx:472
+        verified: u64,
         // hlx:473
-        env: Env,
+        downgraded: u64,
         // hlx:474
-        store: PathBuf,
+        invalid: u64,
         // hlx:475
-        root: PathBuf,
-        // hlx:476
-        id: String,
-        // hlx:477
-        n: usize,
-        // hlx:478
     }
-    // hlx:479
-    impl Fx {
+    // hlx:476
+    struct Fx {
+        // hlx:477
+        env: Env,
+        // hlx:478
+        store: PathBuf,
+        // hlx:479
+        root: PathBuf,
         // hlx:480
+        id: String,
+        // hlx:481
+        n: usize,
+        // hlx:482
+    }
+    // hlx:483
+    impl Fx {
+        // hlx:484
         fn new(name: &str, native: bool) -> Fx {
-            // hlx:481
+            // hlx:485
             let env = Env::new(name);
-            // hlx:482
+            // hlx:486
             std::fs::create_dir_all(env.root.join("banks")).unwrap();
-            // hlx:483
+            // hlx:487
             let store =
                 env.root
                     .join("banks")
                     .join(if native { "bank.hxdb" } else { "bank.jsonl" });
-            // hlx:484
+            // hlx:488
             let root = env.dir("staging");
-            // hlx:485
+            // hlx:489
             put_file(&root, "release.bin");
-            // hlx:486
+            // hlx:490
             let mut fx = Fx {
                 env,
                 store,
@@ -1097,39 +1105,39 @@ mod fb {
                 id: String::new(),
                 n: 0,
             };
-            // hlx:487
-            fx.id = fx.bank_lesson(&["--project", "release-lab"]);
-            // hlx:488
-            fx
-            // hlx:489
-        }
-        // hlx:490
-        fn st(&self) -> &str {
             // hlx:491
-            self.store.to_str().unwrap()
+            fx.id = fx.bank_lesson(&["--project", "release-lab"]);
             // hlx:492
+            fx
+            // hlx:493
         }
-        // hlx:493
-        fn envs(&self) -> Vec<(&'static str, &'static str)> {
-            // hlx:494
-            vec![("INSTINCT_PROJECT", "release-lab")]
+        // hlx:494
+        fn st(&self) -> &str {
             // hlx:495
+            self.store.to_str().unwrap()
+            // hlx:496
         }
-        // hlx:496
-        fn cli(&self, args: &[&str]) -> Out {
-            // hlx:497
-            self.env.exec_raw(args, b"", &self.envs(), false)
+        // hlx:497
+        fn envs(&self) -> Vec<(&'static str, &'static str)> {
             // hlx:498
+            vec![("INSTINCT_PROJECT", "release-lab")]
+            // hlx:499
         }
-        // hlx:499
-        fn cli_env(&self, args: &[&str], envs: &[(&str, &str)]) -> Out {
-            // hlx:500
-            self.env.exec_raw(args, b"", envs, false)
+        // hlx:500
+        fn cli(&self, args: &[&str]) -> Out {
             // hlx:501
+            self.env.exec_raw(args, b"", &self.envs(), false)
+            // hlx:502
         }
-        // hlx:502
+        // hlx:503
+        fn cli_env(&self, args: &[&str], envs: &[(&str, &str)]) -> Out {
+            // hlx:504
+            self.env.exec_raw(args, b"", envs, false)
+            // hlx:505
+        }
+        // hlx:506
         fn bank_lesson(&self, scope: &[&str]) -> String {
-            // hlx:503
+            // hlx:507
             let mut a = vec![
                 "bank",
                 "--store",
@@ -1145,41 +1153,41 @@ mod fb {
                 "--evidence",
                 "seen twice",
             ];
-            // hlx:504
-            a.extend_from_slice(scope);
-            // hlx:505
-            let o = self.cli_env(&a, &[]);
-            // hlx:506
-            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-            // hlx:507
-            let t = o.text();
             // hlx:508
+            a.extend_from_slice(scope);
+            // hlx:509
+            let o = self.cli_env(&a, &[]);
+            // hlx:510
+            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+            // hlx:511
+            let t = o.text();
+            // hlx:512
             t.split_whitespace()
                 .nth(1)
                 .unwrap_or_else(|| panic!("{t}"))
                 .to_string()
-            // hlx:509
+            // hlx:513
         }
-        // hlx:510
+        // hlx:514
         fn policy(&self, allowed: &[&str], required: &[&str]) -> String {
-            // hlx:511
+            // hlx:515
             pol(allowed)
                 .required(required)
                 .scope("{\"project\":\"release-lab\"}")
                 .json()
-            // hlx:512
+            // hlx:516
         }
-        // hlx:513
+        // hlx:517
         fn std_policy(&self) -> String {
-            // hlx:514
-            self.policy(&["release.bin"], &["release.bin"])
-            // hlx:515
-        }
-        // hlx:516
-        fn attach_for(&mut self, id: &str, policy: &str) -> Out {
-            // hlx:517
-            self.n += 1;
             // hlx:518
+            self.policy(&["release.bin"], &["release.bin"])
+            // hlx:519
+        }
+        // hlx:520
+        fn attach_for(&mut self, id: &str, policy: &str) -> Out {
+            // hlx:521
+            self.n += 1;
+            // hlx:522
             self.env.exec_raw(
                 &[
                     "check",
@@ -1195,27 +1203,27 @@ mod fb {
                 &self.envs(),
                 false,
             )
-            // hlx:519
-        }
-        // hlx:520
-        fn attach(&mut self, policy: &str) -> Out {
-            // hlx:521
-            let id = self.id.clone();
-            // hlx:522
-            self.attach_for(&id, policy)
             // hlx:523
         }
         // hlx:524
-        fn attached(&mut self) {
+        fn attach(&mut self, policy: &str) -> Out {
             // hlx:525
-            let p = self.std_policy();
+            let id = self.id.clone();
             // hlx:526
-            let o = self.attach(&p);
+            self.attach_for(&id, policy)
             // hlx:527
-            assert_eq!(o.code, Some(0), "attach: {}", trunc(&o.text()));
-            // hlx:528
         }
-        // hlx:529
+        // hlx:528
+        fn attached(&mut self) {
+            // hlx:529
+            let p = self.std_policy();
+            // hlx:530
+            let o = self.attach(&p);
+            // hlx:531
+            assert_eq!(o.code, Some(0), "attach: {}", trunc(&o.text()));
+            // hlx:532
+        }
+        // hlx:533
         fn hit_check_with(
             &self,
             id: &str,
@@ -1225,7 +1233,7 @@ mod fb {
             root: &Path,
             envs: &[(&str, &str)],
         ) -> Out {
-            // hlx:530
+            // hlx:534
             let mut a = vec![
                 "hit",
                 id,
@@ -1239,39 +1247,39 @@ mod fb {
                 "--note",
                 note,
             ];
-            // hlx:531
-            if trusted {
-                // hlx:532
-                a.push("--trusted-staging");
-                // hlx:533
-            }
-            // hlx:534
-            self.cli_env(&a, envs)
             // hlx:535
-        }
-        // hlx:536
-        fn hit_check(&self, key: &str, note: &str) -> Out {
-            // hlx:537
-            self.hit_check_with(&self.id, key, note, true, &self.root, &self.envs())
+            if trusted {
+                // hlx:536
+                a.push("--trusted-staging");
+                // hlx:537
+            }
             // hlx:538
+            self.cli_env(&a, envs)
+            // hlx:539
         }
-        // hlx:539
-        fn events(&self) -> Vec<J> {
-            // hlx:540
-            let o = self.cli(&["export", "--store", self.st()]);
+        // hlx:540
+        fn hit_check(&self, key: &str, note: &str) -> Out {
             // hlx:541
-            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+            self.hit_check_with(&self.id, key, note, true, &self.root, &self.envs())
             // hlx:542
+        }
+        // hlx:543
+        fn events(&self) -> Vec<J> {
+            // hlx:544
+            let o = self.cli(&["export", "--store", self.st()]);
+            // hlx:545
+            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+            // hlx:546
             o.text()
                 .lines()
                 .filter(|l| !l.trim().is_empty())
                 .map(|l| parse_json(l).unwrap_or_else(|e| panic!("export line {e}: {l}")))
                 .collect()
-            // hlx:543
+            // hlx:547
         }
-        // hlx:544
+        // hlx:548
         fn hits_of(&self, id: &str) -> Vec<J> {
-            // hlx:545
+            // hlx:549
             self.events()
                 .into_iter()
                 .filter(|e| {
@@ -1279,65 +1287,65 @@ mod fb {
                         && e.get("id").and_then(J::as_str) == Some(id)
                 })
                 .collect()
-            // hlx:546
-        }
-        // hlx:547
-        fn hits(&self) -> Vec<J> {
-            // hlx:548
-            let id = self.id.clone();
-            // hlx:549
-            self.hits_of(&id)
             // hlx:550
         }
         // hlx:551
-        fn misses(&self) -> usize {
+        fn hits(&self) -> Vec<J> {
             // hlx:552
+            let id = self.id.clone();
+            // hlx:553
+            self.hits_of(&id)
+            // hlx:554
+        }
+        // hlx:555
+        fn misses(&self) -> usize {
+            // hlx:556
             self.events()
                 .iter()
                 .filter(|e| e.get("kind").and_then(J::as_str) == Some("miss"))
                 .count()
-            // hlx:553
+            // hlx:557
         }
-        // hlx:554
+        // hlx:558
         fn verified_events(&self) -> usize {
-            // hlx:555
+            // hlx:559
             self.events()
                 .iter()
                 .filter(|e| e.get("check_verification").is_some())
                 .count()
-            // hlx:556
-        }
-        // hlx:557
-        fn eval_json(&self, since: &str) -> J {
-            // hlx:558
-            let o = self.cli(&["eval", "--json", "--since", since, "--store", self.st()]);
-            // hlx:559
-            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
             // hlx:560
-            obj(&o)
-            // hlx:561
         }
-        // hlx:562
-        fn eval_text(&self) -> String {
+        // hlx:561
+        fn eval_json(&self, since: &str) -> J {
+            // hlx:562
+            let o = self.cli(&["eval", "--json", "--since", since, "--store", self.st()]);
             // hlx:563
-            let o = self.cli(&["eval", "--since", "all", "--store", self.st()]);
+            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
             // hlx:564
-            assert_eq!(o.code, Some(0));
+            obj(&o)
             // hlx:565
-            o.text()
-            // hlx:566
         }
-        // hlx:567
-        // the documented summary (docs/check-verified-feedback.md): absent entirely when the bank has no verification marker
-        // hlx:568
-        fn summary(&self, since: &str) -> Sum {
+        // hlx:566
+        fn eval_text(&self) -> String {
+            // hlx:567
+            let o = self.cli(&["eval", "--since", "all", "--store", self.st()]);
+            // hlx:568
+            assert_eq!(o.code, Some(0));
             // hlx:569
-            let j = self.eval_json(since);
+            o.text()
             // hlx:570
+        }
+        // hlx:571
+        // the documented summary (docs/check-verified-feedback.md): absent entirely when the bank has no verification marker
+        // hlx:572
+        fn summary(&self, since: &str) -> Sum {
+            // hlx:573
+            let j = self.eval_json(since);
+            // hlx:574
             // Legacy savings.hits is all-time. Verification and paid_off are windowed.
-            // hlx:571
+            // hlx:575
             let total = match j.get("paid_off") {
-                // hlx:572
+                // hlx:576
                 Some(J::Arr(rows)) => rows
                     .iter()
                     .map(|r| match r.get("hits") {
@@ -1345,33 +1353,33 @@ mod fb {
                         other => panic!("paid_off hits: {other:?}"),
                     })
                     .sum(),
-                // hlx:573
+                // hlx:577
                 other => panic!("paid_off: {other:?}"),
-                // hlx:574
+                // hlx:578
             };
-            // hlx:575
+            // hlx:579
             let num = |v: &J, k: &str| -> u64 {
-                // hlx:576
-                match v.get(k) {
-                    // hlx:577
-                    Some(J::Num(n)) => n.parse::<u64>().unwrap_or_else(|_| panic!("{k}: {n}")),
-                    // hlx:578
-                    other => panic!("verification.{k} must be a number, got {other:?}"),
-                    // hlx:579
-                }
                 // hlx:580
-            };
-            // hlx:581
-            let s = match j.get("verification") {
-                // hlx:582
-                None => {
+                match v.get(k) {
+                    // hlx:581
+                    Some(J::Num(n)) => n.parse::<u64>().unwrap_or_else(|_| panic!("{k}: {n}")),
+                    // hlx:582
+                    other => panic!("verification.{k} must be a number, got {other:?}"),
                     // hlx:583
+                }
+                // hlx:584
+            };
+            // hlx:585
+            let s = match j.get("verification") {
+                // hlx:586
+                None => {
+                    // hlx:587
                     assert_eq!(
                         key_list(&j),
                         LEGACY_EVAL_KEYS.to_vec(),
                         "no marker, no new keys"
                     );
-                    // hlx:584
+                    // hlx:588
                     Sum {
                         present: false,
                         total,
@@ -1380,13 +1388,13 @@ mod fb {
                         downgraded: 0,
                         invalid: 0,
                     }
-                    // hlx:585
+                    // hlx:589
                 }
-                // hlx:586
+                // hlx:590
                 Some(v) => {
-                    // hlx:587
+                    // hlx:591
                     assert_eq!(sf(v, "schema"), "instinct.verified-feedback-summary/v1");
-                    // hlx:588
+                    // hlx:592
                     let s = Sum {
                         present: true,
                         total,
@@ -1395,64 +1403,64 @@ mod fb {
                         downgraded: num(v, "downgraded_hits"),
                         invalid: num(v, "invalid_records"),
                     };
-                    // hlx:589
+                    // hlx:593
                     for k in LEGACY_EVAL_KEYS {
-                        // hlx:590
+                        // hlx:594
                         assert!(
                             key_list(&j).contains(&k.to_string()),
                             "legacy key {k} stays"
                         );
-                        // hlx:591
+                        // hlx:595
                     }
-                    // hlx:592
+                    // hlx:596
                     s
-                    // hlx:593
-                } // hlx:594
+                    // hlx:597
+                } // hlx:598
             };
-            // hlx:595
+            // hlx:599
             assert_eq!(
                 s.claimed + s.verified,
                 s.total,
                 "claimed_hits = total hits - check_verified_hits: {}",
                 trunc(&to_s(&j))
             );
-            // hlx:596
+            // hlx:600
             assert!(
                 s.verified <= s.total && s.downgraded <= s.claimed,
                 "verified is a subset of hits and downgraded a subset of claimed: {}",
                 trunc(&to_s(&j))
             );
-            // hlx:597
-            s
-            // hlx:598
-        }
-        // hlx:599
-        fn verified_count(&self, since: &str) -> u64 {
-            // hlx:600
-            self.summary(since).verified
             // hlx:601
+            s
+            // hlx:602
         }
-        // hlx:602
-        fn append_event(&self, line: &str) {
-            // hlx:603
-            let mut t = std::fs::read_to_string(&self.store).unwrap();
+        // hlx:603
+        fn verified_count(&self, since: &str) -> u64 {
             // hlx:604
-            if !t.ends_with('\n') {
-                // hlx:605
-                t.push('\n');
-                // hlx:606
-            }
-            // hlx:607
-            t.push_str(line);
-            // hlx:608
-            t.push('\n');
-            // hlx:609
-            std::fs::write(&self.store, t).unwrap();
-            // hlx:610
+            self.summary(since).verified
+            // hlx:605
         }
-        // hlx:611
-        fn bank_titled(&self, title: &str, scope: &[&str]) -> String {
+        // hlx:606
+        fn append_event(&self, line: &str) {
+            // hlx:607
+            let mut t = std::fs::read_to_string(&self.store).unwrap();
+            // hlx:608
+            if !t.ends_with('\n') {
+                // hlx:609
+                t.push('\n');
+                // hlx:610
+            }
+            // hlx:611
+            t.push_str(line);
             // hlx:612
+            t.push('\n');
+            // hlx:613
+            std::fs::write(&self.store, t).unwrap();
+            // hlx:614
+        }
+        // hlx:615
+        fn bank_titled(&self, title: &str, scope: &[&str]) -> String {
+            // hlx:616
             let mut a = vec![
                 "bank",
                 "--store",
@@ -1468,49 +1476,49 @@ mod fb {
                 "--evidence",
                 "seen once",
             ];
-            // hlx:613
-            a.extend_from_slice(scope);
-            // hlx:614
-            let o = self.cli_env(&a, &[]);
-            // hlx:615
-            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-            // hlx:616
-            o.text().split_whitespace().nth(1).unwrap().to_string()
             // hlx:617
-        }
-        // hlx:618
-        fn rewrite_store(&self, f: impl Fn(&str) -> String) {
+            a.extend_from_slice(scope);
+            // hlx:618
+            let o = self.cli_env(&a, &[]);
             // hlx:619
-            let t = std::fs::read_to_string(&self.store).unwrap();
+            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
             // hlx:620
-            std::fs::write(&self.store, f(&t)).unwrap();
+            o.text().split_whitespace().nth(1).unwrap().to_string()
             // hlx:621
         }
         // hlx:622
+        fn rewrite_store(&self, f: impl Fn(&str) -> String) {
+            // hlx:623
+            let t = std::fs::read_to_string(&self.store).unwrap();
+            // hlx:624
+            std::fs::write(&self.store, f(&t)).unwrap();
+            // hlx:625
+        }
+        // hlx:626
     }
-    // hlx:623
+    // hlx:627
     // a hit that was not recorded: no hit event and no claim of success on stdout
-    // hlx:624
+    // hlx:628
     fn not_recorded(fx: &Fx, o: &Out, ctx: &str) {
-        // hlx:625
+        // hlx:629
         assert!(
             fx.hits().is_empty(),
             "{ctx}: a hit was recorded: {}",
             trunc(&o.text())
         );
-        // hlx:626
+        // hlx:630
         assert!(
             !(o.code == Some(0) && o.text().contains("hit recorded")),
             "{ctx}: claims a hit: {}",
             trunc(&o.text())
         );
-        // hlx:627
+        // hlx:631
     }
-    // hlx:628
+    // hlx:632
     // exactly one verified hit with the documented evidence, and no private content
-    // hlx:629
+    // hlx:633
     fn one_verified(fx: &Fx, key: &str, o: &Out) -> J {
-        // hlx:630
+        // hlx:634
         assert_eq!(
             o.code,
             Some(0),
@@ -1518,35 +1526,35 @@ mod fb {
             trunc(&o.text()),
             trunc(&String::from_utf8_lossy(&o.err))
         );
-        // hlx:631
+        // hlx:635
         let hits = fx.hits();
-        // hlx:632
+        // hlx:636
         assert_eq!(
             hits.len(),
             1,
             "exactly one hit: {}",
             trunc(&to_s(&J::Arr(hits.clone())))
         );
-        // hlx:633
-        let ev = &hits[0];
-        // hlx:634
-        for k in ["kind", "id", "ts", "note", "outcome_id"] {
-            // hlx:635
-            assert!(ev.get(k).is_some(), "the legacy hit fields stay: {k}");
-            // hlx:636
-        }
         // hlx:637
-        assert_eq!(sf(ev, "outcome_id"), key);
+        let ev = &hits[0];
         // hlx:638
+        for k in ["kind", "id", "ts", "note", "outcome_id"] {
+            // hlx:639
+            assert!(ev.get(k).is_some(), "the legacy hit fields stay: {k}");
+            // hlx:640
+        }
+        // hlx:641
+        assert_eq!(sf(ev, "outcome_id"), key);
+        // hlx:642
         let cv = ev.get("check_verification").unwrap_or_else(|| {
             panic!(
                 "a verified hit carries check_verification: {}",
                 trunc(&to_s(ev))
             )
         });
-        // hlx:639
+        // hlx:643
         let t = to_s(cv);
-        // hlx:640
+        // hlx:644
         for needle in [
             "adapter_observed",
             "not_evaluated",
@@ -1554,44 +1562,44 @@ mod fb {
             key,
             fx.id.as_str(),
         ] {
-            // hlx:641
+            // hlx:645
             assert!(
                 t.contains(needle),
                 "check_verification must carry {needle}: {t}"
             );
-            // hlx:642
+            // hlx:646
         }
-        // hlx:643
+        // hlx:647
         assert!(
             has_hex64(&t),
             "check_verification must carry a SHA-256: {t}"
         );
-        // hlx:644
+        // hlx:648
         let line = to_s(ev);
-        // hlx:645
+        // hlx:649
         assert!(
             !line.contains(fx.root.to_str().unwrap()),
             "the root path must never be stored: {line}"
         );
-        // hlx:646
+        // hlx:650
         assert!(
             !o.text().contains(fx.root.to_str().unwrap()),
             "the root path must not be displayed"
         );
-        // hlx:647
+        // hlx:651
         ev.clone()
-        // hlx:648
+        // hlx:652
     }
-    // hlx:649
+    // hlx:653
     // ================================================================ 1. forged "it worked" with a hidden extra file
-    // hlx:650
+    // hlx:654
     #[test]
-    // hlx:651
+    // hlx:655
     fn a_forged_it_worked_with_a_hidden_extra_file_earns_no_hit_and_fixing_the_fixture_earns_exactly_one(
     ) {
-        // hlx:652
+        // hlx:656
         for native in [false, true] {
-            // hlx:653
+            // hlx:657
             let mut fx = Fx::new(
                 if native {
                     "forged-native"
@@ -1600,92 +1608,92 @@ mod fb {
                 },
                 native,
             );
-            // hlx:654
-            fx.attached();
-            // hlx:655
-            put_file(&fx.root, ".hidden-extra");
-            // hlx:656
-            let before = tree(&fx.env);
-            // hlx:657
-            let o = fx.hit_check("run-1", "it worked");
             // hlx:658
-            not_recorded(&fx, &o, "hidden extra");
+            fx.attached();
             // hlx:659
+            put_file(&fx.root, ".hidden-extra");
+            // hlx:660
+            let before = tree(&fx.env);
+            // hlx:661
+            let o = fx.hit_check("run-1", "it worked");
+            // hlx:662
+            not_recorded(&fx, &o, "hidden extra");
+            // hlx:663
             assert_eq!(
                 before,
                 tree(&fx.env),
                 "a failed check must leave the bank and sidecar unchanged"
             );
-            // hlx:660
-            assert_eq!(fx.verified_count("all"), 0);
-            // hlx:661
-            assert_eq!(fx.verified_events(), 0);
-            // hlx:662
-            // the failed attempt did not consume the outcome key; fix only the fixture
-            // hlx:663
-            std::fs::remove_file(fx.root.join(".hidden-extra")).unwrap();
             // hlx:664
-            let o = fx.hit_check("run-1", "it worked");
+            assert_eq!(fx.verified_count("all"), 0);
             // hlx:665
-            one_verified(&fx, "run-1", &o);
+            assert_eq!(fx.verified_events(), 0);
             // hlx:666
-            assert_eq!(fx.verified_count("all"), 1);
+            // the failed attempt did not consume the outcome key; fix only the fixture
             // hlx:667
-            // retry: no extra hit, nothing changes
+            std::fs::remove_file(fx.root.join(".hidden-extra")).unwrap();
             // hlx:668
-            let before = tree(&fx.env);
-            // hlx:669
             let o = fx.hit_check("run-1", "it worked");
+            // hlx:669
+            one_verified(&fx, "run-1", &o);
             // hlx:670
-            assert_eq!(fx.hits().len(), 1, "a retry earns nothing");
+            assert_eq!(fx.verified_count("all"), 1);
             // hlx:671
+            // retry: no extra hit, nothing changes
+            // hlx:672
+            let before = tree(&fx.env);
+            // hlx:673
+            let o = fx.hit_check("run-1", "it worked");
+            // hlx:674
+            assert_eq!(fx.hits().len(), 1, "a retry earns nothing");
+            // hlx:675
             assert!(
                 !(o.code == Some(0) && o.text().contains("hit recorded for"))
                     || o.text().contains("already"),
                 "{}",
                 trunc(&o.text())
             );
-            // hlx:672
+            // hlx:676
             assert_eq!(before, tree(&fx.env), "a retry changes nothing");
-            // hlx:673
+            // hlx:677
             assert_eq!(fx.verified_events(), 1, "one receipt event");
-            // hlx:674
+            // hlx:678
         }
-        // hlx:675
-    }
-    // hlx:676
-    #[test]
-    // hlx:677
-    fn a_missing_required_file_also_earns_no_hit() {
-        // hlx:678
-        let mut fx = Fx::new("required-missing", false);
         // hlx:679
-        fx.attached();
-        // hlx:680
-        std::fs::remove_file(fx.root.join("release.bin")).unwrap();
-        // hlx:681
-        let o = fx.hit_check("k", "it worked");
-        // hlx:682
-        not_recorded(&fx, &o, "required file missing");
-        // hlx:683
-        put_file(&fx.root, "release.bin");
-        // hlx:684
-        let o = fx.hit_check("k", "it worked");
-        // hlx:685
-        one_verified(&fx, "k", &o);
-        // hlx:686
     }
-    // hlx:687
-    // ================================================================ 2. claimed hits stay claimed
-    // hlx:688
+    // hlx:680
     #[test]
-    // hlx:689
-    fn a_claimed_hit_cannot_be_promoted_by_a_verified_retry() {
-        // hlx:690
-        let mut fx = Fx::new("claimed", false);
-        // hlx:691
+    // hlx:681
+    fn a_missing_required_file_also_earns_no_hit() {
+        // hlx:682
+        let mut fx = Fx::new("required-missing", false);
+        // hlx:683
         fx.attached();
-        // hlx:692
+        // hlx:684
+        std::fs::remove_file(fx.root.join("release.bin")).unwrap();
+        // hlx:685
+        let o = fx.hit_check("k", "it worked");
+        // hlx:686
+        not_recorded(&fx, &o, "required file missing");
+        // hlx:687
+        put_file(&fx.root, "release.bin");
+        // hlx:688
+        let o = fx.hit_check("k", "it worked");
+        // hlx:689
+        one_verified(&fx, "k", &o);
+        // hlx:690
+    }
+    // hlx:691
+    // ================================================================ 2. claimed hits stay claimed
+    // hlx:692
+    #[test]
+    // hlx:693
+    fn a_claimed_hit_cannot_be_promoted_by_a_verified_retry() {
+        // hlx:694
+        let mut fx = Fx::new("claimed", false);
+        // hlx:695
+        fx.attached();
+        // hlx:696
         let o = fx.cli(&[
             "hit",
             &fx.id.clone(),
@@ -1696,85 +1704,85 @@ mod fb {
             "--store",
             &fx.st().to_string(),
         ]);
-        // hlx:693
-        assert_eq!(o.code, Some(0));
-        // hlx:694
-        assert_eq!(fx.hits().len(), 1);
-        // hlx:695
-        assert!(fx.hits()[0].get("check_verification").is_none());
-        // hlx:696
-        let before = tree(&fx.env);
         // hlx:697
-        let o = fx.hit_check("k", "now verified");
+        assert_eq!(o.code, Some(0));
         // hlx:698
-        assert_eq!(fx.hits().len(), 1, "no second credit: {}", trunc(&o.text()));
+        assert_eq!(fx.hits().len(), 1);
         // hlx:699
+        assert!(fx.hits()[0].get("check_verification").is_none());
+        // hlx:700
+        let before = tree(&fx.env);
+        // hlx:701
+        let o = fx.hit_check("k", "now verified");
+        // hlx:702
+        assert_eq!(fx.hits().len(), 1, "no second credit: {}", trunc(&o.text()));
+        // hlx:703
         assert!(
             fx.hits()[0].get("check_verification").is_none(),
             "a claimed hit stays claimed"
         );
-        // hlx:700
-        assert_eq!(fx.verified_events(), 0);
-        // hlx:701
-        assert_eq!(fx.verified_count("all"), 0);
-        // hlx:702
-        assert_eq!(before, tree(&fx.env), "nothing is mutated by the retry");
-        // hlx:703
-        // a different outcome is a different observation and may earn its own verified hit
         // hlx:704
-        let o = fx.hit_check("k2", "verified");
+        assert_eq!(fx.verified_events(), 0);
         // hlx:705
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        assert_eq!(fx.verified_count("all"), 0);
         // hlx:706
-        assert_eq!(fx.hits().len(), 2);
+        assert_eq!(before, tree(&fx.env), "nothing is mutated by the retry");
         // hlx:707
-        assert_eq!(fx.verified_events(), 1);
+        // a different outcome is a different observation and may earn its own verified hit
         // hlx:708
-        assert_eq!(fx.verified_count("all"), 1);
+        let o = fx.hit_check("k2", "verified");
         // hlx:709
-    }
-    // hlx:710
-    // ================================================================ 3. the gates: nothing earns a hit without every precondition
-    // hlx:711
-    #[test]
-    // hlx:712
-    fn every_missing_precondition_earns_no_hit() {
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:710
+        assert_eq!(fx.hits().len(), 2);
+        // hlx:711
+        assert_eq!(fx.verified_events(), 1);
+        // hlx:712
+        assert_eq!(fx.verified_count("all"), 1);
         // hlx:713
-        let mut fx = Fx::new("gates", false);
-        // hlx:714
-        let id = fx.id.clone();
-        // hlx:715
-        // no attachment: --check never falls back to claimed feedback
-        // hlx:716
-        let o = fx.hit_check("k", "it worked");
+    }
+    // hlx:714
+    // ================================================================ 3. the gates: nothing earns a hit without every precondition
+    // hlx:715
+    #[test]
+    // hlx:716
+    fn every_missing_precondition_earns_no_hit() {
         // hlx:717
-        not_recorded(&fx, &o, "no attachment");
+        let mut fx = Fx::new("gates", false);
         // hlx:718
+        let id = fx.id.clone();
+        // hlx:719
+        // no attachment: --check never falls back to claimed feedback
+        // hlx:720
+        let o = fx.hit_check("k", "it worked");
+        // hlx:721
+        not_recorded(&fx, &o, "no attachment");
+        // hlx:722
         assert_ne!(
             o.code,
             Some(0),
             "no attachment is an error: {}",
             trunc(&o.text())
         );
-        // hlx:719
-        fx.attached();
-        // hlx:720
-        let before = tree(&fx.env);
-        // hlx:721
-        // the caller's explicit acknowledgement is required on every verified hit
-        // hlx:722
-        let o = fx.hit_check_with(&id, "k", "it worked", false, &fx.root, &fx.envs());
         // hlx:723
-        not_recorded(&fx, &o, "no --trusted-staging");
+        fx.attached();
         // hlx:724
-        assert_ne!(o.code, Some(0), "{}", trunc(&o.text()));
+        let before = tree(&fx.env);
         // hlx:725
-        // the root is required and absolute
+        // the caller's explicit acknowledgement is required on every verified hit
         // hlx:726
-        let st = fx.st().to_string();
+        let o = fx.hit_check_with(&id, "k", "it worked", false, &fx.root, &fx.envs());
         // hlx:727
+        not_recorded(&fx, &o, "no --trusted-staging");
+        // hlx:728
+        assert_ne!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:729
+        // the root is required and absolute
+        // hlx:730
+        let st = fx.st().to_string();
+        // hlx:731
         for args in [
-            // hlx:728
+            // hlx:732
             vec![
                 "hit",
                 &id,
@@ -1785,7 +1793,7 @@ mod fb {
                 "--store",
                 &st,
             ],
-            // hlx:729
+            // hlx:733
             vec![
                 "hit",
                 &id,
@@ -1798,7 +1806,7 @@ mod fb {
                 "--store",
                 &st,
             ],
-            // hlx:730
+            // hlx:734
             vec![
                 "hit",
                 &id,
@@ -1811,7 +1819,7 @@ mod fb {
                 "--store",
                 &st,
             ],
-            // hlx:731
+            // hlx:735
             vec![
                 "hit",
                 &id,
@@ -1824,35 +1832,35 @@ mod fb {
                 "--store",
                 &st,
             ],
-            // hlx:732
-        ] {
-            // hlx:733
-            let o = fx.cli(&args);
-            // hlx:734
-            not_recorded(&fx, &o, &format!("{args:?}"));
-            // hlx:735
-            assert_ne!(o.code, Some(0), "{args:?}");
             // hlx:736
-        }
-        // hlx:737
-        // empty and whitespace observation keys are rejected
-        // hlx:738
-        for key in ["", " ", "   ", "\t", "\n"] {
+        ] {
+            // hlx:737
+            let o = fx.cli(&args);
+            // hlx:738
+            not_recorded(&fx, &o, &format!("{args:?}"));
             // hlx:739
-            let o = fx.hit_check(key, "it worked");
+            assert_ne!(o.code, Some(0), "{args:?}");
             // hlx:740
-            not_recorded(&fx, &o, &format!("key {key:?}"));
-            // hlx:741
-            assert_ne!(o.code, Some(0), "key {key:?}");
-            // hlx:742
         }
-        // hlx:743
+        // hlx:741
+        // empty and whitespace observation keys are rejected
+        // hlx:742
+        for key in ["", " ", "   ", "\t", "\n"] {
+            // hlx:743
+            let o = fx.hit_check(key, "it worked");
+            // hlx:744
+            not_recorded(&fx, &o, &format!("key {key:?}"));
+            // hlx:745
+            assert_ne!(o.code, Some(0), "key {key:?}");
+            // hlx:746
+        }
+        // hlx:747
         for flag in [
             "--trusted-staging=false",
             "--trusted-staging=0",
             "--check=false",
         ] {
-            // hlx:744
+            // hlx:748
             let mut args = vec![
                 "hit",
                 id.as_str(),
@@ -1864,23 +1872,23 @@ mod fb {
                 "--store",
                 st.as_str(),
             ];
-            // hlx:745
+            // hlx:749
             args.push(flag);
-            // hlx:746
+            // hlx:750
             let out = fx.cli(&args);
-            // hlx:747
+            // hlx:751
             assert_ne!(
                 out.code,
                 Some(0),
                 "false or repeated grant flag must be refused: {flag}"
             );
-            // hlx:748
+            // hlx:752
             assert!(fx.hits().is_empty());
-            // hlx:749
+            // hlx:753
         }
-        // hlx:750
+        // hlx:754
         // the miss path has no check mode
-        // hlx:751
+        // hlx:755
         let o = fx.cli(&[
             "miss",
             &id,
@@ -1893,48 +1901,48 @@ mod fb {
             "--store",
             &st,
         ]);
-        // hlx:752
+        // hlx:756
         assert_ne!(
             o.code,
             Some(0),
             "miss --check is an error: {}",
             trunc(&o.text())
         );
-        // hlx:753
-        assert_eq!(fx.misses(), 0, "no miss was recorded either");
-        // hlx:754
-        assert!(fx.hits().is_empty());
-        // hlx:755
-        // an absent lesson
-        // hlx:756
-        let o = fx.hit_check_with("in-doesnotexist", "k", "n", true, &fx.root, &fx.envs());
         // hlx:757
-        assert_ne!(o.code, Some(0));
+        assert_eq!(fx.misses(), 0, "no miss was recorded either");
         // hlx:758
-        assert!(fx.hits_of("in-doesnotexist").is_empty());
+        assert!(fx.hits().is_empty());
         // hlx:759
-        assert_eq!(before, tree(&fx.env), "none of these changed anything");
+        // an absent lesson
         // hlx:760
-        // and the control: with everything in place the hit is earned
+        let o = fx.hit_check_with("in-doesnotexist", "k", "n", true, &fx.root, &fx.envs());
         // hlx:761
-        let o = fx.hit_check("k", "fine");
+        assert_ne!(o.code, Some(0));
         // hlx:762
-        one_verified(&fx, "k", &o);
+        assert!(fx.hits_of("in-doesnotexist").is_empty());
         // hlx:763
-    }
-    // hlx:764
-    #[test]
-    // hlx:765
-    fn the_current_scope_cannot_be_overridden_by_the_attachment_or_the_request() {
+        assert_eq!(before, tree(&fx.env), "none of these changed anything");
+        // hlx:764
+        // and the control: with everything in place the hit is earned
+        // hlx:765
+        let o = fx.hit_check("k", "fine");
         // hlx:766
-        let mut fx = Fx::new("scope-gate", false);
+        one_verified(&fx, "k", &o);
         // hlx:767
-        fx.attached();
-        // hlx:768
-        let id = fx.id.clone();
-        // hlx:769
-        // a different current project: the lesson is out of scope, whatever the attachment says
+    }
+    // hlx:768
+    #[test]
+    // hlx:769
+    fn the_current_scope_cannot_be_overridden_by_the_attachment_or_the_request() {
         // hlx:770
+        let mut fx = Fx::new("scope-gate", false);
+        // hlx:771
+        fx.attached();
+        // hlx:772
+        let id = fx.id.clone();
+        // hlx:773
+        // a different current project: the lesson is out of scope, whatever the attachment says
+        // hlx:774
         let o = fx.hit_check_with(
             &id,
             "k",
@@ -1943,11 +1951,11 @@ mod fb {
             &fx.root,
             &[("INSTINCT_PROJECT", "other-project")],
         );
-        // hlx:771
+        // hlx:775
         not_recorded(&fx, &o, "wrong current project");
-        // hlx:772
+        // hlx:776
         // Extra unrestricted dimensions are tested after the zero-credit negative cases below.
-        // hlx:773
+        // hlx:777
         let o = fx.hit_check_with(
             &id,
             "k",
@@ -1956,9 +1964,9 @@ mod fb {
             &fx.root,
             &[("INSTINCT_PROJECT", "release-lab-2")],
         );
-        // hlx:774
+        // hlx:778
         not_recorded(&fx, &o, "near-miss project name");
-        // hlx:775
+        // hlx:779
         let o = fx.hit_check_with(
             &id,
             "k",
@@ -1967,39 +1975,39 @@ mod fb {
             &fx.root,
             &[("INSTINCT_PROJECT", "Release-Lab")],
         );
-        // hlx:776
+        // hlx:780
         not_recorded(&fx, &o, "case-different project");
-        // hlx:777
+        // hlx:781
         // an attachment must equal the lesson's scope exactly: neither narrower, broader nor different
-        // hlx:778
+        // hlx:782
         let wide = pol(&["release.bin"])
             .required(&["release.bin"])
             .scope("{}")
             .json();
-        // hlx:779
+        // hlx:783
         let o = fx.attach(&wide);
-        // hlx:780
+        // hlx:784
         assert_ne!(
             o.code,
             Some(0),
             "an attachment must not broaden a project-scoped lesson: {}",
             trunc(&o.text())
         );
-        // hlx:781
+        // hlx:785
         let narrow = pol(&["release.bin"])
             .required(&["release.bin"])
             .scope("{\"project\":\"release-lab\",\"machine\":\"m1\"}")
             .json();
-        // hlx:782
+        // hlx:786
         assert_ne!(fx.attach(&narrow).code, Some(0), "or narrow it");
-        // hlx:783
+        // hlx:787
         let other = pol(&["release.bin"])
             .required(&["release.bin"])
             .scope("{\"project\":\"other\"}")
             .json();
-        // hlx:784
+        // hlx:788
         assert_ne!(fx.attach(&other).code, Some(0), "or change it");
-        // hlx:785
+        // hlx:789
         let extra = fx.hit_check_with(
             &id,
             "unrestricted-persona",
@@ -2011,29 +2019,29 @@ mod fb {
                 ("INSTINCT_PERSONA", "someone"),
             ],
         );
-        // hlx:786
+        // hlx:790
         assert_eq!(
             extra.code,
             Some(0),
             "extra unrestricted scope must not block a valid hit"
         );
-        // hlx:787
+        // hlx:791
         // a lesson with two scope dimensions needs both
-        // hlx:788
+        // hlx:792
         let id2 = fx.bank_lesson(&["--project", "release-lab", "--persona", "p1"]);
-        // hlx:789
+        // hlx:793
         let one_dim = pol(&["release.bin"])
             .scope("{\"project\":\"release-lab\"}")
             .json();
-        // hlx:790
+        // hlx:794
         assert_ne!(fx.attach_for(&id2, &one_dim).code, Some(0));
-        // hlx:791
+        // hlx:795
         let two_dim = pol(&["release.bin"])
             .scope("{\"project\":\"release-lab\",\"persona\":\"p1\"}")
             .json();
-        // hlx:792
+        // hlx:796
         assert_eq!(fx.attach_for(&id2, &two_dim).code, Some(0));
-        // hlx:793
+        // hlx:797
         let o = fx.hit_check_with(
             &id2,
             "k",
@@ -2045,13 +2053,13 @@ mod fb {
                 ("INSTINCT_PERSONA", "p2"),
             ],
         );
-        // hlx:794
+        // hlx:798
         assert!(
             fx.hits_of(&id2).is_empty(),
             "wrong persona: {}",
             trunc(&o.text())
         );
-        // hlx:795
+        // hlx:799
         let o = fx.hit_check_with(
             &id2,
             "k",
@@ -2063,37 +2071,37 @@ mod fb {
                 ("INSTINCT_PERSONA", "p1"),
             ],
         );
-        // hlx:796
+        // hlx:800
         assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-        // hlx:797
-        assert_eq!(fx.hits_of(&id2).len(), 1);
-        // hlx:798
-    }
-    // hlx:799
-    #[test]
-    // hlx:800
-    fn expired_quarantined_and_absent_lessons_earn_nothing_and_attachments_need_a_real_lesson() {
         // hlx:801
-        // expired: a lesson whose validity ended
+        assert_eq!(fx.hits_of(&id2).len(), 1);
         // hlx:802
-        let mut fx = Fx::new("expired", false);
-        // hlx:803
-        fx.attached();
-        // hlx:804
-        fx.rewrite_store(|t| t.replace("\"valid_until\":0", "\"valid_until\":1000"));
+    }
+    // hlx:803
+    #[test]
+    // hlx:804
+    fn expired_quarantined_and_absent_lessons_earn_nothing_and_attachments_need_a_real_lesson() {
         // hlx:805
-        let o = fx.hit_check("k", "it worked");
+        // expired: a lesson whose validity ended
         // hlx:806
-        not_recorded(&fx, &o, "expired lesson");
+        let mut fx = Fx::new("expired", false);
         // hlx:807
-        // quarantined
-        // hlx:808
-        let mut fx = Fx::new("quarantined", true);
-        // hlx:809
         fx.attached();
+        // hlx:808
+        fx.rewrite_store(|t| t.replace("\"valid_until\":0", "\"valid_until\":1000"));
+        // hlx:809
+        let o = fx.hit_check("k", "it worked");
         // hlx:810
-        let id = fx.id.clone();
+        not_recorded(&fx, &o, "expired lesson");
         // hlx:811
+        // quarantined
+        // hlx:812
+        let mut fx = Fx::new("quarantined", true);
+        // hlx:813
+        fx.attached();
+        // hlx:814
+        let id = fx.id.clone();
+        // hlx:815
         let o = fx.cli(&[
             "review",
             &id,
@@ -2106,285 +2114,285 @@ mod fb {
             "--store",
             &fx.st().to_string(),
         ]);
-        // hlx:812
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-        // hlx:813
-        let o = fx.hit_check("k", "it worked");
-        // hlx:814
-        not_recorded(&fx, &o, "quarantined lesson");
-        // hlx:815
-        // an attachment to an absent lesson is an error and stores nothing
         // hlx:816
-        let before = tree(&fx.env);
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
         // hlx:817
-        let p = fx.std_policy();
+        let o = fx.hit_check("k", "it worked");
         // hlx:818
-        let o = fx.attach_for("in-doesnotexist", &p);
+        not_recorded(&fx, &o, "quarantined lesson");
         // hlx:819
-        assert_ne!(o.code, Some(0), "{}", trunc(&o.text()));
+        // an attachment to an absent lesson is an error and stores nothing
         // hlx:820
-        assert_eq!(before, tree(&fx.env));
-        // hlx:821
-        let o = fx.hit_check_with("in-doesnotexist", "k", "n", true, &fx.root, &fx.envs());
-        // hlx:822
-        assert_ne!(o.code, Some(0));
-        // hlx:823
-    }
-    // hlx:824
-    // ================================================================ 4. observations that must not record
-    // hlx:825
-    fn assert_nothing_recorded(fx: &Fx, root: &Path, ctx: &str) {
-        // hlx:826
         let before = tree(&fx.env);
+        // hlx:821
+        let p = fx.std_policy();
+        // hlx:822
+        let o = fx.attach_for("in-doesnotexist", &p);
+        // hlx:823
+        assert_ne!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:824
+        assert_eq!(before, tree(&fx.env));
+        // hlx:825
+        let o = fx.hit_check_with("in-doesnotexist", "k", "n", true, &fx.root, &fx.envs());
+        // hlx:826
+        assert_ne!(o.code, Some(0));
         // hlx:827
-        let o = fx.hit_check_with(&fx.id, "k-branch", "it worked", true, root, &fx.envs());
-        // hlx:828
-        not_recorded(fx, &o, ctx);
-        // hlx:829
-        assert_eq!(fx.verified_events(), 0, "{ctx}");
+    }
+    // hlx:828
+    // ================================================================ 4. observations that must not record
+    // hlx:829
+    fn assert_nothing_recorded(fx: &Fx, root: &Path, ctx: &str) {
         // hlx:830
+        let before = tree(&fx.env);
+        // hlx:831
+        let o = fx.hit_check_with(&fx.id, "k-branch", "it worked", true, root, &fx.envs());
+        // hlx:832
+        not_recorded(fx, &o, ctx);
+        // hlx:833
+        assert_eq!(fx.verified_events(), 0, "{ctx}");
+        // hlx:834
         assert_eq!(
             before,
             tree(&fx.env),
             "{ctx}: bank and sidecar must be unchanged"
         );
-        // hlx:831
-    }
-    // hlx:832
-    #[test]
-    // hlx:833
-    fn failed_abstained_missing_unreadable_symlinked_and_oversized_observations_record_nothing() {
-        // hlx:834
-        let mut fx = Fx::new("branches", false);
         // hlx:835
-        fx.attached();
-        // hlx:836
-        let env = &fx.env;
-        // hlx:837
-        // missing root and a file as root
+    }
+    // hlx:836
+    #[test]
+    // hlx:837
+    fn failed_abstained_missing_unreadable_symlinked_and_oversized_observations_record_nothing() {
         // hlx:838
+        let mut fx = Fx::new("branches", false);
+        // hlx:839
+        fx.attached();
+        // hlx:840
+        let env = &fx.env;
+        // hlx:841
+        // missing root and a file as root
+        // hlx:842
         assert_nothing_recorded(
             &fx,
             &env.root.join("stage").join("does-not-exist"),
             "missing root",
         );
-        // hlx:839
-        let file = env.put("not-a-dir", b"x");
-        // hlx:840
-        assert_nothing_recorded(&fx, &file, "root is a file");
-        // hlx:841
-        // an empty root abstains from nothing: the required file is simply absent
-        // hlx:842
-        let empty = env.dir("empty-root");
         // hlx:843
-        assert_nothing_recorded(&fx, &empty, "empty root fails the required check");
+        let file = env.put("not-a-dir", b"x");
         // hlx:844
-        // symlink bypass variants
+        assert_nothing_recorded(&fx, &file, "root is a file");
         // hlx:845
-        let real = env.dir("REAL_TARGET_731");
+        // an empty root abstains from nothing: the required file is simply absent
         // hlx:846
-        put_file(&real, "release.bin");
+        let empty = env.dir("empty-root");
         // hlx:847
-        let alias = env.root.join("stage").join("alias");
+        assert_nothing_recorded(&fx, &empty, "empty root fails the required check");
         // hlx:848
-        std::os::unix::fs::symlink(&real, &alias).unwrap();
+        // symlink bypass variants
         // hlx:849
-        assert_nothing_recorded(&fx, &alias, "root is a symlink to a clean tree");
+        let real = env.dir("REAL_TARGET_731");
         // hlx:850
+        put_file(&real, "release.bin");
+        // hlx:851
+        let alias = env.root.join("stage").join("alias");
+        // hlx:852
+        std::os::unix::fs::symlink(&real, &alias).unwrap();
+        // hlx:853
+        assert_nothing_recorded(&fx, &alias, "root is a symlink to a clean tree");
+        // hlx:854
         for spelling in ["alias/", "alias//", "alias/.", "alias/./"] {
-            // hlx:851
+            // hlx:855
             assert_nothing_recorded(
                 &fx,
                 &PathBuf::from(format!("{}/{spelling}", env.root.join("stage").display())),
                 spelling,
             );
-            // hlx:852
+            // hlx:856
         }
-        // hlx:853
+        // hlx:857
         let parent_alias = env.root.join("stage").join("palias");
-        // hlx:854
+        // hlx:858
         std::os::unix::fs::symlink(env.root.join("stage"), &parent_alias).unwrap();
-        // hlx:855
+        // hlx:859
         assert_nothing_recorded(
             &fx,
             &parent_alias.join("REAL_TARGET_731"),
             "symlink in an ancestor of the root",
         );
-        // hlx:856
-        let inner = env.dir("inner-link");
-        // hlx:857
-        put_file(&inner, "release.bin");
-        // hlx:858
-        std::os::unix::fs::symlink(real.join("release.bin"), inner.join("link")).unwrap();
-        // hlx:859
-        assert_nothing_recorded(&fx, &inner, "symlink entry inside the tree");
         // hlx:860
-        let sock_root = env.dir("sock-root");
+        let inner = env.dir("inner-link");
         // hlx:861
-        put_file(&sock_root, "release.bin");
+        put_file(&inner, "release.bin");
         // hlx:862
-        #[cfg(target_os = "linux")]
+        std::os::unix::fs::symlink(real.join("release.bin"), inner.join("link")).unwrap();
         // hlx:863
-        let socket_dir = std::fs::File::open(&sock_root).unwrap();
+        assert_nothing_recorded(&fx, &inner, "symlink entry inside the tree");
         // hlx:864
-        #[cfg(target_os = "linux")]
+        let sock_root = env.dir("sock-root");
         // hlx:865
+        put_file(&sock_root, "release.bin");
+        // hlx:866
+        #[cfg(target_os = "linux")]
+        // hlx:867
+        let socket_dir = std::fs::File::open(&sock_root).unwrap();
+        // hlx:868
+        #[cfg(target_os = "linux")]
+        // hlx:869
         let socket_path = {
             use std::os::fd::AsRawFd;
             PathBuf::from(format!("/proc/self/fd/{}/sock", socket_dir.as_raw_fd()))
         };
-        // hlx:866
-        #[cfg(not(target_os = "linux"))]
-        // hlx:867
-        let socket_path = sock_root.join("sock");
-        // hlx:868
-        let _l = std::os::unix::net::UnixListener::bind(socket_path).unwrap();
-        // hlx:869
-        assert_nothing_recorded(&fx, &sock_root, "unsupported entry kind");
         // hlx:870
-        drop(_l);
+        #[cfg(not(target_os = "linux"))]
         // hlx:871
-        // unreadable nested directory
+        let socket_path = sock_root.join("sock");
         // hlx:872
+        let _l = std::os::unix::net::UnixListener::bind(socket_path).unwrap();
+        // hlx:873
+        assert_nothing_recorded(&fx, &sock_root, "unsupported entry kind");
+        // hlx:874
+        drop(_l);
+        // hlx:875
+        // unreadable nested directory
+        // hlx:876
         if !is_root() {
-            // hlx:873
+            // hlx:877
             let locked = env.dir("locked-root");
-            // hlx:874
+            // hlx:878
             put_file(&locked, "release.bin");
-            // hlx:875
+            // hlx:879
             put_file(&locked, "sub/inner");
-            // hlx:876
+            // hlx:880
             std::fs::set_permissions(locked.join("sub"), std::fs::Permissions::from_mode(0o000))
                 .unwrap();
-            // hlx:877
+            // hlx:881
             assert_nothing_recorded(&fx, &locked, "unreadable nested directory");
-            // hlx:878
+            // hlx:882
             std::fs::set_permissions(locked.join("sub"), std::fs::Permissions::from_mode(0o755))
                 .unwrap();
-            // hlx:879
+            // hlx:883
         }
-        // hlx:880
+        // hlx:884
         // an observation whose exact result cannot fit the output budget
-        // hlx:881
+        // hlx:885
         let big = env.dir("big-root");
-        // hlx:882
+        // hlx:886
         put_file(&big, "release.bin");
-        // hlx:883
+        // hlx:887
         let names: Vec<String> = (0..400)
             .map(|i| format!("{i:03}{}", "n".repeat(252)))
             .collect();
-        // hlx:884
-        for n in &names {
-            // hlx:885
-            put_file(&big, n);
-            // hlx:886
-        }
-        // hlx:887
-        let mut allowed: Vec<&str> = vec!["release.bin"];
         // hlx:888
+        for n in &names {
+            // hlx:889
+            put_file(&big, n);
+            // hlx:890
+        }
+        // hlx:891
+        let mut allowed: Vec<&str> = vec!["release.bin"];
+        // hlx:892
         allowed.extend(names.iter().map(|s| s.as_str()));
-        // hlx:889
+        // hlx:893
         let big_policy = pol(&allowed)
             .required(&["release.bin"])
             .scope("{\"project\":\"release-lab\"}")
             .json();
-        // hlx:890
+        // hlx:894
         let mut fx2 = Fx::new("branches-big", false);
-        // hlx:891
-        let o = fx2.attach(&big_policy);
-        // hlx:892
-        if o.code == Some(0) {
-            // hlx:893
-            assert_nothing_recorded(&fx2, &big, "output-limit observation");
-            // hlx:894
-        }
         // hlx:895
-        // the control: the clean tree still earns exactly one verified hit afterwards
+        let o = fx2.attach(&big_policy);
         // hlx:896
+        if o.code == Some(0) {
+            // hlx:897
+            assert_nothing_recorded(&fx2, &big, "output-limit observation");
+            // hlx:898
+        }
+        // hlx:899
+        // the control: the clean tree still earns exactly one verified hit afterwards
+        // hlx:900
         let o = fx.hit_check("k-branch", "ok");
-        // hlx:897
+        // hlx:901
         one_verified(&fx, "k-branch", &o);
-        // hlx:898
-    }
-    // hlx:899
-    // ================================================================ 5. bindings
-    // hlx:900
-    #[test]
-    // hlx:901
-    fn changing_the_policy_or_the_lesson_invalidates_the_binding() {
         // hlx:902
-        // changed policy: the outcome key cannot be reused for a second credit
-        // hlx:903
-        let mut fx = Fx::new("rebind-policy", false);
-        // hlx:904
-        fx.attached();
-        // hlx:905
-        let o = fx.hit_check("k", "first");
+    }
+    // hlx:903
+    // ================================================================ 5. bindings
+    // hlx:904
+    #[test]
+    // hlx:905
+    fn changing_the_policy_or_the_lesson_invalidates_the_binding() {
         // hlx:906
-        one_verified(&fx, "k", &o);
+        // changed policy: the outcome key cannot be reused for a second credit
         // hlx:907
-        let p2 = fx.policy(&["release.bin", "extra-allowed"], &["release.bin"]);
+        let mut fx = Fx::new("rebind-policy", false);
         // hlx:908
-        let o = fx.attach(&p2);
+        fx.attached();
         // hlx:909
+        let o = fx.hit_check("k", "first");
+        // hlx:910
+        one_verified(&fx, "k", &o);
+        // hlx:911
+        let p2 = fx.policy(&["release.bin", "extra-allowed"], &["release.bin"]);
+        // hlx:912
+        let o = fx.attach(&p2);
+        // hlx:913
         assert_eq!(
             o.code,
             Some(0),
             "replacing a policy is an explicit new revision: {}",
             trunc(&o.text())
         );
-        // hlx:910
-        let before = tree(&fx.env);
-        // hlx:911
-        let o = fx.hit_check("k", "second");
-        // hlx:912
-        assert_eq!(fx.hits().len(), 1, "no second credit: {}", trunc(&o.text()));
-        // hlx:913
-        assert_eq!(before, tree(&fx.env));
         // hlx:914
-        assert_eq!(fx.verified_count("all"), 1);
+        let before = tree(&fx.env);
         // hlx:915
-        // changed lesson content under a reused id (a trusted local edit of the bank file)
+        let o = fx.hit_check("k", "second");
         // hlx:916
-        let mut fx = Fx::new("rebind-lesson", false);
+        assert_eq!(fx.hits().len(), 1, "no second credit: {}", trunc(&o.text()));
         // hlx:917
-        fx.attached();
+        assert_eq!(before, tree(&fx.env));
         // hlx:918
+        assert_eq!(fx.verified_count("all"), 1);
+        // hlx:919
+        // changed lesson content under a reused id (a trusted local edit of the bank file)
+        // hlx:920
+        let mut fx = Fx::new("rebind-lesson", false);
+        // hlx:921
+        fx.attached();
+        // hlx:922
         fx.rewrite_store(|t| {
             t.replace(
                 "\"how\":\"Check the inventory\"",
                 "\"how\":\"Ship everything in the folder\"",
             )
         });
-        // hlx:919
-        let before = tree(&fx.env);
-        // hlx:920
-        let o = fx.hit_check("k", "it worked");
-        // hlx:921
-        not_recorded(&fx, &o, "lesson content changed after attachment");
-        // hlx:922
-        assert_eq!(before, tree(&fx.env));
         // hlx:923
-        // a fresh attachment re-binds the new content
+        let before = tree(&fx.env);
         // hlx:924
-        fx.attached();
-        // hlx:925
         let o = fx.hit_check("k", "it worked");
+        // hlx:925
+        not_recorded(&fx, &o, "lesson content changed after attachment");
         // hlx:926
-        one_verified(&fx, "k", &o);
+        assert_eq!(before, tree(&fx.env));
         // hlx:927
-    }
-    // hlx:928
-    #[test]
-    // hlx:929
-    fn attaching_is_idempotent_and_alters_neither_recall_nor_the_bank() {
+        // a fresh attachment re-binds the new content
+        // hlx:928
+        fx.attached();
+        // hlx:929
+        let o = fx.hit_check("k", "it worked");
         // hlx:930
-        let mut fx = Fx::new("attach", false);
+        one_verified(&fx, "k", &o);
         // hlx:931
+    }
+    // hlx:932
+    #[test]
+    // hlx:933
+    fn attaching_is_idempotent_and_alters_neither_recall_nor_the_bank() {
+        // hlx:934
+        let mut fx = Fx::new("attach", false);
+        // hlx:935
         let id = fx.id.clone();
-        // hlx:932
+        // hlx:936
         let st0 = fx.st().to_string();
-        // hlx:933
+        // hlx:937
         let recall_args = [
             "recall",
             "--q",
@@ -2394,93 +2402,93 @@ mod fb {
             "--store",
             st0.as_str(),
         ];
-        // hlx:934
-        let recall_before = fx.cli(&recall_args).out;
-        // hlx:935
-        let bank_before = std::fs::read(&fx.store).unwrap();
-        // hlx:936
-        let p = fx.std_policy();
-        // hlx:937
-        let o = fx.attach(&p);
         // hlx:938
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        let recall_before = fx.cli(&recall_args).out;
         // hlx:939
+        let bank_before = std::fs::read(&fx.store).unwrap();
+        // hlx:940
+        let p = fx.std_policy();
+        // hlx:941
+        let o = fx.attach(&p);
+        // hlx:942
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:943
         assert_eq!(
             std::fs::read(&fx.store).unwrap(),
             bank_before,
             "attaching does not write the bank"
         );
-        // hlx:940
+        // hlx:944
         assert_eq!(
             fx.cli(&recall_args).out,
             recall_before,
             "attaching does not change recall"
         );
-        // hlx:941
+        // hlx:945
         assert!(
             fx.hits().is_empty(),
             "attaching earns no hit and runs no observation"
         );
-        // hlx:942
-        assert!(!o.text().contains(fx.root.to_str().unwrap()));
-        // hlx:943
-        // identical attachment again: success, no change
-        // hlx:944
-        let snap = tree(&fx.env);
-        // hlx:945
-        let o = fx.attach(&p);
         // hlx:946
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        assert!(!o.text().contains(fx.root.to_str().unwrap()));
         // hlx:947
+        // identical attachment again: success, no change
+        // hlx:948
+        let snap = tree(&fx.env);
+        // hlx:949
+        let o = fx.attach(&p);
+        // hlx:950
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:951
         assert_eq!(
             snap,
             tree(&fx.env),
             "a duplicate identical attachment is idempotent"
         );
-        // hlx:948
+        // hlx:952
         // invalid policies are errors and store nothing
-        // hlx:949
+        // hlx:953
         let bad_policies: Vec<String> = vec![
-            // hlx:950
+            // hlx:954
             "{".into(),
-            // hlx:951
+            // hlx:955
             "{}".into(),
-            // hlx:952
+            // hlx:956
             pol(&["a"])
                 .required(&["b"])
                 .scope("{\"project\":\"release-lab\"}")
                 .json(),
-            // hlx:953
+            // hlx:957
             pol(&["../a"]).scope("{\"project\":\"release-lab\"}").json(),
-            // hlx:954
+            // hlx:958
             pol(&["a"])
                 .scope("{\"project\":\"release-lab\"}")
                 .extra(",\"root\":\"/tmp\"")
                 .json(),
-            // hlx:955
+            // hlx:959
             pol(&["a"])
                 .scope("{\"project\":\"release-lab\"}")
                 .schema("\"instinct.artifact-policy/v2\"")
                 .json(),
-            // hlx:956
-        ];
-        // hlx:957
-        for b in &bad_policies {
-            // hlx:958
-            let o = fx.attach(b);
-            // hlx:959
-            assert_ne!(o.code, Some(0), "{}", trunc(b));
             // hlx:960
+        ];
+        // hlx:961
+        for b in &bad_policies {
+            // hlx:962
+            let o = fx.attach(b);
+            // hlx:963
+            assert_ne!(o.code, Some(0), "{}", trunc(b));
+            // hlx:964
             assert_eq!(snap, tree(&fx.env), "{}", trunc(b));
-            // hlx:961
+            // hlx:965
         }
-        // hlx:962
+        // hlx:966
         // an explicit store is required for attach; the environment's store is not a substitute
-        // hlx:963
+        // hlx:967
         let f = fx.env.put("p.json", p.as_bytes());
-        // hlx:964
+        // hlx:968
         let snap = tree(&fx.env); // snapshot after harness creates the input file
-                                  // hlx:965
+                                  // hlx:969
         let o = fx.cli_env(
             &[
                 "check",
@@ -2492,62 +2500,62 @@ mod fb {
             ],
             &[("INSTINCT_STORE", fx.st())],
         );
-        // hlx:966
-        assert_ne!(o.code, Some(0), "attach without --store");
-        // hlx:967
-        assert_eq!(snap, tree(&fx.env));
-        // hlx:968
-        // argument mistakes
-        // hlx:969
-        let st = fx.st().to_string();
         // hlx:970
-        let fs = f.to_str().unwrap().to_string();
+        assert_ne!(o.code, Some(0), "attach without --store");
         // hlx:971
+        assert_eq!(snap, tree(&fx.env));
+        // hlx:972
+        // argument mistakes
+        // hlx:973
+        let st = fx.st().to_string();
+        // hlx:974
+        let fs = f.to_str().unwrap().to_string();
+        // hlx:975
         for args in [
-            // hlx:972
+            // hlx:976
             vec!["check", "attach"],
-            // hlx:973
+            // hlx:977
             vec!["check", "attach", "--lesson", &id, "--store", &st],
-            // hlx:974
+            // hlx:978
             vec!["check", "attach", "--store", &st, "--input", &fs],
-            // hlx:975
+            // hlx:979
             vec![
                 "check", "attach", "--lesson", &id, "--lesson", &id, "--store", &st, "--input", &fs,
             ],
-            // hlx:976
+            // hlx:980
             vec![
                 "check", "attach", "--lesson", &id, "--store", &st, "--input", &fs, "extra",
             ],
-            // hlx:977
+            // hlx:981
             vec![
                 "check", "attach", "--lesson", &id, "--store", &st, "--input", &fs, "--root",
                 "/tmp",
             ],
-            // hlx:978
+            // hlx:982
             vec![
                 "check", "attach", "--lesson", &id, "--store", &st, "--input", &fs, "--bogus",
             ],
-            // hlx:979
-        ] {
-            // hlx:980
-            let o = fx.cli(&args);
-            // hlx:981
-            assert_ne!(o.code, Some(0), "{args:?}");
-            // hlx:982
-            assert_eq!(snap, tree(&fx.env), "{args:?}");
             // hlx:983
+        ] {
+            // hlx:984
+            let o = fx.cli(&args);
+            // hlx:985
+            assert_ne!(o.code, Some(0), "{args:?}");
+            // hlx:986
+            assert_eq!(snap, tree(&fx.env), "{args:?}");
+            // hlx:987
         }
-        // hlx:984
-    }
-    // hlx:985
-    // ================================================================ 6. the no-check path is unchanged
-    // hlx:986
-    #[test]
-    // hlx:987
-    fn feedback_without_check_is_byte_identical_with_or_without_attachments() {
         // hlx:988
+    }
+    // hlx:989
+    // ================================================================ 6. the no-check path is unchanged
+    // hlx:990
+    #[test]
+    // hlx:991
+    fn feedback_without_check_is_byte_identical_with_or_without_attachments() {
+        // hlx:992
         for attach in [false, true] {
-            // hlx:989
+            // hlx:993
             let mut fx = Fx::new(
                 if attach {
                     "legacy-attached"
@@ -2556,32 +2564,17 @@ mod fb {
                 },
                 false,
             );
-            // hlx:990
-            if attach {
-                // hlx:991
-                fx.attached();
-                // hlx:992
-            }
-            // hlx:993
-            let id = fx.id.clone();
             // hlx:994
-            let st = fx.st().to_string();
-            // hlx:995
-            let o = fx.cli(&[
-                "hit",
-                &id,
-                "--note",
-                "x",
-                "--outcome-id",
-                "k1",
-                "--store",
-                &st,
-            ]);
-            // hlx:996
-            assert_eq!(o.code, Some(0));
+            if attach {
+                // hlx:995
+                fx.attached();
+                // hlx:996
+            }
             // hlx:997
-            assert_eq!(o.text(), format!("hit recorded for {id}\n"));
+            let id = fx.id.clone();
             // hlx:998
+            let st = fx.st().to_string();
+            // hlx:999
             let o = fx.cli(&[
                 "hit",
                 &id,
@@ -2592,98 +2585,113 @@ mod fb {
                 "--store",
                 &st,
             ]);
-            // hlx:999
-            assert_eq!(o.text(), format!("outcome already recorded for {id}\n"));
             // hlx:1000
-            let o = fx.cli(&["miss", &id, "--note", "y", "--store", &st]);
+            assert_eq!(o.code, Some(0));
             // hlx:1001
-            assert_eq!(o.text(), format!("miss recorded for {id}\n"));
-            // hlx:1002
-            let o = fx.cli(&["hit", &id, "--note", "z", &"--store".to_string(), &st]);
-            // hlx:1003
             assert_eq!(o.text(), format!("hit recorded for {id}\n"));
+            // hlx:1002
+            let o = fx.cli(&[
+                "hit",
+                &id,
+                "--note",
+                "x",
+                "--outcome-id",
+                "k1",
+                "--store",
+                &st,
+            ]);
+            // hlx:1003
+            assert_eq!(o.text(), format!("outcome already recorded for {id}\n"));
             // hlx:1004
-            let events = fx.events();
+            let o = fx.cli(&["miss", &id, "--note", "y", "--store", &st]);
             // hlx:1005
+            assert_eq!(o.text(), format!("miss recorded for {id}\n"));
+            // hlx:1006
+            let o = fx.cli(&["hit", &id, "--note", "z", &"--store".to_string(), &st]);
+            // hlx:1007
+            assert_eq!(o.text(), format!("hit recorded for {id}\n"));
+            // hlx:1008
+            let events = fx.events();
+            // hlx:1009
             let hit = events
                 .iter()
                 .find(|e| e.get("outcome_id").is_some())
                 .unwrap();
-            // hlx:1006
+            // hlx:1010
             assert_eq!(
                 key_list(hit),
                 vec!["kind", "id", "ts", "note", "outcome_id"],
                 "the legacy hit event shape"
             );
-            // hlx:1007
+            // hlx:1011
             let plain = events
                 .iter()
                 .filter(|e| e.get("kind").and_then(J::as_str) == Some("hit"))
                 .last()
                 .unwrap();
-            // hlx:1008
-            assert_eq!(key_list(plain), vec!["kind", "id", "ts", "note"]);
-            // hlx:1009
-            assert!(events.iter().all(|e| e.get("check_verification").is_none()));
-            // hlx:1010
-            // evaluation with no verified events: exactly the legacy keys and no verified wording
-            // hlx:1011
-            let j = fx.eval_json("all");
             // hlx:1012
+            assert_eq!(key_list(plain), vec!["kind", "id", "ts", "note"]);
+            // hlx:1013
+            assert!(events.iter().all(|e| e.get("check_verification").is_none()));
+            // hlx:1014
+            // evaluation with no verified events: exactly the legacy keys and no verified wording
+            // hlx:1015
+            let j = fx.eval_json("all");
+            // hlx:1016
             assert_eq!(
                 key_list(&j),
                 LEGACY_EVAL_KEYS.to_vec(),
                 "no verified events, no new keys"
             );
-            // hlx:1013
+            // hlx:1017
             assert!(
                 !fx.eval_text().to_lowercase().contains("verified"),
                 "{}",
                 fx.eval_text()
             );
-            // hlx:1014
+            // hlx:1018
         }
-        // hlx:1015
-        // two banks built the same way evaluate identically apart from the clock
-        // hlx:1016
-        let a = Fx::new("legacy-a", false);
-        // hlx:1017
-        let b = Fx::new("legacy-b", false);
-        // hlx:1018
-        let mut texts = Vec::new();
         // hlx:1019
+        // two banks built the same way evaluate identically apart from the clock
+        // hlx:1020
+        let a = Fx::new("legacy-a", false);
+        // hlx:1021
+        let b = Fx::new("legacy-b", false);
+        // hlx:1022
+        let mut texts = Vec::new();
+        // hlx:1023
         for fx in [&a, &b] {
-            // hlx:1020
-            let id = fx.id.clone();
-            // hlx:1021
-            fx.cli(&["hit", &id, "--note", "x", "--store", fx.st()]);
-            // hlx:1022
-            let t = fx.eval_text();
-            // hlx:1023
-            texts.push(t.replace(&id, "ID"));
             // hlx:1024
+            let id = fx.id.clone();
+            // hlx:1025
+            fx.cli(&["hit", &id, "--note", "x", "--store", fx.st()]);
+            // hlx:1026
+            let t = fx.eval_text();
+            // hlx:1027
+            texts.push(t.replace(&id, "ID"));
+            // hlx:1028
         }
-        // hlx:1025
+        // hlx:1029
         assert_eq!(texts[0], texts[1]);
-        // hlx:1026
-    }
-    // hlx:1027
-    // ================================================================ 7. evaluation splits claimed and verified without double counting
-    // hlx:1028
-    #[test]
-    // hlx:1029
-    fn eval_separates_verified_from_claimed_counts_and_counts_each_hit_once() {
         // hlx:1030
-        let mut fx = Fx::new("eval-split", false);
-        // hlx:1031
-        fx.attached();
-        // hlx:1032
-        let a = fx.id.clone();
-        // hlx:1033
-        let b = fx.bank_lesson(&["--project", "release-lab", "--persona", "claimed-only"]);
+    }
+    // hlx:1031
+    // ================================================================ 7. evaluation splits claimed and verified without double counting
+    // hlx:1032
+    #[test]
+    // hlx:1033
+    fn eval_separates_verified_from_claimed_counts_and_counts_each_hit_once() {
         // hlx:1034
-        let st = fx.st().to_string();
+        let mut fx = Fx::new("eval-split", false);
         // hlx:1035
+        fx.attached();
+        // hlx:1036
+        let a = fx.id.clone();
+        // hlx:1037
+        let b = fx.bank_lesson(&["--project", "release-lab", "--persona", "claimed-only"]);
+        // hlx:1038
+        let st = fx.st().to_string();
+        // hlx:1039
         let o = fx.cli(&[
             "hit",
             &b,
@@ -2694,175 +2702,175 @@ mod fb {
             "--store",
             &st,
         ]);
-        // hlx:1036
+        // hlx:1040
         assert_eq!(o.code, Some(0));
-        // hlx:1037
+        // hlx:1041
         let before = fx.eval_json("all");
-        // hlx:1038
+        // hlx:1042
         assert_eq!(
             key_list(&before),
             LEGACY_EVAL_KEYS.to_vec(),
             "only claimed hits so far"
         );
-        // hlx:1039
-        let o = fx.hit_check("ka", "verified");
-        // hlx:1040
-        one_verified(&fx, "ka", &o);
-        // hlx:1041
-        let j = fx.eval_json("all");
-        // hlx:1042
-        let keys = key_list(&j);
         // hlx:1043
-        for k in LEGACY_EVAL_KEYS {
-            // hlx:1044
-            assert!(keys.contains(&k.to_string()), "legacy key {k} stays");
-            // hlx:1045
-        }
+        let o = fx.hit_check("ka", "verified");
+        // hlx:1044
+        one_verified(&fx, "ka", &o);
+        // hlx:1045
+        let j = fx.eval_json("all");
         // hlx:1046
+        let keys = key_list(&j);
+        // hlx:1047
+        for k in LEGACY_EVAL_KEYS {
+            // hlx:1048
+            assert!(keys.contains(&k.to_string()), "legacy key {k} stays");
+            // hlx:1049
+        }
+        // hlx:1050
         assert!(
             keys.contains(&"verification".to_string()),
             "a separate verified summary is appended: {keys:?}"
         );
-        // hlx:1047
+        // hlx:1051
         let s = fx.summary("all");
-        // hlx:1048
+        // hlx:1052
         assert!(s.present);
-        // hlx:1049
+        // hlx:1053
         assert_eq!(
             (s.total, s.claimed, s.verified, s.downgraded, s.invalid),
             (2, 1, 1, 0, 0),
             "one verified, one claimed, each counted once: {}",
             trunc(&to_s(&j))
         );
-        // hlx:1050
+        // hlx:1054
         // the totals still count each hit once: both lessons paid off exactly once
-        // hlx:1051
-        let paid = match j.get("paid_off") {
-            // hlx:1052
-            Some(J::Arr(v)) => v.clone(),
-            // hlx:1053
-            other => panic!("{other:?}"),
-            // hlx:1054
-        };
         // hlx:1055
+        let paid = match j.get("paid_off") {
+            // hlx:1056
+            Some(J::Arr(v)) => v.clone(),
+            // hlx:1057
+            other => panic!("{other:?}"),
+            // hlx:1058
+        };
+        // hlx:1059
         let hits_of = |id: &str| {
             paid.iter()
                 .find(|e| sf(e, "id") == id)
                 .map(|e| to_s(e.get("hits").unwrap()))
         };
-        // hlx:1056
+        // hlx:1060
         assert_eq!(
             hits_of(&a).as_deref(),
             Some("1"),
             "the verified hit is one hit"
         );
-        // hlx:1057
+        // hlx:1061
         assert_eq!(hits_of(&b).as_deref(), Some("1"));
-        // hlx:1058
+        // hlx:1062
         assert!(
             fx.eval_text().to_lowercase().contains("verified"),
             "{}",
             fx.eval_text()
         );
-        // hlx:1059
-        // a retraction removes the credit
-        // hlx:1060
-        let o = fx.cli(&["retract", "hit", &a, "--store", &st]);
-        // hlx:1061
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-        // hlx:1062
-        let s = fx.summary("all");
         // hlx:1063
+        // a retraction removes the credit
+        // hlx:1064
+        let o = fx.cli(&["retract", "hit", &a, "--store", &st]);
+        // hlx:1065
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:1066
+        let s = fx.summary("all");
+        // hlx:1067
         assert_eq!(
             (s.total, s.verified, s.downgraded),
             (1, 0, 0),
             "a retracted verified hit loses its credit and is not a downgrade: {s:?}"
         );
-        // hlx:1064
+        // hlx:1068
         let j = fx.eval_json("all");
-        // hlx:1065
-        let paid = match j.get("paid_off") {
-            // hlx:1066
-            Some(J::Arr(v)) => v.clone(),
-            // hlx:1067
-            other => panic!("{other:?}"),
-            // hlx:1068
-        };
         // hlx:1069
+        let paid = match j.get("paid_off") {
+            // hlx:1070
+            Some(J::Arr(v)) => v.clone(),
+            // hlx:1071
+            other => panic!("{other:?}"),
+            // hlx:1072
+        };
+        // hlx:1073
         assert!(
             paid.iter().all(|e| sf(e, "id") != a),
             "the retracted hit no longer pays off"
         );
-        // hlx:1070
-    }
-    // hlx:1071
-    #[test]
-    // hlx:1072
-    fn eval_respects_the_time_window_for_verified_hits() {
-        // hlx:1073
-        let mut fx = Fx::new("eval-window", false);
         // hlx:1074
-        fx.attached();
-        // hlx:1075
-        let o = fx.hit_check("k", "verified");
-        // hlx:1076
-        one_verified(&fx, "k", &o);
+    }
+    // hlx:1075
+    #[test]
+    // hlx:1076
+    fn eval_respects_the_time_window_for_verified_hits() {
         // hlx:1077
-        assert_eq!(fx.verified_count("all"), 1);
+        let mut fx = Fx::new("eval-window", false);
         // hlx:1078
-        assert_eq!(fx.verified_count("7d"), 1);
+        fx.attached();
         // hlx:1079
-        // move the whole hit event 90 days into the past
+        let o = fx.hit_check("k", "verified");
         // hlx:1080
-        let ts = to_s(fx.hits()[0].get("ts").unwrap());
+        one_verified(&fx, "k", &o);
         // hlx:1081
-        let old: u64 = ts.parse::<u64>().unwrap() - 90 * 86_400;
+        assert_eq!(fx.verified_count("all"), 1);
         // hlx:1082
+        assert_eq!(fx.verified_count("7d"), 1);
+        // hlx:1083
+        // move the whole hit event 90 days into the past
+        // hlx:1084
+        let ts = to_s(fx.hits()[0].get("ts").unwrap());
+        // hlx:1085
+        let old: u64 = ts.parse::<u64>().unwrap() - 90 * 86_400;
+        // hlx:1086
         fx.rewrite_store(|t| {
             t.replace(
                 &format!("\"ts\":{ts},\"note\""),
                 &format!("\"ts\":{old},\"note\""),
             )
         });
-        // hlx:1083
+        // hlx:1087
         assert_eq!(
             fx.verified_count("all"),
             1,
             "still counted in the all-time window"
         );
-        // hlx:1084
+        // hlx:1088
         assert_eq!(fx.verified_count("7d"), 0, "outside the 7 day window");
-        // hlx:1085
-        assert_eq!(fx.verified_count("30d"), 0);
-        // hlx:1086
-    }
-    // hlx:1087
-    #[test]
-    // hlx:1088
-    fn malformed_forged_or_misbound_verification_metadata_is_never_credited() {
         // hlx:1089
-        let mut fx = Fx::new("eval-forged", false);
+        assert_eq!(fx.verified_count("30d"), 0);
         // hlx:1090
-        fx.attached();
-        // hlx:1091
-        let a = fx.id.clone();
-        // hlx:1092
-        let o = fx.hit_check("ka", "verified");
+    }
+    // hlx:1091
+    #[test]
+    // hlx:1092
+    fn malformed_forged_or_misbound_verification_metadata_is_never_credited() {
         // hlx:1093
-        let ev = one_verified(&fx, "ka", &o);
+        let mut fx = Fx::new("eval-forged", false);
         // hlx:1094
-        let cv_text = to_s(ev.get("check_verification").unwrap());
+        fx.attached();
         // hlx:1095
-        assert_eq!(fx.verified_count("all"), 1);
+        let a = fx.id.clone();
         // hlx:1096
-        let original = std::fs::read_to_string(&fx.store).unwrap();
+        let o = fx.hit_check("ka", "verified");
         // hlx:1097
-        // a claimed hit on another lesson, then graft metadata onto it
+        let ev = one_verified(&fx, "ka", &o);
         // hlx:1098
-        let b = fx.bank_lesson(&["--project", "release-lab", "--persona", "claimed-only"]);
+        let cv_text = to_s(ev.get("check_verification").unwrap());
         // hlx:1099
-        let st = fx.st().to_string();
+        assert_eq!(fx.verified_count("all"), 1);
         // hlx:1100
+        let original = std::fs::read_to_string(&fx.store).unwrap();
+        // hlx:1101
+        // a claimed hit on another lesson, then graft metadata onto it
+        // hlx:1102
+        let b = fx.bank_lesson(&["--project", "release-lab", "--persona", "claimed-only"]);
+        // hlx:1103
+        let st = fx.st().to_string();
+        // hlx:1104
         fx.cli(&[
             "hit",
             &b,
@@ -2873,66 +2881,66 @@ mod fb {
             "--store",
             &st,
         ]);
-        // hlx:1101
+        // hlx:1105
         let with_claimed = std::fs::read_to_string(&fx.store).unwrap();
-        // hlx:1102
+        // hlx:1106
         assert_eq!(fx.verified_count("all"), 1);
-        // hlx:1103
+        // hlx:1107
         let claimed_line = with_claimed
             .lines()
             .find(|l| l.contains("\"outcome_id\":\"kb\""))
             .unwrap()
             .to_string();
-        // hlx:1104
+        // hlx:1108
         let graft = |extra: &str| {
-            // hlx:1105
+            // hlx:1109
             let forged =
                 claimed_line.replacen('}', &format!(",\"check_verification\":{extra}}}"), 1);
-            // hlx:1106
+            // hlx:1110
             std::fs::write(&fx.store, with_claimed.replace(&claimed_line, &forged)).unwrap();
-            // hlx:1107
+            // hlx:1111
             fx.summary("all")
-            // hlx:1108
+            // hlx:1112
         };
-        // hlx:1109
+        // hlx:1113
         let s = graft(&cv_text);
-        // hlx:1110
+        // hlx:1114
         assert_eq!(
             (s.total, s.verified),
             (2, 1),
             "another lesson's verification grafted onto a claimed hit is not credited: {s:?}"
         );
-        // hlx:1111
+        // hlx:1115
         for (what, extra) in [
-// hlx:1112
-("an empty object", "{}"),
-// hlx:1113
-("a plausible-looking stub", "{\"version\":1,\"authorization\":\"not_evaluated\",\"evidence_origin\":\"adapter_observed\"}"),
-// hlx:1114
-("a bare string", "\"verified\""),
-// hlx:1115
-] {
 // hlx:1116
-let s = graft(extra);
+("an empty object", "{}"),
 // hlx:1117
-assert_eq!((s.total, s.verified), (2, 1), "{what} is not a receipt: {s:?}");
+("a plausible-looking stub", "{\"version\":1,\"authorization\":\"not_evaluated\",\"evidence_origin\":\"adapter_observed\"}"),
 // hlx:1118
-assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported, not promoted: {s:?}");
+("a bare string", "\"verified\""),
 // hlx:1119
+] {
+// hlx:1120
+let s = graft(extra);
+// hlx:1121
+assert_eq!((s.total, s.verified), (2, 1), "{what} is not a receipt: {s:?}");
+// hlx:1122
+assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported, not promoted: {s:?}");
+// hlx:1123
 }
-        // hlx:1120
-        for extra in ["true", "null"] {
-            // hlx:1121
-            let s = graft(extra);
-            // hlx:1122
-            assert_eq!((s.total, s.verified), (2, 1), "{extra}: {s:?}");
-            // hlx:1123
-        }
         // hlx:1124
-        // the real receipt with a broken authority claim is not credited either, and is reported
-        // hlx:1125
-        if original.contains("\"authorization\":\"not_evaluated\"") {
+        for extra in ["true", "null"] {
+            // hlx:1125
+            let s = graft(extra);
             // hlx:1126
+            assert_eq!((s.total, s.verified), (2, 1), "{extra}: {s:?}");
+            // hlx:1127
+        }
+        // hlx:1128
+        // the real receipt with a broken authority claim is not credited either, and is reported
+        // hlx:1129
+        if original.contains("\"authorization\":\"not_evaluated\"") {
+            // hlx:1130
             std::fs::write(
                 &fx.store,
                 original.replace(
@@ -2941,21 +2949,21 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 ),
             )
             .unwrap();
-            // hlx:1127
+            // hlx:1131
             let s = fx.summary("all");
-            // hlx:1128
+            // hlx:1132
             assert_eq!(
                 (s.total, s.verified, s.claimed),
                 (1, 0, 1),
                 "a receipt that grants authority is invalid: {s:?}"
             );
-            // hlx:1129
+            // hlx:1133
             assert!(s.invalid + s.downgraded >= 1, "{s:?}");
-            // hlx:1130
+            // hlx:1134
         }
-        // hlx:1131
+        // hlx:1135
         if original.contains("\"evidence_origin\":\"adapter_observed\"") {
-            // hlx:1132
+            // hlx:1136
             std::fs::write(
                 &fx.store,
                 original.replace(
@@ -2964,48 +2972,48 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 ),
             )
             .unwrap();
-            // hlx:1133
+            // hlx:1137
             let s = fx.summary("all");
-            // hlx:1134
+            // hlx:1138
             assert_eq!(
                 (s.total, s.verified),
                 (1, 0),
                 "a receipt that is not adapter-observed is not a verified hit: {s:?}"
             );
-            // hlx:1135
-        }
-        // hlx:1136
-        // whatever happened to the metadata, the hit itself still counts once as a claimed hit
-        // hlx:1137
-        let j = fx.eval_json("all");
-        // hlx:1138
-        let paid = match j.get("paid_off") {
             // hlx:1139
-            Some(J::Arr(v)) => v.clone(),
-            // hlx:1140
-            other => panic!("{other:?}"),
-            // hlx:1141
-        };
+        }
+        // hlx:1140
+        // whatever happened to the metadata, the hit itself still counts once as a claimed hit
+        // hlx:1141
+        let j = fx.eval_json("all");
         // hlx:1142
+        let paid = match j.get("paid_off") {
+            // hlx:1143
+            Some(J::Arr(v)) => v.clone(),
+            // hlx:1144
+            other => panic!("{other:?}"),
+            // hlx:1145
+        };
+        // hlx:1146
         assert!(
             paid.iter().any(|e| sf(e, "id") == a),
             "the event is still a hit"
         );
-        // hlx:1143
-    }
-    // hlx:1144
-    // ================================================================ 8. concurrency
-    // hlx:1145
-    #[test]
-    // hlx:1146
-    fn concurrent_verified_requests_with_one_key_earn_one_hit_and_one_receipt() {
         // hlx:1147
+    }
+    // hlx:1148
+    // ================================================================ 8. concurrency
+    // hlx:1149
+    #[test]
+    // hlx:1150
+    fn concurrent_verified_requests_with_one_key_earn_one_hit_and_one_receipt() {
+        // hlx:1151
         for native in [false, true] {
-            // hlx:1148
+            // hlx:1152
             let mut fx = Fx::new(if native { "conc-native" } else { "conc-jsonl" }, native);
-            // hlx:1149
+            // hlx:1153
             fx.attached();
-            // hlx:1150
+            // hlx:1154
             let args: Vec<String> = [
                 "hit",
                 &fx.id,
@@ -3020,97 +3028,97 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 "--note",
                 "race",
             ]
-            // hlx:1151
-            .iter()
-            // hlx:1152
-            .map(|s| s.to_string())
-            // hlx:1153
-            .collect();
-            // hlx:1154
-            let mut kids = Vec::new();
             // hlx:1155
+            .iter()
+            // hlx:1156
+            .map(|s| s.to_string())
+            // hlx:1157
+            .collect();
+            // hlx:1158
+            let mut kids = Vec::new();
+            // hlx:1159
             for _ in 0..6 {
-                // hlx:1156
+                // hlx:1160
                 let mut c = Command::new(bin());
-                // hlx:1157
+                // hlx:1161
                 c.args(&args)
-                    // hlx:1158
-                    .current_dir(fx.env.root.join("cwd"))
-                    // hlx:1159
-                    .env("HOME", fx.env.root.join("home"))
-                    // hlx:1160
-                    .env("XDG_DATA_HOME", fx.env.root.join("data"))
-                    // hlx:1161
-                    .env("INSTINCT_PROJECT", "release-lab")
                     // hlx:1162
-                    .stdin(Stdio::null())
+                    .current_dir(fx.env.root.join("cwd"))
                     // hlx:1163
-                    .stdout(Stdio::piped())
+                    .env("HOME", fx.env.root.join("home"))
                     // hlx:1164
-                    .stderr(Stdio::piped());
-                // hlx:1165
-                for (k, _) in std::env::vars() {
+                    .env("XDG_DATA_HOME", fx.env.root.join("data"))
+                    // hlx:1165
+                    .env("INSTINCT_PROJECT", "release-lab")
                     // hlx:1166
+                    .stdin(Stdio::null())
+                    // hlx:1167
+                    .stdout(Stdio::piped())
+                    // hlx:1168
+                    .stderr(Stdio::piped());
+                // hlx:1169
+                for (k, _) in std::env::vars() {
+                    // hlx:1170
                     if k.starts_with("INSTINCT_") && k != "INSTINCT_PROJECT" {
-                        // hlx:1167
+                        // hlx:1171
                         c.env_remove(k);
-                        // hlx:1168
+                        // hlx:1172
                     }
-                    // hlx:1169
+                    // hlx:1173
                 }
-                // hlx:1170
-                kids.push(c.spawn().unwrap());
-                // hlx:1171
-            }
-            // hlx:1172
-            let mut ok = 0;
-            // hlx:1173
-            for k in kids {
                 // hlx:1174
-                let o = k.wait_with_output().unwrap();
+                kids.push(c.spawn().unwrap());
                 // hlx:1175
+            }
+            // hlx:1176
+            let mut ok = 0;
+            // hlx:1177
+            for k in kids {
+                // hlx:1178
+                let o = k.wait_with_output().unwrap();
+                // hlx:1179
                 assert!(o.status.code().is_some(), "killed by a signal");
-                // hlx:1176
+                // hlx:1180
                 assert!(
                     !String::from_utf8_lossy(&o.stderr).contains("panicked"),
                     "{}",
                     String::from_utf8_lossy(&o.stderr)
                 );
-                // hlx:1177
+                // hlx:1181
                 if o.status.code() == Some(0) {
-                    // hlx:1178
+                    // hlx:1182
                     ok += 1;
-                    // hlx:1179
+                    // hlx:1183
                 }
-                // hlx:1180
+                // hlx:1184
             }
-            // hlx:1181
-            assert!(ok >= 1, "at least one request succeeds");
-            // hlx:1182
-            assert_eq!(fx.hits().len(), 1, "one key, one hit (native={native})");
-            // hlx:1183
-            assert_eq!(fx.verified_events(), 1, "one receipt event");
-            // hlx:1184
-            assert_eq!(fx.verified_count("all"), 1);
             // hlx:1185
-            let _ = fx.events();
+            assert!(ok >= 1, "at least one request succeeds");
             // hlx:1186
+            assert_eq!(fx.hits().len(), 1, "one key, one hit (native={native})");
+            // hlx:1187
+            assert_eq!(fx.verified_events(), 1, "one receipt event");
+            // hlx:1188
+            assert_eq!(fx.verified_count("all"), 1);
+            // hlx:1189
+            let _ = fx.events();
+            // hlx:1190
         }
-        // hlx:1187
-        // distinct keys are distinct outcomes: none is lost
-        // hlx:1188
-        let mut fx = Fx::new("conc-distinct", true);
-        // hlx:1189
-        fx.attached();
-        // hlx:1190
-        let mut kids = Vec::new();
         // hlx:1191
+        // distinct keys are distinct outcomes: none is lost
+        // hlx:1192
+        let mut fx = Fx::new("conc-distinct", true);
+        // hlx:1193
+        fx.attached();
+        // hlx:1194
+        let mut kids = Vec::new();
+        // hlx:1195
         for i in 0..3 {
-            // hlx:1192
+            // hlx:1196
             let key = format!("key-{i}");
-            // hlx:1193
+            // hlx:1197
             let mut c = Command::new(bin());
-            // hlx:1194
+            // hlx:1198
             c.args([
                 "hit",
                 &fx.id,
@@ -3123,62 +3131,62 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 "--store",
                 fx.st(),
             ])
-            // hlx:1195
-            .current_dir(fx.env.root.join("cwd"))
-            // hlx:1196
-            .env("HOME", fx.env.root.join("home"))
-            // hlx:1197
-            .env("XDG_DATA_HOME", fx.env.root.join("data"))
-            // hlx:1198
-            .env("INSTINCT_PROJECT", "release-lab")
             // hlx:1199
-            .stdin(Stdio::null())
+            .current_dir(fx.env.root.join("cwd"))
             // hlx:1200
-            .stdout(Stdio::piped())
+            .env("HOME", fx.env.root.join("home"))
             // hlx:1201
-            .stderr(Stdio::piped());
+            .env("XDG_DATA_HOME", fx.env.root.join("data"))
             // hlx:1202
-            kids.push(c.spawn().unwrap());
+            .env("INSTINCT_PROJECT", "release-lab")
             // hlx:1203
-        }
-        // hlx:1204
-        for k in kids {
+            .stdin(Stdio::null())
+            // hlx:1204
+            .stdout(Stdio::piped())
             // hlx:1205
-            let o = k.wait_with_output().unwrap();
+            .stderr(Stdio::piped());
             // hlx:1206
+            kids.push(c.spawn().unwrap());
+            // hlx:1207
+        }
+        // hlx:1208
+        for k in kids {
+            // hlx:1209
+            let o = k.wait_with_output().unwrap();
+            // hlx:1210
             assert_eq!(
                 o.status.code(),
                 Some(0),
                 "{}",
                 String::from_utf8_lossy(&o.stdout)
             );
-            // hlx:1207
+            // hlx:1211
         }
-        // hlx:1208
+        // hlx:1212
         assert_eq!(fx.hits().len(), 3);
-        // hlx:1209
+        // hlx:1213
         assert_eq!(fx.verified_events(), 3);
-        // hlx:1210
-    }
-    // hlx:1211
-    // ================================================================ 9. formats, migration and old readers
-    // hlx:1212
-    #[test]
-    // hlx:1213
-    fn verified_hits_survive_migration_and_do_not_break_plain_commands() {
         // hlx:1214
-        let mut fx = Fx::new("migrate", false);
-        // hlx:1215
-        fx.attached();
-        // hlx:1216
-        let o = fx.hit_check("k", "verified");
-        // hlx:1217
-        let ev = one_verified(&fx, "k", &o);
+    }
+    // hlx:1215
+    // ================================================================ 9. formats, migration and old readers
+    // hlx:1216
+    #[test]
+    // hlx:1217
+    fn verified_hits_survive_migration_and_do_not_break_plain_commands() {
         // hlx:1218
-        let cv = to_s(ev.get("check_verification").unwrap());
+        let mut fx = Fx::new("migrate", false);
         // hlx:1219
-        let new_store = fx.env.root.join("banks").join("migrated.hxdb");
+        fx.attached();
         // hlx:1220
+        let o = fx.hit_check("k", "verified");
+        // hlx:1221
+        let ev = one_verified(&fx, "k", &o);
+        // hlx:1222
+        let cv = to_s(ev.get("check_verification").unwrap());
+        // hlx:1223
+        let new_store = fx.env.root.join("banks").join("migrated.hxdb");
+        // hlx:1224
         let o = fx.cli(&[
             "migrate",
             "--store",
@@ -3186,9 +3194,9 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
             "--to",
             new_store.to_str().unwrap(),
         ]);
-        // hlx:1221
+        // hlx:1225
         assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-        // hlx:1222
+        // hlx:1226
         let migrated = Fx {
             env: Env {
                 root: fx.env.root.clone(),
@@ -3198,27 +3206,27 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
             id: fx.id.clone(),
             n: 0,
         };
-        // hlx:1223
+        // hlx:1227
         let hits = migrated.hits();
-        // hlx:1224
+        // hlx:1228
         assert_eq!(hits.len(), 1, "counts preserved");
-        // hlx:1225
+        // hlx:1229
         assert_eq!(
             to_s(hits[0].get("check_verification").unwrap()),
             cv,
             "the evidence binding is preserved"
         );
-        // hlx:1226
-        assert_eq!(migrated.verified_count("all"), 1);
-        // hlx:1227
-        std::mem::forget(migrated);
-        // hlx:1228
-        // plain commands keep working on a bank that holds verified events (an old reader would count a hit, never verify it)
-        // hlx:1229
-        let id = fx.id.clone();
         // hlx:1230
-        let st = fx.st().to_string();
+        assert_eq!(migrated.verified_count("all"), 1);
         // hlx:1231
+        std::mem::forget(migrated);
+        // hlx:1232
+        // plain commands keep working on a bank that holds verified events (an old reader would count a hit, never verify it)
+        // hlx:1233
+        let id = fx.id.clone();
+        // hlx:1234
+        let st = fx.st().to_string();
+        // hlx:1235
         let recall = fx.cli(&[
             "recall",
             "--q",
@@ -3228,198 +3236,198 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
             "--store",
             &st,
         ]);
-        // hlx:1232
+        // hlx:1236
         assert_eq!(recall.code, Some(0));
-        // hlx:1233
+        // hlx:1237
         assert!(recall.text().contains("1 hit"), "{}", trunc(&recall.text()));
-        // hlx:1234
+        // hlx:1238
         for args in [
-            // hlx:1235
-            vec!["stats", "--store", &st],
-            // hlx:1236
-            vec!["eval", "--store", &st],
-            // hlx:1237
-            vec!["instincts", "--store", &st],
-            // hlx:1238
-            vec!["export", "--store", &st],
             // hlx:1239
-        ] {
+            vec!["stats", "--store", &st],
             // hlx:1240
-            let o = fx.cli(&args);
+            vec!["eval", "--store", &st],
             // hlx:1241
-            assert_eq!(o.code, Some(0), "{args:?}: {}", trunc(&o.text()));
+            vec!["instincts", "--store", &st],
             // hlx:1242
+            vec!["export", "--store", &st],
+            // hlx:1243
+        ] {
+            // hlx:1244
+            let o = fx.cli(&args);
+            // hlx:1245
+            assert_eq!(o.code, Some(0), "{args:?}: {}", trunc(&o.text()));
+            // hlx:1246
         }
-        // hlx:1243
-        let o = fx.cli(&["miss", &id, "--note", "later miss", "--store", &st]);
-        // hlx:1244
-        assert_eq!(o.code, Some(0));
-        // hlx:1245
-        let o = fx.cli(&["retract", "miss", &id, "--store", &st]);
-        // hlx:1246
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
         // hlx:1247
+        let o = fx.cli(&["miss", &id, "--note", "later miss", "--store", &st]);
+        // hlx:1248
+        assert_eq!(o.code, Some(0));
+        // hlx:1249
+        let o = fx.cli(&["retract", "miss", &id, "--store", &st]);
+        // hlx:1250
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:1251
         assert_eq!(
             fx.verified_count("all"),
             1,
             "the verified hit is untouched by unrelated feedback"
         );
-        // hlx:1248
-    }
-    // hlx:1249
-    // ================================================================ 10. privacy
-    // hlx:1250
-    #[test]
-    // hlx:1251
-    fn nothing_private_leaks_into_events_outputs_or_the_sidecar() {
         // hlx:1252
-        let mut fx = Fx::new("privacy", false);
-        // hlx:1253
-        let secret = "PRIVATE-SENTINEL_731.txt";
-        // hlx:1254
-        put_file(&fx.root, secret);
-        // hlx:1255
-        let p = fx.policy(&["release.bin", secret], &["release.bin"]);
+    }
+    // hlx:1253
+    // ================================================================ 10. privacy
+    // hlx:1254
+    #[test]
+    // hlx:1255
+    fn nothing_private_leaks_into_events_outputs_or_the_sidecar() {
         // hlx:1256
-        let o = fx.attach(&p);
+        let mut fx = Fx::new("privacy", false);
         // hlx:1257
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        let secret = "PRIVATE-SENTINEL_731.txt";
         // hlx:1258
-        let o = fx.hit_check("k", "verified");
+        put_file(&fx.root, secret);
         // hlx:1259
-        let ev = one_verified(&fx, "k", &o);
+        let p = fx.policy(&["release.bin", secret], &["release.bin"]);
         // hlx:1260
-        let root_s = fx.root.to_str().unwrap().to_string();
+        let o = fx.attach(&p);
         // hlx:1261
-        let line = to_s(&ev);
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
         // hlx:1262
+        let o = fx.hit_check("k", "verified");
+        // hlx:1263
+        let ev = one_verified(&fx, "k", &o);
+        // hlx:1264
+        let root_s = fx.root.to_str().unwrap().to_string();
+        // hlx:1265
+        let line = to_s(&ev);
+        // hlx:1266
         assert!(
             !line.contains(secret),
             "file names from the observation are not exported in the event: {line}"
         );
-        // hlx:1263
+        // hlx:1267
         assert!(!o.text().contains(secret), "{}", o.text());
-        // hlx:1264
+        // hlx:1268
         for text in [
             fx.eval_text(),
             to_s(&fx.eval_json("all")),
             fx.cli(&["recall", "--q", "Packaging the release", "--store", fx.st()])
                 .text(),
         ] {
-            // hlx:1265
+            // hlx:1269
             assert!(
                 !text.contains(secret) && !text.contains(&root_s),
                 "{}",
                 trunc(&text)
             );
-            // hlx:1266
+            // hlx:1270
         }
-        // hlx:1267
+        // hlx:1271
         // no stored file anywhere (bank, sidecar, journals) holds the root path: it is never an executable grant
-        // hlx:1268
+        // hlx:1272
         let mut found = Vec::new();
-        // hlx:1269
+        // hlx:1273
         for e in std::fs::read_dir(fx.env.root.join("banks"))
             .unwrap()
             .filter_map(|e| e.ok())
         {
-            // hlx:1270
+            // hlx:1274
             if let Ok(b) = std::fs::read(e.path()) {
-                // hlx:1271
+                // hlx:1275
                 if String::from_utf8_lossy(&b).contains(&root_s) {
-                    // hlx:1272
+                    // hlx:1276
                     found.push(e.path());
-                    // hlx:1273
+                    // hlx:1277
                 }
-                // hlx:1274
+                // hlx:1278
             }
-            // hlx:1275
+            // hlx:1279
         }
-        // hlx:1276
+        // hlx:1280
         assert!(found.is_empty(), "the root path was stored in {found:?}");
-        // hlx:1277
+        // hlx:1281
         // the sidecar exists beside the bank and is private
-        // hlx:1278
+        // hlx:1282
         let side: Vec<_> = std::fs::read_dir(fx.env.root.join("banks"))
             .unwrap()
             .filter_map(|e| e.ok())
             .filter(|e| e.file_name().to_string_lossy().contains("capabilities"))
             .collect();
-        // hlx:1279
+        // hlx:1283
         assert!(
             !side.is_empty(),
             "the attachment sidecar `<bank>.capabilities.hxdb` must exist beside the bank"
         );
-        // hlx:1280
+        // hlx:1284
         for e in side {
-            // hlx:1281
+            // hlx:1285
             let mode = std::fs::metadata(e.path()).unwrap().permissions().mode() & 0o777;
-            // hlx:1282
+            // hlx:1286
             assert_eq!(
                 mode & 0o077,
                 0,
                 "{:?} must be private, mode {mode:o}",
                 e.path()
             );
-            // hlx:1283
+            // hlx:1287
         }
-        // hlx:1284
+        // hlx:1288
     }
-    // hlx:1285
+    // hlx:1289
     // ================================================================ 11. MCP
-    // hlx:1286
+    // hlx:1290
     fn mcp(fx: &Fx, envs: &[(&str, &str)], requests: &[String]) -> Vec<String> {
-        // hlx:1287
+        // hlx:1291
         let mut all: Vec<(&str, &str)> = vec![
             ("INSTINCT_STORE", fx.st()),
             ("INSTINCT_PROJECT", "release-lab"),
         ];
-        // hlx:1288
-        all.extend_from_slice(envs);
-        // hlx:1289
-        let input = requests.join("\n") + "\n";
-        // hlx:1290
-        let o = fx.env.exec_raw(&["mcp"], input.as_bytes(), &all, false);
-        // hlx:1291
-        o.text().lines().map(|l| l.to_string()).collect()
         // hlx:1292
-    }
-    // hlx:1293
-    fn feedback(id: &str, extra: &str) -> String {
+        all.extend_from_slice(envs);
+        // hlx:1293
+        let input = requests.join("\n") + "\n";
         // hlx:1294
-        format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{{\"name\":\"instinct_feedback\",\"arguments\":{{\"id\":\"{id}\",\"paid_off\":true,\"note\":\"it worked\"{extra}}}}}}}")
+        let o = fx.env.exec_raw(&["mcp"], input.as_bytes(), &all, false);
         // hlx:1295
+        o.text().lines().map(|l| l.to_string()).collect()
+        // hlx:1296
     }
-    // hlx:1296
-    fn is_error(line: &str) -> bool {
-        // hlx:1297
-        line.contains("\"isError\":true") || line.contains("\"error\"")
+    // hlx:1297
+    fn feedback(id: &str, extra: &str) -> String {
         // hlx:1298
+        format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{{\"name\":\"instinct_feedback\",\"arguments\":{{\"id\":\"{id}\",\"paid_off\":true,\"note\":\"it worked\"{extra}}}}}}}")
+        // hlx:1299
     }
-    // hlx:1299
-    #[test]
     // hlx:1300
-    fn mcp_verified_feedback_needs_an_explicit_server_grant_and_never_trusts_the_request() {
+    fn is_error(line: &str) -> bool {
         // hlx:1301
-        let mut fx = Fx::new("mcp", false);
+        line.contains("\"isError\":true") || line.contains("\"error\"")
         // hlx:1302
-        fx.attached();
-        // hlx:1303
-        let id = fx.id.clone();
-        // hlx:1304
-        let root = fx.root.to_str().unwrap().to_string();
+    }
+    // hlx:1303
+    #[test]
+    // hlx:1304
+    fn mcp_verified_feedback_needs_an_explicit_server_grant_and_never_trusts_the_request() {
         // hlx:1305
+        let mut fx = Fx::new("mcp", false);
+        // hlx:1306
+        fx.attached();
+        // hlx:1307
+        let id = fx.id.clone();
+        // hlx:1308
+        let root = fx.root.to_str().unwrap().to_string();
+        // hlx:1309
         let chk = |key: &str, more: &str| {
             feedback(
                 &id,
                 &format!(",\"check\":true,\"outcome_id\":\"{key}\"{more}"),
             )
         };
-        // hlx:1306
+        // hlx:1310
         // default denied: no server grant, whatever the request says
-        // hlx:1307
+        // hlx:1311
         let before = tree(&fx.env);
-        // hlx:1308
+        // hlx:1312
         let r = mcp(
             &fx,
             &[],
@@ -3435,22 +3443,22 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 ),
             ],
         );
-        // hlx:1309
+        // hlx:1313
         assert_eq!(r.len(), 3, "{r:?}");
-        // hlx:1310
+        // hlx:1314
         assert!(
             r.iter().all(|l| is_error(l)),
             "no INSTINCT_CHECK_ROOT, no observation: {r:?}"
         );
-        // hlx:1311
-        assert!(fx.hits().is_empty());
-        // hlx:1312
-        assert_eq!(before, tree(&fx.env));
-        // hlx:1313
-        // a grant without the request's own acknowledgement
-        // hlx:1314
-        let grant = [("INSTINCT_CHECK_ROOT", root.as_str())];
         // hlx:1315
+        assert!(fx.hits().is_empty());
+        // hlx:1316
+        assert_eq!(before, tree(&fx.env));
+        // hlx:1317
+        // a grant without the request's own acknowledgement
+        // hlx:1318
+        let grant = [("INSTINCT_CHECK_ROOT", root.as_str())];
+        // hlx:1319
         let r = mcp(
             &fx,
             &grant,
@@ -3461,19 +3469,19 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 chk("m7", ",\"trusted_staging\":1"),
             ],
         );
-        // hlx:1316
-        assert!(r.iter().all(|l| is_error(l)), "{r:?}");
-        // hlx:1317
-        assert!(fx.hits().is_empty());
-        // hlx:1318
-        // a miss cannot be checked, and checked feedback cannot rest on the note alone
-        // hlx:1319
-        let r = mcp(&fx, &grant, &[format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{{\"name\":\"instinct_feedback\",\"arguments\":{{\"id\":\"{id}\",\"paid_off\":false,\"note\":\"n\",\"check\":true,\"outcome_id\":\"m8\",\"trusted_staging\":true}}}}}}")]);
         // hlx:1320
-        assert!(is_error(&r[0]), "{r:?}");
+        assert!(r.iter().all(|l| is_error(l)), "{r:?}");
         // hlx:1321
-        assert!(fx.hits().is_empty() && fx.misses() == 0);
+        assert!(fx.hits().is_empty());
         // hlx:1322
+        // a miss cannot be checked, and checked feedback cannot rest on the note alone
+        // hlx:1323
+        let r = mcp(&fx, &grant, &[format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{{\"name\":\"instinct_feedback\",\"arguments\":{{\"id\":\"{id}\",\"paid_off\":false,\"note\":\"n\",\"check\":true,\"outcome_id\":\"m8\",\"trusted_staging\":true}}}}}}")]);
+        // hlx:1324
+        assert!(is_error(&r[0]), "{r:?}");
+        // hlx:1325
+        assert!(fx.hits().is_empty() && fx.misses() == 0);
+        // hlx:1326
         let r = mcp(
             &fx,
             &grant,
@@ -3482,21 +3490,21 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 chk("   ", ",\"trusted_staging\":true"),
             ],
         );
-        // hlx:1323
-        assert!(r.iter().all(|l| is_error(l)), "{r:?}");
-        // hlx:1324
-        assert!(fx.hits().is_empty());
-        // hlx:1325
-        // the grant names one root; a different root in the request does not move it
-        // hlx:1326
-        let dirty = fx.env.dir("dirty-root");
         // hlx:1327
-        put_file(&dirty, "release.bin");
+        assert!(r.iter().all(|l| is_error(l)), "{r:?}");
         // hlx:1328
-        put_file(&dirty, ".hidden-extra");
+        assert!(fx.hits().is_empty());
         // hlx:1329
-        let dirty_s = dirty.to_str().unwrap().to_string();
+        // the grant names one root; a different root in the request does not move it
         // hlx:1330
+        let dirty = fx.env.dir("dirty-root");
+        // hlx:1331
+        put_file(&dirty, "release.bin");
+        // hlx:1332
+        put_file(&dirty, ".hidden-extra");
+        // hlx:1333
+        let dirty_s = dirty.to_str().unwrap().to_string();
+        // hlx:1334
         let r = mcp(
             &fx,
             &[("INSTINCT_CHECK_ROOT", dirty_s.as_str())],
@@ -3508,18 +3516,18 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 chk("m10", ",\"trusted_staging\":true"),
             ],
         );
-        // hlx:1331
+        // hlx:1335
         assert!(
             fx.hits().is_empty(),
             "the clean root in the request must not replace the dirty grant: {r:?}"
         );
-        // hlx:1332
+        // hlx:1336
         // the note 'it worked' never substitutes for the check
-        // hlx:1333
+        // hlx:1337
         assert!(r.iter().all(|l| !l.contains("hit recorded")), "{r:?}");
-        // hlx:1334
+        // hlx:1338
         // with the matching grant and acknowledgement the hit is earned once
-        // hlx:1335
+        // hlx:1339
         let r = mcp(
             &fx,
             &grant,
@@ -3528,56 +3536,56 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 chk("m11", ",\"trusted_staging\":true"),
             ],
         );
-        // hlx:1336
+        // hlx:1340
         assert_eq!(r.len(), 2, "{r:?}");
-        // hlx:1337
+        // hlx:1341
         assert!(!is_error(&r[0]), "{r:?}");
-        // hlx:1338
+        // hlx:1342
         assert!(
             r.iter().all(|l| !l.contains(&root)),
             "the granted root path is not echoed: {r:?}"
         );
-        // hlx:1339
-        let hits = fx.hits();
-        // hlx:1340
-        assert_eq!(hits.len(), 1, "a retry with the same key earns nothing");
-        // hlx:1341
-        assert!(hits[0].get("check_verification").is_some());
-        // hlx:1342
-        assert_eq!(fx.verified_count("all"), 1);
         // hlx:1343
-    }
-    // hlx:1344
-    #[test]
-    // hlx:1345
-    fn cli_and_mcp_verified_hits_have_the_same_evidence_shape_and_plain_feedback_is_unchanged() {
+        let hits = fx.hits();
+        // hlx:1344
+        assert_eq!(hits.len(), 1, "a retry with the same key earns nothing");
+        // hlx:1345
+        assert!(hits[0].get("check_verification").is_some());
         // hlx:1346
-        let mut fx = Fx::new("parity", false);
+        assert_eq!(fx.verified_count("all"), 1);
         // hlx:1347
-        fx.attached();
-        // hlx:1348
-        let a = fx.id.clone();
-        // hlx:1349
-        let b = fx.bank_lesson(&["--project", "release-lab", "--persona", "second"]);
+    }
+    // hlx:1348
+    #[test]
+    // hlx:1349
+    fn cli_and_mcp_verified_hits_have_the_same_evidence_shape_and_plain_feedback_is_unchanged() {
         // hlx:1350
+        let mut fx = Fx::new("parity", false);
+        // hlx:1351
+        fx.attached();
+        // hlx:1352
+        let a = fx.id.clone();
+        // hlx:1353
+        let b = fx.bank_lesson(&["--project", "release-lab", "--persona", "second"]);
+        // hlx:1354
         let p2 = pol(&["release.bin"])
             .required(&["release.bin"])
             .scope("{\"project\":\"release-lab\",\"persona\":\"second\"}")
             .json();
-        // hlx:1351
-        assert_eq!(fx.attach_for(&b, &p2).code, Some(0));
-        // hlx:1352
-        let o = fx.hit_check("kc", "cli");
-        // hlx:1353
-        let cli_ev = one_verified(&fx, "kc", &o);
-        // hlx:1354
-        let root = fx.root.to_str().unwrap().to_string();
         // hlx:1355
+        assert_eq!(fx.attach_for(&b, &p2).code, Some(0));
+        // hlx:1356
+        let o = fx.hit_check("kc", "cli");
+        // hlx:1357
+        let cli_ev = one_verified(&fx, "kc", &o);
+        // hlx:1358
+        let root = fx.root.to_str().unwrap().to_string();
+        // hlx:1359
         let grant = [
             ("INSTINCT_CHECK_ROOT", root.as_str()),
             ("INSTINCT_PERSONA", "second"),
         ];
-        // hlx:1356
+        // hlx:1360
         let r = mcp(
             &fx,
             &grant,
@@ -3586,186 +3594,186 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 ",\"check\":true,\"outcome_id\":\"km\",\"trusted_staging\":true",
             )],
         );
-        // hlx:1357
+        // hlx:1361
         assert!(!is_error(&r[0]), "{r:?}");
-        // hlx:1358
+        // hlx:1362
         let mcp_hits = fx.hits_of(&b);
-        // hlx:1359
+        // hlx:1363
         assert_eq!(mcp_hits.len(), 1);
-        // hlx:1360
-        let keys = |e: &J| match e.get("check_verification") {
-            // hlx:1361
-            Some(J::Obj(v)) => v.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(),
-            // hlx:1362
-            other => panic!("{other:?}"),
-            // hlx:1363
-        };
         // hlx:1364
+        let keys = |e: &J| match e.get("check_verification") {
+            // hlx:1365
+            Some(J::Obj(v)) => v.iter().map(|(k, _)| k.clone()).collect::<Vec<_>>(),
+            // hlx:1366
+            other => panic!("{other:?}"),
+            // hlx:1367
+        };
+        // hlx:1368
         assert_eq!(
             keys(&cli_ev),
             keys(&mcp_hits[0]),
             "the CLI and MCP record the same evidence fields"
         );
-        // hlx:1365
+        // hlx:1369
         assert_eq!(
             key_list(&cli_ev),
             key_list(&mcp_hits[0]),
             "and the same event shape"
         );
-        // hlx:1366
+        // hlx:1370
         // plain MCP feedback (no check) is unchanged and records a claimed hit
-        // hlx:1367
+        // hlx:1371
         let r = mcp(&fx, &[], &[feedback(&a, ",\"outcome_id\":\"plain\"")]);
-        // hlx:1368
+        // hlx:1372
         assert!(!is_error(&r[0]), "{r:?}");
-        // hlx:1369
+        // hlx:1373
         let plain: Vec<J> = fx
             .hits_of(&a)
             .into_iter()
             .filter(|e| e.get("outcome_id").and_then(J::as_str) == Some("plain"))
             .collect();
-        // hlx:1370
+        // hlx:1374
         assert_eq!(plain.len(), 1);
-        // hlx:1371
+        // hlx:1375
         assert!(plain[0].get("check_verification").is_none());
-        // hlx:1372
+        // hlx:1376
         assert_eq!(
             key_list(&plain[0]),
             vec!["kind", "id", "ts", "note", "outcome_id"]
         );
-        // hlx:1373
+        // hlx:1377
         // `check` absent or false is the ordinary path
-        // hlx:1374
+        // hlx:1378
         let r = mcp(
             &fx,
             &[],
             &[feedback(&a, ",\"check\":false,\"outcome_id\":\"plain2\"")],
         );
-        // hlx:1375
+        // hlx:1379
         assert!(!is_error(&r[0]), "{r:?}");
-        // hlx:1376
+        // hlx:1380
         assert!(fx
             .hits_of(&a)
             .iter()
             .filter(|e| e.get("outcome_id").and_then(J::as_str) == Some("plain2"))
             .all(|e| e.get("check_verification").is_none()));
-        // hlx:1377
-    }
-    // hlx:1378
-    // ================================================================ 12. the consolidation fold (JSONL: supersede events are appended as public events)
-    // hlx:1379
-    fn supersede(fx: &Fx, member: &str, by: &str) {
-        // hlx:1380
-        fx.append_event(&format!(
-            "{{\"kind\":\"supersede\",\"id\":\"{member}\",\"by\":\"{by}\"}}"
-        ));
         // hlx:1381
     }
     // hlx:1382
-    fn two_lessons(name: &str) -> (Fx, String, String) {
-        // hlx:1383
-        let mut fx = Fx::new(name, false);
+    // ================================================================ 12. the consolidation fold (JSONL: supersede events are appended as public events)
+    // hlx:1383
+    fn supersede(fx: &Fx, member: &str, by: &str) {
         // hlx:1384
-        let a = fx.id.clone();
+        fx.append_event(&format!(
+            "{{\"kind\":\"supersede\",\"id\":\"{member}\",\"by\":\"{by}\"}}"
+        ));
         // hlx:1385
+    }
+    // hlx:1386
+    fn two_lessons(name: &str) -> (Fx, String, String) {
+        // hlx:1387
+        let mut fx = Fx::new(name, false);
+        // hlx:1388
+        let a = fx.id.clone();
+        // hlx:1389
         let b = fx.bank_titled(
             "Second lesson about shipping",
             &["--project", "release-lab"],
         );
-        // hlx:1386
-        let p = fx.std_policy();
-        // hlx:1387
-        assert_eq!(fx.attach_for(&a, &p).code, Some(0));
-        // hlx:1388
-        assert_eq!(fx.attach_for(&b, &p).code, Some(0));
-        // hlx:1389
-        (fx, a, b)
         // hlx:1390
-    }
-    // hlx:1391
-    fn earn(fx: &Fx, id: &str, key: &str) {
+        let p = fx.std_policy();
+        // hlx:1391
+        assert_eq!(fx.attach_for(&a, &p).code, Some(0));
         // hlx:1392
-        let o = fx.hit_check_with(id, key, "verified", true, &fx.root, &fx.envs());
+        assert_eq!(fx.attach_for(&b, &p).code, Some(0));
         // hlx:1393
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        (fx, a, b)
         // hlx:1394
     }
     // hlx:1395
-    #[test]
-    // hlx:1396
-    fn a_verified_credit_moved_by_supersede_to_another_lesson_is_downgraded_to_claimed() {
+    fn earn(fx: &Fx, id: &str, key: &str) {
+        // hlx:1396
+        let o = fx.hit_check_with(id, key, "verified", true, &fx.root, &fx.envs());
         // hlx:1397
-        let (fx, a, b) = two_lessons("fold-transfer");
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
         // hlx:1398
-        earn(&fx, &b, "kb");
-        // hlx:1399
-        let s = fx.summary("all");
-        // hlx:1400
-        assert!(s.present);
+    }
+    // hlx:1399
+    #[test]
+    // hlx:1400
+    fn a_verified_credit_moved_by_supersede_to_another_lesson_is_downgraded_to_claimed() {
         // hlx:1401
+        let (fx, a, b) = two_lessons("fold-transfer");
+        // hlx:1402
+        earn(&fx, &b, "kb");
+        // hlx:1403
+        let s = fx.summary("all");
+        // hlx:1404
+        assert!(s.present);
+        // hlx:1405
         assert_eq!(
             (s.total, s.claimed, s.verified, s.downgraded, s.invalid),
             (1, 0, 1, 0, 0),
             "{s:?}"
         );
-        // hlx:1402
-        // B is folded into A: the credit survives consolidation, but a verification claim never moves between lessons
-        // hlx:1403
-        supersede(&fx, &b, &a);
-        // hlx:1404
-        let s = fx.summary("all");
-        // hlx:1405
-        assert_eq!(s.total, 1, "the credit survives consolidation once: {s:?}");
         // hlx:1406
+        // B is folded into A: the credit survives consolidation, but a verification claim never moves between lessons
+        // hlx:1407
+        supersede(&fx, &b, &a);
+        // hlx:1408
+        let s = fx.summary("all");
+        // hlx:1409
+        assert_eq!(s.total, 1, "the credit survives consolidation once: {s:?}");
+        // hlx:1410
         assert_eq!(
             s.verified, 0,
             "scopes matching is not a reason to transfer verification: {s:?}"
         );
-        // hlx:1407
+        // hlx:1411
         assert_eq!(s.claimed, 1, "{s:?}");
-        // hlx:1408
+        // hlx:1412
         assert_eq!(
             s.downgraded, 1,
             "the downgrade is reported separately: {s:?}"
         );
-        // hlx:1409
+        // hlx:1413
         assert_eq!(s.invalid, 0, "a downgrade is not an invalid record: {s:?}");
-        // hlx:1410
+        // hlx:1414
         assert!(
             fx.eval_text().to_lowercase().contains("verified"),
             "the text section matches the JSON summary"
         );
-        // hlx:1411
-        // the verified hit on the surviving lesson itself is still verified
-        // hlx:1412
-        earn(&fx, &a, "ka");
-        // hlx:1413
-        let s = fx.summary("all");
-        // hlx:1414
-        assert_eq!((s.total, s.verified, s.downgraded), (2, 1, 1), "{s:?}");
         // hlx:1415
-        // undoing the consolidation restores the original binding
+        // the verified hit on the surviving lesson itself is still verified
         // hlx:1416
-        let o = fx.cli(&["unsupersede", &b, "--store", fx.st()]);
+        earn(&fx, &a, "ka");
         // hlx:1417
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
-        // hlx:1418
         let s = fx.summary("all");
+        // hlx:1418
+        assert_eq!((s.total, s.verified, s.downgraded), (2, 1, 1), "{s:?}");
         // hlx:1419
-        assert_eq!((s.total, s.verified, s.downgraded), (2, 2, 0), "{s:?}");
+        // undoing the consolidation restores the original binding
         // hlx:1420
-    }
-    // hlx:1421
-    #[test]
-    // hlx:1422
-    fn mixed_claimed_and_verified_reports_of_one_consolidated_outcome_count_once_and_are_claimed() {
+        let o = fx.cli(&["unsupersede", &b, "--store", fx.st()]);
+        // hlx:1421
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:1422
+        let s = fx.summary("all");
         // hlx:1423
-        let (fx, a, b) = two_lessons("fold-mixed");
+        assert_eq!((s.total, s.verified, s.downgraded), (2, 2, 0), "{s:?}");
         // hlx:1424
+    }
+    // hlx:1425
+    #[test]
+    // hlx:1426
+    fn mixed_claimed_and_verified_reports_of_one_consolidated_outcome_count_once_and_are_claimed() {
+        // hlx:1427
+        let (fx, a, b) = two_lessons("fold-mixed");
+        // hlx:1428
         let st = fx.st().to_string();
-        // hlx:1425
+        // hlx:1429
         // the same outcome key reported as a plain claim on A and as a verified check on B
-        // hlx:1426
+        // hlx:1430
         let o = fx.cli(&[
             "hit",
             &a,
@@ -3776,122 +3784,122 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
             "--store",
             &st,
         ]);
-        // hlx:1427
+        // hlx:1431
         assert_eq!(o.code, Some(0));
-        // hlx:1428
+        // hlx:1432
         earn(&fx, &b, "same");
-        // hlx:1429
+        // hlx:1433
         let s = fx.summary("all");
-        // hlx:1430
+        // hlx:1434
         assert_eq!(
             (s.total, s.verified),
             (2, 1),
             "before consolidation they are two lessons' outcomes: {s:?}"
         );
-        // hlx:1431
+        // hlx:1435
         supersede(&fx, &b, &a);
-        // hlx:1432
+        // hlx:1436
         let s = fx.summary("all");
-        // hlx:1433
+        // hlx:1437
         assert_eq!(s.total, 1, "one consolidated outcome is one credit: {s:?}");
-        // hlx:1434
+        // hlx:1438
         assert_eq!(
             s.verified, 0,
             "a mixed report is claimed unless every live contributing mark stays bound: {s:?}"
         );
-        // hlx:1435
-        assert_eq!(s.claimed, 1, "{s:?}");
-        // hlx:1436
-        // a second verified report of the same key on the survivor does not add a credit
-        // hlx:1437
-        let o = fx.hit_check_with(&a, "same", "again", true, &fx.root, &fx.envs());
-        // hlx:1438
-        let s = fx.summary("all");
         // hlx:1439
-        assert_eq!(s.total, 1, "no second credit: {} {s:?}", trunc(&o.text()));
+        assert_eq!(s.claimed, 1, "{s:?}");
         // hlx:1440
-    }
-    // hlx:1441
-    #[test]
-    // hlx:1442
-    fn a_changed_lesson_downgrades_its_verified_credit_and_reports_it() {
-        // hlx:1443
-        let mut fx = Fx::new("fold-content", false);
-        // hlx:1444
-        fx.attached();
-        // hlx:1445
-        let o = fx.hit_check("k", "verified");
-        // hlx:1446
-        one_verified(&fx, "k", &o);
-        // hlx:1447
+        // a second verified report of the same key on the survivor does not add a credit
+        // hlx:1441
+        let o = fx.hit_check_with(&a, "same", "again", true, &fx.root, &fx.envs());
+        // hlx:1442
         let s = fx.summary("all");
+        // hlx:1443
+        assert_eq!(s.total, 1, "no second credit: {} {s:?}", trunc(&o.text()));
+        // hlx:1444
+    }
+    // hlx:1445
+    #[test]
+    // hlx:1446
+    fn a_changed_lesson_downgrades_its_verified_credit_and_reports_it() {
+        // hlx:1447
+        let mut fx = Fx::new("fold-content", false);
         // hlx:1448
-        assert_eq!((s.total, s.verified, s.downgraded), (1, 1, 0), "{s:?}");
+        fx.attached();
         // hlx:1449
+        let o = fx.hit_check("k", "verified");
+        // hlx:1450
+        one_verified(&fx, "k", &o);
+        // hlx:1451
+        let s = fx.summary("all");
+        // hlx:1452
+        assert_eq!((s.total, s.verified, s.downgraded), (1, 1, 0), "{s:?}");
+        // hlx:1453
         fx.rewrite_store(|t| {
             t.replace(
                 "\"how\":\"Check the inventory\"",
                 "\"how\":\"Ship everything in the folder\"",
             )
         });
-        // hlx:1450
+        // hlx:1454
         let s = fx.summary("all");
-        // hlx:1451
+        // hlx:1455
         assert_eq!(s.total, 1, "the hit itself still counts: {s:?}");
-        // hlx:1452
+        // hlx:1456
         assert_eq!(
             s.verified, 0,
             "the receipt no longer binds the current lesson content: {s:?}"
         );
-        // hlx:1453
-        assert_eq!(s.claimed, 1, "{s:?}");
-        // hlx:1454
-        assert_eq!(s.downgraded, 1, "{s:?}");
-        // hlx:1455
-        assert_eq!(s.invalid, 0, "{s:?}");
-        // hlx:1456
-        // the original receipt event is not rewritten by evaluation
         // hlx:1457
-        assert!(fx.hits()[0].get("check_verification").is_some());
+        assert_eq!(s.claimed, 1, "{s:?}");
         // hlx:1458
-    }
-    // hlx:1459
-    #[test]
-    // hlx:1460
-    fn retraction_removes_the_credit_without_a_second_vote_and_disputes_follow_the_existing_fold() {
+        assert_eq!(s.downgraded, 1, "{s:?}");
+        // hlx:1459
+        assert_eq!(s.invalid, 0, "{s:?}");
+        // hlx:1460
+        // the original receipt event is not rewritten by evaluation
         // hlx:1461
-        let mut fx = Fx::new("fold-retract", false);
+        assert!(fx.hits()[0].get("check_verification").is_some());
         // hlx:1462
-        fx.attached();
-        // hlx:1463
-        let id = fx.id.clone();
-        // hlx:1464
-        let st = fx.st().to_string();
+    }
+    // hlx:1463
+    #[test]
+    // hlx:1464
+    fn retraction_removes_the_credit_without_a_second_vote_and_disputes_follow_the_existing_fold() {
         // hlx:1465
-        earn(&fx, &id, "k");
+        let mut fx = Fx::new("fold-retract", false);
         // hlx:1466
-        let o = fx.cli(&["retract", "hit", &id, "--store", &st]);
+        fx.attached();
         // hlx:1467
-        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        let id = fx.id.clone();
         // hlx:1468
-        let s = fx.summary("all");
+        let st = fx.st().to_string();
         // hlx:1469
+        earn(&fx, &id, "k");
+        // hlx:1470
+        let o = fx.cli(&["retract", "hit", &id, "--store", &st]);
+        // hlx:1471
+        assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+        // hlx:1472
+        let s = fx.summary("all");
+        // hlx:1473
         assert_eq!(
             (s.total, s.verified, s.claimed, s.downgraded),
             (0, 0, 0, 0),
             "a retracted verified hit disappears entirely: {s:?}"
         );
-        // hlx:1470
-        assert_eq!(s.invalid, 0, "{s:?}");
-        // hlx:1471
-        // a conflicting verdict on a verified outcome never creates a second credit
-        // hlx:1472
-        let (fx2, a2, _b2) = two_lessons("fold-dispute");
-        // hlx:1473
-        earn(&fx2, &a2, "kd");
         // hlx:1474
-        let st2 = fx2.st().to_string();
+        assert_eq!(s.invalid, 0, "{s:?}");
         // hlx:1475
+        // a conflicting verdict on a verified outcome never creates a second credit
+        // hlx:1476
+        let (fx2, a2, _b2) = two_lessons("fold-dispute");
+        // hlx:1477
+        earn(&fx2, &a2, "kd");
+        // hlx:1478
+        let st2 = fx2.st().to_string();
+        // hlx:1479
         let o = fx2.cli(&[
             "miss",
             &a2,
@@ -3902,23 +3910,23 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
             "--store",
             &st2,
         ]);
-        // hlx:1476
-        let _ = o;
-        // hlx:1477
-        let s = fx2.summary("all");
-        // hlx:1478
-        assert!(s.total <= 1, "one outcome, at most one credit: {s:?}");
-        // hlx:1479
-        assert!(s.verified <= s.total);
         // hlx:1480
-        // a plain claim with the same key afterwards does not upgrade, duplicate or change a verified credit
+        let _ = o;
         // hlx:1481
-        let (fx3, a3, _b3) = two_lessons("fold-retry");
+        let s = fx2.summary("all");
         // hlx:1482
-        earn(&fx3, &a3, "kr");
+        assert!(s.total <= 1, "one outcome, at most one credit: {s:?}");
         // hlx:1483
-        let st3 = fx3.st().to_string();
+        assert!(s.verified <= s.total);
         // hlx:1484
+        // a plain claim with the same key afterwards does not upgrade, duplicate or change a verified credit
+        // hlx:1485
+        let (fx3, a3, _b3) = two_lessons("fold-retry");
+        // hlx:1486
+        earn(&fx3, &a3, "kr");
+        // hlx:1487
+        let st3 = fx3.st().to_string();
+        // hlx:1488
         let o = fx3.cli(&[
             "hit",
             &a3,
@@ -3929,41 +3937,41 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
             "--store",
             &st3,
         ]);
-        // hlx:1485
-        assert_eq!(o.text(), format!("outcome already recorded for {a3}\n"));
-        // hlx:1486
-        let o = fx3.hit_check_with(&a3, "kr", "again", true, &fx3.root, &fx3.envs());
-        // hlx:1487
-        let _ = o;
-        // hlx:1488
-        let s = fx3.summary("all");
         // hlx:1489
+        assert_eq!(o.text(), format!("outcome already recorded for {a3}\n"));
+        // hlx:1490
+        let o = fx3.hit_check_with(&a3, "kr", "again", true, &fx3.root, &fx3.envs());
+        // hlx:1491
+        let _ = o;
+        // hlx:1492
+        let s = fx3.summary("all");
+        // hlx:1493
         assert_eq!(
             (s.total, s.verified, s.claimed),
             (1, 1, 0),
             "retries change nothing: {s:?}"
         );
-        // hlx:1490
+        // hlx:1494
         assert_eq!(fx3.hits_of(&a3).len(), 1);
-        // hlx:1491
-        assert_eq!(fx3.verified_events(), 1);
-        // hlx:1492
-    }
-    // hlx:1493
-    #[test]
-    // hlx:1494
-    fn the_window_uses_the_event_times_selected_by_consolidation() {
         // hlx:1495
-        let mut fx = Fx::new("fold-window", false);
+        assert_eq!(fx3.verified_events(), 1);
         // hlx:1496
-        fx.attached();
-        // hlx:1497
-        let id = fx.id.clone();
-        // hlx:1498
-        earn(&fx, &id, "old");
+    }
+    // hlx:1497
+    #[test]
+    // hlx:1498
+    fn the_window_uses_the_event_times_selected_by_consolidation() {
         // hlx:1499
-        earn(&fx, &id, "new");
+        let mut fx = Fx::new("fold-window", false);
         // hlx:1500
+        fx.attached();
+        // hlx:1501
+        let id = fx.id.clone();
+        // hlx:1502
+        earn(&fx, &id, "old");
+        // hlx:1503
+        earn(&fx, &id, "new");
+        // hlx:1504
         let line = |key: &str| {
             fx.events()
                 .into_iter()
@@ -3971,59 +3979,59 @@ assert!(s.invalid >= 1, "{what} is structurally invalid metadata and is reported
                 .map(|e| to_s(e.get("ts").unwrap()))
                 .unwrap()
         };
-        // hlx:1501
+        // hlx:1505
         let ts_old = line("old").parse::<u64>().unwrap();
-        // hlx:1502
+        // hlx:1506
         let moved = ts_old - 90 * 86_400;
-        // hlx:1503
+        // hlx:1507
         fx.rewrite_store(|t| {
-// hlx:1504
-t.lines()
-// hlx:1505
-.map(|l| if l.contains("\"outcome_id\":\"old\"") { l.replacen(&format!("\"ts\":{ts_old},"), &format!("\"ts\":{moved},"), 1) } else { l.to_string() })
-// hlx:1506
-.collect::<Vec<_>>()
-// hlx:1507
-.join("\n")
 // hlx:1508
-+ "\n"
+t.lines()
 // hlx:1509
+.map(|l| if l.contains("\"outcome_id\":\"old\"") { l.replacen(&format!("\"ts\":{ts_old},"), &format!("\"ts\":{moved},"), 1) } else { l.to_string() })
+// hlx:1510
+.collect::<Vec<_>>()
+// hlx:1511
+.join("\n")
+// hlx:1512
++ "\n"
+// hlx:1513
 });
-        // hlx:1510
+        // hlx:1514
         let all = fx.summary("all");
-        // hlx:1511
+        // hlx:1515
         assert_eq!((all.total, all.verified), (2, 2), "{all:?}");
-        // hlx:1512
+        // hlx:1516
         for w in ["7d", "30d"] {
-            // hlx:1513
+            // hlx:1517
             let s = fx.summary(w);
-            // hlx:1514
+            // hlx:1518
             assert_eq!(
                 (s.total, s.verified, s.claimed),
                 (1, 1, 0),
                 "{w}: only the recent verified hit is in the window: {s:?}"
             );
-            // hlx:1515
+            // hlx:1519
         }
-        // hlx:1516
-        // a claimed-only bank has no verification section at all, in any window
-        // hlx:1517
-        let plain = Fx::new("fold-plain", false);
-        // hlx:1518
-        let pid = plain.id.clone();
-        // hlx:1519
-        plain.cli(&["hit", &pid, "--note", "c", "--store", plain.st()]);
         // hlx:1520
+        // a claimed-only bank has no verification section at all, in any window
+        // hlx:1521
+        let plain = Fx::new("fold-plain", false);
+        // hlx:1522
+        let pid = plain.id.clone();
+        // hlx:1523
+        plain.cli(&["hit", &pid, "--note", "c", "--store", plain.st()]);
+        // hlx:1524
         for w in ["7d", "30d", "all"] {
-            // hlx:1521
+            // hlx:1525
             let s = plain.summary(w);
-            // hlx:1522
+            // hlx:1526
             assert!(!s.present, "{w}");
-            // hlx:1523
+            // hlx:1527
             assert_eq!(s.total, 1);
-            // hlx:1524
+            // hlx:1528
         }
-        // hlx:1525
+        // hlx:1529
     }
-    // hlx:1526
+    // hlx:1530
 }

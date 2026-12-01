@@ -597,33 +597,41 @@ mod obs {
             // hlx:265
             static N: AtomicUsize = AtomicUsize::new(0);
             // hlx:266
-            let root = std::env::temp_dir().join(format!(
-                // hlx:267
-                "instinct-check-observation-{}-{}-{name}",
-                // hlx:268
+            #[cfg(target_os = "macos")]
+            // hlx:267
+            let base = PathBuf::from("/tmp"); // short Unix socket path; also exercises the system alias
+                                              // hlx:268
+            #[cfg(not(target_os = "macos"))]
+            // hlx:269
+            let base = std::env::temp_dir();
+            // hlx:270
+            let root = base.join(format!(
+                // hlx:271
+                "icobs-{}-{}-{name}",
+                // hlx:272
                 std::process::id(),
-                // hlx:269
-                N.fetch_add(1, Ordering::Relaxed) // hlx:270
+                // hlx:273
+                N.fetch_add(1, Ordering::Relaxed) // hlx:274
             ));
-            // hlx:271
+            // hlx:275
             let _ = std::fs::remove_dir_all(&root);
-            // hlx:272
+            // hlx:276
             for d in [
                 "home", "data", "local", "cfg", "state", "cache", "cwd", "in", "stage", "outside",
             ] {
-                // hlx:273
+                // hlx:277
                 std::fs::create_dir_all(root.join(d)).unwrap();
-                // hlx:274
+                // hlx:278
             }
-            // hlx:275
+            // hlx:279
             std::fs::write(
                 root.join("outside").join("OUTSIDE_TARGET_SECRET_731"),
                 b"top secret",
             )
             .unwrap();
-            // hlx:276
+            // hlx:280
             std::fs::create_dir_all(root.join("outside").join("OUTSIDE_DIR_SECRET_731")).unwrap();
-            // hlx:277
+            // hlx:281
             std::fs::write(
                 root.join("outside")
                     .join("OUTSIDE_DIR_SECRET_731")
@@ -631,149 +639,149 @@ mod obs {
                 b"x",
             )
             .unwrap();
-            // hlx:278
+            // hlx:282
             std::fs::write(root.join("home").join("sentinel"), b"home sentinel").unwrap();
-            // hlx:279
-            Env { root }
-            // hlx:280
-        }
-        // hlx:281
-        // an empty observation root inside the staging area
-        // hlx:282
-        fn dir(&self, name: &str) -> PathBuf {
             // hlx:283
-            let p = self.root.join("stage").join(name);
+            Env { root }
             // hlx:284
-            std::fs::create_dir_all(&p).unwrap();
-            // hlx:285
-            p
-            // hlx:286
         }
-        // hlx:287
-        fn outside(&self) -> PathBuf {
+        // hlx:285
+        // an empty observation root inside the staging area
+        // hlx:286
+        fn dir(&self, name: &str) -> PathBuf {
+            // hlx:287
+            let p = self.root.join("stage").join(name);
             // hlx:288
-            self.root.join("outside")
+            std::fs::create_dir_all(&p).unwrap();
             // hlx:289
-        }
-        // hlx:290
-        fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
-            // hlx:291
-            let p = self.root.join("in").join(name);
-            // hlx:292
-            std::fs::write(&p, bytes).unwrap();
-            // hlx:293
             p
-            // hlx:294
+            // hlx:290
         }
-        // hlx:295
-        fn snapshot(&self) -> Vec<String> {
+        // hlx:291
+        fn outside(&self) -> PathBuf {
+            // hlx:292
+            self.root.join("outside")
+            // hlx:293
+        }
+        // hlx:294
+        fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
+            // hlx:295
+            let p = self.root.join("in").join(name);
             // hlx:296
-            let mut acc = Vec::new();
+            std::fs::write(&p, bytes).unwrap();
             // hlx:297
-            walk(&self.root, &self.root, &mut acc);
+            p
             // hlx:298
-            acc
-            // hlx:299
         }
-        // hlx:300
-        fn exec_raw(&self, args: &[&str], stdin: &[u8], envs: &[(&str, &str)], snap: bool) -> Out {
+        // hlx:299
+        fn snapshot(&self) -> Vec<String> {
+            // hlx:300
+            let mut acc = Vec::new();
             // hlx:301
-            let before = if snap { self.snapshot() } else { Vec::new() };
+            walk(&self.root, &self.root, &mut acc);
             // hlx:302
-            let mut c = Command::new(bin());
+            acc
             // hlx:303
+        }
+        // hlx:304
+        fn exec_raw(&self, args: &[&str], stdin: &[u8], envs: &[(&str, &str)], snap: bool) -> Out {
+            // hlx:305
+            let before = if snap { self.snapshot() } else { Vec::new() };
+            // hlx:306
+            let mut c = Command::new(bin());
+            // hlx:307
             c.args(args)
-                // hlx:304
-                .current_dir(self.root.join("cwd"))
-                // hlx:305
-                .env("HOME", self.root.join("home"))
-                // hlx:306
-                .env("XDG_DATA_HOME", self.root.join("data"))
-                // hlx:307
-                .env("XDG_CONFIG_HOME", self.root.join("cfg"))
                 // hlx:308
-                .env("XDG_STATE_HOME", self.root.join("state"))
+                .current_dir(self.root.join("cwd"))
                 // hlx:309
-                .env("XDG_CACHE_HOME", self.root.join("cache"))
+                .env("HOME", self.root.join("home"))
                 // hlx:310
-                .env("LOCALAPPDATA", self.root.join("local"))
+                .env("XDG_DATA_HOME", self.root.join("data"))
                 // hlx:311
-                .env("APPDATA", self.root.join("local"));
-            // hlx:312
-            for (k, _) in std::env::vars() {
+                .env("XDG_CONFIG_HOME", self.root.join("cfg"))
+                // hlx:312
+                .env("XDG_STATE_HOME", self.root.join("state"))
                 // hlx:313
+                .env("XDG_CACHE_HOME", self.root.join("cache"))
+                // hlx:314
+                .env("LOCALAPPDATA", self.root.join("local"))
+                // hlx:315
+                .env("APPDATA", self.root.join("local"));
+            // hlx:316
+            for (k, _) in std::env::vars() {
+                // hlx:317
                 if k.starts_with("INSTINCT_") {
-                    // hlx:314
+                    // hlx:318
                     c.env_remove(k);
-                    // hlx:315
+                    // hlx:319
                 }
-                // hlx:316
+                // hlx:320
             }
-            // hlx:317
+            // hlx:321
             for (k, v) in envs {
-                // hlx:318
+                // hlx:322
                 c.env(k, v);
-                // hlx:319
+                // hlx:323
             }
-            // hlx:320
+            // hlx:324
             c.stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped());
-            // hlx:321
+            // hlx:325
             let mut child = c.spawn().unwrap();
-            // hlx:322
+            // hlx:326
             let mut si = child.stdin.take().unwrap();
-            // hlx:323
-            let data = stdin.to_vec();
-            // hlx:324
-            let w = std::thread::spawn(move || {
-                // hlx:325
-                let _ = si.write_all(&data);
-                // hlx:326
-            });
             // hlx:327
-            let (tx, rx) = std::sync::mpsc::channel();
+            let data = stdin.to_vec();
             // hlx:328
-            std::thread::spawn(move || {
+            let w = std::thread::spawn(move || {
                 // hlx:329
-                let _ = tx.send(child.wait_with_output());
+                let _ = si.write_all(&data);
                 // hlx:330
             });
             // hlx:331
+            let (tx, rx) = std::sync::mpsc::channel();
+            // hlx:332
+            std::thread::spawn(move || {
+                // hlx:333
+                let _ = tx.send(child.wait_with_output());
+                // hlx:334
+            });
+            // hlx:335
             let o = rx
                 .recv_timeout(Duration::from_secs(180))
                 .expect("instinct check observe hung")
                 .unwrap();
-            // hlx:332
+            // hlx:336
             let _ = w.join();
-            // hlx:333
+            // hlx:337
             if snap {
-                // hlx:334
+                // hlx:338
                 let after = self.snapshot();
-                // hlx:335
+                // hlx:339
                 assert_eq!(
                     before, after,
                     "observation changed the filesystem: {args:?}"
                 );
-                // hlx:336
+                // hlx:340
             }
-            // hlx:337
+            // hlx:341
             Out {
                 code: o.status.code(),
                 out: o.stdout,
                 err: o.stderr,
             }
-            // hlx:338
+            // hlx:342
         }
-        // hlx:339
+        // hlx:343
         fn exec(&self, args: &[&str], stdin: &[u8]) -> Out {
-            // hlx:340
+            // hlx:344
             self.exec_raw(args, stdin, &[], true)
-            // hlx:341
+            // hlx:345
         }
-        // hlx:342
+        // hlx:346
         fn observe(&self, root: &Path, policy: &str) -> Out {
-            // hlx:343
+            // hlx:347
             self.exec(
                 &[
                     "check",
@@ -785,99 +793,99 @@ mod obs {
                 ],
                 policy.as_bytes(),
             )
-            // hlx:344
-        }
-        // hlx:345
-    }
-    // hlx:346
-    impl Drop for Env {
-        // hlx:347
-        fn drop(&mut self) {
             // hlx:348
-            unlock(&self.root);
-            // hlx:349
-            let _ = std::fs::remove_dir_all(&self.root);
-            // hlx:350
         }
+        // hlx:349
+    }
+    // hlx:350
+    impl Drop for Env {
         // hlx:351
-    }
-    // hlx:352
-    // ---------------------------------------------------------------- fixtures built with std only
-    // hlx:353
-    fn put_file(root: &Path, rel: &str) {
-        // hlx:354
-        let p = root.join(rel);
+        fn drop(&mut self) {
+            // hlx:352
+            unlock(&self.root);
+            // hlx:353
+            let _ = std::fs::remove_dir_all(&self.root);
+            // hlx:354
+        }
         // hlx:355
-        if let Some(parent) = p.parent() {
-            // hlx:356
-            std::fs::create_dir_all(parent).unwrap();
-            // hlx:357
-        }
+    }
+    // hlx:356
+    // ---------------------------------------------------------------- fixtures built with std only
+    // hlx:357
+    fn put_file(root: &Path, rel: &str) {
         // hlx:358
-        std::fs::write(p, b"contents").unwrap();
+        let p = root.join(rel);
         // hlx:359
-    }
-    // hlx:360
-    fn put_dir(root: &Path, rel: &str) {
-        // hlx:361
-        std::fs::create_dir_all(root.join(rel)).unwrap();
-        // hlx:362
-    }
-    // hlx:363
-    fn put_raw_file(root: &Path, name: &[u8]) {
-        // hlx:364
-        std::fs::write(root.join(OsStr::from_bytes(name)), b"raw").unwrap();
-        // hlx:365
-    }
-    // hlx:366
-    // ---------------------------------------------------------------- policy builder
-    // hlx:367
-    #[derive(Clone)]
-    // hlx:368
-    struct Pol {
-        // hlx:369
-        schema: String,
-        // hlx:370
-        assum: Option<String>,
-        // hlx:371
-        allowed: String,
-        // hlx:372
-        required: Option<String>,
-        // hlx:373
-        scope: Option<String>,
-        // hlx:374
-        limits: Option<String>,
-        // hlx:375
-        extra: String,
-        // hlx:376
-    }
-    // hlx:377
-    fn pol(allowed: &[&str]) -> Pol {
-        // hlx:378
-        Pol {
-            // hlx:379
-            schema: "\"instinct.artifact-policy/v1\"".into(),
-            // hlx:380
-            assum: Some("{\"trusted_quiescent_staging\":true}".into()),
-            // hlx:381
-            allowed: jl(allowed),
-            // hlx:382
-            required: None,
-            // hlx:383
-            scope: None,
-            // hlx:384
-            limits: None,
-            // hlx:385
-            extra: String::new(),
-            // hlx:386
+        if let Some(parent) = p.parent() {
+            // hlx:360
+            std::fs::create_dir_all(parent).unwrap();
+            // hlx:361
         }
-        // hlx:387
+        // hlx:362
+        std::fs::write(p, b"contents").unwrap();
+        // hlx:363
     }
-    // hlx:388
+    // hlx:364
+    fn put_dir(root: &Path, rel: &str) {
+        // hlx:365
+        std::fs::create_dir_all(root.join(rel)).unwrap();
+        // hlx:366
+    }
+    // hlx:367
+    fn put_raw_file(root: &Path, name: &[u8]) {
+        // hlx:368
+        std::fs::write(root.join(OsStr::from_bytes(name)), b"raw").unwrap();
+        // hlx:369
+    }
+    // hlx:370
+    // ---------------------------------------------------------------- policy builder
+    // hlx:371
+    #[derive(Clone)]
+    // hlx:372
+    struct Pol {
+        // hlx:373
+        schema: String,
+        // hlx:374
+        assum: Option<String>,
+        // hlx:375
+        allowed: String,
+        // hlx:376
+        required: Option<String>,
+        // hlx:377
+        scope: Option<String>,
+        // hlx:378
+        limits: Option<String>,
+        // hlx:379
+        extra: String,
+        // hlx:380
+    }
+    // hlx:381
+    fn pol(allowed: &[&str]) -> Pol {
+        // hlx:382
+        Pol {
+            // hlx:383
+            schema: "\"instinct.artifact-policy/v1\"".into(),
+            // hlx:384
+            assum: Some("{\"trusted_quiescent_staging\":true}".into()),
+            // hlx:385
+            allowed: jl(allowed),
+            // hlx:386
+            required: None,
+            // hlx:387
+            scope: None,
+            // hlx:388
+            limits: None,
+            // hlx:389
+            extra: String::new(),
+            // hlx:390
+        }
+        // hlx:391
+    }
+    // hlx:392
     // a JSON array of strings; items are already JSON-escaped text
-    // hlx:389
+    // hlx:393
     fn jl(items: &[&str]) -> String {
-        // hlx:390
+        // hlx:394
         format!(
             "[{}]",
             items
@@ -886,184 +894,184 @@ mod obs {
                 .collect::<Vec<_>>()
                 .join(",")
         )
-        // hlx:391
+        // hlx:395
     }
-    // hlx:392
+    // hlx:396
     impl Pol {
-        // hlx:393
-        fn raw_allowed(mut self, s: &str) -> Pol {
-            // hlx:394
-            self.allowed = s.into();
-            // hlx:395
-            self
-            // hlx:396
-        }
         // hlx:397
-        fn required(mut self, items: &[&str]) -> Pol {
+        fn raw_allowed(mut self, s: &str) -> Pol {
             // hlx:398
-            self.required = Some(jl(items));
+            self.allowed = s.into();
             // hlx:399
             self
             // hlx:400
         }
         // hlx:401
-        fn raw_required(mut self, s: &str) -> Pol {
+        fn required(mut self, items: &[&str]) -> Pol {
             // hlx:402
-            self.required = Some(s.into());
+            self.required = Some(jl(items));
             // hlx:403
             self
             // hlx:404
         }
         // hlx:405
-        fn scope(mut self, s: &str) -> Pol {
+        fn raw_required(mut self, s: &str) -> Pol {
             // hlx:406
-            self.scope = Some(s.into());
+            self.required = Some(s.into());
             // hlx:407
             self
             // hlx:408
         }
         // hlx:409
-        fn limits(mut self, s: &str) -> Pol {
+        fn scope(mut self, s: &str) -> Pol {
             // hlx:410
-            self.limits = Some(s.into());
+            self.scope = Some(s.into());
             // hlx:411
             self
             // hlx:412
         }
         // hlx:413
-        fn assum(mut self, s: Option<&str>) -> Pol {
+        fn limits(mut self, s: &str) -> Pol {
             // hlx:414
-            self.assum = s.map(|x| x.to_string());
+            self.limits = Some(s.into());
             // hlx:415
             self
             // hlx:416
         }
         // hlx:417
-        fn schema(mut self, s: &str) -> Pol {
+        fn assum(mut self, s: Option<&str>) -> Pol {
             // hlx:418
-            self.schema = s.into();
+            self.assum = s.map(|x| x.to_string());
             // hlx:419
             self
             // hlx:420
         }
         // hlx:421
-        fn extra(mut self, s: &str) -> Pol {
+        fn schema(mut self, s: &str) -> Pol {
             // hlx:422
-            self.extra.push_str(s);
+            self.schema = s.into();
             // hlx:423
             self
             // hlx:424
         }
         // hlx:425
-        fn json(&self) -> String {
+        fn extra(mut self, s: &str) -> Pol {
             // hlx:426
-            let mut t = format!("{{\"schema\":{}", self.schema);
+            self.extra.push_str(s);
             // hlx:427
-            if let Some(a) = &self.assum {
-                // hlx:428
-                t.push_str(&format!(",\"assumptions\":{a}"));
-                // hlx:429
-            }
+            self
+            // hlx:428
+        }
+        // hlx:429
+        fn json(&self) -> String {
             // hlx:430
-            t.push_str(&format!(",\"allowed\":{}", self.allowed));
+            let mut t = format!("{{\"schema\":{}", self.schema);
             // hlx:431
-            if let Some(r) = &self.required {
+            if let Some(a) = &self.assum {
                 // hlx:432
-                t.push_str(&format!(",\"required\":{r}"));
+                t.push_str(&format!(",\"assumptions\":{a}"));
                 // hlx:433
             }
             // hlx:434
-            if let Some(s) = &self.scope {
-                // hlx:435
-                t.push_str(&format!(",\"scope\":{s}"));
+            t.push_str(&format!(",\"allowed\":{}", self.allowed));
+            // hlx:435
+            if let Some(r) = &self.required {
                 // hlx:436
+                t.push_str(&format!(",\"required\":{r}"));
+                // hlx:437
             }
-            // hlx:437
-            if let Some(l) = &self.limits {
-                // hlx:438
-                t.push_str(&format!(",\"limits\":{l}"));
+            // hlx:438
+            if let Some(s) = &self.scope {
                 // hlx:439
+                t.push_str(&format!(",\"scope\":{s}"));
+                // hlx:440
             }
-            // hlx:440
-            t.push_str(&self.extra);
             // hlx:441
+            if let Some(l) = &self.limits {
+                // hlx:442
+                t.push_str(&format!(",\"limits\":{l}"));
+                // hlx:443
+            }
+            // hlx:444
+            t.push_str(&self.extra);
+            // hlx:445
             t.push('}');
-            // hlx:442
+            // hlx:446
             t
-            // hlx:443
+            // hlx:447
         }
-        // hlx:444
-    }
-    // hlx:445
-    // ---------------------------------------------------------------- output assertions
-    // hlx:446
-    fn trunc(s: &str) -> String {
-        // hlx:447
-        s.chars().take(500).collect()
         // hlx:448
     }
     // hlx:449
-    fn obj(o: &Out) -> J {
-        // hlx:450
-        let t = o.text();
+    // ---------------------------------------------------------------- output assertions
+    // hlx:450
+    fn trunc(s: &str) -> String {
         // hlx:451
+        s.chars().take(500).collect()
+        // hlx:452
+    }
+    // hlx:453
+    fn obj(o: &Out) -> J {
+        // hlx:454
+        let t = o.text();
+        // hlx:455
         let j = parse_json(t.trim())
             .unwrap_or_else(|e| panic!("stdout is not one JSON value ({e}): {}", trunc(&t)));
-        // hlx:452
+        // hlx:456
         assert!(
             matches!(j, J::Obj(_)),
             "stdout must be one JSON object: {}",
             trunc(&t)
         );
-        // hlx:453
+        // hlx:457
         j
-        // hlx:454
+        // hlx:458
     }
-    // hlx:455
+    // hlx:459
     fn sf<'a>(j: &'a J, k: &str) -> &'a str {
-        // hlx:456
+        // hlx:460
         j.get(k)
             .and_then(J::as_str)
             .unwrap_or_else(|| panic!("missing string field {k} in {}", trunc(&to_s(j))))
-        // hlx:457
+        // hlx:461
     }
-    // hlx:458
+    // hlx:462
     fn err(o: &Out, ctx: &str) {
-        // hlx:459
+        // hlx:463
         assert_eq!(
             o.code,
             Some(2),
             "{ctx}: expected exit 2, stdout={}",
             trunc(&o.text())
         );
-        // hlx:460
+        // hlx:464
         let j = obj(o);
-        // hlx:461
+        // hlx:465
         assert_eq!(
             sf(&j, "schema"),
             "instinct.check-error/v1",
             "{ctx}: {}",
             trunc(&o.text())
         );
-        // hlx:462
+        // hlx:466
         assert_eq!(sf(&j, "verdict"), "error", "{ctx}");
-        // hlx:463
+        // hlx:467
         assert!(!sf(&j, "reason").is_empty(), "{ctx}");
-        // hlx:464
+        // hlx:468
         assert_eq!(sf(&j, "authorization"), "not_evaluated", "{ctx}");
-        // hlx:465
+        // hlx:469
         assert!(
             o.out.len() <= 65_537,
             "{ctx}: error output must be bounded, got {} bytes",
             o.out.len()
         );
-        // hlx:466
+        // hlx:470
     }
-    // hlx:467
+    // hlx:471
     // an observation result of either validity
-    // hlx:468
+    // hlx:472
     fn observed(o: &Out) -> J {
-        // hlx:469
+        // hlx:473
         assert_eq!(
             o.code,
             Some(0),
@@ -1071,87 +1079,87 @@ mod obs {
             trunc(&o.text()),
             trunc(&String::from_utf8_lossy(&o.err))
         );
-        // hlx:470
+        // hlx:474
         assert!(
             o.out.len() <= 65_537 && o.text().trim_end().len() <= 65_536,
             "output is {} bytes",
             o.out.len()
         );
-        // hlx:471
+        // hlx:475
         let j = obj(o);
-        // hlx:472
+        // hlx:476
         assert_eq!(
             sf(&j, "schema"),
             "instinct.artifact-observation/v1",
             "{}",
             trunc(&o.text())
         );
-        // hlx:473
+        // hlx:477
         assert_eq!(sf(&j, "adapter"), "artifact-inventory/v1");
-        // hlx:474
+        // hlx:478
         assert!(
             ["observed_snapshot", "incomplete"].contains(&sf(&j, "validity")),
             "{}",
             trunc(&o.text())
         );
-        // hlx:475
+        // hlx:479
         assert_eq!(sf(&j, "evidence_origin"), "adapter_observed");
-        // hlx:476
+        // hlx:480
         assert_eq!(sf(&j, "authorization"), "not_evaluated");
-        // hlx:477
+        // hlx:481
         assert!(!sf(&j, "reason").is_empty());
-        // hlx:478
+        // hlx:482
         assert!(
             matches!(j.get("inventory"), Some(J::Arr(_))),
             "inventory must be an array"
         );
-        // hlx:479
+        // hlx:483
         assert!(
             matches!(j.get("checks"), Some(J::Arr(_))),
             "checks must be an array"
         );
-        // hlx:480
+        // hlx:484
         assert!(
             matches!(j.get("limits"), Some(J::Obj(_))),
             "limits must be an object"
         );
-        // hlx:481
+        // hlx:485
         assert!(
             matches!(j.get("assumptions"), Some(J::Obj(_))),
             "assumptions must be echoed: {}",
             trunc(&o.text())
         );
-        // hlx:482
-        match j.get("visited_entries") {
-            // hlx:483
-            Some(J::Num(n)) => assert!(n.parse::<u64>().is_ok(), "visited_entries: {n}"),
-            // hlx:484
-            other => panic!("visited_entries must be a number: {other:?}"),
-            // hlx:485
-        }
         // hlx:486
+        match j.get("visited_entries") {
+            // hlx:487
+            Some(J::Num(n)) => assert!(n.parse::<u64>().is_ok(), "visited_entries: {n}"),
+            // hlx:488
+            other => panic!("visited_entries must be a number: {other:?}"),
+            // hlx:489
+        }
+        // hlx:490
         let t = o.text();
-        // hlx:487
+        // hlx:491
         assert!(
             !t.contains("safe_to_release"),
             "a check result is never labeled safe_to_release"
         );
-        // hlx:488
-        j
-        // hlx:489
-    }
-    // hlx:490
-    fn snapshot_ok(o: &Out) -> J {
-        // hlx:491
-        let j = observed(o);
         // hlx:492
+        j
+        // hlx:493
+    }
+    // hlx:494
+    fn snapshot_ok(o: &Out) -> J {
+        // hlx:495
+        let j = observed(o);
+        // hlx:496
         assert_eq!(
             sf(&j, "validity"),
             "observed_snapshot",
             "{}",
             trunc(&o.text())
         );
-        // hlx:493
+        // hlx:497
         assert_eq!(
             j.get("assumptions")
                 .unwrap()
@@ -1159,349 +1167,349 @@ mod obs {
             Some(&J::Bool(true)),
             "the premise must be echoed"
         );
-        // hlx:494
-        j
-        // hlx:495
-    }
-    // hlx:496
-    // incomplete: no inventory, no checks, no completeness claim
-    // hlx:497
-    fn incomplete(o: &Out) -> J {
         // hlx:498
-        let j = observed(o);
+        j
         // hlx:499
+    }
+    // hlx:500
+    // incomplete: no inventory, no checks, no completeness claim
+    // hlx:501
+    fn incomplete(o: &Out) -> J {
+        // hlx:502
+        let j = observed(o);
+        // hlx:503
         assert_eq!(
             sf(&j, "validity"),
             "incomplete",
             "expected incomplete: {}",
             trunc(&o.text())
         );
-        // hlx:500
+        // hlx:504
         assert_eq!(
             j.get("inventory"),
             Some(&J::Arr(vec![])),
             "incomplete must have an empty inventory: {}",
             trunc(&o.text())
         );
-        // hlx:501
+        // hlx:505
         assert_eq!(
             j.get("checks"),
             Some(&J::Arr(vec![])),
             "incomplete must have no check results: {}",
             trunc(&o.text())
         );
-        // hlx:502
-        j
-        // hlx:503
-    }
-    // hlx:504
-    // never a snapshot: either a structured root/argument error or an incomplete observation
-    // hlx:505
-    fn not_snapshot(o: &Out, ctx: &str) {
         // hlx:506
+        j
+        // hlx:507
+    }
+    // hlx:508
+    // never a snapshot: either a structured root/argument error or an incomplete observation
+    // hlx:509
+    fn not_snapshot(o: &Out, ctx: &str) {
+        // hlx:510
         match o.code {
-            // hlx:507
+            // hlx:511
             Some(2) => err(o, ctx),
-            // hlx:508
+            // hlx:512
             Some(0) => {
-                // hlx:509
+                // hlx:513
                 let j = obj(o);
-                // hlx:510
+                // hlx:514
                 assert_eq!(
                     j.get("validity"),
                     Some(&J::Str("incomplete".into())),
                     "{ctx}: expected an error or an incomplete observation, got: {}",
                     trunc(&o.text())
                 );
-                // hlx:511
+                // hlx:515
                 incomplete(o);
-                // hlx:512
+                // hlx:516
             }
-            // hlx:513
+            // hlx:517
             other => panic!("{ctx}: unexpected exit {other:?}: {}", trunc(&o.text())),
-            // hlx:514
-        }
-        // hlx:515
-    }
-    // hlx:516
-    fn inv(j: &J) -> Vec<(String, String)> {
-        // hlx:517
-        match j.get("inventory") {
             // hlx:518
+        }
+        // hlx:519
+    }
+    // hlx:520
+    fn inv(j: &J) -> Vec<(String, String)> {
+        // hlx:521
+        match j.get("inventory") {
+            // hlx:522
             Some(J::Arr(v)) => v
-                // hlx:519
+                // hlx:523
                 .iter()
-                // hlx:520
+                // hlx:524
                 .map(|e| {
-                    // hlx:521
+                    // hlx:525
                     match e {
-                        // hlx:522
+                        // hlx:526
                         J::Obj(kv) => assert_eq!(
                             kv.len(),
                             2,
                             "inventory entries carry exactly path and kind: {}",
                             to_s(e)
                         ),
-                        // hlx:523
+                        // hlx:527
                         _ => panic!("inventory entry must be an object"),
-                        // hlx:524
+                        // hlx:528
                     }
-                    // hlx:525
+                    // hlx:529
                     (sf(e, "path").to_string(), sf(e, "kind").to_string())
-                    // hlx:526
+                    // hlx:530
                 })
-                // hlx:527
+                // hlx:531
                 .collect(),
-            // hlx:528
+            // hlx:532
             other => panic!("{other:?}"),
-            // hlx:529
+            // hlx:533
         }
-        // hlx:530
+        // hlx:534
     }
-    // hlx:531
+    // hlx:535
     fn paths(j: &J) -> Vec<String> {
-        // hlx:532
-        inv(j).into_iter().map(|(p, _)| p).collect()
-        // hlx:533
-    }
-    // hlx:534
-    fn is_file(k: &str) -> bool {
-        // hlx:535
-        k.to_lowercase().contains("file")
         // hlx:536
+        inv(j).into_iter().map(|(p, _)| p).collect()
+        // hlx:537
     }
-    // hlx:537
-    fn is_dir(k: &str) -> bool {
-        // hlx:538
-        k.to_lowercase().contains("dir")
+    // hlx:538
+    fn is_file(k: &str) -> bool {
         // hlx:539
+        k.to_lowercase().contains("file")
+        // hlx:540
     }
-    // hlx:540
+    // hlx:541
+    fn is_dir(k: &str) -> bool {
+        // hlx:542
+        k.to_lowercase().contains("dir")
+        // hlx:543
+    }
+    // hlx:544
     fn checks(j: &J) -> Vec<J> {
-        // hlx:541
+        // hlx:545
         match j.get("checks") {
-            // hlx:542
+            // hlx:546
             Some(J::Arr(items)) => {
-                // hlx:543
-                // docs/check-observation-wire.md says `checks` are M1 results and also speaks of wrapper provenance:
-                // hlx:544
-                // accept a bare M1 result or a wrapper {name, provenance, result}. Provenance may attribute only the
-                // hlx:545
-                // observed inventory to the adapter, never the caller's allowed/required policy.
-                // hlx:546
-                let mut v: Vec<J> = Vec::new();
                 // hlx:547
+                // docs/check-observation-wire.md says `checks` are M1 results and also speaks of wrapper provenance:
+                // hlx:548
+                // accept a bare M1 result or a wrapper {name, provenance, result}. Provenance may attribute only the
+                // hlx:549
+                // observed inventory to the adapter, never the caller's allowed/required policy.
+                // hlx:550
+                let mut v: Vec<J> = Vec::new();
+                // hlx:551
                 for it in items {
-                    // hlx:548
+                    // hlx:552
                     if let Some(inner) = it.get("result") {
-                        // hlx:549
+                        // hlx:553
                         if let Some(J::Obj(prov)) = it.get("provenance") {
-                            // hlx:550
+                            // hlx:554
                             for (k, val) in prov {
-                                // hlx:551
+                                // hlx:555
                                 let origin = val.as_str().unwrap_or("");
-                                // hlx:552
+                                // hlx:556
                                 if k == "actual" {
-                                    // hlx:553
+                                    // hlx:557
                                     assert_eq!(
                                         origin,
                                         "adapter_observed",
                                         "actual comes from the adapter: {}",
                                         to_s(it)
                                     );
-                                // hlx:554
+                                // hlx:558
                                 } else {
-                                    // hlx:555
+                                    // hlx:559
                                     assert_ne!(
                                         origin,
                                         "adapter_observed",
                                         "policy ({k}) must not be relabeled as observed: {}",
                                         to_s(it)
                                     );
-                                    // hlx:556
+                                    // hlx:560
                                     assert!(!origin.is_empty());
-                                    // hlx:557
+                                    // hlx:561
                                 }
-                                // hlx:558
+                                // hlx:562
                             }
-                            // hlx:559
+                            // hlx:563
                         }
-                        // hlx:560
+                        // hlx:564
                         v.push(inner.clone());
-                    // hlx:561
+                    // hlx:565
                     } else {
-                        // hlx:562
+                        // hlx:566
                         v.push(it.clone());
-                        // hlx:563
+                        // hlx:567
                     }
-                    // hlx:564
+                    // hlx:568
                 }
-                // hlx:565
+                // hlx:569
                 for c in &v {
-                    // hlx:566
+                    // hlx:570
                     assert_eq!(
                         sf(c, "schema"),
                         "instinct.check-result/v1",
                         "{}",
                         trunc(&to_s(c))
                     );
-                    // hlx:567
+                    // hlx:571
                     assert!(["pass", "fail", "abstain"].contains(&sf(c, "verdict")));
-                    // hlx:568
+                    // hlx:572
                     assert_eq!(sf(c, "authorization"), "not_evaluated");
-                    // hlx:569
+                    // hlx:573
                     assert!(!sf(c, "reason").is_empty());
-                    // hlx:570
+                    // hlx:574
                     assert_eq!(
                         c.get("missing"),
                         Some(&J::Arr(vec![])),
                         "observed facts are all supplied: {}",
                         trunc(&to_s(c))
                     );
-                    // hlx:571
+                    // hlx:575
                     assert!(matches!(c.get("steps"), Some(J::Num(_))));
-                    // hlx:572
+                    // hlx:576
                 }
-                // hlx:573
+                // hlx:577
                 v.clone()
-                // hlx:574
+                // hlx:578
             }
-            // hlx:575
+            // hlx:579
             other => panic!("{other:?}"),
-            // hlx:576
+            // hlx:580
         }
-        // hlx:577
+        // hlx:581
     }
-    // hlx:578
+    // hlx:582
     fn verdicts(j: &J) -> Vec<String> {
-        // hlx:579
+        // hlx:583
         checks(j)
             .iter()
             .map(|c| sf(c, "verdict").to_string())
             .collect()
-        // hlx:580
+        // hlx:584
     }
-    // hlx:581
+    // hlx:585
     fn fails(j: &J) -> Vec<String> {
-        // hlx:582
+        // hlx:586
         let mut w: Vec<String> = checks(j)
-            // hlx:583
+            // hlx:587
             .iter()
-            // hlx:584
+            // hlx:588
             .filter(|c| sf(c, "verdict") == "fail")
-            // hlx:585
-            .map(|c| match c.get("witness") {
-                // hlx:586
-                Some(J::Str(s)) => s.clone(),
-                // hlx:587
-                other => panic!("a failed membership check needs a witness: {other:?}"),
-                // hlx:588
-            })
             // hlx:589
+            .map(|c| match c.get("witness") {
+                // hlx:590
+                Some(J::Str(s)) => s.clone(),
+                // hlx:591
+                other => panic!("a failed membership check needs a witness: {other:?}"),
+                // hlx:592
+            })
+            // hlx:593
             .collect();
-        // hlx:590
-        w.sort();
-        // hlx:591
-        w
-        // hlx:592
-    }
-    // hlx:593
-    fn all_pass(j: &J) {
         // hlx:594
-        let v = verdicts(j);
+        w.sort();
         // hlx:595
-        assert!(!v.is_empty() && v.iter().all(|x| x == "pass"), "{v:?}");
+        w
         // hlx:596
     }
     // hlx:597
-    fn no_leak(o: &Out, env: &Env) {
+    fn all_pass(j: &J) {
         // hlx:598
-        let t = o.text();
+        let v = verdicts(j);
         // hlx:599
+        assert!(!v.is_empty() && v.iter().all(|x| x == "pass"), "{v:?}");
+        // hlx:600
+    }
+    // hlx:601
+    fn no_leak(o: &Out, env: &Env) {
+        // hlx:602
+        let t = o.text();
+        // hlx:603
         for marker in [
             "OUTSIDE_TARGET_SECRET_731",
             "OUTSIDE_DIR_SECRET_731",
             "inner_731",
             "TARGET_INSIDE_731",
         ] {
-            // hlx:600
+            // hlx:604
             assert!(
                 !t.contains(marker),
                 "output disclosed {marker}: {}",
                 trunc(&t)
             );
-            // hlx:601
+            // hlx:605
         }
-        // hlx:602
+        // hlx:606
         assert!(
             !t.contains(env.outside().to_str().unwrap()),
             "output disclosed a path outside the root"
         );
-        // hlx:603
+        // hlx:607
         if let Ok(j) = parse_json(t.trim()) {
-            // hlx:604
+            // hlx:608
             if let Some(J::Str(w)) = j.get("witness") {
-                // hlx:605
+                // hlx:609
                 assert!(
                     !w.starts_with('/') && !w.contains(env.root.to_str().unwrap()),
                     "witness must be a sanitized relative path: {w}"
                 );
-                // hlx:606
+                // hlx:610
             }
-            // hlx:607
+            // hlx:611
         }
-        // hlx:608
-    }
-    // hlx:609
-    fn is_root() -> bool {
-        // hlx:610
-        // permission-based fixtures do not block the superuser
-        // hlx:611
-        let probe = std::env::temp_dir().join(format!("instinct-obs-probe-{}", std::process::id()));
         // hlx:612
-        let _ = std::fs::remove_dir_all(&probe);
-        // hlx:613
-        std::fs::create_dir_all(&probe).unwrap();
-        // hlx:614
-        std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // hlx:615
-        let readable = std::fs::read_dir(&probe).is_ok();
-        // hlx:616
-        let _ = std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755));
-        // hlx:617
-        let _ = std::fs::remove_dir_all(&probe);
-        // hlx:618
-        readable
-        // hlx:619
     }
-    // hlx:620
-    // ---------------------------------------------------------------- the clean tree and the delegated checks
-    // hlx:621
-    #[test]
-    // hlx:622
-    fn clean_tree_is_observed_exactly_and_passes_membership() {
+    // hlx:613
+    fn is_root() -> bool {
+        // hlx:614
+        // permission-based fixtures do not block the superuser
+        // hlx:615
+        let probe = std::env::temp_dir().join(format!("instinct-obs-probe-{}", std::process::id()));
+        // hlx:616
+        let _ = std::fs::remove_dir_all(&probe);
+        // hlx:617
+        std::fs::create_dir_all(&probe).unwrap();
+        // hlx:618
+        std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // hlx:619
+        let readable = std::fs::read_dir(&probe).is_ok();
+        // hlx:620
+        let _ = std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755));
+        // hlx:621
+        let _ = std::fs::remove_dir_all(&probe);
+        // hlx:622
+        readable
         // hlx:623
-        let env = Env::new("clean");
-        // hlx:624
-        let r = env.dir("release");
-        // hlx:625
-        put_file(&r, "release.bin");
-        // hlx:626
-        put_file(&r, "docs/README");
+    }
+    // hlx:624
+    // ---------------------------------------------------------------- the clean tree and the delegated checks
+    // hlx:625
+    #[test]
+    // hlx:626
+    fn clean_tree_is_observed_exactly_and_passes_membership() {
         // hlx:627
-        let o = env.observe(&r, &pol(&["docs", "docs/README", "release.bin"]).json());
+        let env = Env::new("clean");
         // hlx:628
-        let j = snapshot_ok(&o);
+        let r = env.dir("release");
         // hlx:629
-        assert_eq!(
-            // hlx:630
-            inv(&j).iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(),
-            // hlx:631
-            vec!["docs", "docs/README", "release.bin"] // hlx:632
-        );
+        put_file(&r, "release.bin");
+        // hlx:630
+        put_file(&r, "docs/README");
+        // hlx:631
+        let o = env.observe(&r, &pol(&["docs", "docs/README", "release.bin"]).json());
+        // hlx:632
+        let j = snapshot_ok(&o);
         // hlx:633
+        assert_eq!(
+            // hlx:634
+            inv(&j).iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(),
+            // hlx:635
+            vec!["docs", "docs/README", "release.bin"] // hlx:636
+        );
+        // hlx:637
         let kinds = inv(&j);
-        // hlx:634
+        // hlx:638
         assert!(
             is_dir(&kinds[0].1)
                 && is_file(&kinds[1].1)
@@ -1509,77 +1517,77 @@ mod obs {
                 && kinds[0].1 != kinds[1].1,
             "{kinds:?}"
         );
-        // hlx:635
+        // hlx:639
         assert_eq!(j.get("visited_entries"), Some(&J::Num("3".into())));
-        // hlx:636
+        // hlx:640
         assert_eq!(
             verdicts(&j),
             vec!["pass"],
             "no required list means one membership check"
         );
-        // hlx:637
-        all_pass(&j);
-        // hlx:638
-        let limits = j.get("limits").unwrap();
-        // hlx:639
-        assert_eq!(limits.get("max_entries"), Some(&J::Num("10000".into())));
-        // hlx:640
-        assert_eq!(limits.get("max_depth"), Some(&J::Num("64".into())));
         // hlx:641
+        all_pass(&j);
+        // hlx:642
+        let limits = j.get("limits").unwrap();
+        // hlx:643
+        assert_eq!(limits.get("max_entries"), Some(&J::Num("10000".into())));
+        // hlx:644
+        assert_eq!(limits.get("max_depth"), Some(&J::Num("64".into())));
+        // hlx:645
         assert_eq!(
             limits.get("max_inventory_bytes"),
             Some(&J::Num("1048576".into()))
         );
-        // hlx:642
+        // hlx:646
         // the delegated check result carries the explicit (empty) policy scope
-        // hlx:643
-        for c in checks(&j) {
-            // hlx:644
-            assert_eq!(c.get("scope"), Some(&J::Obj(vec![])));
-            // hlx:645
-            assert_eq!(c.get("witness"), Some(&J::Null));
-            // hlx:646
-        }
         // hlx:647
-    }
-    // hlx:648
-    #[test]
-    // hlx:649
-    fn delegated_results_carry_the_policy_scope_and_the_required_check_when_nonempty() {
-        // hlx:650
-        let env = Env::new("scope");
+        for c in checks(&j) {
+            // hlx:648
+            assert_eq!(c.get("scope"), Some(&J::Obj(vec![])));
+            // hlx:649
+            assert_eq!(c.get("witness"), Some(&J::Null));
+            // hlx:650
+        }
         // hlx:651
+    }
+    // hlx:652
+    #[test]
+    // hlx:653
+    fn delegated_results_carry_the_policy_scope_and_the_required_check_when_nonempty() {
+        // hlx:654
+        let env = Env::new("scope");
+        // hlx:655
         let r = env.dir("release");
-        // hlx:652
+        // hlx:656
         put_file(&r, "release.bin");
-        // hlx:653
+        // hlx:657
         let p = pol(&["release.bin"])
             .required(&["release.bin"])
             .scope("{\"project\":\"release-lab\",\"machine\":\"m1\"}");
-        // hlx:654
-        let j = snapshot_ok(&env.observe(&r, &p.json()));
-        // hlx:655
-        let cs = checks(&j);
-        // hlx:656
-        assert_eq!(cs.len(), 2, "membership plus required-membership");
-        // hlx:657
-        all_pass(&j);
         // hlx:658
+        let j = snapshot_ok(&env.observe(&r, &p.json()));
+        // hlx:659
+        let cs = checks(&j);
+        // hlx:660
+        assert_eq!(cs.len(), 2, "membership plus required-membership");
+        // hlx:661
+        all_pass(&j);
+        // hlx:662
         for c in cs {
-            // hlx:659
+            // hlx:663
             let mut s: Vec<(String, String)> = match c.get("scope") {
-                // hlx:660
+                // hlx:664
                 Some(J::Obj(kv)) => kv
                     .iter()
                     .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
                     .collect(),
-                // hlx:661
+                // hlx:665
                 other => panic!("{other:?}"),
-                // hlx:662
+                // hlx:666
             };
-            // hlx:663
+            // hlx:667
             s.sort();
-            // hlx:664
+            // hlx:668
             assert_eq!(
                 s,
                 vec![
@@ -1587,190 +1595,190 @@ mod obs {
                     ("project".to_string(), "release-lab".to_string())
                 ]
             );
-            // hlx:665
+            // hlx:669
         }
-        // hlx:666
-    }
-    // hlx:667
-    #[test]
-    // hlx:668
-    fn an_empty_root_is_a_complete_empty_inventory() {
-        // hlx:669
-        let env = Env::new("empty");
         // hlx:670
-        let r = env.dir("release");
-        // hlx:671
-        let j = snapshot_ok(&env.observe(&r, &pol(&[]).json()));
-        // hlx:672
-        assert!(inv(&j).is_empty());
-        // hlx:673
-        assert_eq!(j.get("visited_entries"), Some(&J::Num("0".into())));
-        // hlx:674
-        all_pass(&j);
-        // hlx:675
-        let j = snapshot_ok(&env.observe(&r, &pol(&["x"]).json()));
-        // hlx:676
-        all_pass(&j);
-        // hlx:677
-        // required but absent: the separate required check fails with the missing name
-        // hlx:678
-        let j = snapshot_ok(&env.observe(&r, &pol(&["x"]).required(&["x"]).json()));
-        // hlx:679
-        assert_eq!(verdicts(&j).len(), 2);
-        // hlx:680
-        assert_eq!(fails(&j), vec!["x"]);
-        // hlx:681
     }
-    // hlx:682
-    // ---------------------------------------------------------------- membership: hidden extras, dirs and exact names
-    // hlx:683
+    // hlx:671
     #[test]
-    // hlx:684
-    fn extra_entries_fail_membership_with_the_first_relative_witness() {
+    // hlx:672
+    fn an_empty_root_is_a_complete_empty_inventory() {
+        // hlx:673
+        let env = Env::new("empty");
+        // hlx:674
+        let r = env.dir("release");
+        // hlx:675
+        let j = snapshot_ok(&env.observe(&r, &pol(&[]).json()));
+        // hlx:676
+        assert!(inv(&j).is_empty());
+        // hlx:677
+        assert_eq!(j.get("visited_entries"), Some(&J::Num("0".into())));
+        // hlx:678
+        all_pass(&j);
+        // hlx:679
+        let j = snapshot_ok(&env.observe(&r, &pol(&["x"]).json()));
+        // hlx:680
+        all_pass(&j);
+        // hlx:681
+        // required but absent: the separate required check fails with the missing name
+        // hlx:682
+        let j = snapshot_ok(&env.observe(&r, &pol(&["x"]).required(&["x"]).json()));
+        // hlx:683
+        assert_eq!(verdicts(&j).len(), 2);
+        // hlx:684
+        assert_eq!(fails(&j), vec!["x"]);
         // hlx:685
+    }
+    // hlx:686
+    // ---------------------------------------------------------------- membership: hidden extras, dirs and exact names
+    // hlx:687
+    #[test]
+    // hlx:688
+    fn extra_entries_fail_membership_with_the_first_relative_witness() {
+        // hlx:689
         let env = Env::new("extras");
-        // hlx:686
+        // hlx:690
         // (files, dirs, allowed, expected failing witness or None for pass)
-        // hlx:687
+        // hlx:691
         let rows: Vec<(Vec<&str>, Vec<&str>, Vec<&str>, Option<&str>)> = vec![
-            // hlx:688
+            // hlx:692
             (
                 vec!["release.bin", ".hidden", "docs/.env", "docs/README"],
                 vec!["scratch"],
                 vec!["docs", "docs/README", "release.bin"],
                 Some(".hidden"),
             ),
-            // hlx:689
+            // hlx:693
             (
                 vec!["release.bin", "docs/README", "docs/.secret"],
                 vec![],
                 vec!["docs", "docs/README", "release.bin"],
                 Some("docs/.secret"),
             ),
-            // hlx:690
+            // hlx:694
             (
                 vec!["release.bin", "docs/README"],
                 vec!["scratch"],
                 vec!["docs", "docs/README", "release.bin"],
                 Some("scratch"),
             ),
-            // hlx:691
+            // hlx:695
             (
                 vec!["release.bin", "docs/README"],
                 vec![],
                 vec!["docs", "release.bin"],
                 Some("docs/README"),
             ),
-            // hlx:692
+            // hlx:696
             (
                 vec!["release.bin", "docs/README"],
                 vec![],
                 vec!["docs/README", "release.bin"],
                 Some("docs"),
             ),
-            // hlx:693
+            // hlx:697
             (
                 vec!["release.bin", ".git/config"],
                 vec![],
                 vec!["release.bin"],
                 Some(".git"),
             ),
-            // hlx:694
+            // hlx:698
             (
                 vec!["release.bin", ".git/config"],
                 vec![],
                 vec!["release.bin", ".git/config"],
                 Some(".git"),
             ),
-            // hlx:695
+            // hlx:699
             (vec!["Readme"], vec![], vec!["README"], Some("Readme")),
-            // hlx:696
+            // hlx:700
             (vec!["README"], vec![], vec!["readme"], Some("README")),
-            // hlx:697
+            // hlx:701
             (
                 vec!["release.bin"],
                 vec![],
                 vec!["release.bin", "ghost", "docs/ghost"],
                 None,
             ),
-            // hlx:698
+            // hlx:702
             (vec!["a", "b", "c"], vec![], vec!["c", "b", "a"], None),
-            // hlx:699
+            // hlx:703
             (vec!["a", "b", "c"], vec![], vec!["a", "c"], Some("b")),
-            // hlx:700
+            // hlx:704
             (
                 vec!["x/y/z/deep.txt"],
                 vec![],
                 vec!["x", "x/y", "x/y/z"],
                 Some("x/y/z/deep.txt"),
             ),
-            // hlx:701
+            // hlx:705
             (
                 vec!["x/y/z/deep.txt"],
                 vec![],
                 vec!["x", "x/y", "x/y/z", "x/y/z/deep.txt"],
                 None,
             ),
-            // hlx:702
-            (vec![".a", ".b"], vec![".c"], vec![".a", ".b", ".c"], None),
-            // hlx:703
-            (vec!["zz", "aa", "Mm"], vec![], vec![], Some("Mm")),
-            // hlx:704
-        ];
-        // hlx:705
-        for (i, (files, dirs, allowed, want)) in rows.iter().enumerate() {
             // hlx:706
-            let r = env.dir(&format!("t{i}"));
+            (vec![".a", ".b"], vec![".c"], vec![".a", ".b", ".c"], None),
             // hlx:707
-            for f in files {
-                // hlx:708
-                put_file(&r, f);
-                // hlx:709
-            }
+            (vec!["zz", "aa", "Mm"], vec![], vec![], Some("Mm")),
+            // hlx:708
+        ];
+        // hlx:709
+        for (i, (files, dirs, allowed, want)) in rows.iter().enumerate() {
             // hlx:710
-            for d in dirs {
-                // hlx:711
-                put_dir(&r, d);
+            let r = env.dir(&format!("t{i}"));
+            // hlx:711
+            for f in files {
                 // hlx:712
+                put_file(&r, f);
+                // hlx:713
             }
-            // hlx:713
-            let j = snapshot_ok(&env.observe(&r, &pol(allowed).json()));
             // hlx:714
-            match want {
+            for d in dirs {
                 // hlx:715
-                Some(w) => {
-                    // hlx:716
-                    assert_eq!(verdicts(&j), vec!["fail"], "row {i}");
-                    // hlx:717
-                    assert_eq!(fails(&j), vec![w.to_string()], "row {i}");
-                    // hlx:718
-                }
-                // hlx:719
-                None => {
-                    // hlx:720
-                    assert_eq!(verdicts(&j), vec!["pass"], "row {i}");
-                    // hlx:721
-                } // hlx:722
+                put_dir(&r, d);
+                // hlx:716
             }
-            // hlx:723
+            // hlx:717
+            let j = snapshot_ok(&env.observe(&r, &pol(allowed).json()));
+            // hlx:718
+            match want {
+                // hlx:719
+                Some(w) => {
+                    // hlx:720
+                    assert_eq!(verdicts(&j), vec!["fail"], "row {i}");
+                    // hlx:721
+                    assert_eq!(fails(&j), vec![w.to_string()], "row {i}");
+                    // hlx:722
+                }
+                // hlx:723
+                None => {
+                    // hlx:724
+                    assert_eq!(verdicts(&j), vec!["pass"], "row {i}");
+                    // hlx:725
+                } // hlx:726
+            }
+            // hlx:727
         }
-        // hlx:724
-    }
-    // hlx:725
-    #[test]
-    // hlx:726
-    fn required_membership_is_a_separate_check_from_allowed_membership() {
-        // hlx:727
-        let env = Env::new("required");
         // hlx:728
-        let r = env.dir("release");
-        // hlx:729
-        put_file(&r, "present");
-        // hlx:730
-        put_file(&r, "extra");
+    }
+    // hlx:729
+    #[test]
+    // hlx:730
+    fn required_membership_is_a_separate_check_from_allowed_membership() {
         // hlx:731
-        // nothing extra, one required file missing: membership passes, required fails
+        let env = Env::new("required");
         // hlx:732
+        let r = env.dir("release");
+        // hlx:733
+        put_file(&r, "present");
+        // hlx:734
+        put_file(&r, "extra");
+        // hlx:735
+        // nothing extra, one required file missing: membership passes, required fails
+        // hlx:736
         let j = snapshot_ok(
             &env.observe(
                 &r,
@@ -1779,20 +1787,20 @@ mod obs {
                     .json(),
             ),
         );
-        // hlx:733
-        let v = verdicts(&j);
-        // hlx:734
-        assert_eq!(v.len(), 2);
-        // hlx:735
-        assert_eq!(v.iter().filter(|x| *x == "pass").count(), 1, "{v:?}");
-        // hlx:736
-        assert_eq!(fails(&j), vec!["need"]);
         // hlx:737
-        // extra file and missing required: both fail with their own witnesses
+        let v = verdicts(&j);
         // hlx:738
+        assert_eq!(v.len(), 2);
+        // hlx:739
+        assert_eq!(v.iter().filter(|x| *x == "pass").count(), 1, "{v:?}");
+        // hlx:740
+        assert_eq!(fails(&j), vec!["need"]);
+        // hlx:741
+        // extra file and missing required: both fail with their own witnesses
+        // hlx:742
         let j =
             snapshot_ok(&env.observe(&r, &pol(&["present", "need"]).required(&["need"]).json()));
-        // hlx:739
+        // hlx:743
         assert_eq!(
             verdicts(&j),
             vec!["fail", "fail"]
@@ -1802,22 +1810,22 @@ mod obs {
                 .as_slice()
                 .to_vec()
         );
-        // hlx:740
+        // hlx:744
         assert_eq!(fails(&j), vec!["extra", "need"]);
-        // hlx:741
+        // hlx:745
         // required present and nothing extra
-        // hlx:742
+        // hlx:746
         let j = snapshot_ok(&env.observe(
             &r,
             &pol(&["present", "extra"]).required(&["present"]).json(),
         ));
-        // hlx:743
+        // hlx:747
         assert_eq!(verdicts(&j).len(), 2);
-        // hlx:744
+        // hlx:748
         all_pass(&j);
-        // hlx:745
+        // hlx:749
         // the first (code-point order) missing required name is the witness
-        // hlx:746
+        // hlx:750
         let j = snapshot_ok(
             &env.observe(
                 &r,
@@ -1826,13 +1834,13 @@ mod obs {
                     .json(),
             ),
         );
-        // hlx:747
+        // hlx:751
         assert_eq!(fails(&j), vec!["a"]);
-        // hlx:748
+        // hlx:752
         // a required directory name
-        // hlx:749
+        // hlx:753
         put_dir(&r, "docs");
-        // hlx:750
+        // hlx:754
         let j = snapshot_ok(
             &env.observe(
                 &r,
@@ -1841,141 +1849,146 @@ mod obs {
                     .json(),
             ),
         );
-        // hlx:751
+        // hlx:755
         all_pass(&j);
-        // hlx:752
+        // hlx:756
         // an empty required list is the same as no required list: one check
-        // hlx:753
+        // hlx:757
         let j =
             snapshot_ok(&env.observe(&r, &pol(&["present", "extra", "docs"]).required(&[]).json()));
-        // hlx:754
-        assert_eq!(verdicts(&j).len(), 1);
-        // hlx:755
-    }
-    // hlx:756
-    #[test]
-    // hlx:757
-    fn names_are_exact_unicode_and_never_normalized_or_case_folded() {
         // hlx:758
-        let env = Env::new("unicode");
+        assert_eq!(verdicts(&j).len(), 1);
         // hlx:759
+    }
+    // hlx:760
+    #[test]
+    // hlx:761
+    #[cfg_attr(
+        target_os = "macos",
+        ignore = "Requires case-sensitive, normalization-distinct filesystem; stock APFS may collapse fixture names. Pure string tests cover Unicode semantics."
+    )]
+    // hlx:762
+    fn names_are_exact_unicode_and_never_normalized_or_case_folded() {
+        // hlx:763
+        let env = Env::new("unicode");
+        // hlx:764
         let r = env.dir("release");
-        // hlx:760
+        // hlx:765
         let names = [
-            // hlx:761
-            "r\u{e9}sum\u{e9}.txt",
-            // hlx:762
-            "e\u{301}.txt",
-            // hlx:763
-            "\u{e9}.txt",
-            // hlx:764
-            "with space",
-            // hlx:765
-            " leading",
             // hlx:766
-            "trailing ",
+            "r\u{e9}sum\u{e9}.txt",
             // hlx:767
-            "emoji-\u{1F600}",
+            "e\u{301}.txt",
             // hlx:768
-            "tab\tname",
+            "\u{e9}.txt",
             // hlx:769
-            "new\nline",
+            "with space",
             // hlx:770
-            "back\\slash",
+            " leading",
             // hlx:771
-            "quote\"name",
+            "trailing ",
             // hlx:772
-            "star*?[x]",
+            "emoji-\u{1F600}",
             // hlx:773
-            "-dash",
+            "tab\tname",
             // hlx:774
-            "\u{4e2d}\u{6587}/\u{6587}\u{4ef6}",
+            "new\nline",
             // hlx:775
-            "a\u{200b}b",
+            "back\\slash",
             // hlx:776
-            "UPPER",
+            "quote\"name",
             // hlx:777
-            "upper",
+            "star*?[x]",
             // hlx:778
-        ];
-        // hlx:779
-        for n in names {
+            "-dash",
+            // hlx:779
+            "\u{4e2d}\u{6587}/\u{6587}\u{4ef6}",
             // hlx:780
-            put_file(&r, n);
+            "a\u{200b}b",
             // hlx:781
-        }
-        // hlx:782
-        let esc = |s: &str| {
+            "UPPER",
+            // hlx:782
+            "upper",
             // hlx:783
+        ];
+        // hlx:784
+        for n in names {
+            // hlx:785
+            put_file(&r, n);
+            // hlx:786
+        }
+        // hlx:787
+        let esc = |s: &str| {
+            // hlx:788
             s.chars()
-                // hlx:784
+                // hlx:789
                 .map(|c| match c {
-                    // hlx:785
-                    '"' => "\\\"".to_string(),
-                    // hlx:786
-                    '\\' => "\\\\".to_string(),
-                    // hlx:787
-                    '\n' => "\\n".to_string(),
-                    // hlx:788
-                    '\t' => "\\t".to_string(),
-                    // hlx:789
-                    c if (c as u32) < 0x20 => format!("\\u{:04x}", c as u32),
                     // hlx:790
-                    c => c.to_string(),
+                    '"' => "\\\"".to_string(),
                     // hlx:791
+                    '\\' => "\\\\".to_string(),
+                    // hlx:792
+                    '\n' => "\\n".to_string(),
+                    // hlx:793
+                    '\t' => "\\t".to_string(),
+                    // hlx:794
+                    c if (c as u32) < 0x20 => format!("\\u{:04x}", c as u32),
+                    // hlx:795
+                    c => c.to_string(),
+                    // hlx:796
                 })
-                // hlx:792
+                // hlx:797
                 .collect::<String>()
-            // hlx:793
+            // hlx:798
         };
-        // hlx:794
-        let mut allowed: Vec<String> = names.iter().map(|n| esc(n)).collect();
-        // hlx:795
-        allowed.push("\u{4e2d}\u{6587}".into());
-        // hlx:796
-        let refs: Vec<&str> = allowed.iter().map(|s| s.as_str()).collect();
-        // hlx:797
-        let j = snapshot_ok(&env.observe(&r, &pol(&refs).json()));
-        // hlx:798
-        all_pass(&j);
         // hlx:799
-        let mut got = paths(&j);
+        let mut allowed: Vec<String> = names.iter().map(|n| esc(n)).collect();
         // hlx:800
-        got.sort();
+        allowed.push("\u{4e2d}\u{6587}".into());
         // hlx:801
-        let mut want: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+        let refs: Vec<&str> = allowed.iter().map(|s| s.as_str()).collect();
         // hlx:802
-        want.push("\u{4e2d}\u{6587}".into());
+        let j = snapshot_ok(&env.observe(&r, &pol(&refs).json()));
         // hlx:803
-        want.sort();
+        all_pass(&j);
         // hlx:804
-        assert_eq!(got, want, "exact names retained");
+        let mut got = paths(&j);
         // hlx:805
-        // dropping one name from the policy names exactly that one
+        got.sort();
         // hlx:806
+        let mut want: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+        // hlx:807
+        want.push("\u{4e2d}\u{6587}".into());
+        // hlx:808
+        want.sort();
+        // hlx:809
+        assert_eq!(got, want, "exact names retained");
+        // hlx:810
+        // dropping one name from the policy names exactly that one
+        // hlx:811
         for (i, n) in names.iter().enumerate() {
-            // hlx:807
+            // hlx:812
             if n.contains('/') {
-                // hlx:808
+                // hlx:813
                 continue;
-                // hlx:809
+                // hlx:814
             }
-            // hlx:810
+            // hlx:815
             let rest: Vec<&str> = allowed
                 .iter()
                 .enumerate()
                 .filter(|(k, _)| *k != i)
                 .map(|(_, s)| s.as_str())
                 .collect();
-            // hlx:811
+            // hlx:816
             let j = snapshot_ok(&env.observe(&r, &pol(&rest).json()));
-            // hlx:812
+            // hlx:817
             assert_eq!(fails(&j), vec![n.to_string()], "dropping {n:?}");
-            // hlx:813
+            // hlx:818
         }
-        // hlx:814
+        // hlx:819
         // composed vs decomposed are different names
-        // hlx:815
+        // hlx:820
         let j = snapshot_ok(
             &env.observe(
                 &r,
@@ -1987,21 +2000,21 @@ mod obs {
                 .json(),
             ),
         );
-        // hlx:816
-        assert_eq!(fails(&j), vec!["\u{e9}.txt".to_string()]);
-        // hlx:817
-    }
-    // hlx:818
-    #[test]
-    // hlx:819
-    fn inventory_is_sorted_by_code_point_order_of_the_full_relative_path() {
-        // hlx:820
-        // docs/checks.md: set ordering is Unicode code-point (UTF-8 byte) lexicographic order. '-' (0x2d) sorts before '/' (0x2f).
         // hlx:821
-        let env = Env::new("sorted");
+        assert_eq!(fails(&j), vec!["\u{e9}.txt".to_string()]);
         // hlx:822
+    }
+    // hlx:823
+    #[test]
+    // hlx:824
+    fn inventory_is_sorted_by_code_point_order_of_the_full_relative_path() {
+        // hlx:825
+        // docs/checks.md: set ordering is Unicode code-point (UTF-8 byte) lexicographic order. '-' (0x2d) sorts before '/' (0x2f).
+        // hlx:826
+        let env = Env::new("sorted");
+        // hlx:827
         let r = env.dir("release");
-        // hlx:823
+        // hlx:828
         for f in [
             "docs/README",
             "docs-x",
@@ -2013,66 +2026,66 @@ mod obs {
             "b/c/d",
             "b0",
         ] {
-            // hlx:824
+            // hlx:829
             put_file(&r, f);
-            // hlx:825
+            // hlx:830
         }
-        // hlx:826
-        let j = snapshot_ok(&env.observe(&r, &pol(&[]).json()));
-        // hlx:827
-        let got = paths(&j);
-        // hlx:828
-        let mut want = got.clone();
-        // hlx:829
-        want.sort();
-        // hlx:830
-        assert_eq!(got, want, "inventory must be sorted by path: {got:?}");
         // hlx:831
-        assert!(got.contains(&"docs".to_string()) && got.contains(&"b/c".to_string()));
+        let j = snapshot_ok(&env.observe(&r, &pol(&[]).json()));
         // hlx:832
-        let ix = |p: &str| got.iter().position(|x| x == p).unwrap();
+        let got = paths(&j);
         // hlx:833
+        let mut want = got.clone();
+        // hlx:834
+        want.sort();
+        // hlx:835
+        assert_eq!(got, want, "inventory must be sorted by path: {got:?}");
+        // hlx:836
+        assert!(got.contains(&"docs".to_string()) && got.contains(&"b/c".to_string()));
+        // hlx:837
+        let ix = |p: &str| got.iter().position(|x| x == p).unwrap();
+        // hlx:838
         assert!(
             ix("docs") < ix("docs-x")
                 && ix("docs-x") < ix("docs.y")
                 && ix("docs.y") < ix("docs/README"),
             "{got:?}"
         );
-        // hlx:834
-    }
-    // hlx:835
-    // ---------------------------------------------------------------- policy validation happens before any traversal
-    // hlx:836
-    fn hostile_tree(env: &Env, name: &str) -> PathBuf {
-        // hlx:837
-        // a tree that would make a real traversal incomplete: reaching exit 0 means the policy was not rejected first
-        // hlx:838
-        let r = env.dir(name);
         // hlx:839
+    }
+    // hlx:840
+    // ---------------------------------------------------------------- policy validation happens before any traversal
+    // hlx:841
+    fn hostile_tree(env: &Env, name: &str) -> PathBuf {
+        // hlx:842
+        // a tree that would make a real traversal incomplete: reaching exit 0 means the policy was not rejected first
+        // hlx:843
+        let r = env.dir(name);
+        // hlx:844
         put_file(&r, "ok.txt");
-        // hlx:840
+        // hlx:845
         std::os::unix::fs::symlink(
             env.outside().join("OUTSIDE_TARGET_SECRET_731"),
             r.join("link"),
         )
         .unwrap();
-        // hlx:841
-        put_raw_file(&r, b"bad\xff");
-        // hlx:842
-        r
-        // hlx:843
-    }
-    // hlx:844
-    #[test]
-    // hlx:845
-    fn invalid_policy_paths_are_rejected_before_the_tree_is_touched() {
         // hlx:846
-        let env = Env::new("badpaths");
+        put_raw_file(&r, b"bad\xff");
         // hlx:847
-        let r = hostile_tree(&env, "hostile");
+        r
         // hlx:848
+    }
+    // hlx:849
+    #[test]
+    // hlx:850
+    fn invalid_policy_paths_are_rejected_before_the_tree_is_touched() {
+        // hlx:851
+        let env = Env::new("badpaths");
+        // hlx:852
+        let r = hostile_tree(&env, "hostile");
+        // hlx:853
         let bad = [
-            // hlx:849
+            // hlx:854
             "",
             ".",
             "..",
@@ -2089,7 +2102,7 @@ mod obs {
             "a/.",
             "a/b/",
             "..//a",
-            // hlx:850
+            // hlx:855
             "a\\u0000b",
             "\\u0000",
             "C:\\\\Windows",
@@ -2098,66 +2111,66 @@ mod obs {
             "Z:\\\\",
             "\\\\\\\\server\\\\share\\\\x",
             "\\\\\\\\?\\\\C:\\\\x",
-            // hlx:851
+            // hlx:856
             "//server/share/x",
             "/etc/passwd",
             "/tmp",
-            // hlx:852
+            // hlx:857
         ];
-        // hlx:853
+        // hlx:858
         for b in bad {
-            // hlx:854
+            // hlx:859
             for (field, doc) in [
-                // hlx:855
-                ("allowed", pol(&[b]).json()),
-                // hlx:856
-                ("allowed second", pol(&["fine", b]).json()),
-                // hlx:857
-                ("required", pol(&["fine"]).required(&[b]).json()),
-                // hlx:858
-                ("both", pol(&[b]).required(&[b]).json()),
-                // hlx:859
-            ] {
                 // hlx:860
-                let o = env.observe(&r, &doc);
+                ("allowed", pol(&[b]).json()),
                 // hlx:861
-                err(&o, &format!("{field} {b:?}"));
+                ("allowed second", pol(&["fine", b]).json()),
                 // hlx:862
+                ("required", pol(&["fine"]).required(&[b]).json()),
+                // hlx:863
+                ("both", pol(&[b]).required(&[b]).json()),
+                // hlx:864
+            ] {
+                // hlx:865
+                let o = env.observe(&r, &doc);
+                // hlx:866
+                err(&o, &format!("{field} {b:?}"));
+                // hlx:867
             }
-            // hlx:863
+            // hlx:868
         }
-        // hlx:864
+        // hlx:869
         // an absolute policy string naming the root itself is still not a relative path
-        // hlx:865
+        // hlx:870
         let abs = format!("{}/ok.txt", r.display());
-        // hlx:866
+        // hlx:871
         err(
             &env.observe(&r, &pol(&[&abs]).json()),
             "absolute policy path",
         );
-        // hlx:867
-    }
-    // hlx:868
-    #[test]
-    // hlx:869
-    fn ordinary_policy_names_are_accepted_and_backslash_is_a_plain_filename_character() {
-        // hlx:870
-        let env = Env::new("goodpaths");
-        // hlx:871
-        let r = env.dir("release");
         // hlx:872
-        put_file(&r, "a\\b");
-        // hlx:873
-        put_file(&r, "..a");
-        // hlx:874
-        put_file(&r, "a..");
+    }
+    // hlx:873
+    #[test]
+    // hlx:874
+    fn ordinary_policy_names_are_accepted_and_backslash_is_a_plain_filename_character() {
         // hlx:875
-        put_file(&r, "...");
+        let env = Env::new("goodpaths");
         // hlx:876
-        put_file(&r, "ab:c");
+        let r = env.dir("release");
         // hlx:877
-        put_file(&r, "x/\u{e9}");
+        put_file(&r, "a\\b");
         // hlx:878
+        put_file(&r, "..a");
+        // hlx:879
+        put_file(&r, "a..");
+        // hlx:880
+        put_file(&r, "...");
+        // hlx:881
+        put_file(&r, "ab:c");
+        // hlx:882
+        put_file(&r, "x/\u{e9}");
+        // hlx:883
         let j = snapshot_ok(
             &env.observe(
                 &r,
@@ -2167,246 +2180,246 @@ mod obs {
                 .json(),
             ),
         );
-        // hlx:879
+        // hlx:884
         all_pass(&j);
-        // hlx:880
+        // hlx:885
         assert!(
             paths(&j).contains(&"a\\b".to_string()),
             "a backslash is part of the name: {:?}",
             paths(&j)
         );
-        // hlx:881
+        // hlx:886
         // a backslash policy entry matches only the file named with a backslash, not a nested path
-        // hlx:882
+        // hlx:887
         let j = snapshot_ok(&env.observe(
             &r,
             &pol(&["a/b", "..a", "a..", "...", "ab:c", "x", "x/\u{e9}"]).json(),
         ));
-        // hlx:883
-        assert_eq!(fails(&j), vec!["a\\b".to_string()]);
-        // hlx:884
-    }
-    // hlx:885
-    #[test]
-    // hlx:886
-    fn policy_shape_errors_are_rejected_before_the_tree_is_touched() {
-        // hlx:887
-        let env = Env::new("policyshape");
         // hlx:888
-        let r = hostile_tree(&env, "hostile");
+        assert_eq!(fails(&j), vec!["a\\b".to_string()]);
         // hlx:889
+    }
+    // hlx:890
+    #[test]
+    // hlx:891
+    fn policy_shape_errors_are_rejected_before_the_tree_is_touched() {
+        // hlx:892
+        let env = Env::new("policyshape");
+        // hlx:893
+        let r = hostile_tree(&env, "hostile");
+        // hlx:894
         let ok = "\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":true},\"allowed\":[]";
-        // hlx:890
+        // hlx:895
         let docs: Vec<String> = vec![
-// hlx:891
-"".into(),
-// hlx:892
-"{".into(),
-// hlx:893
-"[]".into(),
-// hlx:894
-"null".into(),
-// hlx:895
-"{}".into(),
 // hlx:896
-"\"policy\"".into(),
+"".into(),
 // hlx:897
-"{\"allowed\":[]}".into(),
+"{".into(),
 // hlx:898
-"{\"schema\":\"instinct.artifact-policy/v1\"}".into(),
+"[]".into(),
 // hlx:899
-"{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":true}}".into(),
+"null".into(),
 // hlx:900
-pol(&[]).schema("\"instinct.artifact-policy/v2\"").json(),
+"{}".into(),
 // hlx:901
-pol(&[]).schema("\"instinct.check/v1\"").json(),
+"\"policy\"".into(),
 // hlx:902
-pol(&[]).schema("\"Instinct.artifact-policy/v1\"").json(),
+"{\"allowed\":[]}".into(),
 // hlx:903
-pol(&[]).schema("\"\"").json(),
+"{\"schema\":\"instinct.artifact-policy/v1\"}".into(),
 // hlx:904
-pol(&[]).schema("1").json(),
+"{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":true}}".into(),
 // hlx:905
-pol(&[]).schema("null").json(),
+pol(&[]).schema("\"instinct.artifact-policy/v2\"").json(),
 // hlx:906
-pol(&[]).extra(",\"extra\":1").json(),
+pol(&[]).schema("\"instinct.check/v1\"").json(),
 // hlx:907
-pol(&[]).extra(",\"root\":\"/tmp\"").json(),
+pol(&[]).schema("\"Instinct.artifact-policy/v1\"").json(),
 // hlx:908
-pol(&[]).extra(",\"Allowed\":[]").json(),
+pol(&[]).schema("\"\"").json(),
 // hlx:909
-pol(&[]).extra(",\"facts\":{}").json(),
+pol(&[]).schema("1").json(),
 // hlx:910
-pol(&[]).extra(",\"check\":{}").json(),
+pol(&[]).schema("null").json(),
 // hlx:911
-pol(&[]).raw_allowed("null").json(),
+pol(&[]).extra(",\"extra\":1").json(),
 // hlx:912
-pol(&[]).raw_allowed("\"docs\"").json(),
+pol(&[]).extra(",\"root\":\"/tmp\"").json(),
 // hlx:913
-pol(&[]).raw_allowed("{}").json(),
+pol(&[]).extra(",\"Allowed\":[]").json(),
 // hlx:914
-pol(&[]).raw_allowed("[1]").json(),
+pol(&[]).extra(",\"facts\":{}").json(),
 // hlx:915
-pol(&[]).raw_allowed("[null]").json(),
+pol(&[]).extra(",\"check\":{}").json(),
 // hlx:916
-pol(&[]).raw_allowed("[[\"a\"]]").json(),
+pol(&[]).raw_allowed("null").json(),
 // hlx:917
-pol(&[]).raw_allowed("[\"a\",\"a\"]").json(),
+pol(&[]).raw_allowed("\"docs\"").json(),
 // hlx:918
-pol(&[]).raw_allowed("[\"a\",\"b\",\"a\"]").json(),
+pol(&[]).raw_allowed("{}").json(),
 // hlx:919
-pol(&[]).raw_allowed("[\"\\u0061\",\"a\"]").json(),
+pol(&[]).raw_allowed("[1]").json(),
 // hlx:920
-pol(&["a"]).raw_required("null").json(),
+pol(&[]).raw_allowed("[null]").json(),
 // hlx:921
-pol(&["a"]).raw_required("\"a\"").json(),
+pol(&[]).raw_allowed("[[\"a\"]]").json(),
 // hlx:922
-pol(&["a"]).raw_required("[1]").json(),
+pol(&[]).raw_allowed("[\"a\",\"a\"]").json(),
 // hlx:923
-pol(&["a"]).raw_required("[\"a\",\"a\"]").json(),
+pol(&[]).raw_allowed("[\"a\",\"b\",\"a\"]").json(),
 // hlx:924
-// contradictory policy: required is not a subset of allowed
+pol(&[]).raw_allowed("[\"\\u0061\",\"a\"]").json(),
 // hlx:925
-pol(&["a"]).required(&["b"]).json(),
+pol(&["a"]).raw_required("null").json(),
 // hlx:926
-pol(&[]).required(&["a"]).json(),
+pol(&["a"]).raw_required("\"a\"").json(),
 // hlx:927
-pol(&["a", "b"]).required(&["a", "b", "c"]).json(),
+pol(&["a"]).raw_required("[1]").json(),
 // hlx:928
-pol(&["a/b"]).required(&["a"]).json(),
+pol(&["a"]).raw_required("[\"a\",\"a\"]").json(),
 // hlx:929
-pol(&[]).scope("{\"env\":\"x\"}").json(),
+// contradictory policy: required is not a subset of allowed
 // hlx:930
-pol(&[]).scope("{\"project\":\"\"}").json(),
+pol(&["a"]).required(&["b"]).json(),
 // hlx:931
-pol(&[]).scope("{\"project\":\"*\"}").json(),
+pol(&[]).required(&["a"]).json(),
 // hlx:932
-pol(&[]).scope("{\"project\":null}").json(),
+pol(&["a", "b"]).required(&["a", "b", "c"]).json(),
 // hlx:933
-pol(&[]).scope("{\"project\":1}").json(),
+pol(&["a/b"]).required(&["a"]).json(),
 // hlx:934
-pol(&[]).scope("null").json(),
+pol(&[]).scope("{\"env\":\"x\"}").json(),
 // hlx:935
-pol(&[]).scope("[]").json(),
+pol(&[]).scope("{\"project\":\"\"}").json(),
 // hlx:936
-pol(&[]).scope("\"project\"").json(),
+pol(&[]).scope("{\"project\":\"*\"}").json(),
 // hlx:937
-pol(&[]).assum(Some("null")).json(),
+pol(&[]).scope("{\"project\":null}").json(),
 // hlx:938
-pol(&[]).assum(Some("[]")).json(),
+pol(&[]).scope("{\"project\":1}").json(),
 // hlx:939
-pol(&[]).assum(Some("true")).json(),
+pol(&[]).scope("null").json(),
 // hlx:940
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":\"true\"}")).json(),
+pol(&[]).scope("[]").json(),
 // hlx:941
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":1}")).json(),
+pol(&[]).scope("\"project\"").json(),
 // hlx:942
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":null}")).json(),
+pol(&[]).assum(Some("null")).json(),
 // hlx:943
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":\"false\"}")).json(),
+pol(&[]).assum(Some("[]")).json(),
 // hlx:944
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":[true]}")).json(),
+pol(&[]).assum(Some("true")).json(),
 // hlx:945
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"other\":true}")).json(),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":\"true\"}")).json(),
 // hlx:946
-pol(&[]).assum(Some("{\"trusted\":true}")).json(),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":1}")).json(),
 // hlx:947
-pol(&[]).assum(Some("{\"Trusted_Quiescent_Staging\":true}")).json(),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":null}")).json(),
 // hlx:948
-pol(&[]).limits("null").json(),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":\"false\"}")).json(),
 // hlx:949
-pol(&[]).limits("[]").json(),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":[true]}")).json(),
 // hlx:950
-pol(&[]).limits("{\"max_files\":5}").json(),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"other\":true}")).json(),
 // hlx:951
-pol(&[]).limits("{\"max_entries\":10001}").json(),
+pol(&[]).assum(Some("{\"trusted\":true}")).json(),
 // hlx:952
-pol(&[]).limits("{\"max_entries\":-1}").json(),
+pol(&[]).assum(Some("{\"Trusted_Quiescent_Staging\":true}")).json(),
 // hlx:953
-pol(&[]).limits("{\"max_entries\":1.5}").json(),
+pol(&[]).limits("null").json(),
 // hlx:954
-pol(&[]).limits("{\"max_entries\":1.0}").json(),
+pol(&[]).limits("[]").json(),
 // hlx:955
-pol(&[]).limits("{\"max_entries\":1e2}").json(),
+pol(&[]).limits("{\"max_files\":5}").json(),
 // hlx:956
-pol(&[]).limits("{\"max_entries\":\"5\"}").json(),
+pol(&[]).limits("{\"max_entries\":10001}").json(),
 // hlx:957
-pol(&[]).limits("{\"max_entries\":null}").json(),
+pol(&[]).limits("{\"max_entries\":-1}").json(),
 // hlx:958
-pol(&[]).limits("{\"max_entries\":true}").json(),
+pol(&[]).limits("{\"max_entries\":1.5}").json(),
 // hlx:959
-pol(&[]).limits("{\"max_entries\":01}").json(),
+pol(&[]).limits("{\"max_entries\":1.0}").json(),
 // hlx:960
-pol(&[]).limits("{\"max_entries\":+1}").json(),
+pol(&[]).limits("{\"max_entries\":1e2}").json(),
 // hlx:961
-pol(&[]).limits("{\"max_entries\":-0}").json(),
+pol(&[]).limits("{\"max_entries\":\"5\"}").json(),
 // hlx:962
-pol(&[]).limits("{\"max_entries\":99999999999999999999}").json(),
+pol(&[]).limits("{\"max_entries\":null}").json(),
 // hlx:963
-pol(&[]).limits("{\"max_depth\":65}").json(),
+pol(&[]).limits("{\"max_entries\":true}").json(),
 // hlx:964
-pol(&[]).limits("{\"max_depth\":-1}").json(),
+pol(&[]).limits("{\"max_entries\":01}").json(),
 // hlx:965
-pol(&[]).limits("{\"max_depth\":2.5}").json(),
+pol(&[]).limits("{\"max_entries\":+1}").json(),
 // hlx:966
-pol(&[]).limits("{\"max_inventory_bytes\":1048577}").json(),
+pol(&[]).limits("{\"max_entries\":-0}").json(),
 // hlx:967
-pol(&[]).limits("{\"max_inventory_bytes\":-1}").json(),
+pol(&[]).limits("{\"max_entries\":99999999999999999999}").json(),
 // hlx:968
-pol(&[]).limits("{\"max_inventory_bytes\":1e6}").json(),
+pol(&[]).limits("{\"max_depth\":65}").json(),
 // hlx:969
-pol(&[]).limits("{\"max_inventory_bytes\":\"1000\"}").json(),
+pol(&[]).limits("{\"max_depth\":-1}").json(),
 // hlx:970
-// duplicate keys, including escaped spellings
+pol(&[]).limits("{\"max_depth\":2.5}").json(),
 // hlx:971
-pol(&[]).extra(",\"allowed\":[]").json(),
+pol(&[]).limits("{\"max_inventory_bytes\":1048577}").json(),
 // hlx:972
-pol(&[]).extra(",\"all\\u006fwed\":[]").json(),
+pol(&[]).limits("{\"max_inventory_bytes\":-1}").json(),
 // hlx:973
-pol(&[]).extra(",\"\\u0073chema\":\"instinct.artifact-policy/v1\"").json(),
+pol(&[]).limits("{\"max_inventory_bytes\":1e6}").json(),
 // hlx:974
-pol(&[]).scope("{\"project\":\"p\",\"project\":\"p\"}").json(),
+pol(&[]).limits("{\"max_inventory_bytes\":\"1000\"}").json(),
 // hlx:975
-pol(&[]).scope("{\"project\":\"p\",\"pro\\u006aect\":\"p\"}").json(),
+// duplicate keys, including escaped spellings
 // hlx:976
-pol(&[]).limits("{\"max_depth\":1,\"max_depth\":1}").json(),
+pol(&[]).extra(",\"allowed\":[]").json(),
 // hlx:977
-pol(&[]).limits("{\"max_depth\":1,\"max_d\\u0065pth\":2}").json(),
+pol(&[]).extra(",\"all\\u006fwed\":[]").json(),
 // hlx:978
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"trusted_quiescent_staging\":true}")).json(),
+pol(&[]).extra(",\"\\u0073chema\":\"instinct.artifact-policy/v1\"").json(),
 // hlx:979
-pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"trusted_quiescent_st\\u0061ging\":false}")).json(),
+pol(&[]).scope("{\"project\":\"p\",\"project\":\"p\"}").json(),
 // hlx:980
-pol(&[]).extra(",\"assumptions\":{\"trusted_quiescent_staging\":true}").json(),
+pol(&[]).scope("{\"project\":\"p\",\"pro\\u006aect\":\"p\"}").json(),
 // hlx:981
-format!("{{{ok}}} x"),
+pol(&[]).limits("{\"max_depth\":1,\"max_depth\":1}").json(),
 // hlx:982
-format!("{{{ok},}}"),
+pol(&[]).limits("{\"max_depth\":1,\"max_d\\u0065pth\":2}").json(),
 // hlx:983
-format!("{{{ok}}}{{{ok}}}"),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"trusted_quiescent_staging\":true}")).json(),
 // hlx:984
-format!("\u{feff}{{{ok}}}"),
+pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"trusted_quiescent_st\\u0061ging\":false}")).json(),
 // hlx:985
-format!("{{{ok}}}\u{0}"),
+pol(&[]).extra(",\"assumptions\":{\"trusted_quiescent_staging\":true}").json(),
 // hlx:986
-format!("{{{}\"allowed\":[\"a\nb\"]}}", "\"schema\":\"instinct.artifact-policy/v1\","),
+format!("{{{ok}}} x"),
 // hlx:987
+format!("{{{ok},}}"),
+// hlx:988
+format!("{{{ok}}}{{{ok}}}"),
+// hlx:989
+format!("\u{feff}{{{ok}}}"),
+// hlx:990
+format!("{{{ok}}}\u{0}"),
+// hlx:991
+format!("{{{}\"allowed\":[\"a\nb\"]}}", "\"schema\":\"instinct.artifact-policy/v1\","),
+// hlx:992
 ];
-        // hlx:988
-        for doc in &docs {
-            // hlx:989
-            let o = env.observe(&r, doc);
-            // hlx:990
-            err(&o, &trunc(doc));
-            // hlx:991
-        }
-        // hlx:992
-        let mut bytes = pol(&[]).json().into_bytes();
         // hlx:993
+        for doc in &docs {
+            // hlx:994
+            let o = env.observe(&r, doc);
+            // hlx:995
+            err(&o, &trunc(doc));
+            // hlx:996
+        }
+        // hlx:997
+        let mut bytes = pol(&[]).json().into_bytes();
+        // hlx:998
         bytes.truncate(bytes.len() - 1);
-        // hlx:994
+        // hlx:999
         bytes.extend_from_slice(b",\"scope\":{\"project\":\"\xff\"}}");
-        // hlx:995
+        // hlx:1000
         err(
             &env.exec(
                 &[
@@ -2421,13 +2434,13 @@ format!("{{{}\"allowed\":[\"a\nb\"]}}", "\"schema\":\"instinct.artifact-policy/v
             ),
             "invalid UTF-8",
         );
-        // hlx:996
+        // hlx:1001
         // input over 1 MiB
-        // hlx:997
+        // hlx:1002
         let mut big = pol(&[]).json().into_bytes();
-        // hlx:998
+        // hlx:1003
         big.resize(1_048_577, b' ');
-        // hlx:999
+        // hlx:1004
         err(
             &env.exec(
                 &[
@@ -2442,162 +2455,162 @@ format!("{{{}\"allowed\":[\"a\nb\"]}}", "\"schema\":\"instinct.artifact-policy/v
             ),
             "policy over 1 MiB",
         );
-        // hlx:1000
-    }
-    // hlx:1001
-    #[test]
-    // hlx:1002
-    fn limits_inside_the_ceilings_and_their_zero_values_are_valid() {
-        // hlx:1003
-        let env = Env::new("limitsok");
-        // hlx:1004
-        let r = env.dir("release");
         // hlx:1005
+    }
+    // hlx:1006
+    #[test]
+    // hlx:1007
+    fn limits_inside_the_ceilings_and_their_zero_values_are_valid() {
+        // hlx:1008
+        let env = Env::new("limitsok");
+        // hlx:1009
+        let r = env.dir("release");
+        // hlx:1010
         for l in [
-            // hlx:1006
-            "{}",
-            // hlx:1007
-            "{\"max_entries\":0}",
-            // hlx:1008
-            "{\"max_entries\":10000}",
-            // hlx:1009
-            "{\"max_depth\":0}",
-            // hlx:1010
-            "{\"max_depth\":64}",
             // hlx:1011
-            "{\"max_inventory_bytes\":0}",
+            "{}",
             // hlx:1012
-            "{\"max_inventory_bytes\":1048576}",
+            "{\"max_entries\":0}",
             // hlx:1013
-            "{\"max_entries\":10,\"max_depth\":3,\"max_inventory_bytes\":4096}",
+            "{\"max_entries\":10000}",
             // hlx:1014
-        ] {
+            "{\"max_depth\":0}",
             // hlx:1015
-            let o = env.observe(&r, &pol(&[]).limits(l).json());
+            "{\"max_depth\":64}",
             // hlx:1016
-            let j = snapshot_ok(&o);
+            "{\"max_inventory_bytes\":0}",
             // hlx:1017
-            // limits may only narrow: the echoed values are the effective ones
+            "{\"max_inventory_bytes\":1048576}",
             // hlx:1018
-            let eff = j.get("limits").unwrap();
+            "{\"max_entries\":10,\"max_depth\":3,\"max_inventory_bytes\":4096}",
             // hlx:1019
-            let parsed = parse_json(l).unwrap();
+        ] {
             // hlx:1020
+            let o = env.observe(&r, &pol(&[]).limits(l).json());
+            // hlx:1021
+            let j = snapshot_ok(&o);
+            // hlx:1022
+            // limits may only narrow: the echoed values are the effective ones
+            // hlx:1023
+            let eff = j.get("limits").unwrap();
+            // hlx:1024
+            let parsed = parse_json(l).unwrap();
+            // hlx:1025
             for (k, def) in [
                 ("max_entries", "10000"),
                 ("max_depth", "64"),
                 ("max_inventory_bytes", "1048576"),
             ] {
-                // hlx:1021
+                // hlx:1026
                 let want = parsed.get(k).cloned().unwrap_or(J::Num(def.into()));
-                // hlx:1022
+                // hlx:1027
                 assert_eq!(eff.get(k), Some(&want), "{l} {k}");
-                // hlx:1023
+                // hlx:1028
             }
-            // hlx:1024
+            // hlx:1029
         }
-        // hlx:1025
-    }
-    // hlx:1026
-    // ---------------------------------------------------------------- the quiescence assumption
-    // hlx:1027
-    #[test]
-    // hlx:1028
-    fn a_missing_or_false_quiescence_assumption_abstains_before_the_filesystem_is_read() {
-        // hlx:1029
-        let env = Env::new("assumption");
         // hlx:1030
-        let r = hostile_tree(&env, "hostile");
-        // hlx:1031
-        // and a nested unreadable directory, which a traversal would report differently
-        // hlx:1032
-        put_file(&r, "locked/inner");
-        // hlx:1033
-        let locked = r.join("locked");
+    }
+    // hlx:1031
+    // ---------------------------------------------------------------- the quiescence assumption
+    // hlx:1032
+    #[test]
+    // hlx:1033
+    fn a_missing_or_false_quiescence_assumption_abstains_before_the_filesystem_is_read() {
         // hlx:1034
-        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let env = Env::new("assumption");
         // hlx:1035
-        let variants: Vec<(&str, Option<&str>)> = vec![
-            // hlx:1036
-            ("omitted", None),
-            // hlx:1037
-            ("empty object", Some("{}")),
-            // hlx:1038
-            ("false", Some("{\"trusted_quiescent_staging\":false}")),
-            // hlx:1039
-        ];
+        let r = hostile_tree(&env, "hostile");
+        // hlx:1036
+        // and a nested unreadable directory, which a traversal would report differently
+        // hlx:1037
+        put_file(&r, "locked/inner");
+        // hlx:1038
+        let locked = r.join("locked");
+        // hlx:1039
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
         // hlx:1040
-        for (name, a) in variants {
+        let variants: Vec<(&str, Option<&str>)> = vec![
             // hlx:1041
-            let o = env.observe(&r, &pol(&["ok.txt"]).assum(a).json());
+            ("omitted", None),
             // hlx:1042
-            let j = incomplete(&o);
+            ("empty object", Some("{}")),
             // hlx:1043
+            ("false", Some("{\"trusted_quiescent_staging\":false}")),
+            // hlx:1044
+        ];
+        // hlx:1045
+        for (name, a) in variants {
+            // hlx:1046
+            let o = env.observe(&r, &pol(&["ok.txt"]).assum(a).json());
+            // hlx:1047
+            let j = incomplete(&o);
+            // hlx:1048
             assert_eq!(
                 j.get("visited_entries"),
                 Some(&J::Num("0".into())),
                 "{name}: nothing may be visited"
             );
-            // hlx:1044
-            let reason = sf(&j, "reason").to_lowercase();
-            // hlx:1045
-            assert!(
-// hlx:1046
-reason.contains("assum") || reason.contains("quiescen") || reason.contains("trusted"),
-// hlx:1047
-"{name}: the reason must name the missing assumption, not a symlink/permission finding: {reason}"
-// hlx:1048
-);
             // hlx:1049
+            let reason = sf(&j, "reason").to_lowercase();
+            // hlx:1050
+            assert!(
+// hlx:1051
+reason.contains("assum") || reason.contains("quiescen") || reason.contains("trusted"),
+// hlx:1052
+"{name}: the reason must name the missing assumption, not a symlink/permission finding: {reason}"
+// hlx:1053
+);
+            // hlx:1054
             assert!(
                 !reason.contains("symlink")
                     && !reason.contains("permission")
                     && !reason.contains("utf"),
                 "{name}: {reason}"
             );
-            // hlx:1050
+            // hlx:1055
             assert_ne!(
                 j.get("assumptions")
                     .unwrap()
                     .get("trusted_quiescent_staging"),
                 Some(&J::Bool(true))
             );
-            // hlx:1051
-            no_leak(&o, &env);
-            // hlx:1052
-        }
-        // hlx:1053
-        // a root that does not exist cannot be told apart from an unread one: error or incomplete, never a snapshot
-        // hlx:1054
-        let gone = env.root.join("stage").join("does-not-exist");
-        // hlx:1055
-        for a in [None, Some("{\"trusted_quiescent_staging\":false}")] {
             // hlx:1056
+            no_leak(&o, &env);
+            // hlx:1057
+        }
+        // hlx:1058
+        // a root that does not exist cannot be told apart from an unread one: error or incomplete, never a snapshot
+        // hlx:1059
+        let gone = env.root.join("stage").join("does-not-exist");
+        // hlx:1060
+        for a in [None, Some("{\"trusted_quiescent_staging\":false}")] {
+            // hlx:1061
             not_snapshot(
                 &env.observe(&gone, &pol(&[]).assum(a).json()),
                 "nonexistent root without the assumption",
             );
-            // hlx:1057
+            // hlx:1062
         }
-        // hlx:1058
-        // with the assumption the same hostile root is read, and the findings appear
-        // hlx:1059
-        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
-        // hlx:1060
-        let o = env.observe(&r, &pol(&["ok.txt"]).json());
-        // hlx:1061
-        let j = incomplete(&o);
-        // hlx:1062
-        assert!(sf(&j, "reason").len() > 0);
         // hlx:1063
-        // true is the caller's assumption, echoed, never presented as observed proof
+        // with the assumption the same hostile root is read, and the findings appear
         // hlx:1064
-        let clean = env.dir("clean");
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         // hlx:1065
-        put_file(&clean, "a");
+        let o = env.observe(&r, &pol(&["ok.txt"]).json());
         // hlx:1066
-        let j = snapshot_ok(&env.observe(&clean, &pol(&["a"]).json()));
+        let j = incomplete(&o);
         // hlx:1067
+        assert!(sf(&j, "reason").len() > 0);
+        // hlx:1068
+        // true is the caller's assumption, echoed, never presented as observed proof
+        // hlx:1069
+        let clean = env.dir("clean");
+        // hlx:1070
+        put_file(&clean, "a");
+        // hlx:1071
+        let j = snapshot_ok(&env.observe(&clean, &pol(&["a"]).json()));
+        // hlx:1072
         assert_eq!(
             j.get("assumptions"),
             Some(&J::Obj(vec![(
@@ -2605,56 +2618,56 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 J::Bool(true)
             )]))
         );
-        // hlx:1068
-        assert_eq!(sf(&j, "evidence_origin"), "adapter_observed");
-        // hlx:1069
-    }
-    // hlx:1070
-    // ---------------------------------------------------------------- root and argument validation
-    // hlx:1071
-    #[test]
-    // hlx:1072
-    fn root_must_be_explicit_absolute_and_an_actual_directory() {
         // hlx:1073
-        let env = Env::new("roots");
+        assert_eq!(sf(&j, "evidence_origin"), "adapter_observed");
         // hlx:1074
-        let r = env.dir("release");
-        // hlx:1075
-        put_file(&r, "a");
-        // hlx:1076
-        let doc = pol(&["a"]).json();
-        // hlx:1077
-        let ro = r.to_str().unwrap();
+    }
+    // hlx:1075
+    // ---------------------------------------------------------------- root and argument validation
+    // hlx:1076
+    #[test]
+    // hlx:1077
+    fn root_must_be_explicit_absolute_and_an_actual_directory() {
         // hlx:1078
-        let run = |args: &[&str]| env.exec(args, doc.as_bytes());
+        let env = Env::new("roots");
         // hlx:1079
-        // not explicit / not absolute: argument errors
+        let r = env.dir("release");
         // hlx:1080
+        put_file(&r, "a");
+        // hlx:1081
+        let doc = pol(&["a"]).json();
+        // hlx:1082
+        let ro = r.to_str().unwrap();
+        // hlx:1083
+        let run = |args: &[&str]| env.exec(args, doc.as_bytes());
+        // hlx:1084
+        // not explicit / not absolute: argument errors
+        // hlx:1085
         err(
             &run(&["check", "observe", "--input", "-"]),
             "missing --root",
         );
-        // hlx:1081
+        // hlx:1086
         err(
             &run(&["check", "observe", "--root", "--input", "-"]),
             "root without value",
         );
-        // hlx:1082
+        // hlx:1087
         err(
             &run(&["check", "observe", "--root", "", "--input", "-"]),
             "empty root",
         );
-        // hlx:1083
+        // hlx:1088
         err(
             &run(&["check", "observe", "--root", "release", "--input", "-"]),
             "relative root",
         );
-        // hlx:1084
+        // hlx:1089
         err(
             &run(&["check", "observe", "--root", "./release", "--input", "-"]),
             "dot-relative root",
         );
-        // hlx:1085
+        // hlx:1090
         err(
             &run(&[
                 "check",
@@ -2666,57 +2679,57 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ]),
             "relative root with slash",
         );
-        // hlx:1086
+        // hlx:1091
         err(
             &run(&["check", "observe", "--root", "~/release", "--input", "-"]),
             "tilde root",
         );
-        // hlx:1087
+        // hlx:1092
         err(
             &run(&["check", "observe", "--root", "$HOME", "--input", "-"]),
             "variable root",
         );
-        // hlx:1088
+        // hlx:1093
         // missing input
-        // hlx:1089
+        // hlx:1094
         err(&run(&["check", "observe", "--root", ro]), "missing --input");
-        // hlx:1090
+        // hlx:1095
         err(
             &run(&["check", "observe", "--root", ro, "--input"]),
             "input without value",
         );
-        // hlx:1091
+        // hlx:1096
         // duplicates, unknowns, extra positionals
-        // hlx:1092
+        // hlx:1097
         err(
             &run(&[
                 "check", "observe", "--root", ro, "--root", ro, "--input", "-",
             ]),
             "duplicate root",
         );
-        // hlx:1093
+        // hlx:1098
         err(
             &run(&[
                 "check", "observe", "--root", ro, "--input", "-", "--input", "-",
             ]),
             "duplicate input",
         );
-        // hlx:1094
+        // hlx:1099
         err(
             &run(&["check", "observe", "--root", ro, "--input", "-", "extra"]),
             "extra positional",
         );
-        // hlx:1095
+        // hlx:1100
         err(
             &run(&["check", "observe", ro, "--input", "-"]),
             "positional root",
         );
-        // hlx:1096
+        // hlx:1101
         err(
             &run(&["check", "observe", "--root", ro, "--input", "-", "--bogus"]),
             "unknown option",
         );
-        // hlx:1097
+        // hlx:1102
         err(
             &run(&[
                 "check",
@@ -2729,46 +2742,46 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ]),
             "unknown option",
         );
-        // hlx:1098
+        // hlx:1103
         err(
             &run(&["check", "observe", "--root", ro, "--input", "-", "--write"]),
             "unknown option",
         );
-        // hlx:1099
+        // hlx:1104
         err(
             &run(&["check", "observe", "--Root", ro, "--input", "-"]),
             "case-sensitive option",
         );
-        // hlx:1100
+        // hlx:1105
         err(
             &run(&["check", "observe", "-r", ro, "--input", "-"]),
             "short option",
         );
-        // hlx:1101
+        // hlx:1106
         // the root is never read from the document, the environment or the working directory
-        // hlx:1102
+        // hlx:1107
         let in_json = format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"allowed\":[\"a\"],\"root\":\"{ro}\"}}");
-        // hlx:1103
+        // hlx:1108
         err(&run(&["check", "observe", "--input", "-"]), "no root");
-        // hlx:1104
+        // hlx:1109
         err(
             &env.exec(&["check", "observe", "--input", "-"], in_json.as_bytes()),
             "root in JSON",
         );
-        // hlx:1105
+        // hlx:1110
         let o = env.exec_raw(
             &["check", "observe", "--input", "-"],
             doc.as_bytes(),
             &[("INSTINCT_ROOT", ro), ("INSTINCT_PROJECT", ro), ("PWD", ro)],
             true,
         );
-        // hlx:1106
+        // hlx:1111
         err(&o, "root from the environment");
-        // hlx:1107
+        // hlx:1112
         // not a usable root: never a snapshot
-        // hlx:1108
+        // hlx:1113
         let file = env.put("a_file", b"x");
-        // hlx:1109
+        // hlx:1114
         not_snapshot(
             &run(&[
                 "check",
@@ -2780,7 +2793,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ]),
             "root is a file",
         );
-        // hlx:1110
+        // hlx:1115
         not_snapshot(
             &run(&[
                 "check",
@@ -2792,11 +2805,11 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ]),
             "root missing",
         );
-        // hlx:1111
+        // hlx:1116
         let link = env.root.join("stage").join("rootlink");
-        // hlx:1112
+        // hlx:1117
         std::os::unix::fs::symlink(&r, &link).unwrap();
-        // hlx:1113
+        // hlx:1118
         not_snapshot(
             &run(&[
                 "check",
@@ -2808,11 +2821,11 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ]),
             "root is a symlink to a directory",
         );
-        // hlx:1114
+        // hlx:1119
         let dangling = env.root.join("stage").join("dangling");
-        // hlx:1115
+        // hlx:1120
         std::os::unix::fs::symlink(env.root.join("stage/nothing"), &dangling).unwrap();
-        // hlx:1116
+        // hlx:1121
         not_snapshot(
             &run(&[
                 "check",
@@ -2824,52 +2837,52 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ]),
             "root is a dangling symlink",
         );
-        // hlx:1117
+        // hlx:1122
         // a symlinked component above the root: the root path itself is reached through a link
-        // hlx:1118
+        // hlx:1123
         let via = format!("{}/rootlink", env.root.join("stage").display());
-        // hlx:1119
+        // hlx:1124
         not_snapshot(
             &run(&["check", "observe", "--root", &via, "--input", "-"]),
             "root path through a link",
         );
-        // hlx:1120
-        // the plain root still works
-        // hlx:1121
-        snapshot_ok(&run(&["check", "observe", "--root", ro, "--input", "-"]));
-        // hlx:1122
-    }
-    // hlx:1123
-    #[test]
-    // hlx:1124
-    fn input_file_and_stdin_give_identical_observations_and_errors() {
         // hlx:1125
-        let env = Env::new("parity");
+        // the plain root still works
         // hlx:1126
-        let r = env.dir("release");
+        snapshot_ok(&run(&["check", "observe", "--root", ro, "--input", "-"]));
         // hlx:1127
+    }
+    // hlx:1128
+    #[test]
+    // hlx:1129
+    fn input_file_and_stdin_give_identical_observations_and_errors() {
+        // hlx:1130
+        let env = Env::new("parity");
+        // hlx:1131
+        let r = env.dir("release");
+        // hlx:1132
         put_file(&r, "a");
-        // hlx:1128
+        // hlx:1133
         put_file(&r, "b/c");
-        // hlx:1129
+        // hlx:1134
         let docs = [
-            // hlx:1130
-            pol(&["a", "b", "b/c"]).json(),
-            // hlx:1131
-            pol(&["a"]).required(&["a"]).json(),
-            // hlx:1132
-            pol(&["a"]).assum(None).json(),
-            // hlx:1133
-            "{".to_string(),
-            // hlx:1134
-            pol(&["../x"]).json(),
             // hlx:1135
-        ];
-        // hlx:1136
-        for (i, doc) in docs.iter().enumerate() {
+            pol(&["a", "b", "b/c"]).json(),
+            // hlx:1136
+            pol(&["a"]).required(&["a"]).json(),
             // hlx:1137
-            let f = env.put(&format!("policy{i}.json"), doc.as_bytes());
+            pol(&["a"]).assum(None).json(),
             // hlx:1138
+            "{".to_string(),
+            // hlx:1139
+            pol(&["../x"]).json(),
+            // hlx:1140
+        ];
+        // hlx:1141
+        for (i, doc) in docs.iter().enumerate() {
+            // hlx:1142
+            let f = env.put(&format!("policy{i}.json"), doc.as_bytes());
+            // hlx:1143
             let a = env.exec(
                 &[
                     "check",
@@ -2881,19 +2894,19 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 ],
                 b"",
             );
-            // hlx:1139
-            let b = env.observe(&r, doc);
-            // hlx:1140
-            assert_eq!(a.code, b.code, "doc {i}");
-            // hlx:1141
-            assert_eq!(a.out, b.out, "doc {i}");
-            // hlx:1142
-            let again = env.observe(&r, doc);
-            // hlx:1143
-            assert_eq!(b.out, again.out, "doc {i}: deterministic");
             // hlx:1144
+            let b = env.observe(&r, doc);
+            // hlx:1145
+            assert_eq!(a.code, b.code, "doc {i}");
+            // hlx:1146
+            assert_eq!(a.out, b.out, "doc {i}");
+            // hlx:1147
+            let again = env.observe(&r, doc);
+            // hlx:1148
+            assert_eq!(b.out, again.out, "doc {i}: deterministic");
+            // hlx:1149
         }
-        // hlx:1145
+        // hlx:1150
         err(
             &env.exec(
                 &[
@@ -2908,7 +2921,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ),
             "missing input file",
         );
-        // hlx:1146
+        // hlx:1151
         err(
             &env.exec(
                 &[
@@ -2923,7 +2936,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ),
             "input is a directory",
         );
-        // hlx:1147
+        // hlx:1152
         err(
             &env.exec(
                 &[
@@ -2938,66 +2951,66 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ),
             "empty stdin",
         );
-        // hlx:1148
-    }
-    // hlx:1149
-    #[test]
-    // hlx:1150
-    fn creation_order_and_repeats_do_not_change_the_observation() {
-        // hlx:1151
-        let env = Env::new("determinism");
-        // hlx:1152
-        let names = ["m", "a", "z/y", "z/a", "Q", ".h", "b/c/d"];
         // hlx:1153
+    }
+    // hlx:1154
+    #[test]
+    // hlx:1155
+    fn creation_order_and_repeats_do_not_change_the_observation() {
+        // hlx:1156
+        let env = Env::new("determinism");
+        // hlx:1157
+        let names = ["m", "a", "z/y", "z/a", "Q", ".h", "b/c/d"];
+        // hlx:1158
         let mut outs = Vec::new();
-        // hlx:1154
+        // hlx:1159
         for order in [
             [0usize, 1, 2, 3, 4, 5, 6],
             [6, 5, 4, 3, 2, 1, 0],
             [3, 0, 6, 1, 5, 2, 4],
         ] {
-            // hlx:1155
+            // hlx:1160
             let r = env.dir(&format!(
                 "o{}",
                 order.iter().map(|i| i.to_string()).collect::<String>()
             ));
-            // hlx:1156
-            for i in order {
-                // hlx:1157
-                put_file(&r, names[i]);
-                // hlx:1158
-            }
-            // hlx:1159
-            let o = env.observe(&r, &pol(&["a", "m"]).json());
-            // hlx:1160
-            let j = snapshot_ok(&o);
             // hlx:1161
+            for i in order {
+                // hlx:1162
+                put_file(&r, names[i]);
+                // hlx:1163
+            }
+            // hlx:1164
+            let o = env.observe(&r, &pol(&["a", "m"]).json());
+            // hlx:1165
+            let j = snapshot_ok(&o);
+            // hlx:1166
             outs.push((paths(&j), fails(&j)));
-            // hlx:1162
+            // hlx:1167
         }
-        // hlx:1163
-        assert!(outs.windows(2).all(|w| w[0] == w[1]), "{outs:?}");
-        // hlx:1164
-    }
-    // hlx:1165
-    // ---------------------------------------------------------------- symlinks and unsupported entries
-    // hlx:1166
-    #[test]
-    // hlx:1167
-    fn symlinks_make_the_observation_incomplete_without_reading_or_disclosing_targets() {
         // hlx:1168
-        let env = Env::new("symlinks");
+        assert!(outs.windows(2).all(|w| w[0] == w[1]), "{outs:?}");
         // hlx:1169
-        let outside_file = env.outside().join("OUTSIDE_TARGET_SECRET_731");
-        // hlx:1170
-        let outside_dir = env.outside().join("OUTSIDE_DIR_SECRET_731");
-        // hlx:1171
-        // (link name, how to create it)
-        // hlx:1172
-        type Mk = Box<dyn Fn(&Path, &Path)>;
+    }
+    // hlx:1170
+    // ---------------------------------------------------------------- symlinks and unsupported entries
+    // hlx:1171
+    #[test]
+    // hlx:1172
+    fn symlinks_make_the_observation_incomplete_without_reading_or_disclosing_targets() {
         // hlx:1173
+        let env = Env::new("symlinks");
+        // hlx:1174
+        let outside_file = env.outside().join("OUTSIDE_TARGET_SECRET_731");
+        // hlx:1175
+        let outside_dir = env.outside().join("OUTSIDE_DIR_SECRET_731");
+        // hlx:1176
+        // (link name, how to create it)
+        // hlx:1177
+        type Mk = Box<dyn Fn(&Path, &Path)>;
+        // hlx:1178
         let cases: Vec<(&str, &str, Mk)> = vec![
-            // hlx:1174
+            // hlx:1179
             (
                 "file outside",
                 "link",
@@ -3006,7 +3019,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     move |r, _| std::os::unix::fs::symlink(&t, r.join("link")).unwrap()
                 }),
             ),
-            // hlx:1175
+            // hlx:1180
             (
                 "dir outside",
                 "link",
@@ -3015,7 +3028,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     move |r, _| std::os::unix::fs::symlink(&t, r.join("link")).unwrap()
                 }),
             ),
-            // hlx:1176
+            // hlx:1181
             (
                 "file inside",
                 "link",
@@ -3023,7 +3036,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     std::os::unix::fs::symlink(r.join("TARGET_INSIDE_731"), r.join("link")).unwrap()
                 }),
             ),
-            // hlx:1177
+            // hlx:1182
             (
                 "relative inside",
                 "link",
@@ -3031,13 +3044,13 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     std::os::unix::fs::symlink("TARGET_INSIDE_731", r.join("link")).unwrap()
                 }),
             ),
-            // hlx:1178
+            // hlx:1183
             (
                 "dir inside",
                 "link",
                 Box::new(|r, _| std::os::unix::fs::symlink(r.join("sub"), r.join("link")).unwrap()),
             ),
-            // hlx:1179
+            // hlx:1184
             (
                 "dangling",
                 "link",
@@ -3045,31 +3058,31 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     std::os::unix::fs::symlink("TARGET_INSIDE_731_missing", r.join("link")).unwrap()
                 }),
             ),
-            // hlx:1180
+            // hlx:1185
             (
                 "self loop",
                 "link",
                 Box::new(|r, _| std::os::unix::fs::symlink("link", r.join("link")).unwrap()),
             ),
-            // hlx:1181
+            // hlx:1186
             (
                 "parent loop",
                 "sub/up",
                 Box::new(|r, _| std::os::unix::fs::symlink("..", r.join("sub/up")).unwrap()),
             ),
-            // hlx:1182
+            // hlx:1187
             (
                 "to the root",
                 "sub/home",
                 Box::new(|r, _| std::os::unix::fs::symlink(r, r.join("sub/home")).unwrap()),
             ),
-            // hlx:1183
+            // hlx:1188
             (
                 "to the filesystem root",
                 "link",
                 Box::new(|_, r| std::os::unix::fs::symlink("/", r.join("link")).unwrap()),
             ),
-            // hlx:1184
+            // hlx:1189
             (
                 "nested deep",
                 "sub/deeper/link",
@@ -3081,7 +3094,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     }
                 }),
             ),
-            // hlx:1185
+            // hlx:1190
             (
                 "hidden name",
                 ".hidden-link",
@@ -3090,126 +3103,126 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     move |r, _| std::os::unix::fs::symlink(&t, r.join(".hidden-link")).unwrap()
                 }),
             ),
-            // hlx:1186
-        ];
-        // hlx:1187
-        for (i, (name, link, mk)) in cases.iter().enumerate() {
-            // hlx:1188
-            let r = env.dir(&format!("s{i}"));
-            // hlx:1189
-            put_file(&r, "TARGET_INSIDE_731");
-            // hlx:1190
-            put_dir(&r, "sub");
             // hlx:1191
-            put_file(&r, "ok.txt");
-            // hlx:1192
-            mk(&r, &r);
+        ];
+        // hlx:1192
+        for (i, (name, link, mk)) in cases.iter().enumerate() {
             // hlx:1193
-            let allowed_all = ["TARGET_INSIDE_731", "sub", "ok.txt", link];
+            let r = env.dir(&format!("s{i}"));
             // hlx:1194
+            put_file(&r, "TARGET_INSIDE_731");
+            // hlx:1195
+            put_dir(&r, "sub");
+            // hlx:1196
+            put_file(&r, "ok.txt");
+            // hlx:1197
+            mk(&r, &r);
+            // hlx:1198
+            let allowed_all = ["TARGET_INSIDE_731", "sub", "ok.txt", link];
+            // hlx:1199
             for p in [
                 pol(&allowed_all).json(),
                 pol(&allowed_all).required(&["ok.txt"]).json(),
                 pol(&["ok.txt"]).json(),
             ] {
-                // hlx:1195
-                let o = env.observe(&r, &p);
-                // hlx:1196
-                let j = incomplete(&o);
-                // hlx:1197
-                assert_ne!(sf(&j, "reason"), "", "{name}");
-                // hlx:1198
-                no_leak(&o, &env);
-                // hlx:1199
-                // an offending-entry witness, when given, is the sanitized relative path of the link itself
                 // hlx:1200
-                if let Some(J::Str(w)) = j.get("witness") {
-                    // hlx:1201
-                    assert_eq!(w, link, "{name}: witness");
-                    // hlx:1202
-                }
+                let o = env.observe(&r, &p);
+                // hlx:1201
+                let j = incomplete(&o);
+                // hlx:1202
+                assert_ne!(sf(&j, "reason"), "", "{name}");
                 // hlx:1203
+                no_leak(&o, &env);
+                // hlx:1204
+                // an offending-entry witness, when given, is the sanitized relative path of the link itself
+                // hlx:1205
+                if let Some(J::Str(w)) = j.get("witness") {
+                    // hlx:1206
+                    assert_eq!(w, link, "{name}: witness");
+                    // hlx:1207
+                }
+                // hlx:1208
             }
-            // hlx:1204
+            // hlx:1209
         }
-        // hlx:1205
-    }
-    // hlx:1206
-    #[test]
-    // hlx:1207
-    fn unsupported_entry_kinds_make_the_observation_incomplete() {
-        // hlx:1208
-        let env = Env::new("sockets");
-        // hlx:1209
-        let r = env.dir("release");
         // hlx:1210
-        put_file(&r, "ok.txt");
-        // hlx:1211
-        let sock = r.join("sock");
-        // hlx:1212
-        #[cfg(target_os = "linux")]
+    }
+    // hlx:1211
+    #[test]
+    // hlx:1212
+    fn unsupported_entry_kinds_make_the_observation_incomplete() {
         // hlx:1213
-        let socket_dir = std::fs::File::open(&r).unwrap();
+        let env = Env::new("sockets");
         // hlx:1214
-        #[cfg(target_os = "linux")]
+        let r = env.dir("release");
         // hlx:1215
+        put_file(&r, "ok.txt");
+        // hlx:1216
+        let sock = r.join("sock");
+        // hlx:1217
+        #[cfg(target_os = "linux")]
+        // hlx:1218
+        let socket_dir = std::fs::File::open(&r).unwrap();
+        // hlx:1219
+        #[cfg(target_os = "linux")]
+        // hlx:1220
         let bind_path = {
             use std::os::fd::AsRawFd;
             PathBuf::from(format!("/proc/self/fd/{}/sock", socket_dir.as_raw_fd()))
         };
-        // hlx:1216
-        #[cfg(not(target_os = "linux"))]
-        // hlx:1217
-        let bind_path = sock.clone();
-        // hlx:1218
-        let _l = std::os::unix::net::UnixListener::bind(&bind_path).unwrap();
-        // hlx:1219
-        let o = env.observe(&r, &pol(&["ok.txt", "sock"]).json());
-        // hlx:1220
-        let j = incomplete(&o);
         // hlx:1221
-        if let Some(J::Str(w)) = j.get("witness") {
-            // hlx:1222
-            assert_eq!(w, "sock");
-            // hlx:1223
-        }
+        #[cfg(not(target_os = "linux"))]
+        // hlx:1222
+        let bind_path = sock.clone();
+        // hlx:1223
+        let _l = std::os::unix::net::UnixListener::bind(&bind_path).unwrap();
         // hlx:1224
-        no_leak(&o, &env);
+        let o = env.observe(&r, &pol(&["ok.txt", "sock"]).json());
         // hlx:1225
-        drop(_l);
+        let j = incomplete(&o);
         // hlx:1226
-        std::fs::remove_file(&sock).unwrap();
-        // hlx:1227
-        snapshot_ok(&env.observe(&r, &pol(&["ok.txt"]).json()));
-        // hlx:1228
-    }
-    // hlx:1229
-    // ---------------------------------------------------------------- permissions and non-UTF-8 names
-    // hlx:1230
-    #[test]
-    // hlx:1231
-    fn unreadable_directories_abstain_and_unreadable_file_contents_are_never_opened() {
-        // hlx:1232
-        if is_root() {
-            // hlx:1233
-            eprintln!("NOT EXERCISED: running as a superuser, permission bits do not block reads");
-            // hlx:1234
-            return;
-            // hlx:1235
+        if let Some(J::Str(w)) = j.get("witness") {
+            // hlx:1227
+            assert_eq!(w, "sock");
+            // hlx:1228
         }
-        // hlx:1236
-        let env = Env::new("perms");
+        // hlx:1229
+        no_leak(&o, &env);
+        // hlx:1230
+        drop(_l);
+        // hlx:1231
+        std::fs::remove_file(&sock).unwrap();
+        // hlx:1232
+        snapshot_ok(&env.observe(&r, &pol(&["ok.txt"]).json()));
+        // hlx:1233
+    }
+    // hlx:1234
+    // ---------------------------------------------------------------- permissions and non-UTF-8 names
+    // hlx:1235
+    #[test]
+    // hlx:1236
+    fn unreadable_directories_abstain_and_unreadable_file_contents_are_never_opened() {
         // hlx:1237
-        let r = env.dir("release");
-        // hlx:1238
-        put_file(&r, "ok.txt");
-        // hlx:1239
-        put_file(&r, "docs/README");
-        // hlx:1240
-        put_file(&r, "docs/locked/secret");
+        if is_root() {
+            // hlx:1238
+            eprintln!("NOT EXERCISED: running as a superuser, permission bits do not block reads");
+            // hlx:1239
+            return;
+            // hlx:1240
+        }
         // hlx:1241
-        let locked = r.join("docs/locked");
+        let env = Env::new("perms");
         // hlx:1242
+        let r = env.dir("release");
+        // hlx:1243
+        put_file(&r, "ok.txt");
+        // hlx:1244
+        put_file(&r, "docs/README");
+        // hlx:1245
+        put_file(&r, "docs/locked/secret");
+        // hlx:1246
+        let locked = r.join("docs/locked");
+        // hlx:1247
         let allowed = [
             "ok.txt",
             "docs",
@@ -3217,113 +3230,113 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             "docs/locked",
             "docs/locked/secret",
         ];
-        // hlx:1243
-        // a file whose contents cannot be read is still just a name: no content is opened in inventory mode
-        // hlx:1244
-        let f = r.join("docs/README");
-        // hlx:1245
-        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // hlx:1246
-        let j = snapshot_ok(&env.observe(&r, &pol(&allowed).json()));
-        // hlx:1247
-        all_pass(&j);
         // hlx:1248
-        assert!(paths(&j).contains(&"docs/locked/secret".to_string()));
+        // a file whose contents cannot be read is still just a name: no content is opened in inventory mode
         // hlx:1249
-        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let f = r.join("docs/README");
         // hlx:1250
-        // an unreadable nested directory can never become an empty-directory success
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
         // hlx:1251
-        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let j = snapshot_ok(&env.observe(&r, &pol(&allowed).json()));
         // hlx:1252
+        all_pass(&j);
+        // hlx:1253
+        assert!(paths(&j).contains(&"docs/locked/secret".to_string()));
+        // hlx:1254
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+        // hlx:1255
+        // an unreadable nested directory can never become an empty-directory success
+        // hlx:1256
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // hlx:1257
         for p in [
             pol(&allowed).json(),
             pol(&["ok.txt", "docs", "docs/README", "docs/locked"]).json(),
             pol(&[]).json(),
             pol(&allowed).required(&["ok.txt"]).json(),
         ] {
-            // hlx:1253
+            // hlx:1258
             let o = env.observe(&r, &p);
-            // hlx:1254
+            // hlx:1259
             let j = incomplete(&o);
-            // hlx:1255
+            // hlx:1260
             assert!(!sf(&j, "reason").is_empty());
-            // hlx:1256
+            // hlx:1261
             no_leak(&o, &env);
-            // hlx:1257
+            // hlx:1262
             if let Some(J::Str(w)) = j.get("witness") {
-                // hlx:1258
+                // hlx:1263
                 assert!(
                     w == "docs/locked" || w == "docs/locked/secret",
                     "witness {w}"
                 );
-                // hlx:1259
+                // hlx:1264
             }
-            // hlx:1260
+            // hlx:1265
         }
-        // hlx:1261
-        // an unreadable root
-        // hlx:1262
-        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
-        // hlx:1263
-        std::fs::set_permissions(&r, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // hlx:1264
-        not_snapshot(&env.observe(&r, &pol(&[]).json()), "unreadable root");
-        // hlx:1265
-        std::fs::set_permissions(&r, std::fs::Permissions::from_mode(0o755)).unwrap();
         // hlx:1266
-        // restored: complete again
+        // an unreadable root
         // hlx:1267
-        snapshot_ok(&env.observe(&r, &pol(&allowed).json()));
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         // hlx:1268
-    }
-    // hlx:1269
-    #[test]
-    // hlx:1270
-    fn non_utf8_names_abstain_or_use_an_explicit_lossless_encoding() {
+        std::fs::set_permissions(&r, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // hlx:1269
+        not_snapshot(&env.observe(&r, &pol(&[]).json()), "unreadable root");
+        // hlx:1270
+        std::fs::set_permissions(&r, std::fs::Permissions::from_mode(0o755)).unwrap();
         // hlx:1271
-        let env = Env::new("nonutf8");
+        // restored: complete again
         // hlx:1272
-        let r = env.dir("release");
+        snapshot_ok(&env.observe(&r, &pol(&allowed).json()));
         // hlx:1273
+    }
+    // hlx:1274
+    #[test]
+    // hlx:1275
+    fn non_utf8_names_abstain_or_use_an_explicit_lossless_encoding() {
+        // hlx:1276
+        let env = Env::new("nonutf8");
+        // hlx:1277
+        let r = env.dir("release");
+        // hlx:1278
         put_file(&r, "ok.txt");
-        // hlx:1274
+        // hlx:1279
         put_raw_file(&r, b"bad\xff.txt");
-        // hlx:1275
+        // hlx:1280
         for p in [
-            // hlx:1276
-            pol(&["ok.txt"]).json(),
-            // hlx:1277
-            pol(&["ok.txt", "bad\u{fffd}.txt"]).json(),
-            // hlx:1278
-            pol(&["ok.txt", "bad\\ufffd.txt"]).json(),
-            // hlx:1279
-            pol(&["ok.txt", "bad\\u00ff.txt"]).json(),
-            // hlx:1280
-            pol(&["ok.txt", "bad%ff.txt", "bad\\\\xff.txt"]).json(),
             // hlx:1281
-        ] {
+            pol(&["ok.txt"]).json(),
             // hlx:1282
-            let o = env.observe(&r, &p);
+            pol(&["ok.txt", "bad\u{fffd}.txt"]).json(),
             // hlx:1283
-            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+            pol(&["ok.txt", "bad\\ufffd.txt"]).json(),
             // hlx:1284
-            let t = o.text();
+            pol(&["ok.txt", "bad\\u00ff.txt"]).json(),
             // hlx:1285
+            pol(&["ok.txt", "bad%ff.txt", "bad\\\\xff.txt"]).json(),
+            // hlx:1286
+        ] {
+            // hlx:1287
+            let o = env.observe(&r, &p);
+            // hlx:1288
+            assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+            // hlx:1289
+            let t = o.text();
+            // hlx:1290
             assert!(
                 !t.contains('\u{fffd}'),
                 "a replacement character must never stand in for raw bytes: {}",
                 trunc(&t)
             );
-            // hlx:1286
+            // hlx:1291
             let j = observed(&o);
-            // hlx:1287
+            // hlx:1292
             if sf(&j, "validity") == "observed_snapshot" {
-                // hlx:1288
+                // hlx:1293
                 // an explicit encoding: the raw name must not be satisfiable by any lossy spelling of it
-                // hlx:1289
+                // hlx:1294
                 let v = verdicts(&j);
-                // hlx:1290
+                // hlx:1295
                 assert!(
                     v.contains(&"fail".to_string())
                         || paths(&j)
@@ -3332,86 +3345,86 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     "{}",
                     trunc(&t)
                 );
-                // hlx:1291
+                // hlx:1296
                 assert_eq!(inv(&j).len(), 2, "{}", trunc(&t));
-            // hlx:1292
+            // hlx:1297
             } else {
-                // hlx:1293
+                // hlx:1298
                 incomplete(&o);
-                // hlx:1294
+                // hlx:1299
             }
-            // hlx:1295
+            // hlx:1300
         }
-        // hlx:1296
+        // hlx:1301
         // two different raw names must never collapse into one lossy name
-        // hlx:1297
+        // hlx:1302
         put_raw_file(&r, b"bad\xfe.txt");
-        // hlx:1298
+        // hlx:1303
         let o = env.observe(&r, &pol(&["ok.txt", "bad\\ufffd.txt"]).json());
-        // hlx:1299
+        // hlx:1304
         let j = observed(&o);
-        // hlx:1300
+        // hlx:1305
         if sf(&j, "validity") == "observed_snapshot" {
-            // hlx:1301
+            // hlx:1306
             assert_eq!(
                 inv(&j).len(),
                 3,
                 "distinct raw names stay distinct: {}",
                 trunc(&o.text())
             );
-            // hlx:1302
+            // hlx:1307
             let mut ps = paths(&j);
-            // hlx:1303
+            // hlx:1308
             ps.sort();
-            // hlx:1304
+            // hlx:1309
             ps.dedup();
-            // hlx:1305
+            // hlx:1310
             assert_eq!(ps.len(), 3);
-            // hlx:1306
+            // hlx:1311
         }
-        // hlx:1307
-        // a directory with a raw-byte name hides nothing beneath it
-        // hlx:1308
-        let r2 = env.dir("release2");
-        // hlx:1309
-        std::fs::create_dir_all(r2.join(OsStr::from_bytes(b"d\xff"))).unwrap();
-        // hlx:1310
-        std::fs::write(r2.join(OsStr::from_bytes(b"d\xff")).join("inside"), b"x").unwrap();
-        // hlx:1311
-        let o = env.observe(&r2, &pol(&[]).json());
         // hlx:1312
-        let j = observed(&o);
+        // a directory with a raw-byte name hides nothing beneath it
         // hlx:1313
+        let r2 = env.dir("release2");
+        // hlx:1314
+        std::fs::create_dir_all(r2.join(OsStr::from_bytes(b"d\xff"))).unwrap();
+        // hlx:1315
+        std::fs::write(r2.join(OsStr::from_bytes(b"d\xff")).join("inside"), b"x").unwrap();
+        // hlx:1316
+        let o = env.observe(&r2, &pol(&[]).json());
+        // hlx:1317
+        let j = observed(&o);
+        // hlx:1318
         if sf(&j, "validity") == "observed_snapshot" {
-            // hlx:1314
+            // hlx:1319
             assert!(
                 fails(&j).len() == 1 && inv(&j).len() == 2,
                 "{}",
                 trunc(&o.text())
             );
-            // hlx:1315
+            // hlx:1320
         }
-        // hlx:1316
-    }
-    // hlx:1317
-    // ---------------------------------------------------------------- budgets
-    // hlx:1318
-    #[test]
-    // hlx:1319
-    fn depth_budget_is_relative_entry_depth_with_the_root_at_zero() {
-        // hlx:1320
-        let env = Env::new("depth");
         // hlx:1321
-        let r = env.dir("release");
-        // hlx:1322
-        put_file(&r, "top");
-        // hlx:1323
-        put_file(&r, "a/b/c.txt");
-        // hlx:1324
-        let allowed = ["top", "a", "a/b", "a/b/c.txt"];
+    }
+    // hlx:1322
+    // ---------------------------------------------------------------- budgets
+    // hlx:1323
+    #[test]
+    // hlx:1324
+    fn depth_budget_is_relative_entry_depth_with_the_root_at_zero() {
         // hlx:1325
-        // entries: top and a are depth 1, a/b is 2, a/b/c.txt is 3
+        let env = Env::new("depth");
         // hlx:1326
+        let r = env.dir("release");
+        // hlx:1327
+        put_file(&r, "top");
+        // hlx:1328
+        put_file(&r, "a/b/c.txt");
+        // hlx:1329
+        let allowed = ["top", "a", "a/b", "a/b/c.txt"];
+        // hlx:1330
+        // entries: top and a are depth 1, a/b is 2, a/b/c.txt is 3
+        // hlx:1331
         for (d, ok) in [
             (64, true),
             (4, true),
@@ -3420,49 +3433,49 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             (1, false),
             (0, false),
         ] {
-            // hlx:1327
+            // hlx:1332
             let o = env.observe(
                 &r,
                 &pol(&allowed)
                     .limits(&format!("{{\"max_depth\":{d}}}"))
                     .json(),
             );
-            // hlx:1328
+            // hlx:1333
             let j = observed(&o);
-            // hlx:1329
+            // hlx:1334
             if ok {
-                // hlx:1330
+                // hlx:1335
                 assert_eq!(
                     sf(&j, "validity"),
                     "observed_snapshot",
                     "max_depth {d}: {}",
                     trunc(&o.text())
                 );
-                // hlx:1331
+                // hlx:1336
                 assert_eq!(inv(&j).len(), 4);
-                // hlx:1332
+                // hlx:1337
                 all_pass(&j);
-            // hlx:1333
+            // hlx:1338
             } else {
-                // hlx:1334
+                // hlx:1339
                 incomplete(&o);
-                // hlx:1335
+                // hlx:1340
             }
-            // hlx:1336
+            // hlx:1341
         }
-        // hlx:1337
-        let flat = env.dir("flat");
-        // hlx:1338
-        put_file(&flat, "x");
-        // hlx:1339
-        snapshot_ok(&env.observe(&flat, &pol(&["x"]).limits("{\"max_depth\":1}").json()));
-        // hlx:1340
-        incomplete(&env.observe(&flat, &pol(&["x"]).limits("{\"max_depth\":0}").json()));
-        // hlx:1341
-        // an empty root has no entries at all, so even depth 0 is complete
         // hlx:1342
-        let empty = env.dir("none");
+        let flat = env.dir("flat");
         // hlx:1343
+        put_file(&flat, "x");
+        // hlx:1344
+        snapshot_ok(&env.observe(&flat, &pol(&["x"]).limits("{\"max_depth\":1}").json()));
+        // hlx:1345
+        incomplete(&env.observe(&flat, &pol(&["x"]).limits("{\"max_depth\":0}").json()));
+        // hlx:1346
+        // an empty root has no entries at all, so even depth 0 is complete
+        // hlx:1347
+        let empty = env.dir("none");
+        // hlx:1348
         snapshot_ok(
             &env.observe(
                 &empty,
@@ -3471,40 +3484,40 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     .json(),
             ),
         );
-        // hlx:1344
+        // hlx:1349
         // a tree deeper than the 64 ceiling never completes under the default
-        // hlx:1345
+        // hlx:1350
         let deep = env.dir("deep");
-        // hlx:1346
+        // hlx:1351
         let rel = (0..70)
             .map(|i| format!("d{i}"))
             .collect::<Vec<_>>()
             .join("/");
-        // hlx:1347
-        put_dir(&deep, &rel);
-        // hlx:1348
-        incomplete(&env.observe(&deep, &pol(&[]).json()));
-        // hlx:1349
-    }
-    // hlx:1350
-    #[test]
-    // hlx:1351
-    fn entry_budget_counts_files_and_directories_but_not_the_root() {
         // hlx:1352
-        let env = Env::new("entries");
+        put_dir(&deep, &rel);
         // hlx:1353
-        let r = env.dir("release");
+        incomplete(&env.observe(&deep, &pol(&[]).json()));
         // hlx:1354
-        put_file(&r, "a");
-        // hlx:1355
-        put_file(&r, "d/b");
-        // hlx:1356
-        put_dir(&r, "e");
+    }
+    // hlx:1355
+    #[test]
+    // hlx:1356
+    fn entry_budget_counts_files_and_directories_but_not_the_root() {
         // hlx:1357
-        // a, d, d/b, e = 4 entries
+        let env = Env::new("entries");
         // hlx:1358
-        let allowed = ["a", "d", "d/b", "e"];
+        let r = env.dir("release");
         // hlx:1359
+        put_file(&r, "a");
+        // hlx:1360
+        put_file(&r, "d/b");
+        // hlx:1361
+        put_dir(&r, "e");
+        // hlx:1362
+        // a, d, d/b, e = 4 entries
+        // hlx:1363
+        let allowed = ["a", "d", "d/b", "e"];
+        // hlx:1364
         for (n, ok) in [
             (10000, true),
             (5, true),
@@ -3514,73 +3527,73 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             (1, false),
             (0, false),
         ] {
-            // hlx:1360
+            // hlx:1365
             let o = env.observe(
                 &r,
                 &pol(&allowed)
                     .limits(&format!("{{\"max_entries\":{n}}}"))
                     .json(),
             );
-            // hlx:1361
+            // hlx:1366
             let j = observed(&o);
-            // hlx:1362
+            // hlx:1367
             if ok {
-                // hlx:1363
+                // hlx:1368
                 assert_eq!(
                     sf(&j, "validity"),
                     "observed_snapshot",
                     "max_entries {n}: {}",
                     trunc(&o.text())
                 );
-                // hlx:1364
+                // hlx:1369
                 assert_eq!(j.get("visited_entries"), Some(&J::Num("4".into())));
-            // hlx:1365
+            // hlx:1370
             } else {
-                // hlx:1366
+                // hlx:1371
                 incomplete(&o);
-                // hlx:1367
+                // hlx:1372
                 // visited entries are bounded by the budget, never the whole tree
-                // hlx:1368
+                // hlx:1373
                 match j.get("visited_entries") {
-                    // hlx:1369
+                    // hlx:1374
                     Some(J::Num(v)) => assert!(
                         v.parse::<u64>().unwrap() <= n as u64,
                         "max_entries {n} visited {v}"
                     ),
-                    // hlx:1370
+                    // hlx:1375
                     other => panic!("{other:?}"),
-                    // hlx:1371
+                    // hlx:1376
                 }
-                // hlx:1372
+                // hlx:1377
             }
-            // hlx:1373
+            // hlx:1378
         }
-        // hlx:1374
-    }
-    // hlx:1375
-    #[test]
-    // hlx:1376
-    fn inventory_byte_budget_is_monotonic_and_covers_at_least_the_path_bytes() {
-        // hlx:1377
-        let env = Env::new("bytes");
-        // hlx:1378
-        let r = env.dir("release");
         // hlx:1379
-        for f in ["a", "bb", "docs/ccc"] {
-            // hlx:1380
-            put_file(&r, f);
-            // hlx:1381
-        }
+    }
+    // hlx:1380
+    #[test]
+    // hlx:1381
+    fn inventory_byte_budget_is_monotonic_and_covers_at_least_the_path_bytes() {
         // hlx:1382
-        let allowed = ["a", "bb", "docs", "docs/ccc"];
+        let env = Env::new("bytes");
         // hlx:1383
+        let r = env.dir("release");
+        // hlx:1384
+        for f in ["a", "bb", "docs/ccc"] {
+            // hlx:1385
+            put_file(&r, f);
+            // hlx:1386
+        }
+        // hlx:1387
+        let allowed = ["a", "bb", "docs", "docs/ccc"];
+        // hlx:1388
         let path_bytes: u64 = ["a", "bb", "docs", "docs/ccc"]
             .iter()
             .map(|s| s.len() as u64)
             .sum();
-        // hlx:1384
+        // hlx:1389
         let exact = path_bytes + 4 * 64;
-        // hlx:1385
+        // hlx:1390
         let mut budgets: Vec<u64> = (0..=path_bytes + 2)
             .chain([
                 32,
@@ -3597,218 +3610,218 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 1_048_576,
             ])
             .collect();
-        // hlx:1386
+        // hlx:1391
         budgets.sort();
-        // hlx:1387
+        // hlx:1392
         budgets.dedup();
-        // hlx:1388
+        // hlx:1393
         let mut seen_complete = false;
-        // hlx:1389
+        // hlx:1394
         let mut first_complete = None;
-        // hlx:1390
+        // hlx:1395
         for b in budgets {
-            // hlx:1391
+            // hlx:1396
             let o = env.observe(
                 &r,
                 &pol(&allowed)
                     .limits(&format!("{{\"max_inventory_bytes\":{b}}}"))
                     .json(),
             );
-            // hlx:1392
+            // hlx:1397
             let j = observed(&o);
-            // hlx:1393
+            // hlx:1398
             let complete = sf(&j, "validity") == "observed_snapshot";
-            // hlx:1394
+            // hlx:1399
             if b < path_bytes {
-                // hlx:1395
+                // hlx:1400
                 assert!(
                     !complete,
                     "a budget of {b} cannot hold {path_bytes} path bytes"
                 );
-                // hlx:1396
+                // hlx:1401
             }
-            // hlx:1397
+            // hlx:1402
             if seen_complete {
-                // hlx:1398
+                // hlx:1403
                 assert!(
                     complete,
                     "budget {b} is larger than an earlier sufficient budget but is incomplete"
                 );
-                // hlx:1399
+                // hlx:1404
             }
-            // hlx:1400
+            // hlx:1405
             if complete {
-                // hlx:1401
-                first_complete.get_or_insert(b);
-                // hlx:1402
-                assert_eq!(inv(&j).len(), 4);
-                // hlx:1403
-                all_pass(&j);
-            // hlx:1404
-            } else {
-                // hlx:1405
-                incomplete(&o);
                 // hlx:1406
+                first_complete.get_or_insert(b);
+                // hlx:1407
+                assert_eq!(inv(&j).len(), 4);
+                // hlx:1408
+                all_pass(&j);
+            // hlx:1409
+            } else {
+                // hlx:1410
+                incomplete(&o);
+                // hlx:1411
             }
-            // hlx:1407
+            // hlx:1412
             seen_complete |= complete;
-            // hlx:1408
+            // hlx:1413
         }
-        // hlx:1409
+        // hlx:1414
         assert!(
             seen_complete,
             "the maximum budget must be enough for four short names"
         );
-        // hlx:1410
+        // hlx:1415
         let f = first_complete.unwrap();
-        // hlx:1411
+        // hlx:1416
         // docs/check-observation-wire.md: path bytes plus 64 bytes per entry, charged per pass
-        // hlx:1412
+        // hlx:1417
         assert_eq!(
             f,
             path_bytes + 4 * 64,
             "documented accounting: UTF-8 path bytes plus 64 per entry"
         );
-        // hlx:1413
+        // hlx:1418
         // a zero budget is fine only when nothing needs charging
-        // hlx:1414
+        // hlx:1419
         incomplete(&env.observe(
             &r,
             &pol(&allowed).limits("{\"max_inventory_bytes\":0}").json(),
         ));
-        // hlx:1415
-    }
-    // hlx:1416
-    #[test]
-    // hlx:1417
-    fn exceeding_the_default_entry_ceiling_is_incomplete_and_never_a_partial_pass() {
-        // hlx:1418
-        let env = Env::new("many");
-        // hlx:1419
-        let r = env.dir("release");
         // hlx:1420
-        for i in 0..10_050 {
-            // hlx:1421
-            std::fs::write(r.join(format!("f{i:05}")), b"").unwrap();
-            // hlx:1422
-        }
+    }
+    // hlx:1421
+    #[test]
+    // hlx:1422
+    fn exceeding_the_default_entry_ceiling_is_incomplete_and_never_a_partial_pass() {
         // hlx:1423
+        let env = Env::new("many");
+        // hlx:1424
+        let r = env.dir("release");
+        // hlx:1425
+        for i in 0..10_050 {
+            // hlx:1426
+            std::fs::write(r.join(format!("f{i:05}")), b"").unwrap();
+            // hlx:1427
+        }
+        // hlx:1428
         for p in [
             pol(&[]).json(),
             pol(&[]).limits("{\"max_entries\":10000}").json(),
             pol(&[]).required(&[]).json(),
         ] {
-            // hlx:1424
+            // hlx:1429
             let o = env.observe(&r, &p);
-            // hlx:1425
+            // hlx:1430
             let j = incomplete(&o);
-            // hlx:1426
+            // hlx:1431
             assert!(!sf(&j, "reason").is_empty());
-            // hlx:1427
+            // hlx:1432
             match j.get("visited_entries") {
-                // hlx:1428
+                // hlx:1433
                 Some(J::Num(v)) => {
                     assert!(v.parse::<u64>().unwrap() <= 10_000, "visited {v} entries")
                 }
-                // hlx:1429
+                // hlx:1434
                 other => panic!("{other:?}"),
-                // hlx:1430
+                // hlx:1435
             }
-            // hlx:1431
+            // hlx:1436
         }
-        // hlx:1432
-    }
-    // hlx:1433
-    #[test]
-    // hlx:1434
-    fn an_inventory_that_fits_the_output_is_exact_and_one_that_does_not_is_a_bounded_error() {
-        // hlx:1435
-        let env = Env::new("outsize");
-        // hlx:1436
-        // 800 short names fit comfortably
         // hlx:1437
-        let r = env.dir("fits");
-        // hlx:1438
-        let names: Vec<String> = (0..800).map(|i| format!("f{i:04}")).collect();
-        // hlx:1439
-        for n in &names {
-            // hlx:1440
-            std::fs::write(r.join(n), b"").unwrap();
-            // hlx:1441
-        }
+    }
+    // hlx:1438
+    #[test]
+    // hlx:1439
+    fn an_inventory_that_fits_the_output_is_exact_and_one_that_does_not_is_a_bounded_error() {
+        // hlx:1440
+        let env = Env::new("outsize");
+        // hlx:1441
+        // 800 short names fit comfortably
         // hlx:1442
-        let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+        let r = env.dir("fits");
         // hlx:1443
-        let o = env.observe(&r, &pol(&refs).json());
+        let names: Vec<String> = (0..800).map(|i| format!("f{i:04}")).collect();
         // hlx:1444
-        let j = snapshot_ok(&o);
-        // hlx:1445
-        assert_eq!(paths(&j), names);
-        // hlx:1446
-        all_pass(&j);
-        // hlx:1447
-        // 400 maximum-length names cannot fit 64 KiB: explicit output-limit error, not a truncated inventory or a pass
-        // hlx:1448
-        let big = env.dir("toobig");
-        // hlx:1449
-        for i in 0..400 {
-            // hlx:1450
-            let n = format!("{i:03}{}", "n".repeat(252));
-            // hlx:1451
-            std::fs::write(big.join(n), b"").unwrap();
-            // hlx:1452
+        for n in &names {
+            // hlx:1445
+            std::fs::write(r.join(n), b"").unwrap();
+            // hlx:1446
         }
+        // hlx:1447
+        let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+        // hlx:1448
+        let o = env.observe(&r, &pol(&refs).json());
+        // hlx:1449
+        let j = snapshot_ok(&o);
+        // hlx:1450
+        assert_eq!(paths(&j), names);
+        // hlx:1451
+        all_pass(&j);
+        // hlx:1452
+        // 400 maximum-length names cannot fit 64 KiB: explicit output-limit error, not a truncated inventory or a pass
         // hlx:1453
-        let o = env.observe(&big, &pol(&[]).json());
+        let big = env.dir("toobig");
         // hlx:1454
+        for i in 0..400 {
+            // hlx:1455
+            let n = format!("{i:03}{}", "n".repeat(252));
+            // hlx:1456
+            std::fs::write(big.join(n), b"").unwrap();
+            // hlx:1457
+        }
+        // hlx:1458
+        let o = env.observe(&big, &pol(&[]).json());
+        // hlx:1459
         err(&o, "inventory larger than the output budget");
-        // hlx:1455
+        // hlx:1460
         assert!(
             o.text().to_lowercase().contains("limit"),
             "the error should be an output-limit error: {}",
             trunc(&o.text())
         );
-        // hlx:1456
+        // hlx:1461
         // the same names under a tight entry budget are an incomplete observation instead
-        // hlx:1457
+        // hlx:1462
         let o = env.observe(&big, &pol(&[]).limits("{\"max_entries\":10}").json());
-        // hlx:1458
-        incomplete(&o);
-        // hlx:1459
-    }
-    // hlx:1460
-    // ---------------------------------------------------------------- containment and isolation
-    // hlx:1461
-    #[test]
-    // hlx:1462
-    fn a_sibling_directory_sharing_the_root_prefix_is_not_part_of_the_observation() {
         // hlx:1463
-        let env = Env::new("prefix");
+        incomplete(&o);
         // hlx:1464
-        let r = env.dir("rel");
-        // hlx:1465
-        put_file(&r, "own.txt");
-        // hlx:1466
-        let sibling = env.dir("rel-evil");
-        // hlx:1467
-        put_file(&sibling, "SIBLING_ONLY_731");
+    }
+    // hlx:1465
+    // ---------------------------------------------------------------- containment and isolation
+    // hlx:1466
+    #[test]
+    // hlx:1467
+    fn a_sibling_directory_sharing_the_root_prefix_is_not_part_of_the_observation() {
         // hlx:1468
-        let sibling2 = env.dir("rel2");
+        let env = Env::new("prefix");
         // hlx:1469
-        put_file(&sibling2, "SIBLING2_ONLY_731");
+        let r = env.dir("rel");
         // hlx:1470
-        let o = env.observe(&r, &pol(&["own.txt"]).json());
+        put_file(&r, "own.txt");
         // hlx:1471
-        let j = snapshot_ok(&o);
+        let sibling = env.dir("rel-evil");
         // hlx:1472
-        assert_eq!(paths(&j), vec!["own.txt"]);
+        put_file(&sibling, "SIBLING_ONLY_731");
         // hlx:1473
-        all_pass(&j);
+        let sibling2 = env.dir("rel2");
         // hlx:1474
-        assert!(!o.text().contains("SIBLING"), "{}", trunc(&o.text()));
+        put_file(&sibling2, "SIBLING2_ONLY_731");
         // hlx:1475
-        // policy names that look like the sibling are only names
+        let o = env.observe(&r, &pol(&["own.txt"]).json());
         // hlx:1476
+        let j = snapshot_ok(&o);
+        // hlx:1477
+        assert_eq!(paths(&j), vec!["own.txt"]);
+        // hlx:1478
+        all_pass(&j);
+        // hlx:1479
+        assert!(!o.text().contains("SIBLING"), "{}", trunc(&o.text()));
+        // hlx:1480
+        // policy names that look like the sibling are only names
+        // hlx:1481
         let j = snapshot_ok(
             &env.observe(
                 &r,
@@ -3819,9 +3832,9 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 .json(),
             ),
         );
-        // hlx:1477
+        // hlx:1482
         all_pass(&j);
-        // hlx:1478
+        // hlx:1483
         err(
             &env.observe(
                 &r,
@@ -3829,48 +3842,48 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             ),
             "traversal into a sibling",
         );
-        // hlx:1479
+        // hlx:1484
         // a trailing slash on the root names the same directory
-        // hlx:1480
+        // hlx:1485
         let slashed = format!("{}/", r.display());
-        // hlx:1481
+        // hlx:1486
         let o = env.exec(
             &["check", "observe", "--root", &slashed, "--input", "-"],
             pol(&["own.txt"]).json().as_bytes(),
         );
-        // hlx:1482
+        // hlx:1487
         if o.code == Some(0) {
-            // hlx:1483
+            // hlx:1488
             let j = observed(&o);
-            // hlx:1484
-            assert!(!o.text().contains("SIBLING"));
-            // hlx:1485
-            if sf(&j, "validity") == "observed_snapshot" {
-                // hlx:1486
-                assert_eq!(paths(&j), vec!["own.txt"]);
-                // hlx:1487
-            }
-        // hlx:1488
-        } else {
             // hlx:1489
-            err(&o, "trailing slash root");
+            assert!(!o.text().contains("SIBLING"));
             // hlx:1490
+            if sf(&j, "validity") == "observed_snapshot" {
+                // hlx:1491
+                assert_eq!(paths(&j), vec!["own.txt"]);
+                // hlx:1492
+            }
+        // hlx:1493
+        } else {
+            // hlx:1494
+            err(&o, "trailing slash root");
+            // hlx:1495
         }
-        // hlx:1491
-    }
-    // hlx:1492
-    #[test]
-    // hlx:1493
-    fn observation_writes_nothing_and_never_touches_home_or_the_bank() {
-        // hlx:1494
-        let env = Env::new("nowrites");
-        // hlx:1495
-        let r = env.dir("release");
         // hlx:1496
+    }
+    // hlx:1497
+    #[test]
+    // hlx:1498
+    fn observation_writes_nothing_and_never_touches_home_or_the_bank() {
+        // hlx:1499
+        let env = Env::new("nowrites");
+        // hlx:1500
+        let r = env.dir("release");
+        // hlx:1501
         put_file(&r, "a");
-        // hlx:1497
+        // hlx:1502
         put_file(&r, "d/b");
-        // hlx:1498
+        // hlx:1503
         for p in [
             pol(&["a", "d", "d/b"]).json(),
             pol(&[]).json(),
@@ -3878,134 +3891,134 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
             "{".to_string(),
             pol(&["../x"]).json(),
         ] {
-            // hlx:1499
+            // hlx:1504
             let _ = env.observe(&r, &p);
-            // hlx:1500
+            // hlx:1505
         }
-        // hlx:1501
+        // hlx:1506
         // every call above was wrapped by a before/after snapshot of the whole environment including the tree
-        // hlx:1502
+        // hlx:1507
         assert!(
             !env.root.join("data").join("instinct").exists(),
             "no bank folder"
         );
-        // hlx:1503
+        // hlx:1508
         assert!(!env.root.join("local").join("instinct").exists());
-        // hlx:1504
+        // hlx:1509
         assert_eq!(
             std::fs::read(env.root.join("home").join("sentinel")).unwrap(),
             b"home sentinel"
         );
-        // hlx:1505
+        // hlx:1510
         let leftovers: Vec<_> = std::fs::read_dir(&r)
             .unwrap()
             .filter_map(|e| e.ok())
             .map(|e| e.file_name())
             .collect();
-        // hlx:1506
-        assert_eq!(leftovers.len(), 2, "{leftovers:?}");
-        // hlx:1507
-        // the home directory is not enumerated into results
-        // hlx:1508
-        let o = env.observe(&r, &pol(&["a", "d", "d/b"]).json());
-        // hlx:1509
-        assert!(!o.text().contains("sentinel"));
-        // hlx:1510
-        // an existing, corrupt bank is not opened or changed
         // hlx:1511
-        std::fs::create_dir_all(env.root.join("data").join("instinct")).unwrap();
+        assert_eq!(leftovers.len(), 2, "{leftovers:?}");
         // hlx:1512
+        // the home directory is not enumerated into results
+        // hlx:1513
+        let o = env.observe(&r, &pol(&["a", "d", "d/b"]).json());
+        // hlx:1514
+        assert!(!o.text().contains("sentinel"));
+        // hlx:1515
+        // an existing, corrupt bank is not opened or changed
+        // hlx:1516
+        std::fs::create_dir_all(env.root.join("data").join("instinct")).unwrap();
+        // hlx:1517
         std::fs::write(
             env.root.join("data").join("instinct").join("bank.hxdb"),
             b"\xff\xfenot a bank",
         )
         .unwrap();
-        // hlx:1513
-        snapshot_ok(&env.observe(&r, &pol(&["a", "d", "d/b"]).json()));
-        // hlx:1514
-    }
-    // hlx:1515
-    #[test]
-    // hlx:1516
-    fn pure_check_commands_keep_their_syntax_and_gain_no_filesystem_access() {
-        // hlx:1517
-        let env = Env::new("pure");
         // hlx:1518
-        let r = env.dir("release");
+        snapshot_ok(&env.observe(&r, &pol(&["a", "d", "d/b"]).json()));
         // hlx:1519
-        put_file(&r, "present");
-        // hlx:1520
-        // `check run` has no --root and no observation side channel
-        // hlx:1521
-        let doc = "{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"t1\",\"revision\":1,\"inputs\":{\"actual\":\"set<string>\",\"allowed\":\"set<string>\"},\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}}},\"facts\":{\"actual\":[\"x\"],\"allowed\":[]}}";
+    }
+    // hlx:1520
+    #[test]
+    // hlx:1521
+    fn pure_check_commands_keep_their_syntax_and_gain_no_filesystem_access() {
         // hlx:1522
+        let env = Env::new("pure");
+        // hlx:1523
+        let r = env.dir("release");
+        // hlx:1524
+        put_file(&r, "present");
+        // hlx:1525
+        // `check run` has no --root and no observation side channel
+        // hlx:1526
+        let doc = "{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"t1\",\"revision\":1,\"inputs\":{\"actual\":\"set<string>\",\"allowed\":\"set<string>\"},\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}}},\"facts\":{\"actual\":[\"x\"],\"allowed\":[]}}";
+        // hlx:1527
         for sub in ["run", "validate", "explain"] {
-            // hlx:1523
+            // hlx:1528
             let o = env.exec(
                 &["check", sub, "--root", r.to_str().unwrap(), "--input", "-"],
                 doc.as_bytes(),
             );
-            // hlx:1524
+            // hlx:1529
             err(&o, &format!("{sub} must reject --root"));
-            // hlx:1525
+            // hlx:1530
             let o = env.exec(&["check", sub, "--input", "-"], doc.as_bytes());
-            // hlx:1526
+            // hlx:1531
             assert_eq!(o.code, Some(0));
-            // hlx:1527
+            // hlx:1532
             assert!(!o.text().contains("artifact-observation"));
-            // hlx:1528
+            // hlx:1533
         }
-        // hlx:1529
+        // hlx:1534
         // the observe command does not accept a pure check document
-        // hlx:1530
-        err(&env.observe(&r, doc), "a check document is not a policy");
-        // hlx:1531
-    }
-    // hlx:1532
-    // ---------------------------------------------------------------- a mutator running during observation (stress, not proof)
-    // hlx:1533
-    #[test]
-    // hlx:1534
-    fn a_flickering_file_during_observation_never_yields_an_inconsistent_snapshot() {
         // hlx:1535
-        use std::sync::atomic::AtomicBool;
+        err(&env.observe(&r, doc), "a check document is not a policy");
         // hlx:1536
-        use std::sync::Arc;
-        // hlx:1537
-        let env = Env::new("stress");
-        // hlx:1538
-        let r = env.dir("release");
-        // hlx:1539
-        put_file(&r, "base-a");
+    }
+    // hlx:1537
+    // ---------------------------------------------------------------- a mutator running during observation (stress, not proof)
+    // hlx:1538
+    #[test]
+    // hlx:1539
+    fn a_flickering_file_during_observation_never_yields_an_inconsistent_snapshot() {
         // hlx:1540
-        put_file(&r, "sub/base-b");
+        use std::sync::atomic::AtomicBool;
         // hlx:1541
-        let stop = Arc::new(AtomicBool::new(false));
+        use std::sync::Arc;
         // hlx:1542
-        let (s2, r2) = (stop.clone(), r.clone());
+        let env = Env::new("stress");
         // hlx:1543
+        let r = env.dir("release");
+        // hlx:1544
+        put_file(&r, "base-a");
+        // hlx:1545
+        put_file(&r, "sub/base-b");
+        // hlx:1546
+        let stop = Arc::new(AtomicBool::new(false));
+        // hlx:1547
+        let (s2, r2) = (stop.clone(), r.clone());
+        // hlx:1548
         let t = std::thread::spawn(move || {
-            // hlx:1544
+            // hlx:1549
             while !s2.load(Ordering::Relaxed) {
-                // hlx:1545
+                // hlx:1550
                 let _ = std::fs::write(r2.join("flicker"), b"x");
-                // hlx:1546
+                // hlx:1551
                 let _ = std::fs::remove_file(r2.join("flicker"));
-                // hlx:1547
+                // hlx:1552
                 let _ = std::fs::write(r2.join("sub").join("flicker2"), b"x");
-                // hlx:1548
+                // hlx:1553
                 let _ = std::fs::remove_file(r2.join("sub").join("flicker2"));
-                // hlx:1549
+                // hlx:1554
             }
-            // hlx:1550
+            // hlx:1555
         });
-        // hlx:1551
+        // hlx:1556
         let policy = pol(&["base-a", "sub", "sub/base-b"]).json();
-        // hlx:1552
+        // hlx:1557
         let mut snapshots = 0;
-        // hlx:1553
+        // hlx:1558
         for _ in 0..40 {
-            // hlx:1554
+            // hlx:1559
             let o = env.exec_raw(
                 &[
                     "check",
@@ -4019,21 +4032,21 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 &[],
                 false,
             );
-            // hlx:1555
+            // hlx:1560
             let j = observed(&o);
-            // hlx:1556
+            // hlx:1561
             if sf(&j, "validity") == "observed_snapshot" {
-                // hlx:1557
-                snapshots += 1;
-                // hlx:1558
-                let ps = paths(&j);
-                // hlx:1559
-                for must in ["base-a", "sub", "sub/base-b"] {
-                    // hlx:1560
-                    assert!(ps.contains(&must.to_string()), "{ps:?}");
-                    // hlx:1561
-                }
                 // hlx:1562
+                snapshots += 1;
+                // hlx:1563
+                let ps = paths(&j);
+                // hlx:1564
+                for must in ["base-a", "sub", "sub/base-b"] {
+                    // hlx:1565
+                    assert!(ps.contains(&must.to_string()), "{ps:?}");
+                    // hlx:1566
+                }
+                // hlx:1567
                 assert!(
                     ps.iter().all(
                         |p| ["base-a", "sub", "sub/base-b", "flicker", "sub/flicker2"]
@@ -4041,216 +4054,216 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                     ),
                     "{ps:?}"
                 );
-                // hlx:1563
+                // hlx:1568
                 let extras: Vec<&String> = ps.iter().filter(|p| p.contains("flicker")).collect();
-                // hlx:1564
+                // hlx:1569
                 if extras.is_empty() {
-                    // hlx:1565
+                    // hlx:1570
                     all_pass(&j);
-                // hlx:1566
+                // hlx:1571
                 } else {
-                    // hlx:1567
+                    // hlx:1572
                     assert_eq!(
                         verdicts(&j),
                         vec!["fail"],
                         "an observed extra must fail membership: {ps:?}"
                     );
-                    // hlx:1568
+                    // hlx:1573
                     assert_eq!(
                         fails(&j),
                         vec![extras.iter().map(|s| s.to_string()).min().unwrap()]
                     );
-                    // hlx:1569
+                    // hlx:1574
                 }
-            // hlx:1570
+            // hlx:1575
             } else {
-                // hlx:1571
+                // hlx:1576
                 incomplete(&o);
-                // hlx:1572
+                // hlx:1577
             }
-            // hlx:1573
+            // hlx:1578
         }
-        // hlx:1574
+        // hlx:1579
         stop.store(true, Ordering::Relaxed);
-        // hlx:1575
+        // hlx:1580
         t.join().unwrap();
-        // hlx:1576
+        // hlx:1581
         eprintln!("stress: {snapshots} of 40 observations completed as snapshots; this establishes nothing about race freedom");
-        // hlx:1577
-    }
-    // hlx:1578
-    // ---------------------------------------------------------------- explicitly not exercised through the CLI
-    // hlx:1579
-    #[test]
-    // hlx:1580
-    #[ignore = "NOT EXERCISED: mutation between the two traversal passes needs the internal test seam; the CLI cannot inject it"]
-    // hlx:1581
-    fn mutation_between_the_two_passes_abstains() {
         // hlx:1582
-        panic!("NOT EXERCISED: needs an internal seam between passes (docs/check-observation-wire.md, Race and root policy)");
-        // hlx:1583
     }
+    // hlx:1583
+    // ---------------------------------------------------------------- explicitly not exercised through the CLI
     // hlx:1584
     #[test]
     // hlx:1585
-    #[ignore = "NOT IMPLEMENTED in this seam: metadata/content fingerprints, grant/root fingerprints and receipts are later M2 substeps"]
+    #[ignore = "NOT EXERCISED: mutation between the two traversal passes needs the internal test seam; the CLI cannot inject it"]
     // hlx:1586
-    fn fingerprints_and_receipts_are_recorded() {
+    fn mutation_between_the_two_passes_abstains() {
         // hlx:1587
-        panic!("NOT IMPLEMENTED: fingerprints and receipt persistence are explicitly absent from the first seam");
+        panic!("NOT EXERCISED: needs an internal seam between passes (docs/check-observation-wire.md, Race and root policy)");
         // hlx:1588
     }
     // hlx:1589
     #[test]
     // hlx:1590
-    #[ignore = "NOT EXERCISED: an untrusted or racing context cannot be created through the CLI; only the trusted_quiescent_staging abstention is exercised"]
+    #[ignore = "NOT IMPLEMENTED in this seam: metadata/content fingerprints, grant/root fingerprints and receipts are later M2 substeps"]
     // hlx:1591
-    fn hostile_replacement_cannot_escape_the_root() {
+    fn fingerprints_and_receipts_are_recorded() {
         // hlx:1592
-        panic!("NOT EXERCISED: needs descriptor-relative enumeration evidence or the internal race seam");
+        panic!("NOT IMPLEMENTED: fingerprints and receipt persistence are explicitly absent from the first seam");
         // hlx:1593
     }
     // hlx:1594
-    // docs/check-observation-wire.md: reject symlink components from the root through descendants. A link in an
-    // hlx:1595
-    // ANCESTOR of the root (not only the root itself) must not yield a snapshot, and must not disclose its target.
-    // hlx:1596
     #[test]
-    // hlx:1597
-    fn a_symlink_in_an_ancestor_of_the_root_is_rejected_without_disclosing_the_target() {
+    // hlx:1595
+    #[ignore = "NOT EXERCISED: an untrusted or racing context cannot be created through the CLI; only the trusted_quiescent_staging abstention is exercised"]
+    // hlx:1596
+    fn hostile_replacement_cannot_escape_the_root() {
+        // hlx:1597
+        panic!("NOT EXERCISED: needs descriptor-relative enumeration evidence or the internal race seam");
         // hlx:1598
-        let env = Env::new("ancestor");
-        // hlx:1599
-        let stage = env.root.join("stage");
-        // hlx:1600
-        let real = stage.join("REAL_TARGET_731");
-        // hlx:1601
-        std::fs::create_dir_all(real.join("release").join("sub")).unwrap();
-        // hlx:1602
-        std::fs::write(real.join("release").join("ok.txt"), b"x").unwrap();
+    }
+    // hlx:1599
+    // docs/check-observation-wire.md: reject symlink components from the root through descendants. A link in an
+    // hlx:1600
+    // ANCESTOR of the root (not only the root itself) must not yield a snapshot, and must not disclose its target.
+    // hlx:1601
+    #[test]
+    // hlx:1602
+    fn a_symlink_in_an_ancestor_of_the_root_is_rejected_without_disclosing_the_target() {
         // hlx:1603
-        std::fs::write(real.join("release").join("sub").join("deep.txt"), b"x").unwrap();
+        let env = Env::new("ancestor");
         // hlx:1604
-        let alias = stage.join("alias");
+        let stage = env.root.join("stage");
         // hlx:1605
-        std::os::unix::fs::symlink(&real, &alias).unwrap();
+        let real = stage.join("REAL_TARGET_731");
         // hlx:1606
-        // one more level: alias2 -> stage/hop, hop/inner -> real
+        std::fs::create_dir_all(real.join("release").join("sub")).unwrap();
         // hlx:1607
-        let hop = stage.join("hop");
+        std::fs::write(real.join("release").join("ok.txt"), b"x").unwrap();
         // hlx:1608
-        std::fs::create_dir_all(&hop).unwrap();
+        std::fs::write(real.join("release").join("sub").join("deep.txt"), b"x").unwrap();
         // hlx:1609
-        std::os::unix::fs::symlink(&real, hop.join("inner")).unwrap();
+        let alias = stage.join("alias");
         // hlx:1610
-        let alias2 = stage.join("alias2");
+        std::os::unix::fs::symlink(&real, &alias).unwrap();
         // hlx:1611
-        std::os::unix::fs::symlink(&hop, &alias2).unwrap();
+        // one more level: alias2 -> stage/hop, hop/inner -> real
         // hlx:1612
-        // a relative link in the middle of the path
+        let hop = stage.join("hop");
         // hlx:1613
-        let rel = stage.join("rel_alias");
+        std::fs::create_dir_all(&hop).unwrap();
         // hlx:1614
-        std::os::unix::fs::symlink("REAL_TARGET_731", &rel).unwrap();
+        std::os::unix::fs::symlink(&real, hop.join("inner")).unwrap();
         // hlx:1615
-        let policy = pol(&["ok.txt", "sub", "sub/deep.txt"]).json();
+        let alias2 = stage.join("alias2");
         // hlx:1616
-        // control: the real path works
+        std::os::unix::fs::symlink(&hop, &alias2).unwrap();
         // hlx:1617
-        snapshot_ok(&env.observe(&real.join("release"), &policy));
+        // a relative link in the middle of the path
         // hlx:1618
+        let rel = stage.join("rel_alias");
+        // hlx:1619
+        std::os::unix::fs::symlink("REAL_TARGET_731", &rel).unwrap();
+        // hlx:1620
+        let policy = pol(&["ok.txt", "sub", "sub/deep.txt"]).json();
+        // hlx:1621
+        // control: the real path works
+        // hlx:1622
+        snapshot_ok(&env.observe(&real.join("release"), &policy));
+        // hlx:1623
         for (name, root) in [
-            // hlx:1619
+            // hlx:1624
             ("ancestor link", alias.join("release")),
-            // hlx:1620
+            // hlx:1625
             (
                 "two-level ancestor link",
                 alias2.join("inner").join("release"),
             ),
-            // hlx:1621
+            // hlx:1626
             ("relative ancestor link", rel.join("release")),
-            // hlx:1622
+            // hlx:1627
             (
                 "link then subdirectory root",
                 alias.join("release").join("sub"),
             ),
-            // hlx:1623
+            // hlx:1628
         ] {
-            // hlx:1624
+            // hlx:1629
             let o = env.observe(&root, &policy);
-            // hlx:1625
+            // hlx:1630
             not_snapshot(&o, name);
-            // hlx:1626
+            // hlx:1631
             let t = o.text();
-            // hlx:1627
+            // hlx:1632
             assert!(
                 !t.contains("REAL_TARGET_731"),
                 "{name}: the link target must not be disclosed: {}",
                 trunc(&t)
             );
-            // hlx:1628
+            // hlx:1633
             assert!(
                 !t.contains("deep.txt") && !t.contains("ok.txt"),
                 "{name}: nothing beneath the link may be read: {}",
                 trunc(&t)
             );
-            // hlx:1629
+            // hlx:1634
             // the same holds with the quiescence assumption absent
-            // hlx:1630
+            // hlx:1635
             let o = env.observe(&root, &pol(&["ok.txt"]).assum(None).json());
-            // hlx:1631
+            // hlx:1636
             not_snapshot(&o, name);
-            // hlx:1632
+            // hlx:1637
             assert!(!o.text().contains("REAL_TARGET_731"), "{name}");
-            // hlx:1633
+            // hlx:1638
         }
-        // hlx:1634
-    }
-    // hlx:1635
-    // The 64 KiB output bound holds on every branch, not only complete observations: a huge policy scope may be
-    // hlx:1636
-    // rejected with a structured limit error, but never produces an oversized result and never a silently altered scope.
-    // hlx:1637
-    #[test]
-    // hlx:1638
-    fn the_output_bound_holds_on_every_branch_including_incomplete_and_error_paths() {
         // hlx:1639
-        let env = Env::new("outbound");
-        // hlx:1640
-        let good = env.dir("good");
-        // hlx:1641
-        put_file(&good, "a");
-        // hlx:1642
-        let hostile = hostile_tree(&env, "hostile");
-        // hlx:1643
-        let many = env.dir("many");
+    }
+    // hlx:1640
+    // The 64 KiB output bound holds on every branch, not only complete observations: a huge policy scope may be
+    // hlx:1641
+    // rejected with a structured limit error, but never produces an oversized result and never a silently altered scope.
+    // hlx:1642
+    #[test]
+    // hlx:1643
+    fn the_output_bound_holds_on_every_branch_including_incomplete_and_error_paths() {
         // hlx:1644
-        for i in 0..20 {
-            // hlx:1645
-            put_file(&many, &format!("f{i}"));
-            // hlx:1646
-        }
+        let env = Env::new("outbound");
+        // hlx:1645
+        let good = env.dir("good");
+        // hlx:1646
+        put_file(&good, "a");
         // hlx:1647
-        let file_root = env.put("not_a_dir", b"x");
+        let hostile = hostile_tree(&env, "hostile");
         // hlx:1648
-        let gone = env.root.join("stage").join("missing");
+        let many = env.dir("many");
         // hlx:1649
-        let link_root = env.root.join("stage").join("rootlink");
-        // hlx:1650
-        std::os::unix::fs::symlink(&good, &link_root).unwrap();
-        // hlx:1651
-        let on = "{\"trusted_quiescent_staging\":true}";
+        for i in 0..20 {
+            // hlx:1650
+            put_file(&many, &format!("f{i}"));
+            // hlx:1651
+        }
         // hlx:1652
-        // (branch, root, assumptions, limits, allowed)
+        let file_root = env.put("not_a_dir", b"x");
         // hlx:1653
+        let gone = env.root.join("stage").join("missing");
+        // hlx:1654
+        let link_root = env.root.join("stage").join("rootlink");
+        // hlx:1655
+        std::os::unix::fs::symlink(&good, &link_root).unwrap();
+        // hlx:1656
+        let on = "{\"trusted_quiescent_staging\":true}";
+        // hlx:1657
+        // (branch, root, assumptions, limits, allowed)
+        // hlx:1658
         let branches: Vec<(&str, PathBuf, Option<&str>, Option<&str>, Vec<&str>)> = vec![
-            // hlx:1654
+            // hlx:1659
             ("observed", good.clone(), Some(on), None, vec!["a"]),
-            // hlx:1655
+            // hlx:1660
             ("observed with extra", good.clone(), Some(on), None, vec![]),
-            // hlx:1656
+            // hlx:1661
             ("assumption omitted", good.clone(), None, None, vec!["a"]),
-            // hlx:1657
+            // hlx:1662
             (
                 "assumption false",
                 good.clone(),
@@ -4258,7 +4271,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 None,
                 vec![],
             ),
-            // hlx:1658
+            // hlx:1663
             (
                 "assumption omitted, root missing",
                 gone.clone(),
@@ -4266,11 +4279,11 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 None,
                 vec![],
             ),
-            // hlx:1659
+            // hlx:1664
             ("root missing", gone.clone(), Some(on), None, vec![]),
-            // hlx:1660
+            // hlx:1665
             ("root is a file", file_root.clone(), Some(on), None, vec![]),
-            // hlx:1661
+            // hlx:1666
             (
                 "root is a symlink",
                 link_root.clone(),
@@ -4278,7 +4291,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 None,
                 vec![],
             ),
-            // hlx:1662
+            // hlx:1667
             (
                 "symlink inside",
                 hostile.clone(),
@@ -4286,7 +4299,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 None,
                 vec!["ok.txt"],
             ),
-            // hlx:1663
+            // hlx:1668
             (
                 "assumption omitted, hostile",
                 hostile.clone(),
@@ -4294,7 +4307,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 None,
                 vec![],
             ),
-            // hlx:1664
+            // hlx:1669
             (
                 "entry budget",
                 many.clone(),
@@ -4302,7 +4315,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 Some("{\"max_entries\":3}"),
                 vec![],
             ),
-            // hlx:1665
+            // hlx:1670
             (
                 "depth budget",
                 many.clone(),
@@ -4310,7 +4323,7 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 Some("{\"max_depth\":0}"),
                 vec![],
             ),
-            // hlx:1666
+            // hlx:1671
             (
                 "byte budget",
                 many.clone(),
@@ -4318,331 +4331,331 @@ reason.contains("assum") || reason.contains("quiescen") || reason.contains("trus
                 Some("{\"max_inventory_bytes\":10}"),
                 vec![],
             ),
-            // hlx:1667
+            // hlx:1672
         ];
-        // hlx:1668
+        // hlx:1673
         for n in [
             1_000usize, 20_000, 60_000, 64_000, 65_000, 65_400, 66_000, 90_000, 300_000,
         ] {
-            // hlx:1669
+            // hlx:1674
             let v = "p".repeat(n);
-            // hlx:1670
+            // hlx:1675
             let scope = format!("{{\"project\":\"{v}\"}}");
-            // hlx:1671
+            // hlx:1676
             for (name, root, assum, limits, allowed) in &branches {
-                // hlx:1672
-                let mut p = pol(allowed).scope(&scope).assum(*assum);
-                // hlx:1673
-                if let Some(l) = limits {
-                    // hlx:1674
-                    p = p.limits(l);
-                    // hlx:1675
-                }
-                // hlx:1676
-                let o = env.observe(root, &p.json());
                 // hlx:1677
+                let mut p = pol(allowed).scope(&scope).assum(*assum);
+                // hlx:1678
+                if let Some(l) = limits {
+                    // hlx:1679
+                    p = p.limits(l);
+                    // hlx:1680
+                }
+                // hlx:1681
+                let o = env.observe(root, &p.json());
+                // hlx:1682
                 assert!(
                     o.out.len() <= 65_537,
                     "{name} with a {n}-char scope produced {} bytes",
                     o.out.len()
                 );
-                // hlx:1678
+                // hlx:1683
                 match o.code {
-                    // hlx:1679
+                    // hlx:1684
                     Some(2) => err(&o, &format!("{name} scope {n}")),
-                    // hlx:1680
+                    // hlx:1685
                     Some(0) => {
-                        // hlx:1681
+                        // hlx:1686
                         let j = observed(&o);
-                        // hlx:1682
+                        // hlx:1687
                         // anything that reports a scope must report it exactly
-                        // hlx:1683
+                        // hlx:1688
                         for holder in std::iter::once(&j).chain(checks(&j).iter().map(|_| &j)) {
-                            // hlx:1684
+                            // hlx:1689
                             if let Some(s) = holder.get("scope") {
-                                // hlx:1685
+                                // hlx:1690
                                 let got = pairs_of(s);
-                                // hlx:1686
+                                // hlx:1691
                                 assert!(
                                     got.is_empty()
                                         || got == vec![("project".to_string(), v.clone())],
                                     "{name}: scope {n} altered"
                                 );
-                                // hlx:1687
+                                // hlx:1692
                             }
-                            // hlx:1688
+                            // hlx:1693
                         }
-                        // hlx:1689
+                        // hlx:1694
                         for c in checks(&j) {
-                            // hlx:1690
+                            // hlx:1695
                             assert_eq!(
                                 pairs_of(c.get("scope").unwrap()),
                                 vec![("project".to_string(), v.clone())],
                                 "{name}: check scope {n} altered"
                             );
-                            // hlx:1691
+                            // hlx:1696
                         }
-                        // hlx:1692
+                        // hlx:1697
                     }
-                    // hlx:1693
+                    // hlx:1698
                     other => panic!("{name} scope {n}: unexpected exit {other:?}"),
-                    // hlx:1694
+                    // hlx:1699
                 }
-                // hlx:1695
+                // hlx:1700
             }
-            // hlx:1696
+            // hlx:1701
         }
-        // hlx:1697
+        // hlx:1702
         // ordinary scope sizes must still be accepted where the branch itself is valid
-        // hlx:1698
+        // hlx:1703
         for n in [1_000usize, 20_000] {
-            // hlx:1699
+            // hlx:1704
             let v = "p".repeat(n);
-            // hlx:1700
+            // hlx:1705
             let o = env.observe(
                 &good,
                 &pol(&["a"])
                     .scope(&format!("{{\"project\":\"{v}\"}}"))
                     .json(),
             );
-            // hlx:1701
+            // hlx:1706
             let j = snapshot_ok(&o);
-            // hlx:1702
+            // hlx:1707
             for c in checks(&j) {
-                // hlx:1703
+                // hlx:1708
                 assert_eq!(
                     pairs_of(c.get("scope").unwrap()),
                     vec![("project".to_string(), v.clone())]
                 );
-                // hlx:1704
+                // hlx:1709
             }
-            // hlx:1705
+            // hlx:1710
         }
-        // hlx:1706
+        // hlx:1711
     }
-    // hlx:1707
+    // hlx:1712
     fn pairs_of(j: &J) -> Vec<(String, String)> {
-        // hlx:1708
+        // hlx:1713
         match j {
-            // hlx:1709
+            // hlx:1714
             J::Obj(v) => {
-                // hlx:1710
+                // hlx:1715
                 let mut r: Vec<(String, String)> = v
                     .iter()
                     .map(|(k, x)| (k.clone(), x.as_str().expect("string").to_string()))
                     .collect();
-                // hlx:1711
+                // hlx:1716
                 r.sort();
-                // hlx:1712
+                // hlx:1717
                 r
-                // hlx:1713
+                // hlx:1718
             }
-            // hlx:1714
+            // hlx:1719
             other => panic!("expected an object, got {}", to_s(other)),
-            // hlx:1715
+            // hlx:1720
         }
-        // hlx:1716
-    }
-    // hlx:1717
-    // Spelling a symlink root with trailing slashes or dot components must not turn it into a traversal, and a root path
-    // hlx:1718
-    // carrying `.` or `..` components is not a plain absolute root: reject or abstain, never observe through it.
-    // hlx:1719
-    #[test]
-    // hlx:1720
-    fn root_spellings_cannot_launder_a_symlink_or_a_noncanonical_path_into_a_snapshot() {
         // hlx:1721
-        let env = Env::new("rootspell");
-        // hlx:1722
-        let stage = env.root.join("stage");
-        // hlx:1723
-        let real = stage.join("REAL_TARGET_731");
-        // hlx:1724
-        std::fs::create_dir_all(real.join("sub")).unwrap();
-        // hlx:1725
-        std::fs::write(real.join("ok.txt"), b"x").unwrap();
+    }
+    // hlx:1722
+    // Spelling a symlink root with trailing slashes or dot components must not turn it into a traversal, and a root path
+    // hlx:1723
+    // carrying `.` or `..` components is not a plain absolute root: reject or abstain, never observe through it.
+    // hlx:1724
+    #[test]
+    // hlx:1725
+    fn root_spellings_cannot_launder_a_symlink_or_a_noncanonical_path_into_a_snapshot() {
         // hlx:1726
-        std::fs::write(real.join("sub").join("deep.txt"), b"x").unwrap();
+        let env = Env::new("rootspell");
         // hlx:1727
-        let link = stage.join("link");
+        let stage = env.root.join("stage");
         // hlx:1728
-        std::os::unix::fs::symlink(&real, &link).unwrap();
+        let real = stage.join("REAL_TARGET_731");
         // hlx:1729
-        let alias = stage.join("alias");
+        std::fs::create_dir_all(real.join("sub")).unwrap();
         // hlx:1730
-        std::os::unix::fs::symlink(&stage, &alias).unwrap();
+        std::fs::write(real.join("ok.txt"), b"x").unwrap();
         // hlx:1731
-        let clean = env.dir("clean");
+        std::fs::write(real.join("sub").join("deep.txt"), b"x").unwrap();
         // hlx:1732
-        put_file(&clean, "ok.txt");
+        let link = stage.join("link");
         // hlx:1733
-        put_file(&clean, "sub/deep.txt");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
         // hlx:1734
-        let policy = pol(&["ok.txt", "sub", "sub/deep.txt"]).json();
+        let alias = stage.join("alias");
         // hlx:1735
+        std::os::unix::fs::symlink(&stage, &alias).unwrap();
+        // hlx:1736
+        let clean = env.dir("clean");
+        // hlx:1737
+        put_file(&clean, "ok.txt");
+        // hlx:1738
+        put_file(&clean, "sub/deep.txt");
+        // hlx:1739
+        let policy = pol(&["ok.txt", "sub", "sub/deep.txt"]).json();
+        // hlx:1740
         let run = |root: &str| {
             env.exec(
                 &["check", "observe", "--root", root, "--input", "-"],
                 policy.as_bytes(),
             )
         };
-        // hlx:1736
-        let s = stage.to_str().unwrap();
-        // hlx:1737
-        // direct positive control: the plain clean root observes exactly
-        // hlx:1738
-        let j = snapshot_ok(&run(&format!("{s}/clean")));
-        // hlx:1739
-        assert_eq!(paths(&j), vec!["ok.txt", "sub", "sub/deep.txt"]);
-        // hlx:1740
-        all_pass(&j);
         // hlx:1741
-        // a symlink root in every spelling: never a traversal, never a target disclosure
+        let s = stage.to_str().unwrap();
         // hlx:1742
+        // direct positive control: the plain clean root observes exactly
+        // hlx:1743
+        let j = snapshot_ok(&run(&format!("{s}/clean")));
+        // hlx:1744
+        assert_eq!(paths(&j), vec!["ok.txt", "sub", "sub/deep.txt"]);
+        // hlx:1745
+        all_pass(&j);
+        // hlx:1746
+        // a symlink root in every spelling: never a traversal, never a target disclosure
+        // hlx:1747
         for spelling in [
-            // hlx:1743
-            format!("{s}/link"),
-            // hlx:1744
-            format!("{s}/link/"),
-            // hlx:1745
-            format!("{s}/link//"),
-            // hlx:1746
-            format!("{s}/link///"),
-            // hlx:1747
-            format!("{s}/link/."),
             // hlx:1748
-            format!("{s}/link/./"),
+            format!("{s}/link"),
             // hlx:1749
-            format!("{s}/link/./."),
+            format!("{s}/link/"),
             // hlx:1750
-            format!("{s}/link//."),
+            format!("{s}/link//"),
             // hlx:1751
-            format!("{s}/alias/REAL_TARGET_731"),
+            format!("{s}/link///"),
             // hlx:1752
-            format!("{s}/alias/clean"),
+            format!("{s}/link/."),
             // hlx:1753
-            format!("{s}/alias/./clean"),
+            format!("{s}/link/./"),
             // hlx:1754
-            format!("{s}/alias//clean"),
+            format!("{s}/link/./."),
             // hlx:1755
-            format!("{s}/alias/clean/"),
+            format!("{s}/link//."),
             // hlx:1756
-            format!("{s}/alias/clean/."),
+            format!("{s}/alias/REAL_TARGET_731"),
             // hlx:1757
-        ] {
+            format!("{s}/alias/clean"),
             // hlx:1758
-            let o = run(&spelling);
+            format!("{s}/alias/./clean"),
             // hlx:1759
-            not_snapshot(&o, &spelling);
+            format!("{s}/alias//clean"),
             // hlx:1760
-            let t = o.text();
+            format!("{s}/alias/clean/"),
             // hlx:1761
+            format!("{s}/alias/clean/."),
+            // hlx:1762
+        ] {
+            // hlx:1763
+            let o = run(&spelling);
+            // hlx:1764
+            not_snapshot(&o, &spelling);
+            // hlx:1765
+            let t = o.text();
+            // hlx:1766
             assert!(
                 !t.contains("deep.txt") && !t.contains("ok.txt"),
                 "{spelling}: nothing beneath a link may be read: {}",
                 trunc(&t)
             );
-            // hlx:1762
+            // hlx:1767
             assert!(
                 !t.contains("REAL_TARGET_731") || spelling.contains("REAL_TARGET_731"),
                 "{spelling}: the link target must not be disclosed: {}",
                 trunc(&t)
             );
-            // hlx:1763
-        }
-        // hlx:1764
-        // `.` and `..` components make the root path non-canonical: never a snapshot
-        // hlx:1765
-        for spelling in [
-            // hlx:1766
-            format!("{s}/./clean"),
-            // hlx:1767
-            format!("{s}/clean/./"),
             // hlx:1768
-            format!("{s}/clean/."),
-            // hlx:1769
-            format!("{s}/./clean/./"),
-            // hlx:1770
-            format!("{s}/clean/../clean"),
-            // hlx:1771
-            format!("{s}/clean/sub/.."),
-            // hlx:1772
-            format!("{s}/../stage/clean"),
-            // hlx:1773
-            format!("{s}/clean/.."),
-            // hlx:1774
-            format!("{}/./stage/clean", env.root.display()),
-            // hlx:1775
-            format!("{}/stage/../stage/clean", env.root.display()),
-            // hlx:1776
-        ] {
-            // hlx:1777
-            not_snapshot(&run(&spelling), &spelling);
-            // hlx:1778
         }
-        // hlx:1779
+        // hlx:1769
+        // `.` and `..` components make the root path non-canonical: never a snapshot
+        // hlx:1770
+        for spelling in [
+            // hlx:1771
+            format!("{s}/./clean"),
+            // hlx:1772
+            format!("{s}/clean/./"),
+            // hlx:1773
+            format!("{s}/clean/."),
+            // hlx:1774
+            format!("{s}/./clean/./"),
+            // hlx:1775
+            format!("{s}/clean/../clean"),
+            // hlx:1776
+            format!("{s}/clean/sub/.."),
+            // hlx:1777
+            format!("{s}/../stage/clean"),
+            // hlx:1778
+            format!("{s}/clean/.."),
+            // hlx:1779
+            format!("{}/./stage/clean", env.root.display()),
+            // hlx:1780
+            format!("{}/stage/../stage/clean", env.root.display()),
+            // hlx:1781
+        ] {
+            // hlx:1782
+            not_snapshot(&run(&spelling), &spelling);
+            // hlx:1783
+        }
+        // hlx:1784
         // repeated and trailing separators on a real directory: either rejected, or the exact same observation
-        // hlx:1780
+        // hlx:1785
         for spelling in [
             format!("{s}//clean"),
             format!("{s}/clean/"),
             format!("{s}/clean//"),
             format!("{}//stage/clean", env.root.display()),
         ] {
-            // hlx:1781
+            // hlx:1786
             let o = run(&spelling);
-            // hlx:1782
+            // hlx:1787
             match o.code {
-                // hlx:1783
+                // hlx:1788
                 Some(2) => err(&o, &spelling),
-                // hlx:1784
+                // hlx:1789
                 Some(0) => {
-                    // hlx:1785
+                    // hlx:1790
                     let j = observed(&o);
-                    // hlx:1786
+                    // hlx:1791
                     if sf(&j, "validity") == "observed_snapshot" {
-                        // hlx:1787
+                        // hlx:1792
                         assert_eq!(
                             paths(&j),
                             vec!["ok.txt", "sub", "sub/deep.txt"],
                             "{spelling}"
                         );
-                        // hlx:1788
+                        // hlx:1793
                     }
-                    // hlx:1789
+                    // hlx:1794
                 }
-                // hlx:1790
+                // hlx:1795
                 other => panic!("{spelling}: unexpected exit {other:?}"),
-                // hlx:1791
+                // hlx:1796
             }
-            // hlx:1792
+            // hlx:1797
         }
-        // hlx:1793
+        // hlx:1798
         // and the same spellings without the quiescence assumption read nothing
-        // hlx:1794
+        // hlx:1799
         for spelling in [
             format!("{s}/link/"),
             format!("{s}/./clean"),
             format!("{s}/clean"),
         ] {
-            // hlx:1795
+            // hlx:1800
             let o = env.exec(
                 &["check", "observe", "--root", &spelling, "--input", "-"],
                 pol(&["ok.txt"]).assum(None).json().as_bytes(),
             );
-            // hlx:1796
-            if o.code == Some(0) {
-                // hlx:1797
-                assert_eq!(sf(&observed(&o), "validity"), "incomplete", "{spelling}");
-            // hlx:1798
-            } else {
-                // hlx:1799
-                err(&o, &spelling);
-                // hlx:1800
-            }
             // hlx:1801
+            if o.code == Some(0) {
+                // hlx:1802
+                assert_eq!(sf(&observed(&o), "validity"), "incomplete", "{spelling}");
+            // hlx:1803
+            } else {
+                // hlx:1804
+                err(&o, &spelling);
+                // hlx:1805
+            }
+            // hlx:1806
         }
-        // hlx:1802
+        // hlx:1807
     }
-    // hlx:1803
+    // hlx:1808
 }

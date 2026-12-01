@@ -261,8 +261,12 @@ TAG # }
 TAG # impl Env {
 TAG #     fn new(name: &str) -> Env {
 TAG #         static N: AtomicUsize = AtomicUsize::new(0);
-TAG #         let root = std::env::temp_dir().join(format!(
-TAG #             "instinct-check-observation-{}-{}-{name}",
+TAG #         #[cfg(target_os = "macos")]
+TAG #         let base = PathBuf::from("/tmp"); // keep Unix socket names below SUN_LEN
+TAG #         #[cfg(not(target_os = "macos"))]
+TAG #         let base = std::env::temp_dir();
+TAG #         let root = base.join(format!(
+TAG #             "icfb-{}-{}-{name}",
 TAG #             std::process::id(),
 TAG #             N.fetch_add(1, Ordering::Relaxed)
 TAG #         ));

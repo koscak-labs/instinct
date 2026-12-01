@@ -700,16 +700,78 @@ fn validate_root(root: &str) -> Result<PathBuf, String> {
     // hlx:289
 }
 // hlx:290
-#[cfg(unix)]
+// Only macOS's fixed OS aliases are resolved, and only above the named root.
 // hlx:291
-fn meta_of(m: &std::fs::Metadata) -> Meta {
-    // hlx:292
-    use std::os::unix::fs::MetadataExt;
-    // hlx:293
-    Meta {
-        // hlx:294
-        len: m.len(),
+// Arbitrary user-created ancestor symlinks remain rejected by root_meta.
+// hlx:292
+#[cfg(any(target_os = "macos", all(test, unix)))]
+// hlx:293
+fn system_alias_candidate(root: &Path) -> Option<(&'static str, &'static str, PathBuf)> {
+    // hlx:294
+    for (alias, target) in [
+        ("/var", "/private/var"),
+        ("/tmp", "/private/tmp"),
+        ("/etc", "/private/etc"),
+    ] {
         // hlx:295
+        if let Ok(rest) = root.strip_prefix(alias) {
+            // hlx:296
+            if !rest.as_os_str().is_empty() {
+                return Some((alias, target, Path::new(target).join(rest)));
+            }
+            // hlx:297
+        }
+        // hlx:298
+    }
+    // hlx:299
+    None
+    // hlx:300
+}
+// hlx:301
+fn platform_root(root: PathBuf) -> Result<PathBuf, String> {
+    // hlx:302
+    #[cfg(target_os = "macos")]
+    // hlx:303
+    if let Some((alias, target, resolved)) = system_alias_candidate(&root) {
+        // hlx:304
+        let meta = std::fs::symlink_metadata(alias)
+            .map_err(|_| "root_invalid: cannot inspect system ancestor")?;
+        // hlx:305
+        if meta.file_type().is_symlink() {
+            // hlx:306
+            let link = std::fs::read_link(alias)
+                .map_err(|_| "root_invalid: cannot inspect system alias")?;
+            // hlx:307
+            let actual = if link.is_absolute() {
+                link
+            } else {
+                Path::new("/").join(link)
+            };
+            // hlx:308
+            if actual != Path::new(target) {
+                return Err("root_invalid: unexpected system alias target".into());
+            }
+            // hlx:309
+            return Ok(resolved);
+            // hlx:310
+        }
+        // hlx:311
+    }
+    // hlx:312
+    Ok(root)
+    // hlx:313
+}
+// hlx:314
+#[cfg(unix)]
+// hlx:315
+fn meta_of(m: &std::fs::Metadata) -> Meta {
+    // hlx:316
+    use std::os::unix::fs::MetadataExt;
+    // hlx:317
+    Meta {
+        // hlx:318
+        len: m.len(),
+        // hlx:319
         stamp: [
             m.mtime(),
             m.mtime_nsec(),
@@ -718,283 +780,283 @@ fn meta_of(m: &std::fs::Metadata) -> Meta {
             m.dev() as i64,
             m.ino() as i64,
         ],
-        // hlx:296
+        // hlx:320
         mode: m.mode(),
-        // hlx:297
+        // hlx:321
     }
-    // hlx:298
+    // hlx:322
 }
-// hlx:299
+// hlx:323
 #[cfg(not(unix))]
-// hlx:300
+// hlx:324
 fn meta_of(m: &std::fs::Metadata) -> Meta {
-    // hlx:301
+    // hlx:325
     Meta {
         len: m.len(),
         stamp: [0; 6],
         mode: 0,
     }
-    // hlx:302
+    // hlx:326
 }
-// hlx:303
+// hlx:327
 fn io_reason(what: &str, e: &std::io::Error) -> String {
-    // hlx:304
+    // hlx:328
     format!("{what}: {:?}", e.kind())
-    // hlx:305
+    // hlx:329
 }
-// hlx:306
+// hlx:330
 fn root_meta(root: &Path) -> Result<Meta, Stop> {
-    // hlx:307
+    // hlx:331
     let comps: Vec<Component> = root.components().collect();
-    // hlx:308
+    // hlx:332
     let mut cur = PathBuf::new();
-    // hlx:309
+    // hlx:333
     for (i, c) in comps.iter().enumerate() {
-        // hlx:310
+        // hlx:334
         cur.push(c.as_os_str());
-        // hlx:311
+        // hlx:335
         if i + 1 == comps.len() || matches!(c, Component::RootDir | Component::Prefix(_)) {
-            // hlx:312
+            // hlx:336
             continue;
-            // hlx:313
+            // hlx:337
         }
-        // hlx:314
+        // hlx:338
         let am = std::fs::symlink_metadata(&cur)
             .map_err(|e| stop(&io_reason("root_unreadable", &e), None))?;
-        // hlx:315
+        // hlx:339
         if am.file_type().is_symlink() {
-            // hlx:316
+            // hlx:340
             return Err(stop("symlink_rejected: root_ancestor", None));
-            // hlx:317
+            // hlx:341
         }
-        // hlx:318
+        // hlx:342
     }
-    // hlx:319
+    // hlx:343
     let m = std::fs::symlink_metadata(root)
         .map_err(|e| stop(&io_reason("root_unreadable", &e), None))?;
-    // hlx:320
+    // hlx:344
     if m.file_type().is_symlink() {
-        // hlx:321
+        // hlx:345
         return Err(stop("symlink_rejected: root", None));
-        // hlx:322
+        // hlx:346
     }
-    // hlx:323
+    // hlx:347
     if !m.is_dir() {
-        // hlx:324
+        // hlx:348
         return Err(stop("root_not_directory", None));
-        // hlx:325
+        // hlx:349
     }
-    // hlx:326
+    // hlx:350
     Ok(meta_of(&m))
-    // hlx:327
+    // hlx:351
 }
-// hlx:328
+// hlx:352
 /// One bounded traversal. Charges entry, depth and byte budgets before storing each entry.
-// hlx:329
+// hlx:353
 fn walk(root: &Path, lim: Limits, seen: &mut usize) -> Result<Snap, Stop> {
-    // hlx:330
+    // hlx:354
     let root_before = root_meta(root)?;
-    // hlx:331
+    // hlx:355
     let mut ents: Vec<Ent> = Vec::new();
-    // hlx:332
+    // hlx:356
     let mut bytes: u64 = 0;
-    // hlx:333
+    // hlx:357
     let mut pending: Vec<(String, u64)> = vec![(String::new(), 0)];
-    // hlx:334
+    // hlx:358
     while let Some((rel, depth)) = pending.pop() {
-        // hlx:335
+        // hlx:359
         let abs = if rel.is_empty() {
             root.to_path_buf()
         } else {
             root.join(&rel)
         };
-        // hlx:336
+        // hlx:360
         let shown = if rel.is_empty() { "." } else { rel.as_str() };
-        // hlx:337
+        // hlx:361
         let rd = std::fs::read_dir(&abs)
             .map_err(|e| stop(&io_reason("read_dir_failed", &e), Some(shown)))?;
-        // hlx:338
+        // hlx:362
         let mut names: Vec<String> = Vec::new();
-        // hlx:339
+        // hlx:363
         for item in rd {
-            // hlx:340
+            // hlx:364
             let item = item.map_err(|e| stop(&io_reason("read_dir_failed", &e), Some(shown)))?;
-            // hlx:341
+            // hlx:365
             let name = match item.file_name().into_string() {
-                // hlx:342
+                // hlx:366
                 Ok(n) => n,
-                // hlx:343
+                // hlx:367
                 Err(_) => return Err(stop("non_utf8_name", Some(shown))),
-                // hlx:344
+                // hlx:368
             };
-            // hlx:345
+            // hlx:369
             let child = if rel.is_empty() {
                 name.clone()
             } else {
                 format!("{rel}/{name}")
             };
-            // hlx:346
+            // hlx:370
             if ents.len() as u64 + names.len() as u64 + 1 > lim.entries {
-                // hlx:347
+                // hlx:371
                 return Err(stop("budget_exceeded: max_entries", Some(&child)));
-                // hlx:348
+                // hlx:372
             }
-            // hlx:349
+            // hlx:373
             if depth + 1 > lim.depth {
-                // hlx:350
+                // hlx:374
                 return Err(stop("budget_exceeded: max_depth", Some(&child)));
-                // hlx:351
+                // hlx:375
             }
-            // hlx:352
+            // hlx:376
             bytes += child.len() as u64 + META_ALLOWANCE;
-            // hlx:353
+            // hlx:377
             if bytes > lim.bytes {
-                // hlx:354
+                // hlx:378
                 return Err(stop("budget_exceeded: max_inventory_bytes", Some(&child)));
-                // hlx:355
+                // hlx:379
             }
-            // hlx:356
+            // hlx:380
             names.push(name);
-            // hlx:357
+            // hlx:381
             *seen += 1;
-            // hlx:358
+            // hlx:382
         }
-        // hlx:359
+        // hlx:383
         names.sort();
-        // hlx:360
+        // hlx:384
         for name in names {
-            // hlx:361
+            // hlx:385
             let child = if rel.is_empty() {
                 name.clone()
             } else {
                 format!("{rel}/{name}")
             };
-            // hlx:362
+            // hlx:386
             let m = std::fs::symlink_metadata(abs.join(&name))
                 .map_err(|e| stop(&io_reason("entry_unreadable", &e), Some(&child)))?;
-            // hlx:363
+            // hlx:387
             let ft = m.file_type();
-            // hlx:364
+            // hlx:388
             if ft.is_symlink() {
-                // hlx:365
+                // hlx:389
                 return Err(stop("symlink_rejected", Some(&child)));
-                // hlx:366
+                // hlx:390
             }
-            // hlx:367
+            // hlx:391
             let dir = ft.is_dir();
-            // hlx:368
+            // hlx:392
             if !dir && !ft.is_file() {
-                // hlx:369
+                // hlx:393
                 return Err(stop("unsupported_entry_kind", Some(&child)));
-                // hlx:370
+                // hlx:394
             }
-            // hlx:371
+            // hlx:395
             if dir {
-                // hlx:372
+                // hlx:396
                 pending.push((child.clone(), depth + 1));
-                // hlx:373
+                // hlx:397
             }
-            // hlx:374
+            // hlx:398
             ents.push(Ent {
                 path: child,
                 dir,
                 meta: meta_of(&m),
             });
-            // hlx:375
+            // hlx:399
         }
-        // hlx:376
+        // hlx:400
     }
-    // hlx:377
+    // hlx:401
     ents.sort_by(|a, b| a.path.cmp(&b.path));
-    // hlx:378
+    // hlx:402
     let root_after = root_meta(root)?;
-    // hlx:379
+    // hlx:403
     Ok(Snap {
         root_before,
         root_after,
         ents,
     })
-    // hlx:380
+    // hlx:404
 }
-// hlx:381
+// hlx:405
 fn first_difference(a: &Snap, b: &Snap) -> String {
-    // hlx:382
-    for (x, y) in a.ents.iter().zip(b.ents.iter()) {
-        // hlx:383
-        if x != y {
-            // hlx:384
-            return x.path.clone();
-            // hlx:385
-        }
-        // hlx:386
-    }
-    // hlx:387
-    if a.ents.len() > b.ents.len() {
-        // hlx:388
-        return a.ents[b.ents.len()].path.clone();
-        // hlx:389
-    }
-    // hlx:390
-    if b.ents.len() > a.ents.len() {
-        // hlx:391
-        return b.ents[a.ents.len()].path.clone();
-        // hlx:392
-    }
-    // hlx:393
-    ".".to_string()
-    // hlx:394
-}
-// hlx:395
-fn limits_json(l: Limits) -> String {
-    // hlx:396
-    format!(
-// hlx:397
-"{{\"max_entries\":{},\"max_depth\":{},\"max_inventory_bytes\":{},\"metadata_allowance_bytes\":{}}}",
-// hlx:398
-l.entries, l.depth, l.bytes, META_ALLOWANCE
-// hlx:399
-)
-    // hlx:400
-}
-// hlx:401
-fn incomplete(p: &Policy, reason: &str, witness: Option<&str>, visited: usize) -> String {
-    // hlx:402
-    let w = match witness {
-        // hlx:403
-        Some(w) => format!(",\"witness\":{}", jstr(w)),
-        // hlx:404
-        None => String::new(),
-        // hlx:405
-    };
     // hlx:406
-    format!(
-// hlx:407
-"{{\"schema\":\"instinct.artifact-observation/v1\",\"adapter\":\"artifact-inventory/v1\",\"validity\":\"incomplete\",\"evidence_origin\":\"adapter_observed\",\"authorization\":\"not_evaluated\",\"reason\":{}{},\"assumptions\":{{\"trusted_quiescent_staging\":{}}},\"scope\":{},\"inventory\":[],\"checks\":[],\"limits\":{},\"visited_entries\":{}}}",
-// hlx:408
-jstr(reason),
-// hlx:409
-w,
-// hlx:410
-p.trusted,
-// hlx:411
-jscope(&p.scope),
-// hlx:412
-limits_json(p.limits),
-// hlx:413
-visited
-// hlx:414
-)
-    // hlx:415
-}
-// hlx:416
-fn observed(p: &Policy, snap: &Snap) -> Result<String, String> {
+    for (x, y) in a.ents.iter().zip(b.ents.iter()) {
+        // hlx:407
+        if x != y {
+            // hlx:408
+            return x.path.clone();
+            // hlx:409
+        }
+        // hlx:410
+    }
+    // hlx:411
+    if a.ents.len() > b.ents.len() {
+        // hlx:412
+        return a.ents[b.ents.len()].path.clone();
+        // hlx:413
+    }
+    // hlx:414
+    if b.ents.len() > a.ents.len() {
+        // hlx:415
+        return b.ents[a.ents.len()].path.clone();
+        // hlx:416
+    }
     // hlx:417
-    let actual: Vec<String> = snap.ents.iter().map(|e| e.path.clone()).collect();
+    ".".to_string()
     // hlx:418
-    let scope = jscope(&p.scope);
-    // hlx:419
-    let mut checks: Vec<String> = Vec::new();
+}
+// hlx:419
+fn limits_json(l: Limits) -> String {
     // hlx:420
+    format!(
+// hlx:421
+"{{\"max_entries\":{},\"max_depth\":{},\"max_inventory_bytes\":{},\"metadata_allowance_bytes\":{}}}",
+// hlx:422
+l.entries, l.depth, l.bytes, META_ALLOWANCE
+// hlx:423
+)
+    // hlx:424
+}
+// hlx:425
+fn incomplete(p: &Policy, reason: &str, witness: Option<&str>, visited: usize) -> String {
+    // hlx:426
+    let w = match witness {
+        // hlx:427
+        Some(w) => format!(",\"witness\":{}", jstr(w)),
+        // hlx:428
+        None => String::new(),
+        // hlx:429
+    };
+    // hlx:430
+    format!(
+// hlx:431
+"{{\"schema\":\"instinct.artifact-observation/v1\",\"adapter\":\"artifact-inventory/v1\",\"validity\":\"incomplete\",\"evidence_origin\":\"adapter_observed\",\"authorization\":\"not_evaluated\",\"reason\":{}{},\"assumptions\":{{\"trusted_quiescent_staging\":{}}},\"scope\":{},\"inventory\":[],\"checks\":[],\"limits\":{},\"visited_entries\":{}}}",
+// hlx:432
+jstr(reason),
+// hlx:433
+w,
+// hlx:434
+p.trusted,
+// hlx:435
+jscope(&p.scope),
+// hlx:436
+limits_json(p.limits),
+// hlx:437
+visited
+// hlx:438
+)
+    // hlx:439
+}
+// hlx:440
+fn observed(p: &Policy, snap: &Snap) -> Result<String, String> {
+    // hlx:441
+    let actual: Vec<String> = snap.ents.iter().map(|e| e.path.clone()).collect();
+    // hlx:442
+    let scope = jscope(&p.scope);
+    // hlx:443
+    let mut checks: Vec<String> = Vec::new();
+    // hlx:444
     let a = check_text(
         ID_ALLOWED,
         "actual",
@@ -1007,19 +1069,19 @@ fn observed(p: &Policy, snap: &Snap) -> Result<String, String> {
         true,
         &scope,
     );
-    // hlx:421
+    // hlx:445
     let (out, err) = kernel::evaluate(Mode::Run, a.as_bytes());
-    // hlx:422
+    // hlx:446
     if err {
-        // hlx:423
+        // hlx:447
         return Err(out);
-        // hlx:424
+        // hlx:448
     }
-    // hlx:425
+    // hlx:449
     checks.push(format!("{{\"name\":\"actual_subset_allowed\",\"provenance\":{{\"actual\":\"adapter_observed\",\"allowed\":\"caller_policy\"}},\"result\":{out}}}"));
-    // hlx:426
+    // hlx:450
     if !p.required.is_empty() {
-        // hlx:427
+        // hlx:451
         let r = check_text(
             ID_REQUIRED,
             "required",
@@ -1032,25 +1094,25 @@ fn observed(p: &Policy, snap: &Snap) -> Result<String, String> {
             true,
             &scope,
         );
-        // hlx:428
+        // hlx:452
         let (out, err) = kernel::evaluate(Mode::Run, r.as_bytes());
-        // hlx:429
+        // hlx:453
         if err {
-            // hlx:430
+            // hlx:454
             return Err(out);
-            // hlx:431
+            // hlx:455
         }
-        // hlx:432
+        // hlx:456
         checks.push(format!("{{\"name\":\"required_subset_actual\",\"provenance\":{{\"required\":\"caller_policy\",\"actual\":\"adapter_observed\"}},\"result\":{out}}}"));
-        // hlx:433
+        // hlx:457
     }
-    // hlx:434
+    // hlx:458
     let inv: Vec<String> = snap
-        // hlx:435
+        // hlx:459
         .ents
-        // hlx:436
+        // hlx:460
         .iter()
-        // hlx:437
+        // hlx:461
         .map(|e| {
             format!(
                 "{{\"path\":{},\"kind\":\"{}\"}}",
@@ -1058,55 +1120,55 @@ fn observed(p: &Policy, snap: &Snap) -> Result<String, String> {
                 if e.dir { "directory" } else { "file" }
             )
         })
-        // hlx:438
-        .collect();
-    // hlx:439
-    Ok(format!(
-// hlx:440
-"{{\"schema\":\"instinct.artifact-observation/v1\",\"adapter\":\"artifact-inventory/v1\",\"validity\":\"observed_snapshot\",\"evidence_origin\":\"adapter_observed\",\"authorization\":\"not_evaluated\",\"reason\":\"inventory_observed_under_caller_assumption\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"scope\":{},\"inventory\":[{}],\"checks\":[{}],\"limits\":{},\"visited_entries\":{}}}",
-// hlx:441
-scope,
-// hlx:442
-inv.join(","),
-// hlx:443
-checks.join(","),
-// hlx:444
-limits_json(p.limits),
-// hlx:445
-snap.ents.len()
-// hlx:446
-))
-    // hlx:447
-}
-// hlx:448
-/// Core entry. `between` runs after pass one and before pass two: an internal test seam only, never wired to the CLI.
-// hlx:449
-fn observe_inner(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (String, bool) {
-    // hlx:450
-    let root = match validate_root(root) {
-        // hlx:451
-        Ok(r) => r,
-        // hlx:452
-        Err(e) => return (kernel::error_json(&e), true),
-        // hlx:453
-    };
-    // hlx:454
-    let p = match parse_policy(policy) {
-        // hlx:455
-        Ok(p) => p,
-        // hlx:456
-        Err(e) => return (kernel::error_json(&e), true),
-        // hlx:457
-    };
-    // hlx:458
-    if let Err(e) = preflight(&p) {
-        // hlx:459
-        return (e, true);
-        // hlx:460
-    }
-    // hlx:461
-    if !p.trusted {
         // hlx:462
+        .collect();
+    // hlx:463
+    Ok(format!(
+// hlx:464
+"{{\"schema\":\"instinct.artifact-observation/v1\",\"adapter\":\"artifact-inventory/v1\",\"validity\":\"observed_snapshot\",\"evidence_origin\":\"adapter_observed\",\"authorization\":\"not_evaluated\",\"reason\":\"inventory_observed_under_caller_assumption\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"scope\":{},\"inventory\":[{}],\"checks\":[{}],\"limits\":{},\"visited_entries\":{}}}",
+// hlx:465
+scope,
+// hlx:466
+inv.join(","),
+// hlx:467
+checks.join(","),
+// hlx:468
+limits_json(p.limits),
+// hlx:469
+snap.ents.len()
+// hlx:470
+))
+    // hlx:471
+}
+// hlx:472
+/// Core entry. `between` runs after pass one and before pass two: an internal test seam only, never wired to the CLI.
+// hlx:473
+fn observe_inner(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (String, bool) {
+    // hlx:474
+    let root = match validate_root(root) {
+        // hlx:475
+        Ok(r) => r,
+        // hlx:476
+        Err(e) => return (kernel::error_json(&e), true),
+        // hlx:477
+    };
+    // hlx:478
+    let p = match parse_policy(policy) {
+        // hlx:479
+        Ok(p) => p,
+        // hlx:480
+        Err(e) => return (kernel::error_json(&e), true),
+        // hlx:481
+    };
+    // hlx:482
+    if let Err(e) = preflight(&p) {
+        // hlx:483
+        return (e, true);
+        // hlx:484
+    }
+    // hlx:485
+    if !p.trusted {
+        // hlx:486
         return (
             incomplete(
                 &p,
@@ -1116,11 +1178,11 @@ fn observe_inner(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (Strin
             ),
             false,
         );
-        // hlx:463
+        // hlx:487
     }
-    // hlx:464
+    // hlx:488
     if cfg!(not(unix)) {
-        // hlx:465
+        // hlx:489
         return (
             incomplete(
                 &p,
@@ -1130,43 +1192,48 @@ fn observe_inner(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (Strin
             ),
             false,
         );
-        // hlx:466
+        // hlx:490
     }
-    // hlx:467
+    // hlx:491
+    let root = match platform_root(root) {
+        Ok(root) => root,
+        Err(e) => return (kernel::error_json(&e), true),
+    };
+    // hlx:492
     let mut seen1 = 0usize;
-    // hlx:468
+    // hlx:493
     let first = match walk(&root, p.limits, &mut seen1) {
-        // hlx:469
+        // hlx:494
         Ok(s) => s,
-        // hlx:470
+        // hlx:495
         Err(s) => {
-            // hlx:471
+            // hlx:496
             if s.reason.starts_with("root_unreadable")
                 || s.reason == "root_not_directory"
                 || s.reason.starts_with("symlink_rejected: root")
             {
-                // hlx:472
+                // hlx:497
                 return (
                     kernel::error_json(&format!("root_invalid: {}", s.reason)),
                     true,
                 );
-                // hlx:473
+                // hlx:498
             }
-            // hlx:474
+            // hlx:499
             return (
                 incomplete(&p, &s.reason, s.witness.as_deref(), seen1),
                 false,
             );
-            // hlx:475
-        } // hlx:476
+            // hlx:500
+        } // hlx:501
     };
-    // hlx:477
+    // hlx:502
     between();
-    // hlx:478
+    // hlx:503
     let second = match walk(&root, p.limits, &mut 0usize) {
-        // hlx:479
+        // hlx:504
         Ok(s) => s,
-        // hlx:480
+        // hlx:505
         Err(s) => {
             return (
                 incomplete(
@@ -1177,13 +1244,13 @@ fn observe_inner(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (Strin
                 ),
                 false,
             )
-        } // hlx:481
+        } // hlx:506
     };
-    // hlx:482
+    // hlx:507
     if first != second {
-        // hlx:483
+        // hlx:508
         let w = first_difference(&first, &second);
-        // hlx:484
+        // hlx:509
         return (
             incomplete(
                 &p,
@@ -1193,225 +1260,275 @@ fn observe_inner(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (Strin
             ),
             false,
         );
-        // hlx:485
+        // hlx:510
     }
-    // hlx:486
+    // hlx:511
     let out = match observed(&p, &first) {
-        // hlx:487
+        // hlx:512
         Ok(o) => o,
-        // hlx:488
+        // hlx:513
         Err(e) => return (e, true),
-        // hlx:489
+        // hlx:514
     };
-    // hlx:490
+    // hlx:515
     (out, false)
-    // hlx:491
+    // hlx:516
 }
-// hlx:492
+// hlx:517
 /// Every result path (errors, incomplete, abstain, observed) goes through this one output bound. No silent truncation.
-// hlx:493
+// hlx:518
 fn observe_with(root: &str, policy: &[u8], between: &mut dyn FnMut()) -> (String, bool) {
-    // hlx:494
+    // hlx:519
     let (out, is_error) = observe_inner(root, policy, between);
-    // hlx:495
+    // hlx:520
     if out.len() > kernel::MAX_OUTPUT_BYTES {
-        // hlx:496
+        // hlx:521
         return (
             kernel::error_json("limit_exceeded: observation result exceeds 65536 bytes"),
             true,
         );
-        // hlx:497
+        // hlx:522
     }
-    // hlx:498
+    // hlx:523
     (out, is_error)
-    // hlx:499
+    // hlx:524
 }
-// hlx:500
+// hlx:525
 pub fn observe(root: &str, policy: &[u8]) -> (String, bool) {
-    // hlx:501
+    // hlx:526
     observe_with(root, policy, &mut || {})
-    // hlx:502
+    // hlx:527
 }
-// hlx:503
+// hlx:528
 fn usage_error(why: &str) -> i32 {
-    // hlx:504
+    // hlx:529
     println!("{}", kernel::error_json(&format!("usage: {why}")));
-    // hlx:505
+    // hlx:530
     2
-    // hlx:506
+    // hlx:531
 }
-// hlx:507
+// hlx:532
 /// `instinct check observe ...` (args after `observe`). Returns the process exit code.
-// hlx:508
+// hlx:533
 pub fn cli(args: &[String]) -> i32 {
-    // hlx:509
+    // hlx:534
     if args.len() == 1 && (args[0] == "--help" || args[0] == "-h") {
-        // hlx:510
+        // hlx:535
         println!("{OBSERVE_USAGE}");
-        // hlx:511
+        // hlx:536
         return 0;
-        // hlx:512
+        // hlx:537
     }
-    // hlx:513
+    // hlx:538
     let mut root: Option<String> = None;
-    // hlx:514
+    // hlx:539
     let mut input: Option<String> = None;
-    // hlx:515
+    // hlx:540
     let mut i = 0;
-    // hlx:516
+    // hlx:541
     while i < args.len() {
-        // hlx:517
+        // hlx:542
         let a = &args[i];
-        // hlx:518
+        // hlx:543
         let (slot, name, value) = if a == "--root" || a == "--input" {
-            // hlx:519
+            // hlx:544
             i += 1;
-            // hlx:520
+            // hlx:545
             match args.get(i) {
-                // hlx:521
+                // hlx:546
                 Some(v) if v == "-" || !v.starts_with("--") => (
                     if a == "--root" { &mut root } else { &mut input },
                     a.as_str(),
                     v.clone(),
                 ),
-                // hlx:522
+                // hlx:547
                 _ => return usage_error(&format!("{a} needs a value")),
-                // hlx:523
+                // hlx:548
             }
-        // hlx:524
-        } else if let Some(v) = a.strip_prefix("--root=") {
-            // hlx:525
-            (&mut root, "--root", v.to_string())
-        // hlx:526
-        } else if let Some(v) = a.strip_prefix("--input=") {
-            // hlx:527
-            (&mut input, "--input", v.to_string())
-        // hlx:528
-        } else if a.starts_with('-') && a != "-" {
-            // hlx:529
-            return usage_error("unknown option (observe accepts only --root and --input)");
-        // hlx:530
-        } else {
-            // hlx:531
-            return usage_error("unexpected positional argument");
-            // hlx:532
-        };
-        // hlx:533
-        if slot.is_some() {
-            // hlx:534
-            return usage_error(&format!("{name} given more than once"));
-            // hlx:535
-        }
-        // hlx:536
-        *slot = Some(value);
-        // hlx:537
-        i += 1;
-        // hlx:538
-    }
-    // hlx:539
-    let root = match root {
-        // hlx:540
-        Some(r) if !r.is_empty() => r,
-        // hlx:541
-        _ => return usage_error("--root ABSOLUTE_DIR is required"),
-        // hlx:542
-    };
-    // hlx:543
-    let input = match input {
-        // hlx:544
-        Some(p) if !p.is_empty() => p,
-        // hlx:545
-        _ => return usage_error("--input FILE|- is required"),
-        // hlx:546
-    };
-    // hlx:547
-    let bytes = match super::read_input(&input) {
-        // hlx:548
-        Ok(b) => b,
         // hlx:549
-        Err(e) => {
+        } else if let Some(v) = a.strip_prefix("--root=") {
             // hlx:550
-            println!("{}", kernel::error_json(&e));
-            // hlx:551
-            return 2;
+            (&mut root, "--root", v.to_string())
+        // hlx:551
+        } else if let Some(v) = a.strip_prefix("--input=") {
             // hlx:552
-        } // hlx:553
-    };
-    // hlx:554
-    let (out, is_error) = observe(&root, &bytes);
-    // hlx:555
-    println!("{out}");
-    // hlx:556
-    if is_error {
-        // hlx:557
-        2
-    // hlx:558
-    } else {
-        // hlx:559
-        0
-        // hlx:560
+            (&mut input, "--input", v.to_string())
+        // hlx:553
+        } else if a.starts_with('-') && a != "-" {
+            // hlx:554
+            return usage_error("unknown option (observe accepts only --root and --input)");
+        // hlx:555
+        } else {
+            // hlx:556
+            return usage_error("unexpected positional argument");
+            // hlx:557
+        };
+        // hlx:558
+        if slot.is_some() {
+            // hlx:559
+            return usage_error(&format!("{name} given more than once"));
+            // hlx:560
+        }
+        // hlx:561
+        *slot = Some(value);
+        // hlx:562
+        i += 1;
+        // hlx:563
     }
-    // hlx:561
-}
-// hlx:562
-#[cfg(test)]
-// hlx:563
-mod tests {
     // hlx:564
+    let root = match root {
+        // hlx:565
+        Some(r) if !r.is_empty() => r,
+        // hlx:566
+        _ => return usage_error("--root ABSOLUTE_DIR is required"),
+        // hlx:567
+    };
+    // hlx:568
+    let input = match input {
+        // hlx:569
+        Some(p) if !p.is_empty() => p,
+        // hlx:570
+        _ => return usage_error("--input FILE|- is required"),
+        // hlx:571
+    };
+    // hlx:572
+    let bytes = match super::read_input(&input) {
+        // hlx:573
+        Ok(b) => b,
+        // hlx:574
+        Err(e) => {
+            // hlx:575
+            println!("{}", kernel::error_json(&e));
+            // hlx:576
+            return 2;
+            // hlx:577
+        } // hlx:578
+    };
+    // hlx:579
+    let (out, is_error) = observe(&root, &bytes);
+    // hlx:580
+    println!("{out}");
+    // hlx:581
+    if is_error {
+        // hlx:582
+        2
+    // hlx:583
+    } else {
+        // hlx:584
+        0
+        // hlx:585
+    }
+    // hlx:586
+}
+// hlx:587
+#[cfg(all(test, unix))]
+// hlx:588
+mod tests {
+    // hlx:589
     use super::*;
-    // hlx:565
+    // hlx:590
     use std::sync::atomic::{AtomicUsize, Ordering};
-    // hlx:566
+    // hlx:591
     static N: AtomicUsize = AtomicUsize::new(0);
-    // hlx:567
+    // hlx:592
     fn tmp() -> PathBuf {
-        // hlx:568
+        // hlx:593
         let d = std::env::temp_dir().join(format!(
             "instinct-observe-{}-{}",
             std::process::id(),
             N.fetch_add(1, Ordering::SeqCst)
         ));
-        // hlx:569
+        // hlx:594
         std::fs::create_dir_all(&d).unwrap();
-        // hlx:570
+        // hlx:595
         d
-        // hlx:571
+        // hlx:596
     }
-    // hlx:572
+    // hlx:597
     fn put(root: &Path, rel: &str) {
-        // hlx:573
+        // hlx:598
         let p = root.join(rel);
-        // hlx:574
+        // hlx:599
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        // hlx:575
+        // hlx:600
         std::fs::write(p, b"x").unwrap();
-        // hlx:576
+        // hlx:601
     }
-    // hlx:577
+    // hlx:602
     fn run(root: &Path, policy: &str) -> (String, bool) {
-        // hlx:578
+        // hlx:603
         observe(root.to_str().unwrap(), policy.as_bytes())
-        // hlx:579
+        // hlx:604
     }
-    // hlx:580
+    // hlx:605
     fn pol(allowed: &str, required: &str, extra: &str) -> String {
-        // hlx:581
+        // hlx:606
         format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"allowed\":{allowed},\"required\":{required}{extra}}}")
-        // hlx:582
+        // hlx:607
     }
-    // hlx:583
+    // hlx:608
     #[test]
-    // hlx:584
-    fn clean_tree_passes_with_names_and_kinds() {
-        // hlx:585
+    // hlx:609
+    fn fixed_system_alias_mapping_is_component_bounded() {
+        // hlx:610
+        assert_eq!(
+            system_alias_candidate(Path::new("/var/folders/x"))
+                .unwrap()
+                .2,
+            PathBuf::from("/private/var/folders/x")
+        );
+        // hlx:611
+        assert!(system_alias_candidate(Path::new("/var")).is_none());
+        // hlx:612
+        assert!(system_alias_candidate(Path::new("/var-other/x")).is_none());
+        // hlx:613
+        assert!(system_alias_candidate(Path::new("/home/user/link/x")).is_none());
+        // hlx:614
+    }
+    // hlx:615
+    #[cfg(target_os = "macos")]
+    // hlx:616
+    #[test]
+    // hlx:617
+    fn macos_system_temp_alias_works_but_user_links_do_not() {
+        // hlx:618
         let r = tmp();
-        // hlx:586
+        put(&r, "a");
+        // hlx:619
+        let canonical = std::fs::canonicalize(&r).unwrap();
+        // hlx:620
+        let alias = canonical
+            .to_string_lossy()
+            .replacen("/private/var/", "/var/", 1)
+            .replacen("/private/tmp/", "/tmp/", 1);
+        // hlx:621
+        let (out, error) = observe(&alias, pol("[\"a\"]", "[]", "").as_bytes());
+        // hlx:622
+        assert!(!error && out.contains("observed_snapshot"), "{out}");
+        // hlx:623
+        std::os::unix::fs::symlink(&r, r.join("link")).unwrap();
+        // hlx:624
+        let (out, error) = observe(
+            r.join("link").to_str().unwrap(),
+            pol("[\"a\"]", "[]", "").as_bytes(),
+        );
+        // hlx:625
+        assert!(error && out.contains("symlink_rejected"), "{out}");
+        // hlx:626
+    }
+    // hlx:627
+    #[test]
+    // hlx:628
+    fn clean_tree_passes_with_names_and_kinds() {
+        // hlx:629
+        let r = tmp();
+        // hlx:630
         put(&r, "docs/README");
-        // hlx:587
+        // hlx:631
         put(&r, "release.bin");
-        // hlx:588
+        // hlx:632
         put(&r, "my file \u{e9}.txt");
-        // hlx:589
+        // hlx:633
         let (o, e) = run(
             &r,
             &pol(
@@ -1420,305 +1537,189 @@ mod tests {
                 "",
             ),
         );
-        // hlx:590
+        // hlx:634
         assert!(!e, "{o}");
-        // hlx:591
+        // hlx:635
         assert!(o.contains("\"validity\":\"observed_snapshot\""), "{o}");
-        // hlx:592
+        // hlx:636
         assert!(
             o.contains("{\"path\":\"docs\",\"kind\":\"directory\"}"),
             "{o}"
         );
-        // hlx:593
+        // hlx:637
         assert!(
             o.contains("{\"path\":\"my file \u{e9}.txt\",\"kind\":\"file\"}"),
             "{o}"
         );
-        // hlx:594
+        // hlx:638
         assert_eq!(o.matches("\"verdict\":\"pass\"").count(), 2, "{o}");
-        // hlx:595
+        // hlx:639
         assert!(o.contains("\"assumptions\":{\"trusted_quiescent_staging\":true}"));
-        // hlx:596
+        // hlx:640
         assert!(
             !o.contains(r.to_str().unwrap()),
             "absolute root must not be echoed"
         );
-        // hlx:597
+        // hlx:641
     }
-    // hlx:598
+    // hlx:642
     #[test]
-    // hlx:599
+    // hlx:643
     fn empty_root_is_complete_empty_inventory() {
-        // hlx:600
+        // hlx:644
         let r = tmp();
-        // hlx:601
+        // hlx:645
         let (o, e) = run(&r, &pol("[]", "[]", ""));
-        // hlx:602
+        // hlx:646
         assert!(
             !e && o.contains("\"inventory\":[]")
                 && o.contains("observed_snapshot")
                 && o.contains("\"verdict\":\"pass\""),
             "{o}"
         );
-        // hlx:603
+        // hlx:647
     }
-    // hlx:604
+    // hlx:648
     #[test]
-    // hlx:605
+    // hlx:649
     fn hidden_extra_file_fails_membership_with_witness() {
-        // hlx:606
+        // hlx:650
         let r = tmp();
-        // hlx:607
+        // hlx:651
         put(&r, "release.bin");
-        // hlx:608
+        // hlx:652
         put(&r, ".env");
-        // hlx:609
+        // hlx:653
         let (o, e) = run(&r, &pol("[\"release.bin\"]", "[]", ""));
-        // hlx:610
+        // hlx:654
         assert!(
             !e && o.contains("\"verdict\":\"fail\"") && o.contains("\"witness\":\".env\""),
             "{o}"
         );
-        // hlx:611
+        // hlx:655
     }
-    // hlx:612
+    // hlx:656
     #[test]
-    // hlx:613
+    // hlx:657
     fn missing_required_fails_separate_check() {
-        // hlx:614
+        // hlx:658
         let r = tmp();
-        // hlx:615
+        // hlx:659
         put(&r, "a");
-        // hlx:616
+        // hlx:660
         let (o, e) = run(&r, &pol("[\"a\",\"b\"]", "[\"b\"]", ""));
-        // hlx:617
+        // hlx:661
         assert!(!e, "{o}");
-        // hlx:618
+        // hlx:662
         assert!(
             o.contains("\"name\":\"required_subset_actual\"") && o.contains("\"witness\":\"b\""),
             "{o}"
         );
-        // hlx:619
+        // hlx:663
     }
-    // hlx:620
+    // hlx:664
     #[test]
-    // hlx:621
+    // hlx:665
     fn missing_or_false_assumption_abstains_before_traversal() {
-        // hlx:622
+        // hlx:666
         let bad = "/nonexistent-instinct-observe-root";
-        // hlx:623
+        // hlx:667
         for p in [
-// hlx:624
+// hlx:668
 "{\"schema\":\"instinct.artifact-policy/v1\",\"allowed\":[]}",
-// hlx:625
+// hlx:669
 "{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":false},\"allowed\":[]}",
-// hlx:626
+// hlx:670
 ] {
-// hlx:627
+// hlx:671
 let (o, e) = observe(bad, p.as_bytes());
-// hlx:628
+// hlx:672
 assert!(!e && o.contains("\"validity\":\"incomplete\"") && o.contains("assumption_not_asserted"), "{o}");
-// hlx:629
+// hlx:673
 assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
-// hlx:630
+// hlx:674
 }
-        // hlx:631
+        // hlx:675
     }
-    // hlx:632
+    // hlx:676
     #[test]
-    // hlx:633
+    // hlx:677
     fn policy_errors_are_rejected_before_observation() {
-        // hlx:634
+        // hlx:678
         let r = tmp();
-        // hlx:635
+        // hlx:679
         let cases = [
-            // hlx:636
+            // hlx:680
             pol("[\"../x\"]", "[]", ""),
-            // hlx:637
+            // hlx:681
             pol("[\"/abs\"]", "[]", ""),
-            // hlx:638
+            // hlx:682
             pol("[\"a//b\"]", "[]", ""),
-            // hlx:639
+            // hlx:683
             pol("[\"a/\"]", "[]", ""),
-            // hlx:640
+            // hlx:684
             pol("[\"a/./b\"]", "[]", ""),
-            // hlx:641
+            // hlx:685
             pol("[\"C:\\\\x\"]", "[]", ""),
-            // hlx:642
+            // hlx:686
             pol("[\"\\\\\\\\srv\\\\share\"]", "[]", ""),
-            // hlx:643
+            // hlx:687
             pol("[\"a\",\"a\"]", "[]", ""),
-            // hlx:644
+            // hlx:688
             pol("[\"a\"]", "[\"b\"]", ""),
-            // hlx:645
+            // hlx:689
             pol("[\"a\"]", "[]", ",\"scope\":{\"bogus\":\"x\"}"),
-            // hlx:646
+            // hlx:690
             pol("[\"a\"]", "[]", ",\"scope\":{\"project\":\"\"}"),
-            // hlx:647
+            // hlx:691
             pol("[\"a\"]", "[]", ",\"limits\":{\"max_entries\":10001}"),
-            // hlx:648
+            // hlx:692
             pol("[\"a\"]", "[]", ",\"limits\":{\"max_depth\":1.5}"),
-            // hlx:649
+            // hlx:693
             pol("[\"a\"]", "[]", ",\"limits\":{\"max_depth\":-1}"),
-            // hlx:650
+            // hlx:694
             pol("[\"a\"]", "[]", ",\"extra\":1"),
-            // hlx:651
+            // hlx:695
             "{\"schema\":\"instinct.artifact-policy/v1\",\"allowed\":[],\"allowed\":[]}"
                 .to_string(),
-            // hlx:652
+            // hlx:696
             "{\"schema\":\"wrong\",\"allowed\":[]}".to_string(),
-            // hlx:653
+            // hlx:697
         ];
-        // hlx:654
+        // hlx:698
         for c in cases {
-            // hlx:655
+            // hlx:699
             let (o, e) = run(&r, &c);
-            // hlx:656
+            // hlx:700
             assert!(
                 e && o.contains("instinct.check-error/v1"),
                 "accepted {c}: {o}"
             );
-            // hlx:657
+            // hlx:701
         }
-        // hlx:658
+        // hlx:702
         assert!(
             std::fs::read_dir(&r).unwrap().next().is_none(),
             "root untouched"
         );
-        // hlx:659
+        // hlx:703
     }
-    // hlx:660
+    // hlx:704
     #[test]
-    // hlx:661
+    // hlx:705
     fn relative_or_missing_root_is_an_error() {
-        // hlx:662
-        let p = pol("[]", "[]", "");
-        // hlx:663
-        assert!(observe("relative/dir", p.as_bytes()).1);
-        // hlx:664
-        assert!(observe("/nonexistent-instinct-observe-root", p.as_bytes()).1);
-        // hlx:665
-        let r = tmp();
-        // hlx:666
-        put(&r, "f");
-        // hlx:667
-        assert!(observe(r.join("f").to_str().unwrap(), p.as_bytes()).1);
-        // hlx:668
-    }
-    // hlx:669
-    #[cfg(unix)]
-    // hlx:670
-    #[test]
-    // hlx:671
-    fn symlink_abstains_without_target_disclosure() {
-        // hlx:672
-        let r = tmp();
-        // hlx:673
-        let outside = tmp();
-        // hlx:674
-        put(&outside, "secret-target-name");
-        // hlx:675
-        std::os::unix::fs::symlink(&outside, r.join("link")).unwrap();
-        // hlx:676
-        let (o, e) = run(&r, &pol("[\"link\"]", "[]", ""));
-        // hlx:677
-        assert!(
-            !e && o.contains("\"validity\":\"incomplete\"")
-                && o.contains("symlink_rejected")
-                && o.contains("\"witness\":\"link\""),
-            "{o}"
-        );
-        // hlx:678
-        assert!(
-            !o.contains("secret-target-name") && !o.contains(outside.to_str().unwrap()),
-            "{o}"
-        );
-        // hlx:679
-        assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"));
-        // hlx:680
-        let rl = tmp();
-        // hlx:681
-        std::os::unix::fs::symlink(&r, rl.join("rootlink")).unwrap();
-        // hlx:682
-        let (o, e) = run(&rl.join("rootlink"), &pol("[]", "[]", ""));
-        // hlx:683
-        assert!(e && o.contains("root_invalid"), "{o}");
-        // hlx:684
-    }
-    // hlx:685
-    #[cfg(unix)]
-    // hlx:686
-    #[test]
-    // hlx:687
-    fn symlinked_root_ancestor_is_rejected_before_enumeration() {
-        // hlx:688
-        let real = tmp();
-        // hlx:689
-        put(&real, "stage/release.bin");
-        // hlx:690
-        let base = tmp();
-        // hlx:691
-        std::os::unix::fs::symlink(&real, base.join("alias")).unwrap();
-        // hlx:692
-        let p = pol("[\"release.bin\"]", "[]", "");
-        // hlx:693
-        let (o, e) = run(&base.join("alias").join("stage"), &p);
-        // hlx:694
-        assert!(
-            e && o.contains("root_invalid") && o.contains("root_ancestor"),
-            "{o}"
-        );
-        // hlx:695
-        assert!(
-            !o.contains("release.bin") && !o.contains(real.to_str().unwrap()),
-            "{o}"
-        );
-        // hlx:696
-        let (o, e) = run(&real.join("stage"), &p);
-        // hlx:697
-        assert!(!e && o.contains("observed_snapshot"), "{o}");
-        // hlx:698
-        let np = "{\"schema\":\"instinct.artifact-policy/v1\",\"allowed\":[]}";
-        // hlx:699
-        let (o, e) = observe(
-            base.join("alias").join("stage").to_str().unwrap(),
-            np.as_bytes(),
-        );
-        // hlx:700
-        assert!(
-            !e && o.contains("assumption_not_asserted") && o.contains("\"inventory\":[]"),
-            "{o}"
-        );
-        // hlx:701
-    }
-    // hlx:702
-    #[test]
-    // hlx:703
-    fn oversized_result_on_every_path_is_a_bounded_error() {
-        // hlx:704
-        let big = "p".repeat(90000);
-        // hlx:705
-        let np = format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"allowed\":[],\"scope\":{{\"project\":\"{big}\"}}}}");
         // hlx:706
-        let (o, e) = observe("/nonexistent-instinct-observe-root", np.as_bytes());
+        let p = pol("[]", "[]", "");
         // hlx:707
-        assert!(
-            e && o.len() < 1000 && o.contains("limit_exceeded") && !o.contains("pppp"),
-            "{}",
-            o.len()
-        );
+        assert!(observe("relative/dir", p.as_bytes()).1);
         // hlx:708
-        let r = tmp();
+        assert!(observe("/nonexistent-instinct-observe-root", p.as_bytes()).1);
         // hlx:709
-        let tp = format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"allowed\":[],\"scope\":{{\"project\":\"{big}\"}}}}");
+        let r = tmp();
         // hlx:710
-        let (o, e) = run(&r, &tp);
+        put(&r, "f");
         // hlx:711
-        assert!(
-            e && o.contains("limit_exceeded") && o.len() < 1000,
-            "{}",
-            o.len()
-        );
+        assert!(observe(r.join("f").to_str().unwrap(), p.as_bytes()).1);
         // hlx:712
     }
     // hlx:713
@@ -1726,22 +1727,138 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
     // hlx:714
     #[test]
     // hlx:715
-    fn root_spelling_variants_cannot_bypass_the_symlink_rule() {
+    fn symlink_abstains_without_target_disclosure() {
         // hlx:716
-        let real = tmp();
+        let r = tmp();
         // hlx:717
-        put(&real, "f");
+        let outside = tmp();
         // hlx:718
-        let base = tmp();
+        put(&outside, "secret-target-name");
         // hlx:719
-        std::os::unix::fs::symlink(&real, base.join("rl")).unwrap();
+        std::os::unix::fs::symlink(&outside, r.join("link")).unwrap();
         // hlx:720
-        let p = pol("[\"f\"]", "[]", "");
+        let (o, e) = run(&r, &pol("[\"link\"]", "[]", ""));
         // hlx:721
-        let rl = base.join("rl").to_str().unwrap().to_string();
+        assert!(
+            !e && o.contains("\"validity\":\"incomplete\"")
+                && o.contains("symlink_rejected")
+                && o.contains("\"witness\":\"link\""),
+            "{o}"
+        );
         // hlx:722
-        let rs = real.to_str().unwrap().to_string();
+        assert!(
+            !o.contains("secret-target-name") && !o.contains(outside.to_str().unwrap()),
+            "{o}"
+        );
         // hlx:723
+        assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"));
+        // hlx:724
+        let rl = tmp();
+        // hlx:725
+        std::os::unix::fs::symlink(&r, rl.join("rootlink")).unwrap();
+        // hlx:726
+        let (o, e) = run(&rl.join("rootlink"), &pol("[]", "[]", ""));
+        // hlx:727
+        assert!(e && o.contains("root_invalid"), "{o}");
+        // hlx:728
+    }
+    // hlx:729
+    #[cfg(unix)]
+    // hlx:730
+    #[test]
+    // hlx:731
+    fn symlinked_root_ancestor_is_rejected_before_enumeration() {
+        // hlx:732
+        let real = tmp();
+        // hlx:733
+        put(&real, "stage/release.bin");
+        // hlx:734
+        let base = tmp();
+        // hlx:735
+        std::os::unix::fs::symlink(&real, base.join("alias")).unwrap();
+        // hlx:736
+        let p = pol("[\"release.bin\"]", "[]", "");
+        // hlx:737
+        let (o, e) = run(&base.join("alias").join("stage"), &p);
+        // hlx:738
+        assert!(
+            e && o.contains("root_invalid") && o.contains("root_ancestor"),
+            "{o}"
+        );
+        // hlx:739
+        assert!(
+            !o.contains("release.bin") && !o.contains(real.to_str().unwrap()),
+            "{o}"
+        );
+        // hlx:740
+        let (o, e) = run(&real.join("stage"), &p);
+        // hlx:741
+        assert!(!e && o.contains("observed_snapshot"), "{o}");
+        // hlx:742
+        let np = "{\"schema\":\"instinct.artifact-policy/v1\",\"allowed\":[]}";
+        // hlx:743
+        let (o, e) = observe(
+            base.join("alias").join("stage").to_str().unwrap(),
+            np.as_bytes(),
+        );
+        // hlx:744
+        assert!(
+            !e && o.contains("assumption_not_asserted") && o.contains("\"inventory\":[]"),
+            "{o}"
+        );
+        // hlx:745
+    }
+    // hlx:746
+    #[test]
+    // hlx:747
+    fn oversized_result_on_every_path_is_a_bounded_error() {
+        // hlx:748
+        let big = "p".repeat(90000);
+        // hlx:749
+        let np = format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"allowed\":[],\"scope\":{{\"project\":\"{big}\"}}}}");
+        // hlx:750
+        let (o, e) = observe("/nonexistent-instinct-observe-root", np.as_bytes());
+        // hlx:751
+        assert!(
+            e && o.len() < 1000 && o.contains("limit_exceeded") && !o.contains("pppp"),
+            "{}",
+            o.len()
+        );
+        // hlx:752
+        let r = tmp();
+        // hlx:753
+        let tp = format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"allowed\":[],\"scope\":{{\"project\":\"{big}\"}}}}");
+        // hlx:754
+        let (o, e) = run(&r, &tp);
+        // hlx:755
+        assert!(
+            e && o.contains("limit_exceeded") && o.len() < 1000,
+            "{}",
+            o.len()
+        );
+        // hlx:756
+    }
+    // hlx:757
+    #[cfg(unix)]
+    // hlx:758
+    #[test]
+    // hlx:759
+    fn root_spelling_variants_cannot_bypass_the_symlink_rule() {
+        // hlx:760
+        let real = tmp();
+        // hlx:761
+        put(&real, "f");
+        // hlx:762
+        let base = tmp();
+        // hlx:763
+        std::os::unix::fs::symlink(&real, base.join("rl")).unwrap();
+        // hlx:764
+        let p = pol("[\"f\"]", "[]", "");
+        // hlx:765
+        let rl = base.join("rl").to_str().unwrap().to_string();
+        // hlx:766
+        let rs = real.to_str().unwrap().to_string();
+        // hlx:767
         for bad in [
             rl.clone(),
             format!("{rl}/"),
@@ -1756,166 +1873,166 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
             format!("/./{}", &rs[1..]),
             rs.replacen('/', "//", 1),
         ] {
-            // hlx:724
+            // hlx:768
             let (o, e) = observe(&bad, p.as_bytes());
-            // hlx:725
+            // hlx:769
             assert!(
                 e && o.contains("instinct.check-error/v1") && !o.contains("observed_snapshot"),
                 "accepted {bad}: {o}"
             );
-            // hlx:726
+            // hlx:770
         }
-        // hlx:727
+        // hlx:771
         let (o, e) = observe(&rs, p.as_bytes());
-        // hlx:728
+        // hlx:772
         assert!(!e && o.contains("observed_snapshot"), "{o}");
-        // hlx:729
+        // hlx:773
     }
-    // hlx:730
+    // hlx:774
     #[cfg(unix)]
-    // hlx:731
+    // hlx:775
     #[test]
-    // hlx:732
+    // hlx:776
     fn non_utf8_name_abstains() {
-        // hlx:733
+        // hlx:777
         use std::os::unix::ffi::OsStrExt;
-        // hlx:734
+        // hlx:778
         let r = tmp();
-        // hlx:735
+        // hlx:779
         std::fs::write(r.join(std::ffi::OsStr::from_bytes(b"bad\xff")), b"x").unwrap();
-        // hlx:736
+        // hlx:780
         let (o, e) = run(&r, &pol("[]", "[]", ""));
-        // hlx:737
+        // hlx:781
         assert!(
             !e && o.contains("non_utf8_name") && o.contains("\"validity\":\"incomplete\""),
             "{o}"
         );
-        // hlx:738
+        // hlx:782
     }
-    // hlx:739
+    // hlx:783
     #[cfg(unix)]
-    // hlx:740
+    // hlx:784
     #[test]
-    // hlx:741
+    // hlx:785
     fn socket_is_unsupported_entry() {
-        // hlx:742
+        // hlx:786
         let r = tmp();
-        // hlx:743
+        // hlx:787
         let _l = std::os::unix::net::UnixListener::bind(r.join("sock")).unwrap();
-        // hlx:744
+        // hlx:788
         let (o, e) = run(&r, &pol("[\"sock\"]", "[]", ""));
-        // hlx:745
+        // hlx:789
         assert!(!e && o.contains("unsupported_entry_kind"), "{o}");
-        // hlx:746
+        // hlx:790
     }
-    // hlx:747
+    // hlx:791
     #[cfg(unix)]
-    // hlx:748
+    // hlx:792
     #[test]
-    // hlx:749
+    // hlx:793
     fn unreadable_directory_abstains() {
-        // hlx:750
+        // hlx:794
         use std::os::unix::fs::PermissionsExt;
-        // hlx:751
+        // hlx:795
         let r = tmp();
-        // hlx:752
+        // hlx:796
         put(&r, "d/inner");
-        // hlx:753
+        // hlx:797
         let d = r.join("d");
-        // hlx:754
+        // hlx:798
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // hlx:755
+        // hlx:799
         if std::fs::read_dir(&d).is_ok() {
-            // hlx:756
+            // hlx:800
             std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
-            // hlx:757
+            // hlx:801
             return; // running with privileges that bypass permissions; cannot exercise
-                    // hlx:758
+                    // hlx:802
         }
-        // hlx:759
+        // hlx:803
         let (o, e) = run(&r, &pol("[\"d\",\"d/inner\"]", "[]", ""));
-        // hlx:760
+        // hlx:804
         std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
-        // hlx:761
+        // hlx:805
         assert!(
             !e && o.contains("read_dir_failed")
                 && o.contains("\"validity\":\"incomplete\"")
                 && o.contains("\"checks\":[]"),
             "{o}"
         );
-        // hlx:762
+        // hlx:806
     }
-    // hlx:763
+    // hlx:807
     #[test]
-    // hlx:764
+    // hlx:808
     fn mutation_between_passes_abstains() {
-        // hlx:765
+        // hlx:809
         let r = tmp();
-        // hlx:766
+        // hlx:810
         put(&r, "a");
-        // hlx:767
+        // hlx:811
         let p = pol("[\"a\",\"late\"]", "[]", "");
-        // hlx:768
+        // hlx:812
         let rc = r.clone();
-        // hlx:769
+        // hlx:813
         let (o, e) = observe_with(r.to_str().unwrap(), p.as_bytes(), &mut || put(&rc, "late"));
-        // hlx:770
+        // hlx:814
         assert!(
             !e && o.contains("changed_during_observation")
                 && o.contains("\"witness\":\"late\"")
                 && o.contains("\"inventory\":[]"),
             "{o}"
         );
-        // hlx:771
+        // hlx:815
         let rc = r.clone();
-        // hlx:772
+        // hlx:816
         let (o, _) = observe_with(r.to_str().unwrap(), p.as_bytes(), &mut || {
-            // hlx:773
+            // hlx:817
             std::fs::write(rc.join("a"), b"longer content").unwrap();
-            // hlx:774
+            // hlx:818
         });
-        // hlx:775
+        // hlx:819
         assert!(
             o.contains("changed_during_observation") && o.contains("\"witness\":\"a\""),
             "{o}"
         );
-        // hlx:776
+        // hlx:820
     }
-    // hlx:777
+    // hlx:821
     #[test]
-    // hlx:778
+    // hlx:822
     fn budgets_terminate_without_partial_pass() {
-        // hlx:779
+        // hlx:823
         let r = tmp();
-        // hlx:780
+        // hlx:824
         for n in 0..5 {
-            // hlx:781
+            // hlx:825
             put(&r, &format!("f{n}"));
-            // hlx:782
+            // hlx:826
         }
-        // hlx:783
+        // hlx:827
         let all = "[\"f0\",\"f1\",\"f2\",\"f3\",\"f4\"]";
-        // hlx:784
+        // hlx:828
         let (o, e) = run(&r, &pol(all, "[]", ",\"limits\":{\"max_entries\":3}"));
-        // hlx:785
+        // hlx:829
         assert!(
             !e && o.contains("budget_exceeded: max_entries")
                 && !o.contains("\"verdict\"")
                 && o.contains("\"inventory\":[]"),
             "{o}"
         );
-        // hlx:786
+        // hlx:830
         let (o, _) = run(
             &r,
             &pol(all, "[]", ",\"limits\":{\"max_inventory_bytes\":100}"),
         );
-        // hlx:787
+        // hlx:831
         assert!(o.contains("budget_exceeded: max_inventory_bytes"), "{o}");
-        // hlx:788
+        // hlx:832
         let d = tmp();
-        // hlx:789
+        // hlx:833
         put(&d, "a/b/c");
-        // hlx:790
+        // hlx:834
         let (o, _) = run(
             &d,
             &pol(
@@ -1924,12 +2041,12 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
                 ",\"limits\":{\"max_depth\":2}",
             ),
         );
-        // hlx:791
+        // hlx:835
         assert!(
             o.contains("budget_exceeded: max_depth") && o.contains("\"witness\":\"a/b/c\""),
             "{o}"
         );
-        // hlx:792
+        // hlx:836
         let (o, _) = run(
             &d,
             &pol(
@@ -1938,55 +2055,55 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
                 ",\"limits\":{\"max_depth\":3}",
             ),
         );
-        // hlx:793
+        // hlx:837
         assert!(o.contains("observed_snapshot"), "{o}");
-        // hlx:794
+        // hlx:838
     }
-    // hlx:795
+    // hlx:839
     #[test]
-    // hlx:796
+    // hlx:840
     fn scope_mismatch_is_delegated_to_kernel_abstain() {
-        // hlx:797
+        // hlx:841
         let r = tmp();
-        // hlx:798
+        // hlx:842
         put(&r, "a");
-        // hlx:799
+        // hlx:843
         let (o, e) = run(
             &r,
             &pol("[\"a\"]", "[]", ",\"scope\":{\"project\":\"release-lab\"}"),
         );
-        // hlx:800
+        // hlx:844
         assert!(
             !e && o.contains("\"scope\":{\"project\":\"release-lab\"}")
                 && o.contains("\"verdict\":\"pass\""),
             "{o}"
         );
-        // hlx:801
+        // hlx:845
     }
-    // hlx:802
+    // hlx:846
     #[test]
-    // hlx:803
+    // hlx:847
     fn cli_arg_errors() {
-        // hlx:804
+        // hlx:848
         let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-        // hlx:805
+        // hlx:849
         assert_eq!(cli(&s(&["--help"])), 0);
-        // hlx:806
+        // hlx:850
         assert_eq!(cli(&s(&[])), 2);
-        // hlx:807
+        // hlx:851
         assert_eq!(cli(&s(&["--root", "/x"])), 2);
-        // hlx:808
+        // hlx:852
         assert_eq!(cli(&s(&["--input", "-"])), 2);
-        // hlx:809
+        // hlx:853
         assert_eq!(
             cli(&s(&["--root", "/x", "--root", "/y", "--input", "-"])),
             2
         );
-        // hlx:810
+        // hlx:854
         assert_eq!(cli(&s(&["--root", "/x", "--input", "-", "extra"])), 2);
-        // hlx:811
+        // hlx:855
         assert_eq!(cli(&s(&["--root", "/x", "--input", "-", "--bogus"])), 2);
-        // hlx:812
+        // hlx:856
     }
-    // hlx:813
+    // hlx:857
 }

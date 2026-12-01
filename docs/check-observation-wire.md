@@ -2,6 +2,10 @@
 
 Status: M2 contract, to be frozen before adapter code. Extends `check-observations.md`; pure M1 `check run` never gains ambient filesystem access.
 
+## Platform behavior
+
+Inventory observation is implemented on Unix. On macOS only, the fixed operating-system aliases `/var` → `/private/var`, `/tmp` → `/private/tmp`, and `/etc` → `/private/etc` are resolved when they occur **above** the explicitly named root and their actual link target matches the fixed mapping. The named root and all user-created symlinks remain rejected. This is not arbitrary ancestor canonicalization and does not change the quiescent-tree race assumption. Windows observation returns an explicit unsupported-platform abstention with no inventory; checked hits refuse with no recorded hit.
+
 ## Explicit command
 
 ```

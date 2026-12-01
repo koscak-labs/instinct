@@ -56,6 +56,7 @@ TAA #     if !matches!(v.get("scope"),Some(Json::Obj(_)))||text(v,"receipt_sha25
 TAA #     Some(text(v,"lesson_fingerprint").to_owned())
 TAA # }
 TAA # pub(crate) fn hit(path:&PathBuf,id:&str,note:&str,key:&str,root:&str,trusted:bool)->Result<String,String>{
+TAA #     if cfg!(not(unix)) { return Err("check-verified hits are not supported on this platform; nothing recorded".into()); }
 TAA #     if !trusted||root.is_empty()||key.trim().is_empty(){return Err("checked hit requires root, trusted-staging and nonempty outcome-id; nothing recorded".into())}
 TAA #     let key=key.trim();let _lock=journal::identity_lock(path)?;let d=lesson(path,id)?;
 TAA #     eligibility::scope_check(&d.meta,&eligibility::env_scope(),now_secs()).map_err(|r|format!("check scope refused: {r}"))?;

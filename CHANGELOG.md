@@ -4,6 +4,9 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+### Fixed
+- Observed checks recognize macOS's fixed `/var`, `/tmp`, and `/etc` system aliases above the named root without permitting arbitrary symlink ancestors. Windows check-verified feedback explicitly refuses before recording anything; pure checks and ordinary feedback are unchanged. Unix success tests and unsupported-platform refusal tests are separate.
+
 ### Added
 - `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
 - `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.

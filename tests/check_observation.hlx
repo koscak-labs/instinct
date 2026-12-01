@@ -263,8 +263,12 @@ TAG # }
 TAG # impl Env {
 TAG #     fn new(name: &str) -> Env {
 TAG #         static N: AtomicUsize = AtomicUsize::new(0);
-TAG #         let root = std::env::temp_dir().join(format!(
-TAG #             "instinct-check-observation-{}-{}-{name}",
+TAG #         #[cfg(target_os = "macos")]
+TAG #         let base = PathBuf::from("/tmp"); // short Unix socket path; also exercises the system alias
+TAG #         #[cfg(not(target_os = "macos"))]
+TAG #         let base = std::env::temp_dir();
+TAG #         let root = base.join(format!(
+TAG #             "icobs-{}-{}-{name}",
 TAG #             std::process::id(),
 TAG #             N.fetch_add(1, Ordering::Relaxed)
 TAG #         ));
@@ -754,6 +758,7 @@ TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["present", "extra", "docs"
 TAG #     assert_eq!(verdicts(&j).len(), 1);
 TAG # }
 TAG # #[test]
+TAG # #[cfg_attr(target_os = "macos", ignore = "Requires case-sensitive, normalization-distinct filesystem; stock APFS may collapse fixture names. Pure string tests cover Unicode semantics.")]
 TAG # fn names_are_exact_unicode_and_never_normalized_or_case_folded() {
 TAG #     let env = Env::new("unicode");
 TAG #     let r = env.dir("release");

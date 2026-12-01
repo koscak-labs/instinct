@@ -2,6 +2,10 @@
 
 Status: implementation contract for the next M2/M3 increment, not a released feature. Pure receipt replay remains untrusted supplied-fact reproducibility; it cannot earn a check-verified hit by itself.
 
+## Platform support
+
+Observed checked hits currently require Unix. On Windows they return `check-verified hits are not supported on this platform; nothing recorded` before opening the bank or acquiring its lock. Ordinary feedback and pure checks remain supported. macOS observation permits only the explicitly documented OS temp/config aliases above the named root; arbitrary user symlinks are still rejected.
+
 ## First supported check
 
 A lesson can be explicitly attached to a versioned `artifact-inventory/v1` policy. This is the existing bounded read-only staging adapter, not an arbitrary script, regex execution, shell command or model assertion. Attaching a check does not alter recall or evidence_status, run observation, or earn a hit.

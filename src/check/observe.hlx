@@ -287,6 +287,30 @@ TAA #         return Err("usage: --root must not contain . or .. components".to_
 TAA #     }
 TAA #     Ok(p.to_path_buf())
 TAA # }
+TAA # // Only macOS's fixed OS aliases are resolved, and only above the named root.
+TAA # // Arbitrary user-created ancestor symlinks remain rejected by root_meta.
+TAA # #[cfg(any(target_os = "macos", all(test, unix)))]
+TAA # fn system_alias_candidate(root: &Path) -> Option<(&'static str, &'static str, PathBuf)> {
+TAA #     for (alias, target) in [("/var", "/private/var"), ("/tmp", "/private/tmp"), ("/etc", "/private/etc")] {
+TAA #         if let Ok(rest) = root.strip_prefix(alias) {
+TAA #             if !rest.as_os_str().is_empty() { return Some((alias, target, Path::new(target).join(rest))); }
+TAA #         }
+TAA #     }
+TAA #     None
+TAA # }
+TAA # fn platform_root(root: PathBuf) -> Result<PathBuf, String> {
+TAA #     #[cfg(target_os = "macos")]
+TAA #     if let Some((alias, target, resolved)) = system_alias_candidate(&root) {
+TAA #         let meta = std::fs::symlink_metadata(alias).map_err(|_| "root_invalid: cannot inspect system ancestor")?;
+TAA #         if meta.file_type().is_symlink() {
+TAA #             let link = std::fs::read_link(alias).map_err(|_| "root_invalid: cannot inspect system alias")?;
+TAA #             let actual = if link.is_absolute() { link } else { Path::new("/").join(link) };
+TAA #             if actual != Path::new(target) { return Err("root_invalid: unexpected system alias target".into()); }
+TAA #             return Ok(resolved);
+TAA #         }
+TAA #     }
+TAA #     Ok(root)
+TAA # }
 TAA # #[cfg(unix)]
 TAA # fn meta_of(m: &std::fs::Metadata) -> Meta {
 TAA #     use std::os::unix::fs::MetadataExt;
@@ -464,6 +488,7 @@ TAA #     }
 TAA #     if cfg!(not(unix)) {
 TAA #         return (incomplete(&p, "unsupported_platform: inventory observation is implemented for Unix only", None, 0), false);
 TAA #     }
+TAA #     let root = match platform_root(root) { Ok(root) => root, Err(e) => return (kernel::error_json(&e), true) };
 TAA #     let mut seen1 = 0usize;
 TAA #     let first = match walk(&root, p.limits, &mut seen1) {
 TAA #         Ok(s) => s,
@@ -559,7 +584,7 @@ TAA #     } else {
 TAA #         0
 TAA #     }
 TAA # }
-TAA # #[cfg(test)]
+TAA # #[cfg(all(test, unix))]
 TAA # mod tests {
 TAA #     use super::*;
 TAA #     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -579,6 +604,25 @@ TAA #         observe(root.to_str().unwrap(), policy.as_bytes())
 TAA #     }
 TAA #     fn pol(allowed: &str, required: &str, extra: &str) -> String {
 TAA #         format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"allowed\":{allowed},\"required\":{required}{extra}}}")
+TAA #     }
+TAA #     #[test]
+TAA #     fn fixed_system_alias_mapping_is_component_bounded() {
+TAA #         assert_eq!(system_alias_candidate(Path::new("/var/folders/x")).unwrap().2, PathBuf::from("/private/var/folders/x"));
+TAA #         assert!(system_alias_candidate(Path::new("/var")).is_none());
+TAA #         assert!(system_alias_candidate(Path::new("/var-other/x")).is_none());
+TAA #         assert!(system_alias_candidate(Path::new("/home/user/link/x")).is_none());
+TAA #     }
+TAA #     #[cfg(target_os = "macos")]
+TAA #     #[test]
+TAA #     fn macos_system_temp_alias_works_but_user_links_do_not() {
+TAA #         let r = tmp(); put(&r, "a");
+TAA #         let canonical = std::fs::canonicalize(&r).unwrap();
+TAA #         let alias = canonical.to_string_lossy().replacen("/private/var/", "/var/", 1).replacen("/private/tmp/", "/tmp/", 1);
+TAA #         let (out, error) = observe(&alias, pol("[\"a\"]", "[]", "").as_bytes());
+TAA #         assert!(!error && out.contains("observed_snapshot"), "{out}");
+TAA #         std::os::unix::fs::symlink(&r, r.join("link")).unwrap();
+TAA #         let (out, error) = observe(r.join("link").to_str().unwrap(), pol("[\"a\"]", "[]", "").as_bytes());
+TAA #         assert!(error && out.contains("symlink_rejected"), "{out}");
 TAA #     }
 TAA #     #[test]
 TAA #     fn clean_tree_passes_with_names_and_kinds() {

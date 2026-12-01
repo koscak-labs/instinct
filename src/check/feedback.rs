@@ -393,39 +393,45 @@ pub(crate) fn hit(
     trusted: bool,
 ) -> Result<String, String> {
     // hlx:59
+    if cfg!(not(unix)) {
+        return Err(
+            "check-verified hits are not supported on this platform; nothing recorded".into(),
+        );
+    }
+    // hlx:60
     if !trusted || root.is_empty() || key.trim().is_empty() {
         return Err(
             "checked hit requires root, trusted-staging and nonempty outcome-id; nothing recorded"
                 .into(),
         );
     }
-    // hlx:60
+    // hlx:61
     let key = key.trim();
     let _lock = journal::identity_lock(path)?;
     let d = lesson(path, id)?;
-    // hlx:61
+    // hlx:62
     eligibility::scope_check(&d.meta, &eligibility::env_scope(), now_secs())
         .map_err(|r| format!("check scope refused: {r}"))?;
-    // hlx:62
-    let a = attachment(path, id)?.ok_or("lesson has no attached check; nothing recorded")?;
     // hlx:63
+    let a = attachment(path, id)?.ok_or("lesson has no attached check; nothing recorded")?;
+    // hlx:64
     let fp = fingerprint(&d);
     if text(&a, "lesson_fingerprint") != fp {
         return Err("lesson changed since check attachment; reattach before verification".into());
     }
-    // hlx:64
+    // hlx:65
     if let Some(prior) = d.outcomes.get(key) {
         if *prior != Some(true) {
             return Err("outcome already has a conflicting verdict; nothing recorded".into());
         }
         return Ok(format!("outcome already recorded for {id}"));
     }
-    // hlx:65
+    // hlx:66
     let policy = a.get("policy").ok_or("attachment policy missing")?;
     if hash(policy) != text(&a, "policy_sha256") {
         return Err("attachment fingerprint mismatch".into());
     }
-    // hlx:66
+    // hlx:67
     let mut p = policy.clone();
     if let Json::Obj(o) = &mut p {
         o.retain(|(k, _)| k != "assumptions");
@@ -434,7 +440,7 @@ pub(crate) fn hit(
             object(vec![("trusted_quiescent_staging", Json::Bool(true))]),
         ));
     }
-    // hlx:67
+    // hlx:68
     let (out, error) = observe::observe(root, json_out(&p).as_bytes());
     if error {
         return Err(format!(
@@ -442,12 +448,12 @@ pub(crate) fn hit(
             text(&parse_json(&out)?, "reason")
         ));
     }
-    // hlx:68
+    // hlx:69
     let obs = parse_json(&out)?;
     let Some(Json::Arr(checks)) = obs.get("checks") else {
         return Err("check produced no predicates; nothing recorded".into());
     };
-    // hlx:69
+    // hlx:70
     if text(&obs, "validity") != "observed_snapshot"
         || checks.is_empty()
         || checks
@@ -456,7 +462,7 @@ pub(crate) fn hit(
     {
         return Err("observed check did not pass; nothing recorded".into());
     }
-    // hlx:70
+    // hlx:71
     let mut proof = object(vec![
         ("schema", s("instinct.check-verification/v1")),
         ("adapter", s("artifact-inventory/v1")),
@@ -480,12 +486,12 @@ pub(crate) fn hit(
         ("evidence_origin", s("adapter_observed")),
         ("trusted_quiescent_staging", Json::Bool(true)),
     ]);
-    // hlx:71
+    // hlx:72
     let proof_hash = verification_digest(&proof);
     if let Json::Obj(o) = &mut proof {
         o.push(("receipt_sha256".into(), s(proof_hash)));
     }
-    // hlx:72
+    // hlx:73
     let event = object(vec![
         ("kind", s("hit")),
         ("id", s(id)),
@@ -494,12 +500,12 @@ pub(crate) fn hit(
         ("outcome_id", s(key)),
         ("check_verification", proof),
     ]);
-    // hlx:73
+    // hlx:74
     append(path, &json_out(&event))?;
     Ok(format!("check-verified hit recorded for {id}"))
-    // hlx:74
+    // hlx:75
 }
-// hlx:75
+// hlx:76
 pub(crate) fn provenance(event: &Json, d: &Discovery) -> (u8, String) {
     match event.get("check_verification") {
         None => (0, String::new()),
@@ -509,14 +515,14 @@ pub(crate) fn provenance(event: &Json, d: &Discovery) -> (u8, String) {
         },
     }
 }
-// hlx:76
+// hlx:77
 pub(crate) fn annotate_eval(
     path: &PathBuf,
     mut output: String,
     json_mode: bool,
     since: Option<u64>,
 ) -> Result<String, String> {
-    // hlx:77
+    // hlx:78
     let raw = journal::read(path)?;
     let marker = raw
         .lines()
@@ -525,12 +531,12 @@ pub(crate) fn annotate_eval(
     if !marker {
         return Ok(output);
     }
-    // hlx:78
+    // hlx:79
     let mut total = 0u64;
     let mut verified = 0u64;
     let mut downgraded = 0u64;
     let mut invalid = 0u64;
-    // hlx:79
+    // hlx:80
     for line in raw.lines().filter(|l| !l.trim().is_empty()) {
         let v = parse_json(line)?;
         if let Some(meta) = v.get("check_verification") {
@@ -542,7 +548,7 @@ pub(crate) fn annotate_eval(
             }
         }
     }
-    // hlx:80
+    // hlx:81
     super::super::fold_bank_verified(path, |_, ts, hit, state| {
         if hit && since.is_none_or(|f| ts >= f) {
             total += 1;
@@ -553,7 +559,7 @@ pub(crate) fn annotate_eval(
             }
         }
     })?;
-    // hlx:81
+    // hlx:82
     let summary = object(vec![
         ("schema", s("instinct.verified-feedback-summary/v1")),
         ("claimed_hits", Json::Num((total - verified) as f64)),
@@ -561,7 +567,7 @@ pub(crate) fn annotate_eval(
         ("downgraded_hits", Json::Num(downgraded as f64)),
         ("invalid_records", Json::Num(invalid as f64)),
     ]);
-    // hlx:82
+    // hlx:83
     if json_mode {
         let mut v = parse_json(&output)?;
         if let Json::Obj(o) = &mut v {
@@ -572,5 +578,5 @@ pub(crate) fn annotate_eval(
         output.push_str(&format!("\n\nVerification: {verified} check-verified hits, {} claimed hits; {downgraded} downgraded, {invalid} invalid records.\nA check verifies its predicate under stated assumptions, not causation or authorization.",total-verified));
     }
     Ok(output)
-    // hlx:83
+    // hlx:84
 }
