@@ -515,6 +515,7 @@ fn apply_meta(m: &mut eligibility::Meta, v: &Json) {
         ("scope_persona", &mut m.persona),
         ("scope_harness", &mut m.harness),
         ("scope_version", &mut m.version),
+        ("scope_machine", &mut m.machine),
     ] {
         if let Some(s) = v.get(key).and_then(Json::as_str) {
             *dest = s.to_string();
@@ -616,14 +617,21 @@ impl Discovery {
     }
     fn to_line(&self) -> String {
         let emb: Vec<String> = self.embedding.iter().map(|f| f.to_string()).collect();
+        // Older engines ignore the new record kind rather than using a machine-only
+        // method on an unknown host. Portable discoveries keep their original kind.
+        let kind = if self.meta.machine.is_empty() {
+            "discovery"
+        } else {
+            "machine_discovery"
+        };
         let base = format!(
-            "{{\"kind\":\"discovery\",\"id\":\"{}\",\"ts\":{},\"title\":\"{}\",\"when\":\"{}\",\"found\":\"{}\",\"how\":\"{}\",\"evidence\":\"{}\",\"tags\":\"{}\",\"reconsider\":\"{}\",\"embedding\":[{}]}}",
+            "{{\"kind\":\"{kind}\",\"id\":\"{}\",\"ts\":{},\"title\":\"{}\",\"when\":\"{}\",\"found\":\"{}\",\"how\":\"{}\",\"evidence\":\"{}\",\"tags\":\"{}\",\"reconsider\":\"{}\",\"embedding\":[{}]}}",
             escape_json(&self.id), self.ts, escape_json(&self.title), escape_json(&self.when), escape_json(&self.found),
             escape_json(&self.how), escape_json(&self.evidence), escape_json(&self.tags), escape_json(&self.reconsider), emb.join(",")
         );
-        format!("{},\"source\":\"{}\",\"state\":\"{}\",\"evidence_status\":\"{}\",\"scope_project\":\"{}\",\"scope_persona\":\"{}\",\"scope_harness\":\"{}\",\"scope_version\":\"{}\",\"valid_until\":{}}}",
+        format!("{},\"source\":\"{}\",\"state\":\"{}\",\"evidence_status\":\"{}\",\"scope_project\":\"{}\",\"scope_persona\":\"{}\",\"scope_harness\":\"{}\",\"scope_version\":\"{}\",\"scope_machine\":\"{}\",\"valid_until\":{}}}",
             base.trim_end_matches('}'), escape_json(&self.meta.source), escape_json(&self.meta.state), escape_json(&self.meta.evidence_status),
-            escape_json(&self.meta.project),escape_json(&self.meta.persona),escape_json(&self.meta.harness),escape_json(&self.meta.version),self.meta.valid_until)
+            escape_json(&self.meta.project),escape_json(&self.meta.persona),escape_json(&self.meta.harness),escape_json(&self.meta.version),escape_json(&self.meta.machine),self.meta.valid_until)
     }
 }
 
@@ -665,7 +673,13 @@ fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
             // `embed` merge below (first match) only reached the first copy, so `reembed` re-embedded the
             // empty second copy on every heal tick (273 embed rows per id, heal stuck at 1973/1980).
             // First row wins; a later copy of the same id only donates its vector when the first has none.
-            Some("discovery") => {
+            Some(kind @ ("discovery" | "machine_discovery")) => {
+                if kind == "machine_discovery" && s("scope_machine").trim().is_empty() {
+                    return Err(format!(
+                        "machine discovery missing its machine at row {}",
+                        n + 1
+                    ));
+                }
                 let d = Discovery {
                     id: s("id"),
                     ts: v.get("ts").and_then(Json::as_f64).unwrap_or(0.0) as u64,
@@ -927,10 +941,17 @@ struct BankIn {
     persona: String,
     applicability_harness: String,
     applicability_version: String,
+    applicability_machine: Option<String>,
 }
 
-fn scope_identity(meta: &eligibility::Meta) -> [&str; 4] {
-    [&meta.project, &meta.persona, &meta.harness, &meta.version]
+fn scope_identity(meta: &eligibility::Meta) -> [&str; 5] {
+    [
+        &meta.project,
+        &meta.persona,
+        &meta.harness,
+        &meta.version,
+        &meta.machine,
+    ]
 }
 
 fn scoped_bank_id(title: &str, found: &str, meta: &eligibility::Meta) -> String {
@@ -940,10 +961,15 @@ fn scoped_bank_id(title: &str, found: &str, meta: &eligibility::Meta) -> String 
     }
     // JSON supplies unambiguous field boundaries. The original short ID remains
     // for unscoped legacy-compatible writes; scoped facts get a separate identity.
+    let mut fields = vec![title, found, scope[0], scope[1], scope[2], scope[3]];
+    // Preserve the ID of every portable discovery created before machine scoping.
+    if !meta.machine.is_empty() {
+        fields.push(&meta.machine);
+    }
     let body = json_out(&Json::Arr(
-        [title, found, scope[0], scope[1], scope[2], scope[3]]
-            .iter()
-            .map(|s| Json::Str(s.to_string()))
+        fields
+            .into_iter()
+            .map(|s| Json::Str(s.to_owned()))
             .collect(),
     ));
     let mut hash = 0xcbf29ce484222325u64;
@@ -984,6 +1010,12 @@ fn bank_discovery(b: BankIn, context: &eligibility::Scope) -> Result<Discovery, 
             ));
         }
     }
+    if b.applicability_machine
+        .as_ref()
+        .is_some_and(|alias| alias.trim().is_empty() || alias.trim() != alias)
+    {
+        return Err("applicability-machine requires a nonempty alias without leading or trailing whitespace".into());
+    }
     let meta = eligibility::Meta {
         source: "banked".into(),
         state: "candidate".into(),
@@ -1002,6 +1034,7 @@ fn bank_discovery(b: BankIn, context: &eligibility::Scope) -> Result<Discovery, 
         // INSTINCT_HARNESS / INSTINCT_HARNESS_VERSION or the current caller.
         harness: b.applicability_harness,
         version: b.applicability_version,
+        machine: b.applicability_machine.unwrap_or_default(),
         valid_until: 0,
     };
     let id = scoped_bank_id(&b.title, &b.found, &meta);
@@ -1030,6 +1063,7 @@ fn bank_scope_note(meta: &eligibility::Meta) -> String {
         ("persona", &meta.persona),
         ("applicability harness", &meta.harness),
         ("applicability version", &meta.version),
+        ("applicability machine", &meta.machine),
     ]
     .iter()
     .filter(|(_, v)| v.is_empty())
@@ -1078,7 +1112,7 @@ fn render(d: &Discovery) -> String {
     format!(
         "[{}] {}  (strength {:.2}, {} hit / {} miss)\n  WHEN: {}\n  FOUND: {}\n  HOW: {}\n  EVIDENCE: {}{}",
         d.id, d.title, d.strength(), d.hits, d.misses, d.when, d.found, d.how, d.evidence,
-        [("RECONSIDER", &d.reconsider), ("TAGS", &d.tags)].into_iter().filter(|(_,v)| !v.is_empty()).map(|(k,v)| format!("\n  {k}: {v}")).collect::<String>()
+        [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &d.tags)].into_iter().filter(|(_,v)| !v.is_empty()).map(|(k,v)| format!("\n  {k}: {v}")).collect::<String>()
     )
 }
 
@@ -1489,6 +1523,14 @@ fn decision_packet(methods: &[Discovery]) -> Json {
                 ("when".into(), Json::Str(d.when.clone())),
                 ("method".into(), Json::Str(d.how.clone())),
                 (
+                    "machine".into(),
+                    if d.meta.machine.is_empty() {
+                        Json::Null
+                    } else {
+                        Json::Str(d.meta.machine.clone())
+                    },
+                ),
+                (
                     "standing_instruction".into(),
                     d.standing.as_ref().map_or(Json::Null, |v| {
                         Json::Obj(vec![
@@ -1677,8 +1719,8 @@ fn json_out(v: &Json) -> String {
 // ---------------------------------------------------------------- MCP (JSON-RPC 2.0 over newline-delimited stdio)
 
 fn tool_schema() -> &'static str {
-    r#"[{"name":"instinct_bank","description":"Bank a discovery and its method as an unverified candidate. Supply applicability explicitly: omitted dimensions remain unspecified, not verified global applicability. Evidence text does not grant verified status.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"}},"required":["title","when","found","how","evidence"]}},
-{"name":"instinct_recall","description":"Recall scoped discoveries. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons. Returned claims still require evidence checks.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"session":{"type":"string"}},"required":["q"]}},
+    r#"[{"name":"instinct_bank","description":"Bank a discovery and its method as an unverified candidate. Supply applicability explicitly: omitted dimensions remain unspecified, not verified global applicability. Evidence text does not grant verified status.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+{"name":"instinct_recall","description":"Recall scoped discoveries. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons. Returned claims still require evidence checks.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_feedback","description":"Record whether a recalled discovery paid off (hit) or not (miss). Hits promote a discovery to an instinct.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
 {"name":"instinct_list","description":"List instincts: discoveries that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
@@ -1800,6 +1842,9 @@ fn mcp_call(
                 persona: s("persona"),
                 applicability_harness: s("applicability_harness"),
                 applicability_version: s("applicability_version"),
+                applicability_machine: args
+                    .and_then(|a| a.get("applicability_machine"))
+                    .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
         "instinct_recall" => {
@@ -1813,6 +1858,7 @@ fn mcp_call(
                 ("persona", &mut scope.persona),
                 ("harness", &mut scope.harness),
                 ("harness_version", &mut scope.version),
+                ("machine", &mut scope.machine),
             ] {
                 let v = s(key);
                 if !v.is_empty() {
@@ -1940,7 +1986,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | community --to NEW.hxdb | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION | recall --q Q [--k 5] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
+const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | community --to NEW.hxdb | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -1950,6 +1996,17 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if matches!(cmd, "--version" | "-V") {
         println!("instinct {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    if cmd == "skill" {
+        let content = match &argv[1..] {
+            [] => include_str!("../skills/instinct/SKILL.md"),
+            [arg] if arg == "--guide" => {
+                include_str!("../skills/instinct/references/architecture.md")
+            }
+            _ => return Err("usage: instinct skill [--guide]".into()),
+        };
+        print!("{content}");
         return Ok(());
     }
     if cmd == "demo" {
@@ -1974,6 +2031,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         ("persona", "INSTINCT_PERSONA"),
         ("harness", "INSTINCT_HARNESS"),
         ("harness-version", "INSTINCT_HARNESS_VERSION"),
+        ("machine", "INSTINCT_MACHINE"),
     ] {
         if let Some(v) = a.opt(key) {
             std::env::set_var(env, v);
@@ -2015,6 +2073,7 @@ fn run(argv: &[String]) -> Result<(), String> {
                 persona: a.text("persona", &mut stdin_used)?,
                 applicability_harness: a.text("applicability-harness", &mut stdin_used)?,
                 applicability_version: a.text("applicability-version", &mut stdin_used)?,
+                applicability_machine: a.opt("applicability-machine").map(str::to_owned),
             },
         )?,
         "default" => rehearsal::set_default(&path, &a)?,
@@ -2122,6 +2181,7 @@ mod reliable_tests {
             persona: String::new(),
             applicability_harness: String::new(),
             applicability_version: String::new(),
+            applicability_machine: None,
         }
     }
     fn fixture() -> PathBuf {
@@ -2304,7 +2364,7 @@ mod reliable_tests {
         let stored = load(&p).unwrap().remove(0);
         assert_eq!(
             scope_identity(&stored.meta),
-            ["/project/a", "persona-a", "codex", "version-a"]
+            ["/project/a", "persona-a", "codex", "version-a", ""]
         );
         assert_eq!(stored.meta.source, "banked");
         assert_eq!(stored.meta.state, "candidate");
@@ -2322,11 +2382,12 @@ mod reliable_tests {
             persona: "explicit-persona".into(),
             harness: "claude".into(),
             version: "origin-version".into(),
+            machine: "workstation".into(),
         };
         let d = bank_discovery(bank_input(), &origin).unwrap();
         assert_eq!(
             scope_identity(&d.meta),
-            ["/explicit/project", "explicit-persona", "", ""]
+            ["/explicit/project", "explicit-persona", "", "", ""]
         );
         assert!(bank_scope_note(&d.meta).contains("applicability harness, applicability version"));
         let d = bank_discovery(bank_input(), &eligibility::Scope::default()).unwrap();
@@ -2365,6 +2426,7 @@ mod reliable_tests {
             persona: "a".into(),
             harness: "codex".into(),
             version: "v1".into(),
+            machine: String::new(),
         };
         assert_eq!(
             all.iter()

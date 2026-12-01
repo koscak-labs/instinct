@@ -1,40 +1,41 @@
-# Instinct — help your AI learn from experience
+# Instinct
 
-**Teach an agent a method once. See whether another agent uses it when the same decision comes up.** Instinct stores the cue, the move, the evidence and the reason to change course in Helix DB.
+**Give your next agent the instincts your last one earned.**
 
-[![Instinct by Koščák Labs. Give your AI a better instinct.](docs/assets/share.jpg)](https://koscak.ai/instinct/)
+You spend a whole chat getting an agent to make the right call. Tomorrow you open a fresh one. How much of that experience walks in with it?
 
-[Make a lesson for your next agent](https://koscak.ai/instinct/#studio) · [Play the three-round test](https://koscak.ai/instinct/test/) · [Inspect the actual print sheets](https://koscak.ai/instinct/replay/#proof) · [Download the skill](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-skill.zip) · [Build with Helix DB](CONTRIBUTING.md)
+Instinct gives AI agents **decision memory**. When a fix works, a shortcut pays off, or a correction changes the result, the agent can bank the lesson. When the same cues show up again, Instinct retrieves the first move worth trying, the evidence behind it and the reason to change course. It works across Claude Code, Codex and custom agents through the Model Context Protocol (MCP).
 
-In the lesson studio, enter a decision, the first move worth repeating, and what you observed. Copy the result into a fresh chat or download it as Markdown. The studio runs in your browser. Connected agents can use the same skill with a private Helix DB bank.
+[![Try Instinct by Koščák Labs](docs/assets/share.jpg)](https://koscak.ai/instinct/)
 
-**Why do I have to explain this again?** Tess spent one chat getting a client update right. A long recap left the client wondering what to do. One line worked: “You: choose a photo / Me: finish the poster.” When she asks a different assistant for her next update, Instinct can give it the method behind that correction. Today’s actions can be entirely different.
+**Watch one agent learn and another deliver.** A workshop printed the wrong names on badges. Claude compared the failed print run with the desk’s accepted sheet and learned how to match updates to seats. A fresh Codex got a different roster with two people named Jules. It retrieved the method and produced all four badges correctly. With an empty bank, it asked for the desk note. Pasting the same lesson also worked. [Inspect the actual sheets](https://koscak.ai/instinct/replay/#proof)
 
-**Try it offline.** [Download the standalone demo](https://github.com/koscak-labs/instinct/releases/latest/download/try-instinct.html) and open it on your phone or computer. Choose a frustration: re-explaining a correction, getting an unwanted rewrite, or watching an agent repeat a fix. Change the request and compare actual Claude Code and Codex replies. The page works offline.
+**Try it with your own correction.** Write down what success looks like. Give the same task to two fresh chats, supply the lesson to one, then judge the replies with their labels hidden. You can share just your verdict. [Try the blind test](https://koscak.ai/instinct/test/) · [Make a lesson](https://koscak.ai/instinct/#studio)
 
-**Can another agent actually do the job?** Claude learned how a workshop desk corrected a bad print run. Fresh Codex received a new roster. With an empty bank it asked for the desk note. With Instinct it found Claude’s method and printed all four badges correctly, including two different seats for people named Jules. A pasted copy of the lesson also worked. Open **See the print run** in the demo to download the actual sheet. [Run the independent check](bench/relay/README.md).
+## Get Instinct
 
-**Try your own correction.** In the offline demo choose **Test a lesson on my own task**. Decide what success looks like, run the same request in two fresh chats, then compare the answers with their labels hidden. You can share just your verdict. Your criterion and pasted answers stay in the tab.
-
-## Install in a project
-
-With Node.js 22.20 or later, run this in your project and choose your agent:
+**Add the portable skill** to a project with Node.js 22.20 or later. Choose your agent, then start a fresh session.
 
 ```sh
 npx skills add koscak-labs/instinct --skill instinct
 ```
 
-Start a fresh session. Instinct can learn from an outcome in that conversation straight away. To share experience across sessions, connect a bank to your agents. [Set up a shared bank](skills/instinct/references/architecture.md)
+**Try the Rust CLI.** The offline demo creates a disposable bank and lets you watch the next decision change. Install the `instinct-cli` crate to get the `instinct` command.
 
-For a manual install, extract the `instinct/` folder from the [skill ZIP](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-skill.zip) into your project’s `.agents/skills/` for Codex or `.claude/skills/` for Claude Code.
+```sh
+cargo install --locked instinct-cli
+instinct demo
+```
 
-## Try it in the AI you already use
-
-- **First task.** Choose **Get the prompt for my AI**, paste it before a real request, and let the agent begin. When a correction or a check reveals a better first move, the agent can reuse it within that conversation.
-- **Switching tools.** Choose **A chat where we learned something**. Paste the prompt into that conversation and carry its short, evidence-backed note into the next tool. Ordinary chats receive only the experience you supply.
-- **Connected agent.** Install the skill and connect the engine below. The host can retrieve relevant experience across sessions that share an authorized bank. The lesson carries the situation, what worked and when to reconsider. The model’s weights stay fixed.
+Use `instinct skill` to print the exact instructions bundled with your executable, or `instinct skill --guide` for setup. To keep learning between sessions, point your trusted agents at the same private bank. [Bank setup](skills/instinct/references/architecture.md) · [Skill ZIP](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-skill.zip) · [Offline browser demo](https://github.com/koscak-labs/instinct/releases/latest/download/try-instinct.html)
 
 Created by Filip Koščák (@philphauler) at Koščák Labs.
+
+## Community instincts
+
+Two attendees share a name on a badge list. A prompt might tell your agent to be careful. A banked instinct gives it a first move someone has checked on a real task. Match the update on a stable attendee ID, then verify the final sheet. If the ID can change, reconsider. Retrieval finds the lesson. Its evidence and exception help the agent decide whether to use it.
+
+Try the optional starter bank from this checkout, or bring a lesson of your own. The examples live in a separate file and start with zero personal successes. [Try the community bank](community/README.md) · [Share an instinct](https://github.com/koscak-labs/instinct/issues/new?template=community-instinct.yml)
 
 ## Does it change what agents do?
 
@@ -42,9 +43,9 @@ Claude extracted three lessons from fictional interactions. On the client update
 
 The [engineering backtest](bench/backtest/README.md), [everyday replay](bench/everyday/README.md) and [historical usage audit](bench/usage.md) include irrelevant recalls and tasks with no measured gain. Explore [other use cases](docs/use-cases.md) and [the decision policy written in Helix](docs/helix-showcase.md).
 
-## The bank behind the skill
+## How the RAG memory works
 
-A new connected installation stores its lessons in **Helix DB**, Koščák’s embedded database. Each success, miss, retraction and quarantine becomes a checksummed event. A running agent can look up a different situation using the same verified index. When another agent changes the bank, its next lookup rebuilds that index. The same file works through the CLI and MCP.
+The local-first RAG engine retrieves methods at decision time from **Helix DB**, Koščák Labs’ embedded database. Lexical retrieval works offline. Optional Ollama embeddings can match situations phrased differently. Each success, miss, retraction and quarantine becomes a checksummed event. A running agent can look up a different situation using the same verified index. When another agent changes the bank, its next lookup rebuilds that index. The same file works through the CLI and MCP.
 
 To bring a previous Instinct bank forward, pause its writers, run `instinct migrate --store old.jsonl --to experience.hxdb`, then point your agents at the new file. The command preserves the original and verifies the new event stream before exposing the destination. [Storage, permissions and recovery](skills/instinct/references/architecture.md) · [Cold and warm measurements](docs/helix-showcase.md)
 
@@ -96,7 +97,7 @@ The first query returns the method; the unrelated query prints nothing. This toy
 
 When a field starts with two dashes, attach the value with an equals sign, for example `--found='--line: color-mix(...)'`. An import script can use `"--found=$value"` to keep the value intact.
 
-## Give an agent the skill
+## Connect Claude Code, Codex or another MCP client
 
 Copy `skills/instinct` into a project's `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Start a fresh session with the installed binary on PATH and the intended store configured. The skill can call the CLI directly. To expose the same operations through MCP instead:
 
@@ -115,11 +116,15 @@ Four tools expose banking, recall, feedback and promoted instincts. Use the same
 
 If two agents work in different folders for the same project, bank the method under a shared name such as `lantern-studio`. Set the hook command in that project’s local settings to `instinct prompt --project lantern-studio`. A plain `instinct prompt` continues to use the event’s working directory.
 
+## Let each machine learn its own setup
+
+A laptop and a build runner can share a workflow while using different tools or paths. Set `INSTINCT_MACHINE` to a local alias when running your agent. Bank a machine-dependent method with `--applicability-machine laptop`; it will only surface for a matching alias. A method you learn on the laptop stays portable unless you explicitly restrict it. [Two-machine example](skills/instinct/references/architecture.md#machine-specific-experience)
+
 ## How confidence changes
 
 Each entry preserves WHEN, FOUND, HOW, evidence and optional scope. Recall ranks lexical matches with BM25 and supports optional Ollama embeddings using `INSTINCT_OLLAMA=host:port` and `INSTINCT_EMBED_MODEL`. The default runs offline. Directly banked candidates can surface on two matching trigger words. This heuristic has false positives and misses paraphrases. Mined candidates retain the original stricter eligibility check.
 
-A retrieval alone changes no score. Independent feedback uses `hit ID --note ...` or `miss ID --note ...`. Strength is (hits + 1) / (hits + misses + 2). Repeated misses can silence an entry. Quarantine withdraws a lesson while keeping its evidence; `retract hit ID` or `retract miss ID` corrects erroneous feedback. New installations use a native Helix DB bank. Existing JSONL banks remain readable. The optional trigger-vector cache is local. To uninstall, remove the skill directory, its MCP or hook registration, and the binary with `cargo uninstall instinct`. Delete a bank directory only if you intend to erase its history.
+A retrieval alone changes no score. Independent feedback uses `hit ID --note ...` or `miss ID --note ...`. Strength is (hits + 1) / (hits + misses + 2). Repeated misses can silence an entry. Quarantine withdraws a lesson while keeping its evidence; `retract hit ID` or `retract miss ID` corrects erroneous feedback. New installations use a native Helix DB bank. Existing JSONL banks remain readable. The optional trigger-vector cache is local. To uninstall, remove the skill directory, its MCP or hook registration, and the binary with `cargo uninstall instinct-cli`. Delete a bank directory only if you intend to erase its history.
 
 A user can set a project default once and recall the exact instruction alongside a method. Use `instinct default` to record or clear it. Use `instinct dream` to compare a routine request with a changed brief before applying the lesson again. [Commands and examples](skills/instinct/references/architecture.md#standing-instructions-and-idle-rehearsal)
 

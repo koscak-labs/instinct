@@ -25,6 +25,8 @@ after: yellow | ok=0 corrupt=1 corrupt_keys=["sleeve"]
 
 Instinct checks its event journal more strictly. Damage to a feedback event stops recall, because losing that event could bring back a withdrawn lesson.
 
+Portable lessons can be proposed in the [community instincts PR](https://github.com/koscak-labs/instinct/pull/16). Include what the agent should try, one case where that move fails, and evidence another contributor can check. The starter pack is under review.
+
 ## Choose a contribution
 
 - **Build the database.** Edit [the public runtime](runtime/helix-db.rs). A change here runs in both the workbench and the shipping engine. Start with `db_putv`, `db_getv` and `db_verify`. Bring a failing fixture and show the result after your change.

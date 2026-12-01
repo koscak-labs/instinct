@@ -108,7 +108,7 @@ pub(super) struct Index {
     // hlx:25
     stamp: Stamp,
     // hlx:26
-    scope: [String; 4],
+    scope: [String; 5],
     // hlx:27
     since: u64,
     // hlx:28
@@ -124,7 +124,7 @@ pub(super) struct Index {
     // hlx:33
 }
 // hlx:34
-fn build(stamp: Stamp, scope: [String; 4], entries: Vec<Discovery>, since: u64) -> Index {
+fn build(stamp: Stamp, scope: [String; 5], entries: Vec<Discovery>, since: u64) -> Index {
     // hlx:35
     let mut lengths = Vec::with_capacity(entries.len());
     // hlx:36
@@ -236,6 +236,7 @@ pub(super) fn recall(
         &scope.persona,
         &scope.harness,
         &scope.version,
+        &scope.machine,
     ]
     .map(|s| s.to_owned());
     // hlx:79
