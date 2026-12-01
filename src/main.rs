@@ -2291,6 +2291,13 @@ fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     if let Err(e) = run(&argv) {
         eprintln!("instinct: {e}");
+        // `prompt` runs as a UserPromptSubmit hook. Claude Code reads exit 2 as "block and erase the
+        // prompt", so a missing store, a bad payload or a damaged bank must never cost the user their
+        // message: drain the payload and exit 0, leaving the note above on stderr.
+        if argv.first().map(String::as_str) == Some("prompt") {
+            let _ = std::io::copy(&mut std::io::stdin().take(1 << 20), &mut std::io::sink());
+            process::exit(0);
+        }
         process::exit(2);
     }
 }
