@@ -1,0 +1,31 @@
+# Instinct
+
+> Instinct for your AI agent or harness: one local memory of what worked, shared by every agent you use. Agents save a short lesson when something works or is corrected; before the next decision, any agent that reads the same file gets the one lesson that fits, or nothing. Lessons that keep getting marked wrong stop coming back, and lessons proven twice are marked "proven in use" so agents act on them instead of re-checking. A pre-tool hook warns before a command a lesson is about. Rust CLI and MCP server, offline, no API key, no third-party crates, Apache-2.0.
+
+Instinct works with Claude Code (plugin), Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp and more than 70 other agents through an agent skill (`npx skills add koscak-labs/instinct --skill instinct`), an MCP server over stdio (`instinct mcp`), prompt and tool hooks (`instinct prompt`, `instinct guard`), or a shell block in AGENTS.md.
+
+Measured at 80 lessons and 60 questions: about 249 bytes added per question against 22,957 for pasting the same lessons as one memory file (about 92 times less), 0 wrong lessons on the 40 matching questions against 79, and a warm MCP lookup of 0.22 ms at 10,000 lessons. Recall is lexical (BM25 with word-form folding) and misses some reworded questions; optional Ollama embeddings match by meaning.
+
+## Docs
+
+- [README](https://github.com/koscak-labs/instinct/blob/main/README.md): what it is, a 30-second demo, install, commands, limits and FAQ
+- [Connect any agent or harness](https://github.com/koscak-labs/instinct/blob/main/docs/connect.md): MCP, skill, hook and AGENTS.md setup for each agent, marked tested or from docs
+- [Agent skill](https://github.com/koscak-labs/instinct/blob/main/skills/instinct/SKILL.md): the decision loop agents follow
+- [Storage, permissions and recovery](https://github.com/koscak-labs/instinct/blob/main/skills/instinct/references/architecture.md)
+- [Security](https://github.com/koscak-labs/instinct/blob/main/SECURITY.md): what it means to share a bank
+
+## Try it
+
+- [Grade your CLAUDE.md and try the engine in the browser](https://koscak-labs.github.io/instinct/playground/): the real engine compiled to WebAssembly; nothing leaves the page
+- [Crate on crates.io](https://crates.io/crates/instinct-cli): `cargo install --locked instinct-cli`
+
+## Evidence
+
+- [Memory file versus Instinct bank](https://github.com/koscak-labs/instinct/blob/main/bench/flat-file/README.md): every number, including where Instinct loses
+- [Storage and lookup timings](https://github.com/koscak-labs/instinct/blob/main/docs/helix-showcase.md)
+- [Claude to Codex handoff test](https://github.com/koscak-labs/instinct/blob/main/bench/relay/README.md)
+
+## Optional
+
+- [Changelog](https://github.com/koscak-labs/instinct/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/koscak-labs/instinct/blob/main/CONTRIBUTING.md)
