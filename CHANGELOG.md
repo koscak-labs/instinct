@@ -1,0 +1,54 @@
+# Changelog
+
+All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
+
+## Unreleased
+
+### Added
+- Claude Code plugin marketplace in the repo. `/plugin marketplace add koscak-labs/instinct` then `/plugin install instinct@koscak-labs` installs the skill and the MCP server. `instinct-autorecall` is a separate, opt-in plugin for the prompt hook.
+- Release workflow that builds `instinct` for macOS (arm64 and x86_64), Linux (x86_64 and arm64) and Windows on every `v*` tag, with one SHA256SUMS file.
+- `cargo binstall instinct-cli` support, starting with the first release built by that workflow.
+- `server.json` for the official MCP Registry (`io.github.koscak-labs/instinct`).
+- Bench comparing one memory file with an Instinct bank at 80 lessons and 60 queries (`bench/flat-file`).
+- Browser playground that runs the real engine as WebAssembly (`playground/`, served from `docs/playground/`).
+- SECURITY.md and this changelog.
+
+### Changed
+- README rewritten in plain language, starting from a developer lesson you can run in 30 seconds.
+
+## 0.2.1 - 2026-12-01
+
+### Changed
+- The skill opens with the decision an agent has to make and the outcome it can learn from.
+- The README walks through a first decision, a lasting bank and the Claude to Codex handoff.
+
+## 0.2.0 - 2026-12-01
+
+### Added
+- Machine-specific lessons with `INSTINCT_MACHINE` and `--applicability-machine`.
+- Standing instructions from the bank owner (`instinct default`) and rehearsal of a changed request (`instinct dream`).
+- `instinct skill` prints the packaged skill for any harness.
+- A verified-recovery exercise for contributors to the embedded store.
+- Published to crates.io as `instinct-cli`.
+
+### Changed
+- Faster warm offline recall.
+
+### Fixed
+- Field values that start with two dashes are kept when passed as `--field=value`.
+
+## 0.1.2 - 2026-11-30
+
+### Changed
+- The lesson studio, replay and three-round test share the Koščák Labs visual system. The HTML downloads carry their own fonts and styles.
+
+## 0.1.1 - 2026-11-30
+
+### Added
+- The Instinct Test, a three-round game where you predict which runs finished the job.
+- `instinct prompt --project NAME` keeps one project name across checkouts.
+
+## 0.1.0 - 2026-11-27
+
+### Added
+- First public release under Apache-2.0: the `instinct` CLI, the portable skill, the MCP server, the Claude Code prompt hook and the embedded `.hxdb` store.

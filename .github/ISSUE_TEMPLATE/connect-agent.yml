@@ -1,0 +1,40 @@
+name: Connect another agent
+description: Ask for, or share, setup steps for an agent or editor that is not in the README yet.
+title: "Connect: "
+labels: ["integration"]
+body:
+  - type: markdown
+    attributes:
+      value: "Instinct reaches an agent through MCP, the skill folder, or a shell command. If you got it working, paste the exact config so others can copy it. If it did not work, say what you tried and what happened."
+  - type: input
+    id: agent
+    attributes:
+      label: Agent or editor, with version
+      placeholder: e.g. Zed 0.190, Gemini CLI 0.9
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: How does it connect?
+      options:
+        - MCP server (instinct mcp)
+        - Skill folder (SKILL.md)
+        - Shell commands from an instructions file (AGENTS.md or similar)
+        - A prompt hook
+        - Not sure yet
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Config or commands
+      description: The file path and the exact snippet, with your bank path replaced by a placeholder.
+      render: text
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened
+      description: Did a recall come back? Did saving a lesson work? Paste any error.
+    validations:
+      required: true
