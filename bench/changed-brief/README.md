@@ -24,6 +24,8 @@ The two candidates selected identical lessons on every request in the eighteen-c
 
 In a separate tool-free test, each of two host models received the same 18 requests and 34 proposed methods, with the answer key withheld. Claude Sonnet 5.5 and GPT-6.2 Astra each selected the expected set on all 18 when explicitly asked to choose. A more detailed instruction tied the short one. Each condition used one batch per model. The packaged skill and MCP server now ask the host to make that selection in its existing turn. [Inputs, actual selections and offline scorer](holdout/robustness/confirmation/hosts/)
 
+In a separate writing trial, Claude used the installed native MCP server to recall the podcast methods. The control and Instinct drafts both got the facts and guest credit right and omitted the chapters. Both added a heading despite the single-paragraph requirement, scoring 3/4 each. An updated-skill replay carried the format exception into the real tool call and produced the same draft. [Actual drafts, MCP trace and scoring](field/)
+
 CI requires every original, twelve-case, nine-case and tuned twenty-one-case regression to pass. On the eighteen-case confirmation it rejects each new wrong inclusion or omission, including on requests that already failed. The browser test checks the actual published WebAssembly file against the native CLI decisions. All tests run offline.
 
 ## Initial changed-brief implementation

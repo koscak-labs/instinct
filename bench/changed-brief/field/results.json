@@ -1,0 +1,22 @@
+{
+  "control": {
+    "checks": {
+      "credit": true,
+      "boarding": true,
+      "wait": true,
+      "layout": false
+    },
+    "pass": false,
+    "elapsed_seconds": 5.701
+  },
+  "instinct": {
+    "checks": {
+      "credit": true,
+      "boarding": true,
+      "wait": true,
+      "layout": false
+    },
+    "pass": false,
+    "elapsed_seconds": 8.29
+  }
+}

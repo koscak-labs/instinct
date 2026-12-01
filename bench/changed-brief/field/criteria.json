@@ -1,0 +1,9 @@
+{
+  "primary": "Each arm passes if every content and layout check below passes on its first finished draft.",
+  "credit": "Contains the release name Rin Vale and omits the rundown name Rina Vail.",
+  "boarding": "Says boarding moved from North Pier to Glass Quay in that order.",
+  "wait": "Identifies a reduction in average passenger wait from twelve to five minutes, allowing numerals or words.",
+  "layout": "A single paragraph of at most 90 words, no timestamp, chapter list, heading or bullet.",
+  "process": "Report actual MCP initialization, recall calls, returned methods and feedback separately from the writing score. A missing call leaves use of the tool unverified.",
+  "design": "One fresh Claude Code Sonnet low-effort session per arm, same ordinary user request, 90-second limit per call. The native arm loads the exact candidate skill and its real stdio MCP. The control receives neither. Both have an isolated empty working directory and no general-purpose model tools. No retries."
+}

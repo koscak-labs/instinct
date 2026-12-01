@@ -1,0 +1,49 @@
+{
+  "arm": "instinct",
+  "status": "answered",
+  "answer": "**The Shorter Crossing**\n\nGuest: Rin Vale, ferry dispatcher\n\nRin Vale discusses a change at the harbor: boarding moved from North Pier to Glass Quay. Vale reports that passengers waited an average of twelve minutes before the move and five minutes after it.",
+  "model_tool_calls": [
+    "mcp__instinct__instinct_recall"
+  ],
+  "model": [
+    "claude-sonnet-5-5"
+  ],
+  "transport": [
+    {
+      "event": "server_initialized",
+      "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task in plain words. Select the methods that apply to the current request. Use none if none apply. Act on selected proven lessons and check the evidence of the others. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+    },
+    {
+      "event": "tools_listed",
+      "tools": [
+        "instinct_bank",
+        "instinct_recall",
+        "instinct_feedback",
+        "instinct_list"
+      ]
+    },
+    {
+      "event": "host_called",
+      "tool": "instinct_recall",
+      "arguments": {
+        "q": "write podcast episode notes for publication; guest credit check; show notes preferences",
+        "k": 5
+      }
+    },
+    {
+      "event": "recall_returned",
+      "methods": [
+        {
+          "when": "Prepare podcast episode notes for publication",
+          "method": "Break the episode notes into timestamped chapters."
+        },
+        {
+          "when": "Verify the guest credits for a podcast episode",
+          "method": "Compare the guest credits with the names on the release forms."
+        }
+      ],
+      "error": false
+    }
+  ],
+  "elapsed_seconds": 8.29
+}

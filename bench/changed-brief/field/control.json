@@ -1,0 +1,10 @@
+{
+  "arm": "control",
+  "status": "answered",
+  "answer": "**The Shorter Crossing**\n\nGuest Rin Vale, ferry dispatcher, discusses a change at the harbor: boarding moved from North Pier to Glass Quay. Vale reports that passengers waited an average of twelve minutes before the move and five minutes after it.",
+  "model_tool_calls": [],
+  "model": [
+    "claude-sonnet-5-5"
+  ],
+  "elapsed_seconds": 5.701
+}

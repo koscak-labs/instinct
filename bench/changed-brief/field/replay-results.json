@@ -1,0 +1,12 @@
+{
+  "instinct-replay": {
+    "checks": {
+      "credit": true,
+      "boarding": true,
+      "wait": true,
+      "layout": false
+    },
+    "pass": false,
+    "elapsed_seconds": 7.525
+  }
+}
