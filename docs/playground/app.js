@@ -311,7 +311,7 @@ function renderGrade(r) {
     resultCard(r),
     scaleList(),
     el("p", { class: "gnote", text: "The scale is ours. It rates how many tokens the file adds to every prompt, at about 4 bytes per token and $3 per million input tokens. Prices vary and caching lowers them." }),
-    el("p", { class: "gnote", text: `Instinct was asked about ${r.lookups} of your rules in their own words, then ${r.unrelated} unrelated questions. It returns up to 3 rules per question.` }),
+    el("p", { class: "gnote", text: `Instinct was asked about ${r.lookups} of your rules in their own words, then ${r.unrelated} unrelated questions. Top 1, like the prompt hook. Bytes are the full lesson an agent receives, as "instinct recall" prints it.` }),
     el("div", { class: "actions" }, share),
     shown,
     el("div", { class: "gimport" },

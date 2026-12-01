@@ -2321,6 +2321,8 @@ pub mod playground_api {
             ("how".into(), s(&d.how)),
             ("evidence".into(), s(&d.evidence)),
             ("reconsider".into(), s(&d.reconsider)),
+            // Byte length of the full lesson an agent receives from `instinct recall`.
+            ("rendered".into(), Json::Num(render_entry(d).len() as f64)),
             ("hits".into(), Json::Num(d.hits.into())),
             ("misses".into(), Json::Num(d.misses.into())),
             ("strength".into(), Json::Num(d.strength().into())),

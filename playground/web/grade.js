@@ -8,7 +8,7 @@ const dec = new TextDecoder();
 export const MAX_CHARS = 200000;
 const MAX_RULES = 300;
 const MAX_LOOKUPS = 40;
-const RECALL_K = 3;
+const RECALL_K = 1; // top 1, like the prompt hook
 const BYTES_PER_TOKEN = 4;
 const PRICE_PER_MTOK = 3; // dollars per million input tokens, stated on the page
 
@@ -96,7 +96,7 @@ export async function analyze(module, text) {
   // Own-word lookups: an even sample of the rules, each asked in its own words.
   const step = Math.max(1, Math.floor(used.length / MAX_LOOKUPS));
   const sample = used.filter((_, i) => i % step === 0).slice(0, MAX_LOOKUPS);
-  const size = (hits) => hits.reduce((n, d) => n + enc.encode(d.found).length, 0);
+  const size = (hits) => hits.reduce((n, d) => n + d.rendered, 0); // the full lesson an agent receives
   let found = 0;
   let total = 0;
   for (const r of sample) {
