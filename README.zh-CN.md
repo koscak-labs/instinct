@@ -12,7 +12,7 @@
 
 # Instinct
 
-**给你的 agent 或 harness 一份本地记忆：记下哪些做法有效，你用的每个 agent 都能共用。**
+**在你的 agent 对一个空变量执行 `rm -rf`、或执行 `git push --force` 之前先提醒它，并且只交给它当下用得上的那一条经验，而不是整个 CLAUDE.md。一份记下哪些做法有效的本地记忆，你用的每个 agent 都能共用。**
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -24,7 +24,7 @@
 cargo install --locked instinct-cli
 ```
 
-然后在 Claude Code 里添加插件，这样每个提示词和每次工具调用都会先查一遍你的经验条目（lesson）：
+然后在 Claude Code 里添加插件。从第一条命令起，它就会在有风险的 shell 命令前提醒你，并通过 MCP 提供你的经验条目（lesson）：
 
 ```text
 /plugin marketplace add koscak-labs/instinct
