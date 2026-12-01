@@ -6,7 +6,7 @@
 
 Instinct helps an AI agent **learn from what happened and make a better next decision**. It records the move that worked, the evidence and the condition that would make it wrong. When a familiar situation comes up, even a fresh agent can act on that experience. A confirmed success strengthens the lesson. A miss gives the agent a reason to reconsider.
 
-[Take the blind test](https://koscak.ai/instinct/test/) · [Make your own lesson](https://koscak.ai/instinct/#studio) · [Rust crate](https://crates.io/crates/instinct-cli) · [Community instincts](https://github.com/koscak-labs/instinct/pull/16)
+[Take the blind test](https://koscak.ai/instinct/test/) · [Make your own lesson](https://koscak.ai/instinct/#studio) · [Rust crate](https://crates.io/crates/instinct-cli) · [Community instincts](community/README.md)
 
 ## Install Instinct
 
@@ -55,8 +55,6 @@ Start a fresh agent session in that environment. Ask it to bank a correction onc
 The trial used fictional rosters. In the native-tool run, Codex retrieved the right lesson and still asked for the desk note. Given the Instinct skill as well, a fresh Codex applied the lesson and printed all four badges. In a separate control, pasting the lesson directly into the prompt also worked. [Inspect the inputs, controls and outputs](https://github.com/koscak-labs/instinct/tree/main/bench/relay)
 
 [![The recorded handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
-
-Have a lesson another agent should learn? The opt-in community bank is open for review. Each proposed instinct needs a recognizable situation, a first move, evidence and an exception. [Join the community bank review](https://github.com/koscak-labs/instinct/pull/16) · [Contribute to Helix DB](https://github.com/koscak-labs/instinct/blob/main/CONTRIBUTING.md)
 
 Created by Filip Koščák (@philphauler) at Koščák Labs.
 
