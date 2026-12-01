@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Instinct demo end card</title>
+<!-- Last frame of grade-demo.mp4 (1280x720). Regenerate with docs/assets/social/build.sh. -->
+<style>
+  @font-face { font-family: "Lab Inter"; src: url(../family/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Lab Mono"; src: url(../family/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 800; }
+  :root { --black: #090b08; --white: #fafbf5; --soft: #bac1b2; --green: #76b900; --rule: #384030; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--black); }
+  body { width: 1280px; height: 720px; overflow: hidden; color: var(--white); font-family: "Lab Inter", Inter, Arial, sans-serif; }
+  .card { width: 100%; height: 100%; padding: 72px 88px; display: flex; flex-direction: column; justify-content: center; gap: 28px; border-left: 12px solid var(--green); }
+  h1 { font-size: 88px; line-height: 1; font-weight: 750; letter-spacing: -.02em; }
+  .lead { font-size: 36px; line-height: 1.25; color: var(--soft); max-width: 900px; }
+  .label { font: 600 20px/1 "Lab Mono", ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; color: var(--green); margin-top: 20px; }
+  .url { font: 600 42px/1.2 "Lab Mono", ui-monospace, monospace; }
+  .cmd { border: 2px solid var(--rule); padding: 18px 26px; font: 600 28px/1.2 "Lab Mono", ui-monospace, monospace; align-self: flex-start; white-space: nowrap; }
+  .cmd span { color: var(--green); }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Instinct</h1>
+    <p class="lead">Grade your CLAUDE.md in your browser. Then give your agent only the lessons that fit.</p>
+    <p class="label">Try it</p>
+    <p class="url">koscak-labs.github.io/instinct/playground</p>
+    <p class="label">Add it to your agent</p>
+    <p class="cmd"><span>$</span> npx skills add koscak-labs/instinct --skill instinct</p>
+  </div>
+</body>
+</html>

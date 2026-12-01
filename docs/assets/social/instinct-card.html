@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Instinct social card</title>
+<!-- Static source for instinct-card.png (1280x640) and instinct-card-og.png (1200x630, add ?og). Regenerate with docs/assets/social/build.sh. -->
+<style>
+  @font-face { font-family: "Lab Inter"; src: url(../family/fonts/inter-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; }
+  @font-face { font-family: "Lab Mono"; src: url(../family/fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 800; }
+  :root { --black: #090b08; --white: #fafbf5; --soft: #bac1b2; --green: #76b900; --rule: #384030; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--black); }
+  body { width: 1280px; height: 640px; overflow: hidden; color: var(--white); font-family: "Lab Inter", Inter, Arial, sans-serif; }
+  body.og { width: 1200px; height: 630px; }
+  .card { width: 100%; height: 100%; padding: 56px 72px 52px; display: flex; flex-direction: column; border-left: 12px solid var(--green); }
+  .top { display: flex; align-items: baseline; gap: 22px; }
+  h1 { font-size: 64px; line-height: 1; font-weight: 750; letter-spacing: -.02em; }
+  .sub { font: 500 28px/1.2 "Lab Mono", ui-monospace, monospace; color: var(--green); }
+  .big { margin-top: 44px; font-size: 62px; line-height: 1.12; font-weight: 720; letter-spacing: -.02em; max-width: 1080px; }
+  .big em { font-style: normal; color: var(--green); white-space: nowrap; }
+  .small { margin-top: 30px; font-size: 28px; line-height: 1.35; color: var(--soft); max-width: 1136px; }
+  .cmd { margin-top: auto; border: 2px solid var(--rule); padding: 18px 24px; font: 600 30px/1.2 "Lab Mono", ui-monospace, monospace; color: var(--white); align-self: flex-start; }
+  .cmd span { color: var(--green); }
+  body.og .card { padding: 48px 64px 44px; }
+  body.og .big { margin-top: 36px; font-size: 58px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="top"><h1>Instinct</h1><p class="sub">Instinct for your agent or harness</p></div>
+    <p class="big">A 14 KB CLAUDE.md adds <em>~3,500 tokens</em> to every prompt. Instinct adds <em>~126</em>.</p>
+    <p class="small">Works with Claude Code, Codex, Cursor, Copilot, Gemini CLI and 70+ agents</p>
+    <p class="cmd"><span>$</span> npx skills add koscak-labs/instinct --skill instinct</p>
+  </div>
+  <script>if (location.search.includes("og")) document.body.classList.add("og");</script>
+</body>
+</html>
