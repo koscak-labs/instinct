@@ -1,0 +1,31 @@
+tag	target	query	flat_bytes	k1_returned	k1_bytes	k3_returned	k3_bytes	target_rank_in_k3
+para	L04	After switching branches the compiler complains about a function I deleted ages ago	22957		0		0	-
+para	L05	npm refuses to install on the pipeline machine because its toolchain is too old for our manifest	22957		0		0	-
+para	L08	Cross-compiling for an ARM board from my laptop dies at the last stage with undefined libc functions	22957		0		0	-
+para	L10	The Python package I built works on my laptop but production says the system C library is too old	22957	L45	491	L45,L68	916	-
+para	L13	Crash reports from the live site are unreadable because every function name is mangled	22957		0		0	-
+para	L14	Timing results suddenly look awful although the code is identical, maybe I ran the unoptimized profile	22957		0		0	-
+para	L15	A compiler upgrade turned every lint complaint into an error and nobody can land anything	22957	L15	504	L15	504	1
+para	L23	A math assertion is off by a tiny fraction only on Apple silicon	22957		0		0	-
+para	L24	Our suite is green on Linux but red on the Microsoft agents, file locations with slashes look wrong	22957		0		0	-
+para	L26	The pipeline gives up after hours with no clue which case is stuck	22957	L41	405	L41	405	-
+para	L29	Build server storage keeps shrinking and weeks later it is full of leftover scratch folders from the suites	22957	L29	417	L29	417	1
+para	L32	A contributor opened a change from their own fork and the pipeline cannot see the API key	22957		0		0	-
+para	L36	Hosting costs spiked because we keep every build output for three months	22957	L06	586	L06,L08,L02	1598	-
+para	L40	Our own build machines run out of storage, stale docker layers are everywhere	22957		0		0	-
+para	L45	My setup script worked in the pipeline but not on a freshly unboxed notebook, a utility was missing	22957	L45	491	L45,L68	916	1
+para	L52	We changed the signature of a function in a package we publish and dependents broke after a patch-level bump	22957	L52	470	L52,L76	865	1
+para	L65	We finished a big change but I do not want customers to see it the moment it lands on main	22957	L75	429	L75	429	-
+para	L68	Works on the pre-prod stack but live complains that an environment setting is not defined	22957		0		0	-
+para	L70	Browsers suddenly refuse to connect securely to our site, as if the TLS cert lapsed	22957		0		0	-
+para	L73	Background consumers get killed mid-task when we roll out and half-finished work vanishes	22957		0		0	-
+far	-	Recommend a podcast about ancient Rome	22957		0		0	-
+far	-	How long should I boil an egg?	22957		0		0	-
+far	-	Write a haiku about autumn rain	22957		0		0	-
+far	-	What is a good gift for my grandfather's eightieth birthday?	22957		0		0	-
+far	-	Explain why the sky looks blue at noon	22957		0		0	-
+near	-	Explain the CAP theorem	22957		0		0	-
+near	-	Write a regex that matches email addresses	22957		0		0	-
+near	-	Compare Postgres and MongoDB for a small app	22957		0		0	-
+near	-	How do I center a div with CSS?	22957		0		0	-
+near	-	Describe the observer pattern with an example	22957		0		0	-

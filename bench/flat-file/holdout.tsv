@@ -1,0 +1,30 @@
+para|L04|After switching branches the compiler complains about a function I deleted ages ago
+para|L05|npm refuses to install on the pipeline machine because its toolchain is too old for our manifest
+para|L08|Cross-compiling for an ARM board from my laptop dies at the last stage with undefined libc functions
+para|L10|The Python package I built works on my laptop but production says the system C library is too old
+para|L13|Crash reports from the live site are unreadable because every function name is mangled
+para|L14|Timing results suddenly look awful although the code is identical, maybe I ran the unoptimized profile
+para|L15|A compiler upgrade turned every lint complaint into an error and nobody can land anything
+para|L23|A math assertion is off by a tiny fraction only on Apple silicon
+para|L24|Our suite is green on Linux but red on the Microsoft agents, file locations with slashes look wrong
+para|L26|The pipeline gives up after hours with no clue which case is stuck
+para|L29|Build server storage keeps shrinking and weeks later it is full of leftover scratch folders from the suites
+para|L32|A contributor opened a change from their own fork and the pipeline cannot see the API key
+para|L36|Hosting costs spiked because we keep every build output for three months
+para|L40|Our own build machines run out of storage, stale docker layers are everywhere
+para|L45|My setup script worked in the pipeline but not on a freshly unboxed notebook, a utility was missing
+para|L52|We changed the signature of a function in a package we publish and dependents broke after a patch-level bump
+para|L65|We finished a big change but I do not want customers to see it the moment it lands on main
+para|L68|Works on the pre-prod stack but live complains that an environment setting is not defined
+para|L70|Browsers suddenly refuse to connect securely to our site, as if the TLS cert lapsed
+para|L73|Background consumers get killed mid-task when we roll out and half-finished work vanishes
+far|-|Recommend a podcast about ancient Rome
+far|-|How long should I boil an egg?
+far|-|Write a haiku about autumn rain
+far|-|What is a good gift for my grandfather's eightieth birthday?
+far|-|Explain why the sky looks blue at noon
+near|-|Explain the CAP theorem
+near|-|Write a regex that matches email addresses
+near|-|Compare Postgres and MongoDB for a small app
+near|-|How do I center a div with CSS?
+near|-|Describe the observer pattern with an example

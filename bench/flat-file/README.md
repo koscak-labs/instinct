@@ -10,7 +10,7 @@ It is offline and deterministic. It makes no model calls. It measures what each 
 cargo run --release --locked --offline --example flatfile
 ```
 
-A warm run takes about 1.3 seconds. A cold run, which also builds the `instinct` binary once, took about 17 seconds on the machine that produced these numbers. The example calls the real CLI 212 times, 5.6 ms per call on average. It writes `results.tsv`, `results-queries.tsv`, `results-stale.tsv` and `flat-memory.md` into this folder. Two runs gave identical files.
+A warm run takes about 1.3 seconds. A cold run, which also builds the `instinct` binary once, took about 17 seconds on the machine that produced these numbers. The example calls the real CLI 272 times (the 60 queries, the 30 holdout queries and the stale-lesson step), about 6 ms per call on average. It writes `results.tsv`, `results-queries.tsv`, `results-holdout.tsv`, `results-stale.tsv` and `flat-memory.md` into this folder. Two runs gave identical files.
 
 If the binary is somewhere else, set `FLATFILE_INSTINCT=/path/to/instinct`.
 
@@ -76,9 +76,36 @@ Three `miss` feedbacks were recorded on one lesson, then the same question was a
 
 So the stale lesson stopped surfacing in both cases. In the L16 case the slot went to other lessons that matched on shared words. A flat file has no feedback path. The lesson stays until a person edits the file. The bench recorded the misses by hand. In real use someone, or the agent after checking the result, has to report them.
 
+### Opt-in synonyms
+
+The default recall above uses no synonyms. `INSTINCT_CONCEPTS=1` turns on a table of 72 synonym groups from general software vocabulary ([src/concepts.rs](../../src/concepts.rs): deploy, release, ship and rollout are one idea, and so are memory, RAM and OOM, or container and pod). With it on, the trigger gate maps each word to its group before it counts shared words, and BM25 expands the query with the members of its groups. The table was written from general knowledge, not from these queries. Unset, `0` or anything else leaves it off.
+
+It is off by default because of what it did on queries it had not seen. [holdout.tsv](holdout.tsv) has 20 new paraphrases for 20 other lessons and 10 new unrelated queries, written before any of the code. Run with `FLATFILE_CONCEPTS=1` for the on arm; per-query rows are in [results-holdout.tsv](results-holdout.tsv) (default arm). Numbers are `--k 1`, paraphrase queries only. Wrong means a lesson came back, but not the target.
+
+| Arm | queries.tsv correct / wrong / nothing | holdout.tsv correct / wrong / nothing |
+| --- | ---: | ---: |
+| Off (default) | 14 / 0 / 6 | 4 / 4 / 12 |
+| On (`INSTINCT_CONCEPTS=1`) | 19 / 0 / 1 | 7 / 6 / 7 |
+| Variant B: one of the two shared words must be literal, the other may come through a group (measured, dropped) | 18 / 1 / 1 | 5 / 7 / 8 |
+
+False positives on the unrelated queries, all three arms:
+
+| Set | Off | On | B |
+| --- | ---: | ---: | ---: |
+| queries.tsv far (12) | 0 | 0 | 0 |
+| queries.tsv near (8) | 1 | 1 | 1 |
+| holdout.tsv far (5) | 0 | 0 | 0 |
+| holdout.tsv near (5) | 0 | 0 | 0 |
+
+The one near false positive is the same query and lesson in every arm ("landing page", L75). The groups added none.
+
+The decision rule was fixed before the last arm ran: score the holdout paraphrases as correct minus two times wrong, break ties toward fewer wrong, and the highest score becomes the default, because a wrong lesson costs more than a missing one. Off scores 4 - 2x4 = -4, on scores 7 - 2x6 = -5, B scores 5 - 2x7 = -9. So off is the default. On gains 3 correct and 2 wrong on the holdout. It helps where the bench was written with the misses in view (14 to 19 of 20), and gives some of that back on new wording. Variant B was meant to stop wrong lessons that arrive only through a group, and it did for two queries (L24, L32), but it also lost two correct hits (L40, L70) and sent L40 to L02, so it was not kept.
+
+Other costs with it on: at `--k 3` the extra, non-target lessons rose from 27 to 42 on queries.tsv and from 9 to 20 on the holdout, and L44 (quarantine flaky tests) turns up beside any query about a failing test. A group word that is also a common everyday word is risky ("land" was left out of the merge group because "landing page" would have joined it).
+
 ## Where Instinct loses
 
-- **Paraphrases.** 6 of 20 paraphrase queries got nothing back (L02, L18, L47, L59, L66, L80). For those the agent gets no lesson at all. The flat file has the lesson in the prompt, and a model can match meaning that BM25 cannot. How often a model does that on a 23 KB file is not measured here.
+- **Paraphrases.** 6 of 20 paraphrase queries got nothing back (L02, L18, L47, L59, L66, L80), and 12 of 20 on the [holdout](#opt-in-synonyms). Opt-in synonyms recover some of them. For those the agent gets no lesson at all. The flat file has the lesson in the prompt, and a model can match meaning that BM25 cannot. How often a model does that on a 23 KB file is not measured here.
 - **Inflection.** All 10 inflected queries now hit. Before word forms were folded, L01 ("builds resolved a dependency" against "build resolves dependencies") missed. These 10 rewrites kept several words in their original form, so a query where every shared word changes form is still a harder test than this bench runs.
 - **The 14 paraphrase hits are generous.** The paraphrases are hand-written and still share some rare words with the lesson (for example "backoff", "credential", "rewrite"). A stricter set with no shared content words would score lower.
 - **False positive.** One unrelated query returned a lesson: "Design a color palette for the marketing landing page" returned L75 (smoke test the public URL) on the two words "landing" and "page". The 12 far queries returned nothing.

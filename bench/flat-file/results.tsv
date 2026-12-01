@@ -20,3 +20,15 @@ B_instinct_k3	unrelated_far	12	-	-	0	0	0	0
 A_flat_file	unrelated_near_software	8	-	-	22957	183656	640	8
 B_instinct_k1	unrelated_near_software	8	-	-	54	429	1	1
 B_instinct_k3	unrelated_near_software	8	-	-	54	429	1	1
+A_flat_file	holdout_paraphrase	20	-	20	22957	459140	1580	20
+B_instinct_k1	holdout_paraphrase	20	4	4	190	3793	4	8
+B_instinct_k3	holdout_paraphrase	20	4	4	302	6050	9	8
+A_flat_file	holdout_unrelated_all	10	-	-	22957	229570	800	10
+B_instinct_k1	holdout_unrelated_all	10	-	-	0	0	0	0
+B_instinct_k3	holdout_unrelated_all	10	-	-	0	0	0	0
+A_flat_file	holdout_unrelated_far	5	-	-	22957	114785	400	5
+B_instinct_k1	holdout_unrelated_far	5	-	-	0	0	0	0
+B_instinct_k3	holdout_unrelated_far	5	-	-	0	0	0	0
+A_flat_file	holdout_unrelated_near_software	5	-	-	22957	114785	400	5
+B_instinct_k1	holdout_unrelated_near_software	5	-	-	0	0	0	0
+B_instinct_k3	holdout_unrelated_near_software	5	-	-	0	0	0	0

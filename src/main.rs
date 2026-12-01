@@ -10,6 +10,7 @@ mod demo;
 mod audit;
 mod brief;
 mod brief_action;
+mod concepts;
 mod guard;
 mod session;
 mod outcomes;
@@ -1303,8 +1304,11 @@ fn is_anchor_word(w: &str) -> bool {
 fn anchors(text: &str) -> HashSet<String> {
     tokens(text)
         .into_iter()
-        .filter(|w| is_anchor_word(w))
-        .map(|w| fold_word(&w))
+        .filter_map(|w| {
+            let folded = fold_word(&w);
+            // A word in a synonym group counts through its canonical token, even a short one (ram, pod).
+            concepts::canon(&folded).or_else(|| is_anchor_word(&w).then_some(folded))
+        })
         .collect()
 }
 
@@ -1420,7 +1424,7 @@ fn rank_methods(
     // around it, including for the resident index and the spelling fallback.
     let action_text = brief_action::action_text(q);
     let q = action_text.as_ref();
-    let lex = lexical_scores(q);
+    let lex = lexical_scores(&concepts::expand(q));
     let mut fused = vec![0f32; all.len()];
     let mut similarities: Vec<Option<f32>> = vec![None; all.len()];
     let quiet = quiet_ids(path);
