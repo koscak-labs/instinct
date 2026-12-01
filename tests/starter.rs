@@ -353,3 +353,13 @@ fn lesson_lines_in_pack() -> usize {
     let pack = std::fs::read_to_string(format!("{}/community/tripwires.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
     pack.matches("\"id\":\"").count()
 }
+
+#[test]
+fn warnings_do_not_show_the_internal_cmd_matchers() {
+    let s = applied("render");
+    let out = guard(&s, "rm -rf \"$BUILD_DIR\"/*");
+    assert!(out.contains("rm -rf"), "the tripwire still fires: {out}");
+    assert!(!out.contains("cmd:"), "cmd: matchers are internal and stay out of the warning: {out}");
+    // Silence is unchanged: the stored tags still carry the matchers.
+    assert!(guard(&s, "rm -rf ./target").is_empty());
+}
