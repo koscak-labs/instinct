@@ -315,8 +315,8 @@ function renderGrade(r) {
     el("div", { class: "actions" }, share),
     shown,
     el("div", { class: "gimport" },
-      el("h3", {}, "Bring it into Instinct", el("span", { class: "soon", text: "Coming in the next release" })),
-      el("p", { class: "hint", text: "One command will turn each rule into a lesson in your own bank." }),
+      el("h3", {}, "Bring it into Instinct"),
+      el("p", { class: "hint", text: "One command turns each rule into a lesson in your own bank:" }),
       el("pre", { text: "instinct import CLAUDE.md --apply" })));
 }
 
