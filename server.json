@@ -8,12 +8,12 @@
     "source": "github"
   },
   "websiteUrl": "https://koscak.ai/instinct/",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "cargo",
       "identifier": "instinct-cli",
-      "version": "0.2.1",
+      "version": "0.3.0",
       "transport": { "type": "stdio" },
       "packageArguments": [
         { "type": "positional", "value": "mcp" }
@@ -21,8 +21,8 @@
       "environmentVariables": [
         {
           "name": "INSTINCT_STORE",
-          "description": "Path of this agent's bank, for example ~/.local/share/instinct/bank.hxdb. There is no default.",
-          "isRequired": true
+          "description": "Optional. Path of the bank. Without it Instinct uses ~/.local/share/instinct/bank.hxdb (%LOCALAPPDATA%\\instinct\\bank.hxdb on Windows), created private.",
+          "isRequired": false
         }
       ]
     }

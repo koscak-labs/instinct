@@ -2,20 +2,7 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
-## Unreleased
-
-### Fixed
-- `instinct eval` no longer lists two lessons as near-duplicates when either has a `cmd:` command matcher, unless both have the same matchers. After `instinct starter --apply` it had proposed quarantining TRUNCATE as a duplicate of DROP TABLE, which would have silenced that warning. It also says when lessons banked in the last day are left out of "Never fired" instead of claiming every lesson was delivered, and `instinct starter --apply` prints its "not in your bank yet" count before applying.
-- The README quickstart works again. A synonym group held both `test` and `suite`, so "test suite" counted as one shared word and the two-word trigger refused the lesson. The trigger now counts distinct words, not tokens: one synonym never stands in for two words, and two words from one group still count as two. The bench and both holdouts are unchanged. `tests/readme_quickstart.rs` now runs the README quickstart exactly as printed.
-- Plainer first-run messages. `bank` says a new lesson starts at strength 0.50 and applies in every project unless scoped, and it no longer mentions embeddings when they are off. `audit` with no memory file in the folder says how to name one.
-
-### Fixed
-- `instinct prompt` never exits 2 any more. As a UserPromptSubmit hook, exit 2 tells Claude Code to block and erase the prompt, so a missing store, a bad payload or a damaged bank now leaves a note on stderr and exits 0.
-- `instinct guard` reads its payload before any early return, so a harness never writes into a closed pipe.
-- `instinct stats` no longer counts tripwire checks as keeping the whole bank out of a prompt, and what tripwires add is subtracted from the savings.
-
-### Changed
-- `prompt`, `guard` and `recall` answer from a verified index snapshot, `<store>.idx` (mode 0600, written through a temp file and a rename), instead of reading, verifying and tokenizing the whole bank on every call. The snapshot is keyed on the bank's byte length, a 128-bit hash of every byte, and the lexical field weights. Any command that loads the bank cold writes it; a bank changed by `bank`, `hit`, `miss`, `review` or from outside, and a damaged, truncated or foreign snapshot, make the next lookup read the bank and rewrite the snapshot. The answers are byte-identical with `INSTINCT_INDEX=0`, which turns the snapshot off. On a 2,000-lesson bank the hook lookup drops from about 80 ms to about 14 ms. It also holds the per-lesson anchors the rare-word gate counts, and is keyed on the engine version and the synonym switch. The format and checks live in `src/snapshot.hlx`.
+## 0.3.0 - 2026-12-01
 
 ### Added
 - `instinct starter [--apply] [--json] [--store PATH]`: a community tripwire pack of 36 lessons for classic agent disasters (`rm -rf` on an unset variable, `git push --force`, `git reset --hard`, `git clean -fdx`, `pkill -f`, `chmod -R 777`, `dd of=/dev/...`, `DROP TABLE`, `DELETE` without `WHERE`, `terraform destroy`, `kubectl delete`, `curl | sh` and more), each with the safe alternative and a link to the tool's own docs. A dry run lists it; `--apply` banks it as `source: community`, skipping lessons already present, so a rerun banks 0. A lesson tag `cmd:<words>` makes `instinct guard` match on the command itself (whole words in order, `*text` for contains, `!word` for absent), so `--force-with-lease` does not trip `--force`; prose recall ignores `cmd:` tags. On the pack's tests: all 90 dangerous commands fire the right lesson, 74 of 74 safe neighbours and 200 of 200 everyday commands stay silent.
@@ -45,10 +32,19 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - SECURITY.md and this changelog.
 
 ### Changed
+- `prompt`, `guard` and `recall` answer from a verified index snapshot, `<store>.idx` (mode 0600, written through a temp file and a rename), instead of reading, verifying and tokenizing the whole bank on every call. The snapshot is keyed on the bank's byte length, a 128-bit hash of every byte, and the lexical field weights. Any command that loads the bank cold writes it; a bank changed by `bank`, `hit`, `miss`, `review` or from outside, and a damaged, truncated or foreign snapshot, make the next lookup read the bank and rewrite the snapshot. The answers are byte-identical with `INSTINCT_INDEX=0`, which turns the snapshot off. On a 2,000-lesson bank the hook lookup drops from about 80 ms to about 14 ms. It also holds the per-lesson anchors the rare-word gate counts, and is keyed on the engine version and the synonym switch. The format and checks live in `src/snapshot.hlx`.
 - The agent skill is rewritten and measured. Its description triggers on everyday phrasings ("remember this", "that worked", "that is wrong"), the loop comes first with exact commands, and deep material moved to `references/details.md`. On `bench/skill-evals` (fresh Haiku agents, 7 scenarios, 3 runs each) it passes 18 of 21, against 3 of 21 for the previous skill.
 - A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - Recall matches different forms of a word, so "tests", "testing" and "tested" all count as "test" when deciding whether a lesson fits. On the memory-file bench, recall@1 went from 32/40 to 34/40, with no new wrong lessons and no change on unrelated questions.
 - README rewritten in plain language, starting from a developer lesson you can run in 30 seconds, and positioned as instinct for any agent or harness.
+
+### Fixed
+- `instinct eval` no longer lists two lessons as near-duplicates when either has a `cmd:` command matcher, unless both have the same matchers. After `instinct starter --apply` it had proposed quarantining TRUNCATE as a duplicate of DROP TABLE, which would have silenced that warning. It also says when lessons banked in the last day are left out of "Never fired" instead of claiming every lesson was delivered, and `instinct starter --apply` prints its "not in your bank yet" count before applying.
+- The README quickstart works again. A synonym group held both `test` and `suite`, so "test suite" counted as one shared word and the two-word trigger refused the lesson. The trigger now counts distinct words, not tokens: one synonym never stands in for two words, and two words from one group still count as two. The bench and both holdouts are unchanged. `tests/readme_quickstart.rs` now runs the README quickstart exactly as printed.
+- Plainer first-run messages. `bank` says a new lesson starts at strength 0.50 and applies in every project unless scoped, and it no longer mentions embeddings when they are off. `audit` with no memory file in the folder says how to name one.
+- `instinct prompt` never exits 2 any more. As a UserPromptSubmit hook, exit 2 tells Claude Code to block and erase the prompt, so a missing store, a bad payload or a damaged bank now leaves a note on stderr and exits 0.
+- `instinct guard` reads its payload before any early return, so a harness never writes into a closed pipe.
+- `instinct stats` no longer counts tripwire checks as keeping the whole bank out of a prompt, and what tripwires add is subtracted from the savings.
 
 ## 0.2.1 - 2026-12-01
 
