@@ -1,5 +1,18 @@
 # Instinct releases
 
+## 0.3.4
+
+**It learns when you correct it, and it stays quiet when unsure.**
+
+- **Learns from corrections.** When you correct your agent ("no, we use pnpm here"), Instinct asks it once to save that as a lesson, scoped to the project. Live in Claude Code, after one correction:
+  - a fresh session in the same project answered `pnpm install`, with Claude's own memory deleted;
+  - another project kept `npm install`.
+
+  On 200 blind messages it flagged 61 of 100 corrections and 0 of 100 messages that were not corrections. `INSTINCT_CORRECTIONS=0` turns it off.
+- **Stays quiet when unsure.** Recall now needs a clear winner before it hands over a lesson. On 80 new blind questions, wrong lessons fell from 18 to 5. Where no lesson applied, they fell from 11 to 2. The cost was 2 fewer correct answers.
+- **Team memory.** `instinct team init`, then `instinct bank --team`, saves a lesson into `.instinct/lessons.jsonl` in your repo. Teammates get it after a pull, and hit and miss counts survive git merges in any order.
+- **Tripwire matcher in Helix.** The matcher behaves the same and is now authored in Helix, with 0 differences across 872,000 generated cases.
+
 ## 0.3.3
 
 **See that it works: `instinct doctor`.** One read-only command shows:
