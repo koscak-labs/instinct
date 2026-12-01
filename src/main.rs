@@ -2178,6 +2178,7 @@ pub mod playground_api {
             ("found".into(), s(&d.found)),
             ("how".into(), s(&d.how)),
             ("evidence".into(), s(&d.evidence)),
+            ("reconsider".into(), s(&d.reconsider)),
             ("hits".into(), Json::Num(d.hits.into())),
             ("misses".into(), Json::Num(d.misses.into())),
             ("strength".into(), Json::Num(d.strength().into())),
