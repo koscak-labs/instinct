@@ -828,7 +828,7 @@ pub fn deliveries(store: &Path, since: u64) -> Vec<Delivery> {
 }
 
 fn lesson_texts(store: &Path) -> HashMap<String, String> {
-    load(&store.to_path_buf())
+    super::load_view(&store.to_path_buf())
         .unwrap_or_default()
         .into_iter()
         .map(|d| (d.id.clone(), format!("{} {} {} {} {}", d.title, d.when, d.found, d.how, d.tags.replace(';', " "))))

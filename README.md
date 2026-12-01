@@ -131,6 +131,12 @@ Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, not
 
 An empty bank has nothing to say, so the hooks add the 36 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
 
+## Team memory
+
+Run `instinct team init` in a repo and commit `.instinct/`. A teammate banks with `instinct bank --team ...`, you pull, and your agents get the lesson through the same hooks, after your own bank.
+Hits and misses on a team lesson go to the same file, so the team shares the evidence. The file is plain lines that git merges with `merge=union`, and a line that arrives twice counts once.
+Set `INSTINCT_TEAM=0` to read your own bank only. Details in [docs/connect.md](docs/connect.md#team-memory).
+
 ## Install
 
 ### 1. Install the `instinct` command
