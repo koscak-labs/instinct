@@ -1638,11 +1638,22 @@ fn receipt_stage(mut meta: Json, stage: &str, text: &str) -> Result<(), String> 
         Ok(s) if !s.is_empty() => PathBuf::from(s),
         _ => return Ok(()),
     };
-    let mut child = std::process::Command::new("/usr/bin/sha256sum")
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::piped())
-        .spawn()
-        .map_err(|e| e.to_string())?;
+    // Fixed paths, no PATH lookup: GNU coreutils on Linux, /sbin on recent macOS, shasum on older macOS.
+    let mut child = [
+        ("/usr/bin/sha256sum", &[][..]),
+        ("/sbin/sha256sum", &[][..]),
+        ("/usr/bin/shasum", &["-a", "256"][..]),
+    ]
+    .iter()
+    .find_map(|(exe, args)| {
+        std::process::Command::new(exe)
+            .args(*args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .ok()
+    })
+    .ok_or("no sha256 tool at /usr/bin/sha256sum, /sbin/sha256sum or /usr/bin/shasum")?;
     child
         .stdin
         .take()
