@@ -25,6 +25,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - SECURITY.md and this changelog.
 
 ### Changed
+- The agent skill is rewritten and measured. Its description triggers on everyday phrasings ("remember this", "that worked", "that is wrong"), the loop comes first with exact commands, and deep material moved to `references/details.md`. On `bench/skill-evals` (fresh Haiku agents, 7 scenarios, 3 runs each) it passes 18 of 21, against 3 of 21 for the previous skill.
 - A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - Recall matches different forms of a word, so "tests", "testing" and "tested" all count as "test" when deciding whether a lesson fits. On the memory-file bench, recall@1 went from 32/40 to 34/40, with no new wrong lessons and no change on unrelated questions.
 - README rewritten in plain language, starting from a developer lesson you can run in 30 seconds, and positioned as instinct for any agent or harness.

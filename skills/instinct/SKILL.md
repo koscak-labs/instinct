@@ -16,7 +16,7 @@ metadata:
 3. Act, watch for the predicted signal, change course when it is missing.
 4. Report the outcome once, in the turn you learn it: `instinct hit ID --note "what you saw"` if it paid off, `instinct miss ID --note "what went wrong"` if it misled. Overridden by the brief or inconclusive: record nothing. Reading a lesson earns no hit.
 5. Bank after a confirmed fix, a found method, or "remember this" (below).
-6. `instinct` not on PATH or `INSTINCT_STORE` unset: tell the user in one line (install: `cargo install --locked instinct-cli`; store: `export INSTINCT_STORE=$HOME/.local/share/instinct/bank.hxdb`), then continue without the bank.
+6. `instinct` not on PATH: tell the user in one line how to install it (`cargo install --locked instinct-cli`, or the Claude Code plugin), then continue without the bank. The bank needs no setup: it defaults to `~/.local/share/instinct/bank.hxdb`, and `INSTINCT_STORE` overrides it.
 
 ## Bank a lesson
 
