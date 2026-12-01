@@ -1,15 +1,15 @@
 ---
 name: instinct
-description: Learn a reusable method from an observed success, correction, or failed attempt. Use it to choose a first move on a similar task, especially when switching agents, repeating a fix, or deciding whether yesterday’s approach still fits.
+description: Use decision memory to carry a working method across AI agents and sessions. Recall experience before repeating a fix, applying a correction or deciding whether a familiar approach fits the current task. Bank the outcome and its exception.
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.1.2"
+  version: "0.2.0"
 ---
 
 # Instinct
 
-Use what experience has taught you to take the next worthwhile action. Sometimes that means committing to a familiar move. Sometimes the experienced move is to explore.
+Recall the last time you faced this decision. If the cues match and the outcome supports the move, take it. If the condition that made it work has changed, use that experience to pick a better first check.
 
 ## At the moment of choice
 
@@ -34,6 +34,8 @@ Bank a discovery when the agent itself finds a reusable method: a discriminating
 - **title** — a short name for the discovery.
 
 One accepted draft tells you what worked on that occasion. When the user explicitly sets a continuing default, preserve their wording, source reference and project. A recalled `standing_instruction` lets you act on an ordinary repeat within that scope. A newer brief takes precedence. If the user withdraws the default and the replacement matters, request the missing detail. A hit records an outcome and grants no additional authority.
+
+Keep a path, device behavior or installed-tool workaround specific to the machine where you verified it. Use `--applicability-machine ALIAS` when banking through the CLI or `applicability_machine` through MCP. For recall, pass the current `machine` or set `INSTINCT_MACHINE` locally. Leave general methods portable.
 
 When a user accepts a specific format after correcting a draft, preserve the smallest approved example and the change that made it work. Keep the convention scoped to that user and task.
 

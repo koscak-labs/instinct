@@ -70,70 +70,76 @@ pub struct Meta {
     // hlx:11
     pub version: String,
     // hlx:12
-    pub valid_until: u64,
+    pub machine: String,
     // hlx:13
+    pub valid_until: u64,
+    // hlx:14
 }
-// hlx:14
-#[derive(Clone, Default, Debug)]
 // hlx:15
+#[derive(Clone, Default, Debug)]
+// hlx:16
 pub struct Scope {
-    // hlx:16
-    pub project: String,
     // hlx:17
-    pub persona: String,
+    pub project: String,
     // hlx:18
-    pub harness: String,
+    pub persona: String,
     // hlx:19
-    pub version: String,
+    pub harness: String,
     // hlx:20
-}
-// hlx:21
-pub fn env_scope() -> Scope {
+    pub version: String,
+    // hlx:21
+    pub machine: String,
     // hlx:22
+}
+// hlx:23
+pub fn env_scope() -> Scope {
+    // hlx:24
     let v = |k: &str| std::env::var(k).unwrap_or_default();
-    // hlx:23
+    // hlx:25
     Scope {
         project: v("INSTINCT_PROJECT"),
         persona: v("INSTINCT_PERSONA"),
         harness: v("INSTINCT_HARNESS"),
         version: v("INSTINCT_HARNESS_VERSION"),
+        machine: v("INSTINCT_MACHINE"),
     }
-    // hlx:24
-}
-// hlx:25
-pub fn scope_check(m: &Meta, s: &Scope, now: u64) -> Result<(), &'static str> {
     // hlx:26
+}
+// hlx:27
+pub fn scope_check(m: &Meta, s: &Scope, now: u64) -> Result<(), &'static str> {
+    // hlx:28
     if m.state == "quarantined" || m.evidence_status == "contradicted" {
-        // hlx:27
+        // hlx:29
         return Err("quarantined");
-        // hlx:28
-    }
-    // hlx:29
-    if m.valid_until != 0 && now > m.valid_until {
         // hlx:30
-        return Err("expired");
-        // hlx:31
     }
-    // hlx:32
+    // hlx:31
+    if m.valid_until != 0 && now > m.valid_until {
+        // hlx:32
+        return Err("expired");
+        // hlx:33
+    }
+    // hlx:34
     for (required, actual, reason) in [
         (&m.project, &s.project, "project"),
         (&m.persona, &s.persona, "persona"),
         (&m.harness, &s.harness, "harness"),
         (&m.version, &s.version, "version"),
+        (&m.machine, &s.machine, "machine"),
     ] {
-        // hlx:33
+        // hlx:35
         if !required.is_empty() && required != actual {
-            // hlx:34
+            // hlx:36
             return Err(reason);
-            // hlx:35
+            // hlx:37
         }
-        // hlx:36
+        // hlx:38
     }
-    // hlx:37
+    // hlx:39
     Ok(())
-    // hlx:38
+    // hlx:40
 }
-// hlx:39
+// hlx:41
 pub fn eligible(
     m: &Meta,
     s: &Scope,
@@ -142,60 +148,60 @@ pub fn eligible(
     hits: u32,
     quiet: bool,
 ) -> Result<(), &'static str> {
-    // hlx:40
+    // hlx:42
     scope_check(m, s, now)?;
-    // hlx:41
+    // hlx:43
     if quiet {
-        // hlx:42
+        // hlx:44
         return Err("quiet");
-        // hlx:43
+        // hlx:45
     }
-    // hlx:44
+    // hlx:46
     if (m.source == "mined" || m.source == "distilled" || m.state == "candidate")
         && hits == 0
         && sim.map_or(true, |x| !x.is_finite() || x < 0.74)
     {
-        // hlx:45
+        // hlx:47
         return Err("candidate_match_unproven");
-        // hlx:46
+        // hlx:48
     }
-    // hlx:47
+    // hlx:49
     Ok(())
-    // hlx:48
-}
-// hlx:49
-pub fn quiet(useful: u32, irrelevant: u32) -> bool {
     // hlx:50
+}
+// hlx:51
+pub fn quiet(useful: u32, irrelevant: u32) -> bool {
+    // hlx:52
     (irrelevant >= 2 && useful == 0)
         || (irrelevant >= 3 && (irrelevant as u64) * 4 >= (useful as u64 + irrelevant as u64) * 3)
-    // hlx:51
-}
-// hlx:52
-pub fn unverified(m: &Meta) -> bool {
     // hlx:53
-    m.evidence_status != "verified"
-    // hlx:54
 }
-// hlx:55
+// hlx:54
+pub fn unverified(m: &Meta) -> bool {
+    // hlx:55
+    m.evidence_status != "verified"
+    // hlx:56
+}
+// hlx:57
 pub fn preservation_check(source: &str, candidate: &str) -> Result<(), &'static str> {
-    // hlx:57
+    // hlx:59
     let numbers = |s: &str| -> std::collections::BTreeSet<String> {
         s.split(|c: char| !c.is_ascii_digit() && c != '.' && c != '%' && c != '/')
             .filter(|x| x.chars().any(|c| c.is_ascii_digit()))
             .map(|x| x.trim_matches('.').to_string())
             .collect()
     };
-    // hlx:58
+    // hlx:60
     if !numbers(source).is_subset(&numbers(candidate)) {
-        // hlx:59
+        // hlx:61
         return Err("numeric_evidence_changed");
-        // hlx:60
+        // hlx:62
     }
-    // hlx:61
-    let a = source.to_lowercase();
-    // hlx:62
-    let b = candidate.to_lowercase();
     // hlx:63
+    let a = source.to_lowercase();
+    // hlx:64
+    let b = candidate.to_lowercase();
+    // hlx:65
     for q in [
         "not established",
         "not significant",
@@ -206,47 +212,47 @@ pub fn preservation_check(source: &str, candidate: &str) -> Result<(), &'static 
         "shown subset",
         "early stop",
     ] {
-        // hlx:64
+        // hlx:66
         if a.contains(q) && !b.contains(q) {
-            // hlx:65
+            // hlx:67
             return Err("qualifier_removed");
-            // hlx:66
+            // hlx:68
         }
-        // hlx:67
-    }
-    // hlx:68
-    if candidate.contains("[REDACTED]") && !source.contains("[REDACTED]") {
         // hlx:69
+    }
+    // hlx:70
+    if candidate.contains("[REDACTED]") && !source.contains("[REDACTED]") {
+        // hlx:71
         return Err("evidence_redacted");
-        // hlx:70
+        // hlx:72
     }
-    // hlx:71
+    // hlx:73
     Ok(())
-    // hlx:72
-}
-// hlx:73
-pub fn strength(hits: u32, misses: u32) -> f32 {
     // hlx:74
+}
+// hlx:75
+pub fn strength(hits: u32, misses: u32) -> f32 {
+    // hlx:76
     (hits as f32 + 1.0) / (u64::from(hits) + u64::from(misses) + 2) as f32
-    // hlx:75
-}
-// hlx:76
-pub fn promoted(hits: u32, misses: u32, min_hits: u32) -> bool {
     // hlx:77
-    hits >= min_hits && strength(hits, misses) >= 0.6
-    // hlx:78
 }
-// hlx:81
+// hlx:78
+pub fn promoted(hits: u32, misses: u32, min_hits: u32) -> bool {
+    // hlx:79
+    hits >= min_hits && strength(hits, misses) >= 0.6
+    // hlx:80
+}
+// hlx:83
 pub fn prompt_scope(explicit_project: Option<&str>, cwd: Option<&str>) -> Scope {
-    // hlx:82
+    // hlx:84
     let mut scope = env_scope();
-    // hlx:83
+    // hlx:85
     if let Some(project) = explicit_project.filter(|name| !name.is_empty()).or(cwd) {
-        // hlx:84
+        // hlx:86
         scope.project = project.to_owned();
-        // hlx:85
+        // hlx:87
     }
-    // hlx:86
+    // hlx:88
     scope
-    // hlx:87
+    // hlx:89
 }

@@ -9,6 +9,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - run: sha256sum --check docs/helix-exports.sha256
       - run: cargo test --locked --offline
+      - name: Verify the crates.io source package builds offline
+        run: cargo package --locked --offline
       - name: Run the public Helix DB contributor exercise
         run: |
           result=$(cargo run --quiet --locked --offline --example helix-db -- examples/first-db.hlx)
@@ -37,7 +39,7 @@ jobs:
           node tools/offline-preview.mjs docs/replay/index.html dist/try-instinct.html
           node tools/offline-preview.mjs docs/test/index.html dist/instinct-test.html
           cp docs/test/agent-handoff.mp4 dist/agent-handoff.mp4
-          cp -r docs src runtime tools examples skills tests Cargo.toml Cargo.lock README.md RELEASE.md CONTRIBUTING.md LICENSE NOTICE dist/instinct/
+          cp -r docs src runtime tools examples skills tests CRATE.md Cargo.toml Cargo.lock README.md RELEASE.md CONTRIBUTING.md LICENSE NOTICE dist/instinct/
           cp -r bench/. dist/instinct/bench/
           dist/instinct/instinct demo
           (cd dist && tar czf instinct-linux-x86_64.tar.gz instinct)

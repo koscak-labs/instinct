@@ -23,7 +23,7 @@ TAC # Ok(None)
 TTT # end
 GCA # pub(super) struct Index
 GCC # stamp: Stamp
-GCC # scope: [String;4]
+GCC # scope: [String;5]
 GCC # since: u64
 GCC # valid_until: u64
 GCC # entries: Vec<Discovery>
@@ -31,7 +31,7 @@ GCC # lengths: Vec<usize>
 GCC # avg: f32
 GCC # postings: HashMap<String,Vec<(usize,usize)>>
 TTT # end
-AAA # fn build(stamp: Stamp, scope: [String;4], entries: Vec<Discovery>, since:u64) -> Index
+AAA # fn build(stamp: Stamp, scope: [String;5], entries: Vec<Discovery>, since:u64) -> Index
 AAC # let mut lengths = Vec::with_capacity(entries.len())
 AAC # let mut postings: HashMap<String,Vec<(usize,usize)>> = HashMap::new()
 AAC # let mut valid_until = u64::MAX
@@ -75,7 +75,7 @@ CAA # if !cfg!(unix) || !super::helix_db::is_native(path)
 AAC # return super::recall_methods(path,query,k,scope)
 TTT # end
 AAC # let Some(before) = stamp(path)? else { *cache=None; return Ok(Vec::new()) }
-AAC # let context = [&scope.project,&scope.persona,&scope.harness,&scope.version].map(|s|s.to_owned())
+AAC # let context = [&scope.project,&scope.persona,&scope.harness,&scope.version,&scope.machine].map(|s|s.to_owned())
 AAC # let now = super::now_secs()
 CAA # if !cache.as_ref().is_some_and(|i|i.stamp==before && i.scope==context && now>=i.since && now<=i.valid_until)
 AAC # *cache = None

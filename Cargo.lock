@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "instinct"
-version = "0.1.2"
+name = "instinct-cli"
+version = "0.2.0"

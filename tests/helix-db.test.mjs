@@ -276,3 +276,36 @@ test('fresh agent first choices for observed and standing project instructions',
     });
   }
 });
+
+test('machine-only methods share a bank while portable IDs and resident scope stay stable', t => {
+  const {native,legacy,run,options}=fixture(t);
+  const fields=['--title','Preview export','--when','preview export folder','--found','Viewer read an older export',
+    '--how','Open the actual file','--evidence','Synthetic duplicate folder'];
+  for (const store of [legacy,native]) {
+    const portable=run(store,'bank',...fields,'--machine','laptop').split(' ')[1];
+    const laptop=run(store,'bank',...fields,'--applicability-machine','laptop').split(' ')[1];
+    const runner=run(store,'bank',...fields,'--applicability-machine','runner').split(' ')[1];
+    assert.equal(new Set([portable,laptop,runner]).size,3);
+    const before=readFileSync(store);
+    assert.throws(()=>run(store,'bank',...fields,'--applicability-machine','   '));
+    assert.deepEqual(readFileSync(store),before);
+    const calls=['laptop','runner',null,'laptop'].map((machine,i)=>JSON.stringify({
+      jsonrpc:'2.0',id:i+1,method:'tools/call',params:{name:'instinct_recall',
+        arguments:{q:'preview export folder',k:5,project:'studio',...(machine?{machine}:{})}}
+    }));
+    const rows=execFileSync(executable,['mcp','--store',store],{...options,input:calls.join('\n')+'\n'})
+      .trim().split('\n').map(line=>JSON.parse(line).result.content[0].text);
+    for(const [index,expected] of [[0,laptop],[1,runner],[2,null],[3,laptop]]) {
+      assert.ok(rows[index].includes(portable));
+      for(const id of [laptop,runner]) assert.equal(rows[index].includes(id), id===expected);
+    }
+    const records=run(store,'export').trim().split('\n').map(line=>JSON.parse(line));
+    assert.deepEqual(records.map(e=>e.kind),['discovery','machine_discovery','machine_discovery']);
+    const hit=JSON.parse(run(store,'decide','--q','preview export folder','--machine','runner')).experiences;
+    assert.ok(hit.some(e=>e.id===runner && e.machine==='runner'));
+    assert.equal(hit.some(e=>e.id===laptop),false);
+  }
+  for(const [args,file] of [[['skill'],'../skills/instinct/SKILL.md'],[['skill','--guide'],'../skills/instinct/references/architecture.md']]) {
+    assert.equal(execFileSync(executable,args,{encoding:'utf8',env}),readFileSync(new URL(file,import.meta.url),'utf8'));
+  }
+});
