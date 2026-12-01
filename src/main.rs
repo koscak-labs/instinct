@@ -12,6 +12,7 @@ mod brief;
 mod guard;
 mod session;
 mod meter;
+mod eval;
 mod rehearsal;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
@@ -2292,6 +2293,9 @@ everyday
   miss ID [--note N]       it did not
   instincts [--min-hits 2] the lessons that proved themselves
   stats [--since 7d|30d|all] [--json|--share]
+  eval [--since 7d|30d|all] [--json] [--apply-quarantine]
+                           what the bank did for you: paid off, misled, never judged, never fired,
+                           near-duplicates, savings, next three actions; reads only
   audit [FILE...] [--share] [--json] [--k N]
                            grade memory files by tokens per prompt (A <= 400 ... F above 5000);
                            no FILE: every CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules and
@@ -2354,7 +2358,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
-        "instincts", "stats", "reembed", "unsupersede", "retract", "mcp", "guard", "settle",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -2471,6 +2475,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         )?,
         "instincts" => op_instincts(&path, a.num("min-hits", 2) as u32)?,
         "stats" => op_stats(&path, &a)?,
+        "eval" => eval::run(&path, &a)?,
         "reembed" => {
             if a.flag("when") {
                 op_reembed_when(&path)?

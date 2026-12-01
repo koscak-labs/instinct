@@ -1,10 +1,22 @@
 //! Per-session memory for the hooks: `<store>.sessions`, append-only, one tab-separated line per event:
 //! `unix_ts  session_id  D|R  lesson_id`. `D` = a lesson was delivered in that session, `R` = the settle
-//! reminder was shown. Counts and ids only, never text. Lines older than 24 h are pruned on write.
+//! reminder was shown. Counts and ids only, never text. Lines older than 35 days are pruned on write.
 //! Every function is best effort: a missing, unwritable or garbled file reads as "nothing recorded".
 use super::*;
 
-const KEEP_SECS: u64 = 86_400;
+/// 35 days, so `instinct eval --since 30d` can see which lessons were delivered.
+const KEEP_SECS: u64 = 35 * 86_400;
+
+/// Every delivery on record: (unix_ts, session_id, lesson_id), oldest first. Read only.
+pub fn deliveries(store: &Path) -> Vec<(u64, String, String)> {
+    let text = std::fs::read_to_string(file(store)).unwrap_or_default();
+    text.lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            (f.len() == 4 && f[2] == "D").then(|| Some((f[0].parse().ok()?, f[1].to_owned(), f[3].to_owned())))?
+        })
+        .collect()
+}
 
 fn file(store: &Path) -> PathBuf {
     let mut p = store.as_os_str().to_owned();
@@ -79,7 +91,7 @@ pub fn record_reminded(store: &Path, sid: &str) {
     append(store, sid, "R", &["-".to_owned()]);
 }
 
-/// Rewrites the file without lines older than 24 h, only when there is something to drop.
+/// Rewrites the file without lines older than 35 days, only when there is something to drop.
 fn prune(path: &Path, now: u64) {
     let Ok(text) = std::fs::read_to_string(path) else { return };
     let live = |l: &str| {

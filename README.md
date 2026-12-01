@@ -167,7 +167,7 @@ For automatic lookup in Claude Code, install `instinct-autorecall@koscak-labs`, 
 {"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"instinct prompt"}]}]}}
 ```
 
-The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session. It never hands over the same lesson twice in one session; the record (`<store>.sessions`, ids and counts only) is pruned after 24 hours. The `instinct-autorecall` plugin also adds `instinct settle` as a Stop hook: if a lesson was used in the session and nobody recorded how it went, it asks the agent once to run `instinct hit ID` or `instinct miss ID`, so useful lessons become proven on their own. It never blocks; use `--format codex` for Codex. The plugins and the CLI use the default bank when `INSTINCT_STORE` is not set.
+The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session. It never hands over the same lesson twice in one session; the record (`<store>.sessions`, ids and counts only) is pruned after 35 days. The `instinct-autorecall` plugin also adds `instinct settle` as a Stop hook: if a lesson was used in the session and nobody recorded how it went, it asks the agent once to run `instinct hit ID` or `instinct miss ID`, so useful lessons become proven on their own. It never blocks; use `--format codex` for Codex. The plugins and the CLI use the default bank when `INSTINCT_STORE` is not set.
 
 **Spells.** The Claude Code plugin adds five one-word commands: `/instinct:learn` saves the fix that just worked, `/instinct:recall` shows what fits now, `/instinct:grade` grades this repo's memory file, `/instinct:stats` shows what Instinct saved, and `/instinct:wrong` marks the last lesson as a miss. The same spells for Codex and Gemini CLI are in [docs/spells.md](docs/spells.md).
 
@@ -223,6 +223,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct import CLAUDE.md --apply` | Turn each rule in a memory file into a lesson. Without `--apply` it only shows what it would save. Running it twice adds nothing new. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |
 | `instinct stats` | What Instinct saved you: lookups served, tokens kept out of prompts, lookup time, proven lessons. `--since 7d`, `--json`, `--share`. |
+| `instinct eval` | What your bank is doing for you: lessons that paid off, misled, were never judged or never fired, near-duplicates, savings, and the next three actions as runnable commands. `--since 7d\|30d\|all`, `--json`. Reads only; `--apply-quarantine` quarantines the misleading lessons and prints what it did. |
 | `instinct export --store BANK` | Print every event in a bank as JSON lines. |
 
 If a value starts with two dashes, attach it with an equals sign: `--found='--line: color-mix(...)'`.
