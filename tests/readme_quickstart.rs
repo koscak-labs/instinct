@@ -105,6 +105,7 @@ impl Bank {
             .current_dir(&self.0)
             .env("HOME", &self.0)
             .env("XDG_DATA_HOME", &self.0)
+            .env("LOCALAPPDATA", &self.0)
             .env("INSTINCT_STORE", self.0.join("bank.hxdb"))
             .env("INSTINCT_METER", "0")
             .output()
