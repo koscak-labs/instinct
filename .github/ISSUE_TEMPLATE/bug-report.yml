@@ -10,7 +10,7 @@ body:
     attributes:
       label: Version
       description: Output of `instinct --version`.
-      placeholder: instinct 0.3.2
+      placeholder: instinct 0.3.3
     validations:
       required: true
   - type: dropdown

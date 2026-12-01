@@ -1,5 +1,17 @@
 # Instinct releases
 
+## 0.3.3
+
+**See that it works: `instinct doctor`.** One read-only command shows:
+- where your bank is and how many lessons it holds;
+- when the prompt and tripwire hooks last actually ran;
+- for each harness on the machine (Claude Code, Codex, Gemini CLI, Cursor), whether the tripwires, the per-prompt lesson and the MCP server are set up;
+- the exact command for anything missing.
+
+It also catches the quiet trap where your hooks run an older `instinct` that comes first on your PATH. It reads config files only to look for Instinct entries and never prints what is in them. `--json` gives the same report for scripts.
+
+- `instinct --help` now lists `--outcome-id KEY` for `hit` and `miss`, the flag that makes a retried verdict count once.
+
 ## 0.3.2
 
 **Numbers you can trust, and tripwires with the plugin.**

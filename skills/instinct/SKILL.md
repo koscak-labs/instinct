@@ -4,7 +4,7 @@ description: Use before acting on a task that may repeat earlier work, such as a
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.3.2"
+  version: "0.3.3"
 ---
 
 # Instinct

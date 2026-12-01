@@ -2,7 +2,7 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
-## Unreleased
+## 0.3.3 - 2026-12-01
 
 ### Added
 - `instinct doctor [--json]`: a read-only report of whether Instinct is wired up on this machine. It shows the binary, the bank (path, lesson count, folder writable), when `prompt` and `guard` last ran (from the meter and session ledgers), and for each of Claude Code, Codex, Gemini CLI and Cursor whose config folder exists, whether the plugin, hooks, MCP server or skill is in place, with one next command per gap. It never writes, never uses the network, and never prints config contents.
