@@ -1,0 +1,104 @@
+name: Release Instinct
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  create:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Check the tag matches Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          test "$GITHUB_REF_NAME" = "v$version" || { echo "tag $GITHUB_REF_NAME does not match Cargo.toml version $version" >&2; exit 1; }
+      - name: Create the GitHub release if it does not exist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Instinct $GITHUB_REF_NAME" --generate-notes
+  build:
+    needs: create
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, os: macos-14 }
+          - { target: x86_64-apple-darwin, os: macos-14 }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04, rustflags: '-C target-feature=+crt-static' }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          - { target: x86_64-pc-windows-msvc, os: windows-2022 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Add the Rust target
+        run: rustup target add "${{ matrix.target }}"
+      - name: Build
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo build --release --locked --offline --target "${{ matrix.target }}" --bin instinct
+      - name: Run the tests on native targets
+        if: matrix.target != 'x86_64-apple-darwin'
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: cargo test --locked --offline --target "${{ matrix.target }}"
+      - name: Package
+        run: |
+          exe=instinct
+          case "${{ matrix.target }}" in *-windows-*) exe=instinct.exe ;; esac
+          tools/package-release.sh "${{ matrix.target }}" "target/${{ matrix.target }}/release/$exe" dist
+      - name: Smoke-test the packaged executable
+        if: matrix.target != 'x86_64-apple-darwin' && matrix.target != 'aarch64-unknown-linux-gnu'
+        run: |
+          mkdir smoke
+          case "${{ matrix.target }}" in
+            *-windows-*) 7z x -bso0 -osmoke dist/instinct-cli-*.zip; ./smoke/instinct.exe demo ;;
+            *) tar -C smoke -xzf dist/instinct-cli-*.tgz; ./smoke/instinct demo ;;
+          esac
+      - name: Package the Linux x86-64 bundle, skill and offline pages
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          set -eu
+          mkdir -p dist/instinct/bench dist/skill-package
+          cp -r skills/instinct dist/skill-package/
+          cmp LICENSE dist/skill-package/instinct/LICENSE
+          cmp NOTICE dist/skill-package/instinct/NOTICE
+          (cd dist/skill-package && zip -qr ../instinct-skill.zip instinct)
+          cp target/x86_64-unknown-linux-gnu/release/instinct dist/instinct/
+          node tools/offline-preview.mjs docs/replay/index.html dist/try-instinct.html
+          node tools/offline-preview.mjs docs/test/index.html dist/instinct-test.html
+          cp docs/test/agent-handoff.mp4 dist/agent-handoff.mp4
+          cp -r docs src runtime tools examples skills tests CRATE.md Cargo.toml Cargo.lock README.md RELEASE.md CONTRIBUTING.md LICENSE NOTICE dist/instinct/
+          cp -r bench/. dist/instinct/bench/
+          dist/instinct/instinct demo
+          (cd dist && tar czf instinct-linux-x86_64.tar.gz instinct)
+          rm -rf dist/instinct dist/skill-package
+      - name: Upload to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+  checksums:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Publish SHA256SUMS for every asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir assets
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir assets --pattern '*' --skip-existing
+          rm -f assets/SHA256SUMS
+          (cd assets && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" assets/SHA256SUMS --clobber
