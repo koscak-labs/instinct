@@ -157,8 +157,8 @@ pub fn run(argv: &[String]) -> Result<(), String> {
     println!(
         "community tripwire pack: {} lessons, {} not in your bank yet, {} already there",
         lessons.len(),
-        if apply { 0 } else { new.len() },
-        lessons.len() - if apply { 0 } else { new.len() }
+        new.len(),
+        lessons.len() - new.len()
     );
     for (i, l) in lessons.iter().enumerate() {
         let mark = if apply && new.contains(&i) {
@@ -183,6 +183,13 @@ pub fn run(argv: &[String]) -> Result<(), String> {
 /// A lesson that matches on the command rather than on prose.
 pub fn has_cmd(d: &Discovery) -> bool {
     d.tags.split(';').any(|t| t.trim().to_lowercase().starts_with("cmd:"))
+}
+
+/// The lesson's `cmd:` matchers, trimmed and sorted; empty for a prose lesson.
+pub fn cmd_specs(d: &Discovery) -> Vec<String> {
+    let mut v: Vec<String> = d.tags.split(';').map(str::trim).filter(|t| t.to_lowercase().starts_with("cmd:")).map(str::to_owned).collect();
+    v.sort();
+    v
 }
 
 /// The command as lower-cased whole words: quotes dropped, `; | & ( )` as separators, `>` and `>>` apart.
