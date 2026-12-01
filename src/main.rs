@@ -2432,8 +2432,10 @@ everyday
                            save a lesson; write WHEN in the words a future question will use
   recall --q QUESTION [--k 5]
                            the lessons that fit (a lesson marked proven has paid off in use)
-  hit ID [--note N]        a recalled lesson paid off
-  miss ID [--note N]       it did not
+  hit ID [--note N] [--outcome-id KEY]
+                           a recalled lesson paid off; reuse KEY on a retry so one outcome counts once
+  miss ID [--note N] [--outcome-id KEY]
+                           it did not
   instincts [--min-hits 2] the lessons that proved themselves
   stats [--since 7d|30d|all] [--json|--share]
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
@@ -2656,7 +2658,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         "hit" | "miss" => op_mark(
             &path,
             cmd,
-            a.pos.first().ok_or("usage: hit|miss ID [--note N]")?,
+            a.pos.first().ok_or("usage: hit|miss ID [--note N] [--outcome-id KEY]")?,
             a.opt("note").unwrap_or(""),
             a.opt("outcome-id").unwrap_or(""),
         )?,
