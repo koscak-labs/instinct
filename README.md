@@ -12,9 +12,9 @@
 
 **Instinct for your AI agent, in any harness.**
 
-You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it.
+You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
 
-Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, the fix is saved as a short lesson in a file on your machine. Before the next decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. Before a risky command, it can warn the agent about what went wrong last time. A lesson marked wrong twice stops coming back.
+Instinct gives all your agents one memory of what worked, so they act on what they already learned instead of working it out again. When an agent finds a method that works, or you correct it, the fix is saved as a short lesson in a file on your machine. Before the next decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. Before a risky command, it can warn the agent about what went wrong last time. A lesson marked wrong twice stops coming back.
 
 It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
@@ -58,6 +58,17 @@ instinct hit in-ux8hsjq --note 'offline run passed'
 ```
 
 Strength goes from 0.50 to 0.67. Two misses silence a lesson with no hits. This one has a hit, so it takes three, and then recall stops returning it. Its history stays in the file.
+
+## What it saves your agents
+
+| | What we measured | Details |
+| --- | --- | --- |
+| Tokens | At 80 lessons, a lookup adds about 249 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 92 times more. | [Memory-file bench](bench/flat-file/README.md) |
+| Lookup time | A warm lookup through the MCP server takes 0.22 ms at 10,000 lessons. A cold CLI call takes about 5 ms at 100 lessons. | [Storage measurements](docs/helix-showcase.md) |
+| Asking you again | With the lesson available, a fresh Codex printed all four badges. With an empty bank, it stopped and asked for the desk note. | [Handoff test](bench/relay/README.md) |
+| Context per task | Across six first-use tasks, the lessons handed over came to 4,365 bytes, against 13,776 for always including the whole bank. | [First-use replies](bench/first-use/README.md) |
+
+These are small, scripted tests on one machine, and they measure what reaches the agent more than what it does with it. In one run, framing the lesson for the agent made replies slower end to end (9.7 to 13.9 s against 3.0 to 5.2 s unaided), so measure it on your own work. [Transfer experiment](bench/README.md)
 
 ## Tripwires before risky commands
 
@@ -233,6 +244,10 @@ The [transfer experiment](bench/README.md) has the discovery prompt, the saved l
 **Does Instinct work with my agent?** If your agent can run a shell command or connect to an MCP server, yes. [docs/connect.md](docs/connect.md) has setup for each agent we know, and which ones we tested ourselves.
 
 **How is this different from CLAUDE.md or AGENTS.md?** A memory file goes into every prompt in full, and a wrong rule stays until someone edits it out. Instinct hands over the one lesson that fits, nothing when none does, and drops lessons that keep missing. With a few rules, the memory file is simpler.
+
+**Does it save tokens?** Compared with pasting a memory file into every prompt, yes. At 80 lessons a lookup adds about 249 bytes where the file adds 22,957, and an unrelated question usually adds nothing. With only a few rules the difference is small.
+
+**Is it fast enough to run on every prompt?** A warm lookup through the MCP server takes well under a millisecond, even at 10,000 lessons. A hook that starts the CLI each time takes a few milliseconds.
 
 **Does it send my code or prompts anywhere?** No. Lookup runs on your machine. If you turn on embeddings, the text goes to the Ollama server you point it at.
 
