@@ -441,6 +441,7 @@ fn render_json(
     exe: Option<&Path>,
     pb: &PathBin,
     bank: &Bank,
+    team: &Option<(PathBuf, Option<usize>)>,
     prompt: &Activity,
     guard: &Activity,
     hs: &[Harness],
@@ -483,8 +484,12 @@ fn render_json(
         })
         .collect();
     let steps_j: Vec<String> = steps.iter().map(|s| jstr(s)).collect();
+    // Only present when a project bank was found, so the schema without one is exactly what it was.
+    let team_j = team.as_ref().map_or(String::new(), |(p, n)| {
+        format!(",\"team\":{{\"path\":{},\"lessons\":{}}}", jstr(&p.display().to_string()), n.map_or("null".into(), |n| n.to_string()))
+    });
     format!(
-        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}}},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
+        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
         jstr(env!("CARGO_PKG_VERSION")),
         exe_s,
         pb.found.is_some(),
@@ -495,6 +500,7 @@ fn render_json(
         lessons,
         !bank.error,
         bank.writable,
+        team_j,
         act(prompt),
         act(guard),
         hjson.join(","),
@@ -506,6 +512,7 @@ fn render_text(
     exe: Option<&Path>,
     pb: &PathBin,
     bank: &Bank,
+    team: &Option<(PathBuf, Option<usize>)>,
     prompt: &Activity,
     guard: &Activity,
     hs: &[Harness],
@@ -538,6 +545,13 @@ fn render_text(
                 if bank.writable { "writable" } else { "not writable" }
             ));
         }
+    }
+    if let Some((p, n)) = team {
+        let state = match n {
+            Some(n) => format!("{n} lesson{}", if *n == 1 { "" } else { "s" }),
+            None => "exists but could not be read".to_string(),
+        };
+        o.push_str(&format!("team      {}: {state}; read after your bank, shared through git\n", p.display()));
     }
     let line = |name: &str, a: &Activity| match a.last {
         Some(_) => format!("{name:<10}last ran {}\n", ago(a.last, now)),
@@ -606,11 +620,16 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         Some(h) => vec![claude_code(h, cwd.as_deref()), codex(h), gemini(h), cursor(h)],
         None => Vec::new(),
     };
+    // The project bank above the working folder, if any: read-only like everything else here.
+    let team = store_path.as_deref().and_then(super::team::find).map(|t| {
+        let n = super::team::load(&t).ok().map(|v| v.len());
+        (t, n)
+    });
     let steps = next_steps(&bank, &pb, exe.as_deref(), &hs, &prompt, &guard);
     let out = if json {
-        render_json(exe.as_deref(), &pb, &bank, &prompt, &guard, &hs, &steps, now)
+        render_json(exe.as_deref(), &pb, &bank, &team, &prompt, &guard, &hs, &steps, now)
     } else {
-        render_text(exe.as_deref(), &pb, &bank, &prompt, &guard, &hs, &steps, now)
+        render_text(exe.as_deref(), &pb, &bank, &team, &prompt, &guard, &hs, &steps, now)
     };
     if json {
         println!("{out}");

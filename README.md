@@ -33,7 +33,7 @@ Then, in Claude Code, add the plugin. It warns before risky shell commands from 
 
 Prebuilt binaries and other agents: [Install](#install).
 
-- **About 76x fewer bytes per prompt** than the same lessons in a CLAUDE.md. [Memory-file bench](bench/flat-file/README.md)
+- **About 82x fewer bytes per prompt** than the same lessons in a CLAUDE.md. [Memory-file bench](bench/flat-file/README.md)
 - **Killed shells fell from 8.4 a day to 0.3** with tripwires, 57 days on our own machine. [Field report](docs/field-report.md)
 - **Hooks answer in about 12 to 15 ms** at 2,000 lessons. [PR #59](https://github.com/koscak-labs/instinct/pull/59)
 
@@ -92,7 +92,7 @@ When you are done, run `unset INSTINCT_STORE` so the next commands use your real
 
 | | What we measured | Details |
 | --- | --- | --- |
-| Tokens | At 80 lessons, a lookup adds about 301 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 76 times more. | [Memory-file bench](bench/flat-file/README.md) |
+| Tokens | At 80 lessons, a lookup adds about 280 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 82 times more. | [Memory-file bench](bench/flat-file/README.md) |
 | Lookup time | A warm lookup through the MCP server takes 0.22 ms at 10,000 lessons. A cold CLI call takes about 5 ms at 100 lessons. | [Storage measurements](docs/helix-showcase.md) |
 | Asking you again | With the lesson available, a fresh Codex printed all four badges. With an empty bank, it stopped and asked for the desk note. | [Handoff test](bench/relay/README.md) |
 | Context per task | Across six first-use tasks, the lessons handed over came to 4,365 bytes, against 13,776 for always including the whole bank. | [First-use replies](bench/first-use/README.md) |
@@ -130,6 +130,12 @@ instinct bank --title 'pkill -f can kill your own shell' \
 Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
 An empty bank has nothing to say, so the hooks add the 36 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
+
+## Team memory
+
+Run `instinct team init` in a repo and commit `.instinct/`. A teammate banks with `instinct bank --team ...`, you pull, and your agents get the lesson through the same hooks, after your own bank.
+Hits and misses on a team lesson go to the same file, so the team shares the evidence. The file is plain lines that git merges with `merge=union`, and a line that arrives twice counts once.
+Set `INSTINCT_TEAM=0` to read your own bank only. Details in [docs/connect.md](docs/connect.md#team-memory).
 
 ## Install
 
@@ -239,13 +245,13 @@ Instinct starts to pay off as the list grows, and when a lesson stops being true
 
 | | Memory file | Instinct (`--k 1`) |
 | --- | ---: | ---: |
-| Text added per question, all 60 | 22,957 bytes | 301 bytes |
-| Wrong lessons added, 40 matching questions | 79 per question | 1 in total |
+| Text added per question, all 60 | 22,957 bytes | 280 bytes |
+| Wrong lessons added, 40 matching questions | 79 per question | 0 in total |
 | Unrelated questions that got a lesson anyway | 20 of 20 | 1 of 20 |
-| Right lesson ranked first | in the file, unranked | 38 of 40 |
+| Right lesson ranked first | in the file, unranked | 36 of 40 |
 | A lesson after three recorded misses | still in the file | no longer returned |
 
-The memory file never misses a lesson it contains. Instinct missed 6 of 40, all of them questions worded differently from the lesson. No model read either version, so this measures what reaches the prompt and not what the agent does with it. [Lessons, questions and every result](bench/flat-file/README.md) · `cargo run --release --locked --offline --example flatfile`
+The memory file never misses a lesson it contains. Instinct missed 4 of 40, all of them questions worded differently from the lesson. No model read either version, so this measures what reaches the prompt and not what the agent does with it. [Lessons, questions and every result](bench/flat-file/README.md) · `cargo run --release --locked --offline --example flatfile`
 
 ## How recall works
 
@@ -336,7 +342,7 @@ The [transfer experiment](bench/README.md) has the discovery prompt, the saved l
 
 **How is this different from CLAUDE.md or AGENTS.md?** A memory file goes into every prompt in full, and a wrong rule stays until someone edits it out. Instinct hands over the one lesson that fits, nothing when none does, and drops lessons that keep missing. With a few rules, the memory file is simpler.
 
-**Does it save tokens?** Compared with pasting a memory file into every prompt, yes. At 80 lessons a lookup adds about 301 bytes where the file adds 22,957, and an unrelated question usually adds nothing. With only a few rules the difference is small.
+**Does it save tokens?** Compared with pasting a memory file into every prompt, yes. At 80 lessons a lookup adds about 280 bytes where the file adds 22,957, and an unrelated question usually adds nothing. With only a few rules the difference is small.
 
 **Is it fast enough to run on every prompt?** A warm lookup through the MCP server takes well under a millisecond, even at 10,000 lessons. A hook that starts the CLI each time takes a few milliseconds.
 
