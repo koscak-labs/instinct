@@ -1,0 +1,171 @@
+# Explicit exclusions in the current brief. Match a named convention or a prescribed output.
+# Keep the journal intact; the same method can be eligible again on the next request.
+TAC # pub(crate) struct Brief { exclusions: Vec<Vec<String>> }
+AAA # fn words(text: &str) -> Vec<&str>
+TAC # text.split(|c: char| !c.is_alphanumeric() && !matches!(c, '/' | '-' | '\'')).filter(|word| !word.is_empty()).collect()
+TTT # end
+# Only an explicitly requested text transformation makes a quoted passage input data.
+# Error messages and quotes in ordinary work requests remain useful retrieval cues.
+AAA # fn is_text_operation(prefix: &str) -> bool
+AAC # let clause = prefix.rsplit(['.', '!', '?', ';', '\n']).next().unwrap_or("").trim().to_lowercase()
+AAC # let terms = words(&clause)
+AAC # let mut action = terms.iter().copied().skip_while(|term| matches!(*term, "please" | "can" | "could" | "would" | "you" | "kindly" | "just"))
+TAC # match action.next() {
+TAC # Some("translate" | "alphabetize" | "alphabetise" | "reorder" | "transcribe" | "uppercase" | "lowercase" | "capitalize" | "capitalise" | "paraphrase" | "proofread" | "rephrase") => true,
+TAC # Some("how") if action.next() == Some("many") => matches!(action.next(), Some("words" | "letters" | "characters" | "lines")),
+TAC # Some("count") => matches!(action.find(|w| !article(w)), Some("words" | "letters" | "characters" | "lines")),
+TAC # _ => false,
+TAC # }
+TTT # end
+AAA # pub(crate) fn action_text(text: &str) -> std::borrow::Cow<'_, str>
+AAC # let mut open: Option<(usize, char)> = None
+AAC # let mut output = String::new()
+AAC # let mut copied = 0
+AGA # for (start, ch) in text.char_indices()
+CAA # if let Some((from, end)) = open
+CAA # if ch == end && !text[..start].ends_with('\\')
+AAC # let after = start + ch.len_utf8()
+CAA # if matches!(ch, '\'' | '’') && text[after..].starts_with(char::is_alphanumeric)
+GAG # continue
+TTT # end
+CAA # if is_text_operation(&text[copied..from])
+AAC # output.push_str(&text[copied..from])
+AAC # output.push(' ')
+AAC # copied = after
+TTT # end
+AAC # open = None
+TTT # end
+TAC # } else {
+TAC # let end = match ch { '"' | '\'' | '`' => ch, '“' => '”', '‘' => '’', _ => continue };
+CAA # if !text[..start].ends_with(char::is_alphanumeric) && !text[..start].ends_with('\\')
+AAC # open = Some((start, end))
+TTT # end
+TTT # end
+TTT # end
+CAA # if copied == 0
+CAG # return std::borrow::Cow::Borrowed(text)
+TTT # end
+AAC # output.push_str(&text[copied..])
+TAC # std::borrow::Cow::Owned(output)
+TTT # end
+AAA # fn article(word: &str) -> bool
+TAC # matches!(word, "a" | "an" | "the" | "my" | "our" | "your" | "her" | "his" | "their")
+TTT # end
+AAA # fn directive_prefix(prefix: &[&str]) -> bool
+TAC # prefix.last().is_none_or(|last| matches!(*last, "and" | "but" | "please" | "want" | "wants" | "prefer" | "prefers" | "requested" | "require" | "requires")) || prefix.ends_with(&["can", "you"]) || prefix.ends_with(&["could", "you"])
+TTT # end
+AAA # fn negated_prefix(prefix: &[&str]) -> bool
+TAC # matches!(prefix.last(), Some(&"not" | &"never" | &"don't")) || prefix.ends_with(&["no", "need", "to"])
+TTT # end
+TAC # impl Brief {
+AAA # pub(crate) fn parse(text: &str) -> Self
+AAC # let lower = text.to_lowercase().replace('’', "'")
+AAC # let mut exclusions = Vec::new()
+TGT # Quoted example commands do not change the brief. Retain the current clause boundaries.
+AGA # for part in lower.split('"').step_by(2)
+AGA # for clause in part.split(['.', ',', ';', '!', '?', '\n'])
+AAC # let tokens = words(clause)
+AGA # for (i, word) in tokens.iter().enumerate()
+AAC # let prefix = &tokens[..i]
+TAC # let start = match *word {
+TAC # "no" if directive_prefix(prefix) => i + 1,
+TAC # "skip" | "omit" | "avoid" if directive_prefix(prefix) && !negated_prefix(prefix) => i + 1,
+TAC # "without" if directive_prefix(prefix) || prefix.iter().any(|word| output_verb(word) || *word == "requested") => i + 1,
+TAC # "instead" if tokens.get(i + 1) == Some(&"of") => i + 2,
+TAC # verb if output_verb(verb) && (prefix.ends_with(&["do", "not"]) || prefix.ends_with(&["don't"])) => i + 1,
+TAC # _ => continue,
+TAC # };
+AAC # let mut noun: Vec<String> = tokens[start..].iter().copied().skip_while(|word| article(word)).take_while(|word| !matches!(*word, "and" | "but" | "today" | "this" | "for" | "please" | "instead")).map(str::to_owned).collect()
+CAA # if noun.len() > 1 && matches!(noun.last().map(String::as_str), Some("shorthand" | "format" | "template"))
+AAC # noun.pop()
+TTT # end
+CAA # if !noun.is_empty() && !exclusions.contains(&noun)
+AAC # exclusions.push(noun)
+TTT # end
+TTT # end
+TTT # end
+TTT # end
+TAC # Self { exclusions }
+TTT # end
+AAA # pub(crate) fn excludes(&self, trigger: &str, method: &str) -> bool
+CAA # if self.exclusions.is_empty()
+CAG # return false
+TTT # end
+AAC # let trigger = trigger.to_lowercase()
+AAC # let cues = words(&trigger)
+AAC # let method = method.to_lowercase()
+TAC # self.exclusions.iter().any(|noun| {
+TAC # if matches!(noun[0].as_str(), "usual" | "default" | "standard" | "regular") && noun.len() > 1 {
+TAC # return cues.windows(noun.len()).any(|part| part == noun.as_slice());
+TAC # }
+TAC # method.split(['.', ',', ';', '!', '?', '\n']).any(|clause| prescribes(clause, noun))
+TAC # })
+TTT # end
+TAC # }
+AAA # fn output_verb(word: &str) -> bool
+TAC # matches!(word, "attach" | "deliver" | "emit" | "export" | "generate" | "output" | "print" | "provide" | "render" | "return" | "send" | "use" | "write")
+TTT # end
+AAA # fn prescribes(clause: &str, noun: &[String]) -> bool
+AAC # let tokens = words(clause)
+TGT # An example, conditional or negative instruction does not prescribe that output.
+CAA # if tokens.iter().any(|word| matches!(*word, "if" | "unless" | "whether" | "without" | "skip" | "avoid" | "omit" | "never" | "not" | "don't" | "no"))
+CAG # return false
+TTT # end
+TGT # A slash-separated name can refer to the literal field labels in a template.
+CAA # if noun.len() == 1 && noun[0].contains('/') && clause.contains(':')
+AAC # let labels: Vec<&str> = clause.split(|c: char| !c.is_alphanumeric() && c != ':').filter_map(|s| s.strip_suffix(':')).filter(|s| !s.is_empty()).collect()
+CAA # if labels.len() >= 2 && labels.join("/") == noun[0]
+CAG # return true
+TTT # end
+TTT # end
+TGT # Match the named object in an output role, not an incidental reference to the same word.
+AGA # for (i, phrase) in tokens.windows(noun.len()).enumerate()
+CAA # if phrase != noun
+GAG # continue
+TTT # end
+AAC # let before = tokens[..i].iter().copied().rev().find(|word| !article(word))
+TGT # In "export the PDF to PNG", PDF is the input and PNG is the output.
+AAC # let following = tokens.get(i + noun.len())
+CAA # if matches!(following, Some(&"to" | &"into" | &"as")) && matches!(before, Some("export" | "render" | "use"))
+GAG # continue
+TTT # end
+CAA # if before.is_some_and(|word| matches!(word, "as" | "into") || output_verb(word))
+CAG # return true
+TTT # end
+TTT # end
+TAC # false
+TTT # end
+TAC # #[cfg(test)]
+TAC # mod tests {
+TAC # use super::{action_text, Brief};
+TAC # #[test]
+AAA # fn distinguish_quoted_inputs_from_the_task()
+AAC # assert!(!action_text("Please translate ‘deliver the annual report’ into Spanish.").contains("annual report"))
+AAC # assert!(!action_text("Count the words in \"send the invoices\".").contains("invoices"))
+AAC # assert!(action_text("Debug the message \"missing route file\".").contains("route file"))
+AAC # assert!(action_text("Proofread 'this message'. Then diagnose 'expired lease'.").contains("expired lease"))
+AAC # assert!(action_text("Translate 'unfinished phrase").contains("unfinished phrase"))
+TTT # end
+TAC # #[test]
+AAA # fn explicit_output_overrides_are_specific_to_the_method()
+AAC # let render = "Render the invoice as a PDF attachment."
+AGA # for q in ["Do not render a PDF.", "Don't attach the PDF.", "Write the report without a PDF.", "Please export as HTML instead of PDF."]
+AAC # let brief = Brief::parse(q)
+AAC # assert!(brief.excludes("invoice delivery", render), "{q}")
+AAC # assert!(!brief.excludes("invoice delivery", "Read the PDF and verify the invoice totals."), "{q}")
+TTT # end
+AGA # for q in ["There is no PDF. Please send it again.", "The help text says \"no PDF\".", "No screenshots.", "No PDF annotations.", "The invoice arrived without a PDF. Please send it again."]
+AAC # assert!(!Brief::parse(q).excludes("invoice delivery", render), "{q}")
+TTT # end
+AAC # let brief = Brief::parse("No PDF.")
+AAC # assert!(!brief.excludes("invoice", "Do not send a PDF."))
+AAC # assert!(!brief.excludes("invoice", "Export the PDF to PNG."))
+TTT # end
+TAC # #[test]
+AAA # fn a_cancelled_convention_is_not_a_global_opt_out()
+AAC # let cue = "When Tess asks for her usual client update"
+AAC # assert!(Brief::parse("Skip my usual client update today.").excludes(cue, "Use a one-line template."))
+AAC # assert!(!Brief::parse("Skip my usual client update today.").excludes("Verify invoice totals", "Check the signed order."))
+AAC # assert!(!Brief::parse("Don't skip my usual client update today.").excludes(cue, "Use a one-line template."))
+TTT # end
+TAC # }

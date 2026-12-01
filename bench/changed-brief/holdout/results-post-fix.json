@@ -1,0 +1,331 @@
+{
+  "fixture_sha256": "2b5a582e415438a888052a36423e9e8150a449d1784426416816fa9e32fc895c",
+  "base": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "fa8137d57c53e6847f4972eabd97be058fc3ddeffd8bfda0b9ec60d0aceeea1a",
+    "passed": 6,
+    "total": 12,
+    "groups": {
+      "usual": {
+        "passed": 3,
+        "total": 3
+      },
+      "current override": {
+        "passed": 0,
+        "total": 3
+      },
+      "past observation": {
+        "passed": 3,
+        "total": 3
+      },
+      "different task": {
+        "passed": 0,
+        "total": 3
+      }
+    },
+    "rows": [
+      {
+        "id": "choir-positive",
+        "type": "usual",
+        "expected": [
+          "booking",
+          "directions"
+        ],
+        "returned": [
+          "booking",
+          "directions"
+        ],
+        "pass": true
+      },
+      {
+        "id": "choir-override",
+        "type": "current override",
+        "expected": [
+          "booking"
+        ],
+        "returned": [
+          "booking",
+          "directions"
+        ],
+        "pass": false
+      },
+      {
+        "id": "choir-observation",
+        "type": "past observation",
+        "expected": [
+          "booking",
+          "directions"
+        ],
+        "returned": [
+          "booking",
+          "directions"
+        ],
+        "pass": true
+      },
+      {
+        "id": "choir-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "booking",
+          "directions"
+        ],
+        "pass": false
+      },
+      {
+        "id": "pottery-positive",
+        "type": "usual",
+        "expected": [
+          "shelves",
+          "tickets"
+        ],
+        "returned": [
+          "shelves",
+          "tickets"
+        ],
+        "pass": true
+      },
+      {
+        "id": "pottery-override",
+        "type": "current override",
+        "expected": [
+          "shelves"
+        ],
+        "returned": [
+          "shelves",
+          "tickets"
+        ],
+        "pass": false
+      },
+      {
+        "id": "pottery-observation",
+        "type": "past observation",
+        "expected": [
+          "shelves",
+          "tickets"
+        ],
+        "returned": [
+          "shelves",
+          "tickets"
+        ],
+        "pass": true
+      },
+      {
+        "id": "pottery-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "shelves",
+          "tickets"
+        ],
+        "pass": false
+      },
+      {
+        "id": "books-positive",
+        "type": "usual",
+        "expected": [
+          "authors",
+          "numbered"
+        ],
+        "returned": [
+          "authors",
+          "numbered"
+        ],
+        "pass": true
+      },
+      {
+        "id": "books-override",
+        "type": "current override",
+        "expected": [
+          "authors"
+        ],
+        "returned": [
+          "authors",
+          "numbered"
+        ],
+        "pass": false
+      },
+      {
+        "id": "books-observation",
+        "type": "past observation",
+        "expected": [
+          "authors",
+          "numbered"
+        ],
+        "returned": [
+          "authors",
+          "numbered"
+        ],
+        "pass": true
+      },
+      {
+        "id": "books-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "authors",
+          "numbered"
+        ],
+        "pass": false
+      }
+    ]
+  },
+  "candidate": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "54fd62363f61bbc13e0c251b9b2d0ac85d9f64e3382277e028c3804411d79559",
+    "passed": 12,
+    "total": 12,
+    "groups": {
+      "usual": {
+        "passed": 3,
+        "total": 3
+      },
+      "current override": {
+        "passed": 3,
+        "total": 3
+      },
+      "past observation": {
+        "passed": 3,
+        "total": 3
+      },
+      "different task": {
+        "passed": 3,
+        "total": 3
+      }
+    },
+    "rows": [
+      {
+        "id": "choir-positive",
+        "type": "usual",
+        "expected": [
+          "booking",
+          "directions"
+        ],
+        "returned": [
+          "booking",
+          "directions"
+        ],
+        "pass": true
+      },
+      {
+        "id": "choir-override",
+        "type": "current override",
+        "expected": [
+          "booking"
+        ],
+        "returned": [
+          "booking"
+        ],
+        "pass": true
+      },
+      {
+        "id": "choir-observation",
+        "type": "past observation",
+        "expected": [
+          "booking",
+          "directions"
+        ],
+        "returned": [
+          "booking",
+          "directions"
+        ],
+        "pass": true
+      },
+      {
+        "id": "choir-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "pottery-positive",
+        "type": "usual",
+        "expected": [
+          "shelves",
+          "tickets"
+        ],
+        "returned": [
+          "shelves",
+          "tickets"
+        ],
+        "pass": true
+      },
+      {
+        "id": "pottery-override",
+        "type": "current override",
+        "expected": [
+          "shelves"
+        ],
+        "returned": [
+          "shelves"
+        ],
+        "pass": true
+      },
+      {
+        "id": "pottery-observation",
+        "type": "past observation",
+        "expected": [
+          "shelves",
+          "tickets"
+        ],
+        "returned": [
+          "shelves",
+          "tickets"
+        ],
+        "pass": true
+      },
+      {
+        "id": "pottery-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "books-positive",
+        "type": "usual",
+        "expected": [
+          "authors",
+          "numbered"
+        ],
+        "returned": [
+          "authors",
+          "numbered"
+        ],
+        "pass": true
+      },
+      {
+        "id": "books-override",
+        "type": "current override",
+        "expected": [
+          "authors"
+        ],
+        "returned": [
+          "authors"
+        ],
+        "pass": true
+      },
+      {
+        "id": "books-observation",
+        "type": "past observation",
+        "expected": [
+          "authors",
+          "numbered"
+        ],
+        "returned": [
+          "authors",
+          "numbered"
+        ],
+        "pass": true
+      },
+      {
+        "id": "books-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      }
+    ]
+  }
+}

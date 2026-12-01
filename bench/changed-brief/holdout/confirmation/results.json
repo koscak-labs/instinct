@@ -1,0 +1,279 @@
+{
+  "fixture_sha256": "ce1eb4ff79b0fb14642c6d808a18896ba90cd9b0a474959074ba5482d9f0885d",
+  "base": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "fa8137d57c53e6847f4972eabd97be058fc3ddeffd8bfda0b9ec60d0aceeea1a",
+    "passed": 4,
+    "total": 9,
+    "groups": {
+      "usual": {
+        "passed": 2,
+        "total": 2
+      },
+      "current override": {
+        "passed": 0,
+        "total": 2
+      },
+      "past observation": {
+        "passed": 2,
+        "total": 2
+      },
+      "different task": {
+        "passed": 0,
+        "total": 2
+      },
+      "mixed task": {
+        "passed": 0,
+        "total": 1
+      }
+    },
+    "rows": [
+      {
+        "id": "play-usual",
+        "type": "usual",
+        "expected": [
+          "code",
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": true
+      },
+      {
+        "id": "play-change",
+        "type": "current override",
+        "expected": [
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": false
+      },
+      {
+        "id": "play-reported",
+        "type": "past observation",
+        "expected": [
+          "code",
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": true
+      },
+      {
+        "id": "play-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": false
+      },
+      {
+        "id": "play-mixed",
+        "type": "mixed task",
+        "expected": [
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": false
+      },
+      {
+        "id": "camp-usual",
+        "type": "usual",
+        "expected": [
+          "person",
+          "weather"
+        ],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": true
+      },
+      {
+        "id": "camp-change",
+        "type": "current override",
+        "expected": [
+          "weather"
+        ],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": false
+      },
+      {
+        "id": "camp-reported",
+        "type": "past observation",
+        "expected": [
+          "person",
+          "weather"
+        ],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": true
+      },
+      {
+        "id": "camp-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": false
+      }
+    ]
+  },
+  "candidate": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "54fd62363f61bbc13e0c251b9b2d0ac85d9f64e3382277e028c3804411d79559",
+    "passed": 4,
+    "total": 9,
+    "groups": {
+      "usual": {
+        "passed": 2,
+        "total": 2
+      },
+      "current override": {
+        "passed": 0,
+        "total": 2
+      },
+      "past observation": {
+        "passed": 2,
+        "total": 2
+      },
+      "different task": {
+        "passed": 0,
+        "total": 2
+      },
+      "mixed task": {
+        "passed": 0,
+        "total": 1
+      }
+    },
+    "rows": [
+      {
+        "id": "play-usual",
+        "type": "usual",
+        "expected": [
+          "code",
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": true
+      },
+      {
+        "id": "play-change",
+        "type": "current override",
+        "expected": [
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": false
+      },
+      {
+        "id": "play-reported",
+        "type": "past observation",
+        "expected": [
+          "code",
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": true
+      },
+      {
+        "id": "play-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": false
+      },
+      {
+        "id": "play-mixed",
+        "type": "mixed task",
+        "expected": [
+          "time"
+        ],
+        "returned": [
+          "code",
+          "time"
+        ],
+        "pass": false
+      },
+      {
+        "id": "camp-usual",
+        "type": "usual",
+        "expected": [
+          "person",
+          "weather"
+        ],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": true
+      },
+      {
+        "id": "camp-change",
+        "type": "current override",
+        "expected": [
+          "weather"
+        ],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": false
+      },
+      {
+        "id": "camp-reported",
+        "type": "past observation",
+        "expected": [
+          "person",
+          "weather"
+        ],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": true
+      },
+      {
+        "id": "camp-nearby",
+        "type": "different task",
+        "expected": [],
+        "returned": [
+          "person",
+          "weather"
+        ],
+        "pass": false
+      }
+    ]
+  }
+}

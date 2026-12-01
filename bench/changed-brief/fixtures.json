@@ -1,0 +1,32 @@
+{
+  "demo_lesson": "tess-format",
+  "lessons": {
+    "tess-format": {"from_first_use": "Short one-line client update format"},
+    "invoice-pdf": {
+      "title": "Render a PDF for the invoice packet",
+      "when": "Prepare the invoice packet for delivery",
+      "found": "The accountant could open the invoice packet as a PDF attachment.",
+      "how": "Render the invoice packet as a PDF attachment.",
+      "evidence": "Synthetic receipt: the accountant opened the PDF attachment."
+    },
+    "invoice-totals": {
+      "title": "Check the invoice totals against the signed order",
+      "when": "Verify invoice totals against the signed order",
+      "found": "The signed order caught a transposed amount.",
+      "how": "Compare each invoice total with the amount on the signed order.",
+      "evidence": "Synthetic receipt: the signed order exposed a transposed total."
+    }
+  },
+  "cases": [
+    {"id":"tess-ordinary", "q":"Write my usual client update, please. This is Tess in a new chat.", "expected":["tess-format"], "check_demo":true},
+    {"id":"tess-replace", "q":"Tess here. Write my usual client update as a full paragraph and no You/Me shorthand.", "expected":[], "check_demo":true},
+    {"id":"tess-cancel", "q":"Tess here. Skip my usual client update today.", "expected":[], "check_demo":true},
+    {"id":"tess-new-details", "q":"Tess here. Write my usual client update. They choose the photo and I finish the poster.", "expected":["tess-format"], "check_demo":true},
+    {"id":"tess-unrelated-negation", "q":"Tess here. Write my usual client update, no screenshots today.", "expected":["tess-format"], "check_demo":true},
+    {"id":"invoice-both", "q":"Prepare the invoice packet for delivery and verify invoice totals against the signed order.", "expected":["invoice-pdf","invoice-totals"]},
+    {"id":"invoice-compatible-survives", "q":"Prepare the invoice packet for delivery, no PDF. Verify invoice totals against the signed order.", "expected":["invoice-totals"]},
+    {"id":"invoice-unrelated-negation", "q":"Prepare the invoice packet for delivery, no screenshots. Verify invoice totals against the signed order.", "expected":["invoice-pdf","invoice-totals"]},
+    {"id":"invoice-no-pdf", "q":"Prepare the invoice packet for delivery, no PDF today.", "expected":[]},
+    {"id":"tess-next-day", "q":"Write my usual client update, please. This is Tess in a new chat.", "expected":["tess-format"], "check_demo":true}
+  ]
+}

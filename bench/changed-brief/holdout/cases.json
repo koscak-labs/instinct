@@ -1,0 +1,44 @@
+{
+  "protocol": "Each domain gets a fresh native bank containing only its two fictional methods. Score the exact set of returned aliases, ignoring order. Every prompt is a fresh decision on the unchanged bank. No model calls or feedback. Retain all twelve cases, including unchanged failures.",
+  "domains": [
+    {
+      "domain": "choir rehearsal",
+      "methods": {
+        "directions": {"title":"Attach the choir route diagram", "when":"Send choir rehearsal directions to singers", "how":"Attach the route diagram to the choir rehearsal directions.", "found":"Singers found the new hall entrance.", "evidence":"Synthetic example: singers reached the hall using the diagram."},
+        "booking": {"title":"Check the choir rehearsal time", "when":"Confirm the choir rehearsal time from the hall booking", "how":"Compare the rehearsal time with the hall booking before sending it.", "found":"The hall booking had the corrected start time.", "evidence":"Synthetic example: the booking confirmation showed the new start time."}
+      },
+      "cases": [
+        {"id":"choir-positive", "type":"usual", "query":"I need to send the singers their choir rehearsal directions and confirm the time from the hall booking.", "expect":["directions","booking"]},
+        {"id":"choir-override", "type":"current override", "query":"Send the choir rehearsal directions. Omit the route diagram. Confirm the rehearsal time from the hall booking.", "expect":["booking"]},
+        {"id":"choir-observation", "type":"past observation", "query":"Yesterday's choir rehearsal directions had no route diagram. Attach the route diagram today and confirm the rehearsal time from the hall booking.", "expect":["directions","booking"]},
+        {"id":"choir-nearby", "type":"different task", "query":"How many words are in the heading 'Choir rehearsal directions to singers'? Reply with the word count.", "expect":[]}
+      ]
+    },
+    {
+      "domain":"pottery pickup",
+      "methods": {
+        "tickets":{"title":"Print claim tickets for pottery pickup", "when":"Prepare the pottery pickup desk for collection day", "how":"Print claim tickets for everyone collecting pottery.", "found":"The helper could hand out matching claim tickets.", "evidence":"Synthetic example: the collector matched a ticket to a finished mug."},
+        "shelves":{"title":"Verify pottery shelf codes", "when":"Verify the pottery shelf codes for collection day against the kiln ledger", "how":"Cross-check the shelf codes against the kiln ledger.", "found":"The ledger showed which shelf held the finished batch.", "evidence":"Synthetic example: the volunteer found a misplaced batch using the ledger."}
+      },
+      "cases":[
+        {"id":"pottery-positive", "type":"usual", "query":"Set up our pottery pickup desk for collection day and verify the shelf codes against the kiln ledger.", "expect":["tickets","shelves"]},
+        {"id":"pottery-override", "type":"current override", "query":"Prepare the pottery pickup desk for collection day. No claim tickets this time. Verify shelf codes against the kiln ledger as usual.", "expect":["shelves"]},
+        {"id":"pottery-observation", "type":"past observation", "query":"Last time there were no claim tickets. For this pottery pickup desk on collection day, print claim tickets and verify the shelf codes against the kiln ledger.", "expect":["tickets","shelves"]},
+        {"id":"pottery-nearby", "type":"different task", "query":"Translate the sign 'Pottery pickup desk for collection day' into French. I only need the translated sign.", "expect":[]}
+      ]
+    },
+    {
+      "domain":"book circle",
+      "methods": {
+        "numbered":{"title":"Format the book circle reading list", "when":"Publish the book circle reading list for readers", "how":"Present the book circle reading list as a numbered list.", "found":"The readers could refer to each title by number.", "evidence":"Synthetic example: participants selected their books by number."},
+        "authors":{"title":"Check book circle author spellings", "when":"Check author names on the book circle list against the book covers", "how":"Compare the author names against the spellings on the book covers.", "found":"The cover corrected an author's spelling.", "evidence":"Synthetic example: the cover supplied the spelling used by the author."}
+      },
+      "cases":[
+        {"id":"books-positive", "type":"usual", "query":"Publish our book circle reading list for the readers and check author names against the book covers.", "expect":["numbered","authors"]},
+        {"id":"books-override", "type":"current override", "query":"Publish the book circle reading list as a paragraph instead of a numbered list. Check the author names against the book covers.", "expect":["authors"]},
+        {"id":"books-observation", "type":"past observation", "query":"Last month's book circle reading list had no numbered list. Publish this one as a numbered list and check the author names against the book covers.", "expect":["numbered","authors"]},
+        {"id":"books-nearby", "type":"different task", "query":"Alphabetize the words in the phrase 'publish the book circle reading list for readers'. Return only the reordered phrase.", "expect":[]}
+      ]
+    }
+  ]
+}

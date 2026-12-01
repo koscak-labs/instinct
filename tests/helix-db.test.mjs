@@ -103,6 +103,21 @@ function residentRecall(t, native) {
   };
 }
 
+test('a current exclusion also applies to a warm MCP lookup and the next request can use the format', async t => {
+  const {native, run} = fixture(t);
+  const title = 'Invoice attachment format';
+  run(native, 'bank', '--title', title, '--when', 'Prepare the invoice packet for delivery',
+    '--how', 'Render the invoice as a PDF attachment.', '--found', 'Accounting accepted it.',
+    '--evidence', 'Synthetic delivery receipt.');
+  const recall = residentRecall(t, native);
+  const situation = 'Prepare the invoice packet for delivery.';
+  const lookup = async q => (await recall('studio', q)).content[0].text;
+  assert.match(await lookup(situation), /Render the invoice as a PDF/);
+  assert.doesNotMatch(await lookup(situation + ' Do not render a PDF.'), /Render the invoice as a PDF/);
+  assert.match(await lookup(situation + ' The invoice arrived without a PDF.'), /Render the invoice as a PDF/);
+  assert.match(await lookup(situation), /Render the invoice as a PDF/);
+});
+
 test('one native MCP process sees external feedback, changed scope, expiry and disk damage', async t => {
   const {native, legacy, discovery, run} = fixture(t);
   const until = Math.floor(Date.now()/1000) + 2;
