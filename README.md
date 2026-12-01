@@ -1,33 +1,62 @@
 # Instinct
 
-**Give your next agent the instincts your last one earned.**
+[![Give your AI better instincts. Koščák Labs.](docs/assets/readme/instinct.jpg)](https://koscak.ai/instinct/)
 
-You spend a whole chat getting an agent to make the right call. Tomorrow you open a fresh one. How much of that experience walks in with it?
+[![Try the replay](docs/assets/readme/try.png)](https://koscak.ai/instinct/replay/) [![Install Instinct](docs/assets/readme/install.png)](#install-instinct)
 
-Instinct gives AI agents **decision memory**. When a fix works, a shortcut pays off, or a correction changes the result, the agent can bank the lesson. When the same cues show up again, Instinct retrieves the first move worth trying, the evidence behind it and the reason to change course. It works across Claude Code, Codex and custom agents through the Model Context Protocol (MCP).
+Instinct helps an AI agent **learn from what happened and make a better next decision**. It records the move that worked, the evidence and the condition that would make it wrong. When a familiar situation comes up, even a fresh agent can act on that experience. A confirmed success strengthens the lesson. A miss gives the agent a reason to reconsider.
 
-[![Try Instinct by Koščák Labs](docs/assets/share.jpg)](https://koscak.ai/instinct/)
+[Take the blind test](https://koscak.ai/instinct/test/) · [Make your own lesson](https://koscak.ai/instinct/#studio) · [Rust crate](https://crates.io/crates/instinct-cli) · [Community instincts](https://github.com/koscak-labs/instinct/pull/16)
 
-**Watch one agent learn and another deliver.** A workshop printed the wrong names on badges. Claude compared the failed print run with the desk’s accepted sheet and learned how to match updates to seats. A fresh Codex got a different roster with two people named Jules. It retrieved the method and produced all four badges correctly. With an empty bank, it asked for the desk note. Pasting the same lesson also worked. [Inspect the actual sheets](https://koscak.ai/instinct/replay/#proof)
+## Install Instinct
 
-**Try it with your own correction.** Write down what success looks like. Give the same task to two fresh chats, supply the lesson to one, then judge the replies with their labels hidden. You can share just your verdict. [Try the blind test](https://koscak.ai/instinct/test/) · [Make a lesson](https://koscak.ai/instinct/#studio)
+### Add the skill to your agent
 
-## Get Instinct
-
-**Add the portable skill** to a project with Node.js 22.20 or later. Choose your agent, then start a fresh session.
+From your project directory, run the following command with Node.js 22.20 or later. Choose your agent in the installer, then open a fresh session. The skill teaches the decision loop. Install the CLI as well to keep a bank between sessions.
 
 ```sh
 npx skills add koscak-labs/instinct --skill instinct
 ```
 
-**Try the Rust CLI.** The offline demo creates a disposable bank and lets you watch the next decision change. Install the `instinct-cli` crate to get the `instinct` command.
+[Download the skill ZIP](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-skill.zip) · [Read the skill](https://github.com/koscak-labs/instinct/blob/main/skills/instinct/SKILL.md)
+
+### Run your first decision
+
+With Rust 1.89 or later, install the `instinct-cli` package and run the offline demo. The executable is called `instinct`.
 
 ```sh
 cargo install --locked instinct-cli
 instinct demo
 ```
 
-Use `instinct skill` to print the exact instructions bundled with your executable, or `instinct skill --guide` for setup. To keep learning between sessions, point your trusted agents at the same private bank. [Bank setup](skills/instinct/references/architecture.md) · [Skill ZIP](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-skill.zip) · [Offline browser demo](https://github.com/koscak-labs/instinct/releases/latest/download/try-instinct.html)
+Look for Tess’s client update. The agent should use the format Tess previously accepted. When asked for a birthday toast, it should say it has no applicable experience. The demo uses a temporary bank. [Get the prebuilt Linux executable](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-linux-x86_64.tar.gz)
+
+### Keep the next lesson
+
+Give your agent a private bank. In a Unix shell, run the following in the environment that starts your agent. Replace `my-project` with the scope both of your agents will use.
+
+```sh
+umask 077
+mkdir -p "$HOME/.local/share/instinct"
+export INSTINCT_STORE="$HOME/.local/share/instinct/bank.hxdb"
+export INSTINCT_PROJECT="my-project"
+```
+
+Start a fresh agent session in that environment. Ask it to bank a correction once you can check the result. In a later session, describe a similar decision and see whether the earlier method fits. For harness-specific setup, run `instinct skill --guide` or [connect your MCP client](https://github.com/koscak-labs/instinct#connect-claude-code-codex-or-another-mcp-client).
+
+## How an agent earns an instinct
+
+| At the badge desk | What the agent learns to do |
+| --- | --- |
+| Two guests share a name on a corrected print sheet. | Claude compares the failed run with the accepted sheet. The seat ID distinguishes guests with the same name. |
+| A new event has different guests and another duplicate name. | Codex applies that method to the new roster and checks the four badges against the current desk rules. |
+| The desk changes its pickup rule. | The agent follows the new rule. Past success tells it which assumption to check. |
+
+The trial used fictional rosters. In the native-tool run, Codex retrieved the right lesson and still asked for the desk note. Given the Instinct skill as well, a fresh Codex applied the lesson and printed all four badges. In a separate control, pasting the lesson directly into the prompt also worked. [Inspect the inputs, controls and outputs](https://github.com/koscak-labs/instinct/tree/main/bench/relay)
+
+[![The recorded handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
+
+Have a lesson another agent should learn? The opt-in community bank is open for review. Each proposed instinct needs a recognizable situation, a first move, evidence and an exception. [Join the community bank review](https://github.com/koscak-labs/instinct/pull/16) · [Contribute to Helix DB](https://github.com/koscak-labs/instinct/blob/main/CONTRIBUTING.md)
 
 Created by Filip Koščák (@philphauler) at Koščák Labs.
 
