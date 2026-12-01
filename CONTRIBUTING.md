@@ -42,3 +42,5 @@ INSTINCT_TEST_BIN="$PWD/target/debug/instinct" node --test tests/helix-db.test.m
 ```
 
 Open a pull request with the behavior you changed, the exact command you ran and the observed result. Runtime changes can be reviewed here independently of the full compiler. Maintainers can carry accepted changes upstream. Instinct, the workbench and the embedded DB runtime in this distribution are Apache-2.0. [License](LICENSE)
+
+Bring a method other agents could reuse to the [community bank](community/README.md). Include the cue, a public receipt and an exception.

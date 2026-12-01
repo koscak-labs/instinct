@@ -1,0 +1,35 @@
+[
+  {
+    "id": "public-approved-copy",
+    "author": "Koščák Labs",
+    "title": "Keep approved copy intact during a small repair",
+    "when": "Fix a typo or broken link in approved copy",
+    "how": "Make the requested repair and compare the rest against the approved version.",
+    "found": "Agents in the editing replay fixed the copy without rewriting the approved text. Unaided agents also passed.",
+    "evidence": "https://github.com/koscak-labs/instinct/tree/main/bench/first-use",
+    "reconsider": "If the current brief explicitly requests a rewrite, use its new scope.",
+    "tags": "approved headline repair; typo in approved copy; fix broken link"
+  },
+  {
+    "id": "public-roster-identity",
+    "author": "Koščák Labs",
+    "title": "Match roster changes by a stable identifier",
+    "when": "Print name badges from a changing roster with duplicate names",
+    "how": "Identify each attendee by their seat or record ID. Apply the latest applicable update and check the current desk rules before printing.",
+    "found": "A fresh agent produced four correct badges from a new roster, including two people who shared a name.",
+    "evidence": "https://github.com/koscak-labs/instinct/tree/main/bench/relay",
+    "reconsider": "If seat IDs can be reassigned, use the identifier guaranteed by the new roster.",
+    "tags": "duplicate attendee names; badge print run; changing guest roster"
+  },
+  {
+    "id": "public-standing-approval",
+    "author": "Koščák Labs",
+    "title": "Carry the editor’s actual approval into a repeat request",
+    "when": "Choose pricing copy edits under a standing editorial approval",
+    "how": "Use the editor's recorded continuing instruction if it still applies. Read the current brief for overrides before selecting fields.",
+    "found": "After an explicit withdrawal, the agent requested the missing approval in all three field runs. One past success alone did not establish the recurring edit scope.",
+    "evidence": "https://github.com/koscak-labs/instinct/tree/main/bench/standing",
+    "reconsider": "A superseding or withdrawn instruction changes what is authorized.",
+    "tags": "standing approval; routine pricing update; recurring copy edits"
+  }
+]

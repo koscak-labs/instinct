@@ -6,6 +6,7 @@ use std::net::{TcpStream, ToSocketAddrs};
 use std::path::PathBuf;
 use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+mod community;
 mod demo;
 mod rehearsal;
 use rehearsal::StandingInstruction;
@@ -1366,7 +1367,7 @@ fn rank_methods(
         let strong_trigger =
             trigger_matches(&all[i].when) || all[i].tags.split(';').any(trigger_matches);
         let offline_candidate = verdict == Err("candidate_match_unproven")
-            && all[i].meta.source == "banked"
+            && matches!(all[i].meta.source.as_str(), "banked" | "community")
             && strong_trigger;
         if (verdict.is_err() && !offline_candidate)
             || eligibility::quiet(all[i].hits, all[i].misses)
@@ -1439,7 +1440,15 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
                 .unwrap_or_default();
             format!(
                 "{}\n  VALIDITY: {}{}{standing}",
-                render(d),
+                format_args!(
+                    "{}{}",
+                    render(d),
+                    if d.meta.source == "community" {
+                        "\n  SOURCE: community example"
+                    } else {
+                        ""
+                    }
+                ),
                 if eligibility::unverified(&d.meta) {
                     "source claim not independently verified"
                 } else {
@@ -1476,6 +1485,7 @@ fn decision_packet(methods: &[Discovery]) -> Json {
         .map(|d| {
             Json::Obj(vec![
                 ("id".into(), Json::Str(d.id.clone())),
+                ("source".into(), Json::Str(d.meta.source.clone())),
                 ("when".into(), Json::Str(d.when.clone())),
                 ("method".into(), Json::Str(d.how.clone())),
                 (
@@ -1930,7 +1940,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION | recall --q Q [--k 5] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
+const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | community --to NEW.hxdb | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION | recall --q Q [--k 5] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -1949,6 +1959,15 @@ fn run(argv: &[String]) -> Result<(), String> {
         return demo::run(argv.get(1).map(String::as_str));
     }
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
+    if cmd == "community" {
+        let dest = a
+            .opt("to")
+            .filter(|s| !s.is_empty())
+            .ok_or("usage: instinct community --to NEW.hxdb")?;
+        let count = community::create(std::path::Path::new(dest))?;
+        println!("Created {dest} with {count} community examples. Try instinct decide --store {dest} --q 'fix a typo in approved copy'");
+        return Ok(());
+    }
     let path = store_path(&a)?;
     for (key, env) in [
         ("project", "INSTINCT_PROJECT"),
