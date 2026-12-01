@@ -140,7 +140,24 @@ cargo install --locked instinct-cli
 instinct demo
 ```
 
-On Linux x86_64 you can skip Rust and download the [prebuilt binary](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-linux-x86_64.tar.gz). Builds for macOS, Windows and Linux on ARM come with the next release. `instinct demo` uses a throwaway bank and shows what a fresh agent gets for a familiar request and for an unrelated one.
+`instinct demo` uses a throwaway bank and shows what a fresh agent gets for a familiar request and for an unrelated one.
+
+#### Without Rust
+
+Download the script, read it, then run it:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+The script downloads the binary for your system from the latest release, checks it against the release's `SHA256SUMS` and refuses to install on a mismatch. It puts `instinct` in `~/.local/bin` (`%LOCALAPPDATA%\instinct\bin` on Windows), tells you if that folder is not on your PATH, and changes nothing else. Set `INSTINCT_VERSION=v0.3.0` to pick a release and `INSTINCT_INSTALL_DIR` to pick the folder.
 
 ### 2. Choose where your lessons live
 
