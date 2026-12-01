@@ -115,7 +115,15 @@ pub fn run(a: &Args) {
     let timer = meter::start(&path, "guard");
     let sid = event.session.as_deref();
     let seen = sid.map(|s| session::delivered_ids(&path, s)).unwrap_or_default();
-    if let Ok(mut methods) = recall_methods(&path, &event.situation, 1 + seen.len().min(10), &scope) {
+    // A lesson with a `cmd:` tag is matched on the command itself (whole words, in order) and never by prose.
+    let recalled = match super::starter::guard_pick(&path, &event.situation, &scope, &seen) {
+        Some(d) => Ok(vec![d]),
+        None => recall_methods(&path, &event.situation, 41 + seen.len().min(10), &scope).map(|mut m| {
+            m.retain(|d| !super::starter::has_cmd(d));
+            m
+        }),
+    };
+    if let Ok(mut methods) = recalled {
         methods.retain(|d| !seen.contains(&d.id));
         methods.truncate(1);
         // The explore arm: withhold a stable share by hash of session and lesson, and record it as held.
