@@ -1,0 +1,5 @@
+{"type":"user","message":{"role":"user","content":"build the release binary for the deploy box"}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"cargo build --release"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","is_error":true,"content":"error: failed to get serde as a dependency: Unable to update registry crates-io"}]}}
+{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"The registry is unreachable here; the vendored crates are enough, so build offline."},{"type":"tool_use","id":"t2","name":"Bash","input":{"command":"cargo build --release --offline"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t2","content":"Finished release profile [optimized] target(s) in 41.2s"}]}}
