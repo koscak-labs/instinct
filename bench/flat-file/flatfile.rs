@@ -12,6 +12,7 @@ use std::{
 const LESSONS: &str = include_str!("lessons.tsv");
 const QUERIES: &str = include_str!("queries.tsv");
 const HOLDOUT: &str = include_str!("holdout.tsv");
+const HOLDOUT2: &str = include_str!("holdout2.tsv");
 
 struct Lesson {
     key: String,
@@ -157,6 +158,7 @@ fn main() {
     let lessons = parse_lessons();
     let queries = parse_queries(QUERIES);
     let holdout = parse_queries(HOLDOUT);
+    let holdout2 = parse_queries(HOLDOUT2);
     let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("bench/flat-file");
     let dir = env::temp_dir().join(format!("instinct-flatfile-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
@@ -202,25 +204,30 @@ fn main() {
     // The holdout was written before the concept table existed. Same bank, same recall, queried before
     // the stale-lesson step changes the bank.
     let hrows = run_set(&mut eng, &holdout);
+    let h2rows = run_set(&mut eng, &holdout2);
 
     // Aggregate per group and arm. The last field picks the query set (false = queries.tsv, true = holdout.tsv).
-    let groups: Vec<(&str, Vec<&str>, bool)> = vec![
-        ("all_hit", vec!["exact", "infl", "para"], false),
-        ("exact", vec!["exact"], false),
-        ("inflected", vec!["infl"], false),
-        ("paraphrase", vec!["para"], false),
-        ("unrelated_all", vec!["far", "near"], false),
-        ("unrelated_far", vec!["far"], false),
-        ("unrelated_near_software", vec!["near"], false),
-        ("holdout_paraphrase", vec!["para"], true),
-        ("holdout_unrelated_all", vec!["far", "near"], true),
-        ("holdout_unrelated_far", vec!["far"], true),
-        ("holdout_unrelated_near_software", vec!["near"], true),
+    let groups: Vec<(&str, Vec<&str>, u8)> = vec![
+        ("all_hit", vec!["exact", "infl", "para"], 0),
+        ("exact", vec!["exact"], 0),
+        ("inflected", vec!["infl"], 0),
+        ("paraphrase", vec!["para"], 0),
+        ("unrelated_all", vec!["far", "near"], 0),
+        ("unrelated_far", vec!["far"], 0),
+        ("unrelated_near_software", vec!["near"], 0),
+        ("holdout_paraphrase", vec!["para"], 1),
+        ("holdout_unrelated_all", vec!["far", "near"], 1),
+        ("holdout_unrelated_far", vec!["far"], 1),
+        ("holdout_unrelated_near_software", vec!["near"], 1),
+        ("holdout2_paraphrase", vec!["para"], 2),
+        ("holdout2_unrelated_all", vec!["far", "near"], 2),
+        ("holdout2_unrelated_far", vec!["far"], 2),
+        ("holdout2_unrelated_near_software", vec!["near"], 2),
     ];
     let mut tsv = String::from("arm\tgroup\tqueries\ttarget_in_top1\ttarget_in_output\tmean_bytes\ttotal_bytes\twrong_lessons_injected\tqueries_that_inject_something\n");
     let mut summary: Vec<(String, String, Agg)> = Vec::new();
     for (gname, tags, is_holdout) in &groups {
-        let src = if *is_holdout { &hrows } else { &rows };
+        let src = match *is_holdout { 0 => &rows, 1 => &hrows, _ => &h2rows };
         let sel: Vec<&Row> = src.iter().filter(|r| tags.contains(&r.tag.as_str())).collect();
         let hit_group = sel.first().map(|r| r.target != "-").unwrap_or(false);
         let mut a = Agg::default();
@@ -256,7 +263,7 @@ fn main() {
     fs::write(here.join("results.tsv"), &tsv).unwrap();
 
     // Per-query detail.
-    for (file, set) in [("results-queries.tsv", &rows), ("results-holdout.tsv", &hrows)] {
+    for (file, set) in [("results-queries.tsv", &rows), ("results-holdout.tsv", &hrows), ("results-holdout2.tsv", &h2rows)] {
         let mut q = String::from("tag\ttarget\tquery\tflat_bytes\tk1_returned\tk1_bytes\tk3_returned\tk3_bytes\ttarget_rank_in_k3\n");
         for r in set {
             let rank = r.k3.iter().position(|g| *g == r.target).map(|p| (p + 1).to_string()).unwrap_or("-".into());

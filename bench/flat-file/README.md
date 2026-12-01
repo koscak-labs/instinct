@@ -10,7 +10,7 @@ It is offline and deterministic. It makes no model calls. It measures what each 
 cargo run --release --locked --offline --example flatfile
 ```
 
-A warm run takes about 1.3 seconds. A cold run, which also builds the `instinct` binary once, took about 17 seconds on the machine that produced these numbers. The example calls the real CLI 272 times (the 60 queries, the 30 holdout queries and the stale-lesson step), about 6 ms per call on average. It writes `results.tsv`, `results-queries.tsv`, `results-holdout.tsv`, `results-stale.tsv` and `flat-memory.md` into this folder. Two runs gave identical files.
+A warm run takes about 1.3 seconds. A cold run, which also builds the `instinct` binary once, took about 17 seconds on the machine that produced these numbers. The example calls the real CLI 332 times (the 60 queries, the two 30-query holdouts and the stale-lesson step), about 6 ms per call on average. It writes `results.tsv`, `results-queries.tsv`, `results-holdout.tsv`, `results-holdout2.tsv`, `results-stale.tsv` and `flat-memory.md` into this folder. Two runs gave identical files.
 
 If the binary is somewhere else, set `FLATFILE_INSTINCT=/path/to/instinct`.
 
@@ -99,7 +99,18 @@ False positives on the unrelated queries are the same in every arm: 0 on queries
 
 What the gate does alone: nothing on this bench. The four wrong holdout lessons (L10 to L45, L26 to L41, L36 to L06, L65 to L75) pass it, so each shares a rare word with the lesson it returns. Combined with synonyms it removed one of the six wrong lessons and added one correct one, which is the whole difference between "synonyms only" and the default.
 
-Costs: 5 holdout paraphrases still get a wrong lesson, and 1 on queries.tsv. At `--k 3` the extra, non-target lessons rose from 27 to 34 on queries.tsv and from 9 to 19 on the holdout, and L44 (quarantine flaky tests) turns up beside queries about a failing test. The holdout has been used to choose between arms three times now (variant B, opt-in synonyms, this gate), so its scores are no longer a fresh estimate. A group word that is also a common everyday word is risky ("land" was left out of the merge group because "landing page" would have joined it).
+The first holdout has now been used to pick between arms three times (variant B, opt-in synonyms, this gate), so it is no longer a fresh test. [holdout2.tsv](holdout2.tsv) is a fresh one: 20 paraphrases for 20 other lessons and 5 far and 5 near queries, written by a separate agent that saw only lessons.tsv, not the code, the results or the earlier sets. It was committed before anything ran on it, and each arm ran once with no change in between. The rule, fixed before the run: synonyms plus the gate stay the default only if their holdout2 score is strictly higher than "neither" and the far and near false positives are not higher than with "neither". Per-query rows are in [results-holdout2.tsv](results-holdout2.tsv) (default arm).
+
+| Arm | holdout2.tsv correct / wrong / nothing | holdout2 score | far / near false positives |
+| --- | ---: | ---: | ---: |
+| Neither (`INSTINCT_CONCEPTS=0 INSTINCT_RARE=0`) | 4 / 4 / 12 | -4 | 0 / 0 |
+| Rare-word gate only (`INSTINCT_CONCEPTS=0`) | 4 / 4 / 12 | -4 | 0 / 0 |
+| Synonyms only (`INSTINCT_RARE=0`) | 9 / 5 / 6 | -1 | 0 / 0 |
+| Synonyms + rare-word gate (default) | 9 / 4 / 7 | +1 | 0 / 0 |
+
+The default scores +1 against -4 for neither, with no false positive on the 10 unrelated queries, so it stays the default. It is still 4 wrong lessons out of 20 paraphrases, and the gap to synonyms only is one wrong lesson.
+
+Costs: 5 holdout paraphrases still get a wrong lesson, and 1 on queries.tsv. At `--k 3` the extra, non-target lessons rose from 27 to 34 on queries.tsv and from 9 to 19 on the holdout, and L44 (quarantine flaky tests) turns up beside queries about a failing test. The first holdout chose between arms three times (see holdout2 below). A group word that is also a common everyday word is risky ("land" was left out of the merge group because "landing page" would have joined it).
 
 ## Where Instinct loses
 
@@ -119,7 +130,7 @@ Costs: 5 holdout paraphrases still get a wrong lesson, and 1 on queries.tsv. At 
 
 ## Caveats
 
-- 80 lessons, 60 queries and a 30-query holdout, one author, one run. The author wrote the queries knowing the lessons. Treat the counts as a small sample, not a rate.
+- 80 lessons, 60 queries and two 30-query holdouts, one author, one run. The author wrote the queries knowing the lessons. Treat the counts as a small sample, not a rate.
 - The lessons are synthetic and tidy. Real lessons are messier.
 - The bank has no hits, no project scope and no vectors.
 - No model reads either arm. Bytes and ranks are measured. Outcomes are not.
