@@ -2518,6 +2518,11 @@ mod reliable_tests {
             assert_eq!(render_len(d), render_entry(d).len(), "{}", render_entry(d));
         }
         assert!(all.iter().any(|d| d.hits >= 10), "two-digit hit counts covered");
+        assert!(
+            all.iter().any(|d| render_entry(d).contains("proven in use"))
+                && all.iter().any(|d| !render_entry(d).contains("proven in use")),
+            "both the proven and the unproven validity line are covered"
+        );
     }
     #[test]
     fn lexical_score_preserves_lengths_case_and_repeated_terms() {
