@@ -6,7 +6,7 @@ Social card, demo clip and GIF for Instinct. Every file here is generated. Edit 
 | --- | --- | --- |
 | `instinct-card.png` | 1280 x 640, 74 KB | Social card for X, Reddit and GitHub. |
 | `instinct-card-og.png` | 1200 x 630, 73 KB | The same card at the Open Graph size, for `og:image`. |
-| `grade-demo.mp4` | 1280 x 720, 18.5 s, 433 KB | H.264, yuv420p, 25 fps, no audio. Captions are burned in for sound-off viewing. |
+| `grade-demo.mp4` | 1280 x 720, 18.5 s, 442 KB | H.264, yuv420p, 25 fps, no audio. Captions are burned in for sound-off viewing. |
 | `grade-demo.gif` | 800 x 450, 18.5 s, 1.3 MB | The same clip at 10 fps and 96 colours, for READMEs and Reddit. |
 
 ## Sources
