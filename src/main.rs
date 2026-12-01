@@ -8,6 +8,7 @@ use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod audit;
+mod doctor;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -2441,6 +2442,10 @@ everyday
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
+  doctor [--json] [--store PATH]
+                           is Instinct wired up here: the bank, when each hook last ran, and each agent's
+                           config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
+                           gap; reads only, never writes, exit 0
   audit [FILE...] [--share] [--json] [--k N]
                            grade memory files by tokens per prompt (A <= 400 ... F above 5000);
                            no FILE: every CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules and
@@ -2505,6 +2510,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             return Err("usage: instinct demo [quoted situation]".into());
         }
         return demo::run(argv.get(1).map(String::as_str));
+    }
+    if cmd == "doctor" {
+        return doctor::run(&argv[1..]);
     }
     if cmd == "audit" {
         return audit::run_audit(&argv[1..]);
