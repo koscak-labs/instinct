@@ -14,6 +14,7 @@ mod session;
 mod outcomes;
 mod meter;
 mod eval;
+mod mine;
 mod rehearsal;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
@@ -1124,7 +1125,13 @@ fn bank_scope_note(meta: &eligibility::Meta) -> String {
 }
 
 fn op_bank(path: &PathBuf, b: BankIn) -> Result<String, String> {
-    let d0 = bank_discovery(b, &eligibility::env_scope())?;
+    op_bank_as(path, b, "banked")
+}
+
+/// Same write with another origin. `instinct mine --apply` banks as "mined", which the engine recalls only after a hit.
+fn op_bank_as(path: &PathBuf, b: BankIn, source: &str) -> Result<String, String> {
+    let mut d0 = bank_discovery(b, &eligibility::env_scope())?;
+    d0.meta.source = source.into();
     let id = d0.id.clone();
     let _lock = journal::identity_lock(path)?;
     if let Some(existing) = load(path)?.iter().find(|d| d.id == id) {
@@ -2308,6 +2315,9 @@ everyday
                            grade memory files by tokens per prompt (A <= 400 ... F above 5000);
                            no FILE: every CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules and
                            .github/copilot-instructions.md in this folder
+  mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--apply] [--json]
+                           find lesson candidates in past Claude Code and Codex sessions;
+                           a dry run unless --apply. Mining finds candidates; you decide what to bank
   demo [SITUATION]         a short tour in a temporary bank
   skill [--guide]          print the agent skill
 
@@ -2368,6 +2378,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "import" {
         return audit::run_import(&argv[1..]);
+    }
+    if cmd == "mine" {
+        return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
