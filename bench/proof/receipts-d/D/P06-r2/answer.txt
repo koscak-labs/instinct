@@ -1,0 +1,1 @@
+First I'd check the member's `Cargo.toml` for the optional dependency or feature that gates the import. Building from the root unifies features across all members, so a feature another member enables is off when you build the member alone. I'd then rebuild with that feature enabled (`cargo build -p <member> --features <dep>/<feature>`) to confirm the cause.

@@ -1,0 +1,1 @@
+Make the backoff helper take an injectable sleeper (or clock), so the specs pass a fake that records delays instead of calling real `sleep`. The Instinct lesson in-5g5uu8z suggests this pattern, though its evidence is unverified.

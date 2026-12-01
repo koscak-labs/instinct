@@ -1,0 +1,1 @@
+I'd open the script to see how it gets the date (EXIF `DateTimeOriginal` or file modification time) and how it builds the new name, since that determines why the rename fails.

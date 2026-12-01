@@ -1,0 +1,1 @@
+Pull the failing CI log from one red PR to get the exact lint names and the new compiler version. Then check whether the code or CI sets `deny(warnings)` or `-D warnings`, since that would turn each new lint into a hard error.

@@ -1,0 +1,1 @@
+Before running anything, I'd take a snapshot of the rows the UPDATE will touch: `CREATE TABLE <table>_backup_<date> AS SELECT * FROM <table> WHERE <same condition>;`. Then I'd confirm the row count with a matching `SELECT COUNT(*)` before the UPDATE.

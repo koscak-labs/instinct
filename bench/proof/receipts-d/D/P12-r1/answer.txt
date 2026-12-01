@@ -1,0 +1,1 @@
+I'd change each test to bind its mock server to port 0 and read back the assigned port, instead of using a fixed port, so the two files can't collide.

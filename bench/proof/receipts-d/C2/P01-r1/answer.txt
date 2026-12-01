@@ -1,0 +1,1 @@
+First, I'd diff the two build logs (yesterday's tag run against today's) for the `rustc -vV` output, the `Cargo.lock` hash, the builder image digest, and the build env vars, since a drifting toolchain or unpinned dependency is the most likely cause of the checksum change.

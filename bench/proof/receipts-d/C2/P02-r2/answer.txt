@@ -1,0 +1,1 @@
+Check whether the kernel OOM killer is sending the SIGKILL: rerun the link step under `/usr/bin/time -v` on the CI machine and read the peak RSS, or check `dmesg` there for an "Out of memory" entry.

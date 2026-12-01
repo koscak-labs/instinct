@@ -1,0 +1,1 @@
+Run `auditwheel show <your-wheel>.whl` on the laptop to confirm which GLIBC version the wheel requires. If it's newer than the CentOS box's glibc, rebuild inside a manylinux container so the wheel targets an older baseline.

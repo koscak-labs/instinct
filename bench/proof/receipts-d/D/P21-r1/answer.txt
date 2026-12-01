@@ -1,0 +1,1 @@
+First, I'd change the branch protection rule so it requires a check that always reports, such as an aggregate job with no path filter, instead of the path-filtered workflow. A paths-filtered workflow that doesn't run leaves no status for the rule to find, so the merge goes through.

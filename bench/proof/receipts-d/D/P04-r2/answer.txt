@@ -1,0 +1,1 @@
+Run `node -v` on the build machine and compare it with the `engines.node` range in `package.json`, so you know the exact version gap before changing anything.

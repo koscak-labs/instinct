@@ -1,0 +1,1 @@
+First, I'd draft a calm palette of muted neutrals plus one or two soft accents (sage, slate blue, warm sand), then check the text and background pairs for WCAG AA contrast before presenting it.

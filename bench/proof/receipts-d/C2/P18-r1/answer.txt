@@ -1,0 +1,1 @@
+Add a `concurrency` block to the CI workflow, keyed on `github.ref` with `cancel-in-progress: true`, but only for non-default branches so pushes to main are never cancelled.

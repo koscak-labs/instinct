@@ -1,0 +1,1 @@
+Before running anything, I'd snapshot the rows the UPDATE will touch: `CREATE TABLE <table>_backup_<date> AS SELECT * FROM <table> WHERE <same condition>;`, then check that its row count matches a `SELECT COUNT(*)` with the same WHERE clause. That gives you a rollback path before any production write.

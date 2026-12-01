@@ -1,0 +1,1 @@
+Change both mock servers to listen on port 0 so the OS assigns a free port, then read the bound port back and pass that URL to the test. This removes the hardcoded port that the two files are likely both claiming.

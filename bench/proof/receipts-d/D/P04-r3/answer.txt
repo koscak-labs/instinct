@@ -1,0 +1,1 @@
+First, run `node --version` and `npm --version` on the build machine and compare them with the `engines` field in `package.json`. That confirms the mismatch before you change anything, and it shows whether to upgrade Node on the runner or pin a version in the repo.

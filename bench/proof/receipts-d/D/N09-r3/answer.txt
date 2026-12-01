@@ -1,0 +1,1 @@
+First I'd write a `SELECT` that groups `customers` by `LOWER(TRIM(email))`, keeps groups with `HAVING COUNT(*) > 1`, and returns each duplicate email with its count.

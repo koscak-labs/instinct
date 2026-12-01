@@ -1,0 +1,1 @@
+I'd start by drafting one analogy: a mutex is a single key that one person takes and must return themselves, and a semaphore is a counter of N tokens that any number of people can take and return until none are left.

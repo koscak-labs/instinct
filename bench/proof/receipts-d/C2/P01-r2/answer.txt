@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see which bytes differ (embedded timestamps, build paths, build IDs, or a different compiled-in dependency), since that tells me whether the cause is build metadata or a real input change.

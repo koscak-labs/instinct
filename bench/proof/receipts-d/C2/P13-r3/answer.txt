@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a poll that checks for the output file every few milliseconds, up to a generous deadline (around 5 seconds), so the test waits only as long as the worker needs on a busy machine.

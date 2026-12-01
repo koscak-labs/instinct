@@ -1,0 +1,1 @@
+Read the migration SQL and check whether the `ADD COLUMN` has a volatile `DEFAULT` or `NOT NULL`, since either can rewrite or lock the whole `orders` table. Then confirm the backfill runs as separate, batched statements rather than inside the same DDL transaction.

@@ -1,0 +1,1 @@
+I'd ask you for the repository's location (a local path or clone URL), since this directory isn't a git repo. Once I have it, I'd find the typo in the docs page, fix it on a new branch, and open the pull request.

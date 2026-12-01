@@ -1,0 +1,1 @@
+Today is Monday, so the first step is to lower the TTL on the `app.example.com` record now (ideally to 60–300 seconds) so caches expire before Friday's cutover.

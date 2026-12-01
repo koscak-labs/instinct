@@ -1,0 +1,1 @@
+First I'd check how the binary was built: rerun `cargo build --release` and compare `rustc -V` and the profile settings against last Tuesday. An unchanged source with a 10x slowdown most often means a debug build or a different toolchain.

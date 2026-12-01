@@ -1,0 +1,1 @@
+Run the failing test locally with `TZ=UTC` (or whatever zone the pipeline uses) to confirm it reproduces, then check how the test gets "today" (for example `date.today()` or `new Date()`). If the test isn't pinning the time zone or building its dates explicitly, the 6pm cutoff is likely the UTC day rolling over before your local day does.

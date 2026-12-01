@@ -1,0 +1,1 @@
+I'd check the contrast of candidate text and background pairs against WCAG AA, starting with a muted base of off-white, warm grey text, and soft sage and slate accents, so the palette stays readable before I suggest it.

@@ -1,0 +1,1 @@
+First, I'd add a debug step to the pipeline that prints `git describe --tags --always` alongside `git tag --list | wc -l` and `git rev-parse --is-shallow-repository`. A shallow CI clone without tags is the usual cause of `git describe` returning `0.0.0`, and that output would confirm it.

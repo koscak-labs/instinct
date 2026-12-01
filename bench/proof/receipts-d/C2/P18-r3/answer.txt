@@ -1,0 +1,1 @@
+Add a `concurrency` block to the pipeline's workflow file, keyed on the branch ref with `cancel-in-progress` enabled only when the ref isn't the main branch, so the second push cancels the superseded run.

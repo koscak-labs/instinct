@@ -1,0 +1,1 @@
+Add a `concurrency` block to the workflow file, keyed on the branch ref with `cancel-in-progress: true`, and exclude the main branch so its runs are never cancelled.

@@ -1,0 +1,1 @@
+Pull the failing run's log from CI and find the seed and shrunk counterexample QuickCheck printed, then rerun the property locally with that exact seed and replay setting. If the seed doesn't reproduce, compare the QuickCheck version, test count, and environment variables between CI and your machine.

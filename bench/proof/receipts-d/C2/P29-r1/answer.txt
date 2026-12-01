@@ -1,0 +1,1 @@
+Before touching anything, I'd issue the replacement key in the provider console and leave the old one active, so the ~30 live instances keep working during rollout. Then I'd confirm which deployments read the key from where, so I can roll it out to each one and revoke the old key only after every instance is verified on the new one.

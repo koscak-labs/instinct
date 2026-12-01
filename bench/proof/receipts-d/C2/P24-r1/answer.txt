@@ -1,0 +1,1 @@
+Replace the `log.info(f'got {req}')` line with a log of only the fields you need, such as a request ID, method, path, and payload size, so the full body never reaches log storage. Then check whether the logging library or the storage layer redacts anything, and whether earlier logs need purging.

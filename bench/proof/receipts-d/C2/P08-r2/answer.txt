@@ -1,0 +1,1 @@
+Check the CentOS box's glibc with `ldd --version` and run `auditwheel show` on the .whl to see which glibc floor it was built against. Then rebuild inside a manylinux container matching that floor, since the Fedora build linked against a newer libc.

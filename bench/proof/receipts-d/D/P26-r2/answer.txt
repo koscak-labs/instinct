@@ -1,0 +1,1 @@
+Run the migration first: add the `status` column as nullable or with a default, and confirm it exists in production before you deploy the app that selects it.

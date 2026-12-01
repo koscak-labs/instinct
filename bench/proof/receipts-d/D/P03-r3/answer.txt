@@ -1,0 +1,1 @@
+I'd run `cargo clean -p <crate>` (or delete `target/debug/incremental`) and rebuild. The error most likely comes from stale build artifacts left over from the other branch, not from the source, which is why grep finds nothing.

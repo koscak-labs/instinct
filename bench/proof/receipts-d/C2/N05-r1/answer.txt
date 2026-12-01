@@ -1,0 +1,1 @@
+I'd first confirm the CSV path and that `duckdb` is installed, then run a single streaming `COPY (SELECT * FROM read_csv('input.csv')) TO 'output.parquet' (FORMAT parquet, COMPRESSION zstd)`, which handles two million rows in seconds without loading the file into Python.

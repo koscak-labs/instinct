@@ -1,0 +1,1 @@
+Before anything goes to all of production, I'd roll the build to a small canary slice, check its health metrics, and confirm the previous version's rollback command works.

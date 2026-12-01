@@ -1,0 +1,1 @@
+I'd remove the workflow-level `paths:` filter and move the markdown check into the jobs, so the required check always runs and reports a status, even if it skips the heavy steps on docs-only changes.

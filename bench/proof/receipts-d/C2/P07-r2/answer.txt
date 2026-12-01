@@ -1,0 +1,1 @@
+Run `tar --numeric-owner --full-time -tvf` on each tarball and diff the two listings, which shows any differing mtimes, owners, modes, or member order without extracting anything.

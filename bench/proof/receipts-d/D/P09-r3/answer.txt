@@ -1,0 +1,1 @@
+First I'd check whether the timing script is running a debug build: I'd rebuild with `cargo build --release` and rerun it, since a debug-vs-release mix-up commonly causes a 10x slowdown with unchanged source.

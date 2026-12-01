@@ -1,0 +1,1 @@
+Before anything else, I'd make the required check run on every PR, by removing the `paths:` filter from the CI workflow, or by adding an always-running job that gates the heavy steps on changed paths, so a docs-only PR still reports a check. Then I'd mark that check as required in branch protection so a skipped workflow can't merge.

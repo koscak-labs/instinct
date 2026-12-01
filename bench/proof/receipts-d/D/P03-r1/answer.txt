@@ -1,0 +1,1 @@
+Run `cargo clean -p <your-crate>` and rebuild. The error most likely comes from stale incremental artifacts in `target/` from the other branch, not from the source. If it persists, grep `target/` for the function name to find what still references it.

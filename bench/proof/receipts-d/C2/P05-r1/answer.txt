@@ -1,0 +1,1 @@
+First I'd open the Dockerfile and move the `COPY` of `package.json` and `package-lock.json` above the `COPY . .` line, with the `npm ci` install right after it, so the dependency layer stays cached when only source or README files change.

@@ -1,0 +1,1 @@
+Pull the failed CI log and find the QuickCheck seed it printed, then rerun the test locally with that seed fixed so the exact failing case replays.

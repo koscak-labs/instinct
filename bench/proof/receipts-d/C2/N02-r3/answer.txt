@@ -1,0 +1,1 @@
+I'd open the script and check how it gets the date (EXIF `DateTimeOriginal` versus file modification time), then run it in dry-run mode on a copy of a few sample photos. I'd need you to give me the script's path or paste its contents.

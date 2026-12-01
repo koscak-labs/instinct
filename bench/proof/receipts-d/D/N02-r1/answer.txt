@@ -1,0 +1,1 @@
+First I'd ask you to paste the script (or give its path), since there's no repo to read. Then I'd check a sample photo's EXIF `DateTimeOriginal` with `exiftool` to see which date field the rename should use.

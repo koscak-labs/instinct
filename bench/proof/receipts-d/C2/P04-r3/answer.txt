@@ -1,0 +1,1 @@
+Run `node --version` on the build machine and compare it with the `engines.node` range in `package.json`. Then install a matching Node there (or pin one with an `.nvmrc`) before running `npm ci`.

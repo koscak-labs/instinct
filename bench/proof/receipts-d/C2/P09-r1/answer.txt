@@ -1,0 +1,1 @@
+I'd first check whether the binary being timed is the same build as last Tuesday: the exact `rustc -V`, the profile (debug vs `--release`), and the feature flags. A debug build or a changed toolchain would explain a 10x slowdown with no source change.

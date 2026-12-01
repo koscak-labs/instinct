@@ -1,0 +1,1 @@
+Run `ldd --version` on the CentOS box to confirm its glibc version, then rebuild the wheel inside a manylinux container that targets that version (for example, `manylinux2014` for glibc 2.17 on CentOS 7).

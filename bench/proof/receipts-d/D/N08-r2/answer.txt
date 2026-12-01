@@ -1,0 +1,1 @@
+Run `kubectl get deployments -A` to confirm the exact deployment and namespace, then `kubectl scale deployment/<name> -n <namespace> --replicas=5` and watch `kubectl rollout status` until all five pods are ready.

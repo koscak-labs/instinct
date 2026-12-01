@@ -1,0 +1,1 @@
+I'd hold off on the all-at-once push: first I'd confirm the exact build artifact and a known-good rollback version, then deploy to a small canary slice and watch error rates and latency before widening.

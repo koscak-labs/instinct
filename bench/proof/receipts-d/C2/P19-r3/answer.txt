@@ -1,0 +1,1 @@
+First I'd add a debug line to the pipeline's version step that prints `git rev-parse --is-shallow-repository`, `git tag --list`, and the actual `git describe` error, since `0.0.0` usually means the script's fallback fired because the CI checkout is shallow or has no tags.

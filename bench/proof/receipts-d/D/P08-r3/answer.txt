@@ -1,0 +1,1 @@
+Rebuild the wheel inside a manylinux container (for CentOS 7, `quay.io/pypa/manylinux2014_x86_64`), then run `auditwheel show` on the result to confirm it's tagged for the older glibc before copying it to the CentOS box.

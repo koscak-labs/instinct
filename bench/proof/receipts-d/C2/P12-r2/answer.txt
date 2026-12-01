@@ -1,0 +1,1 @@
+First, I'd find where each test hardcodes its mock server's port and change both to bind to port `0`, then read back the port the OS assigned. That removes the collision without needing to know which other process holds the port.

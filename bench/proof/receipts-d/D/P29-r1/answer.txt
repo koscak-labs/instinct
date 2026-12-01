@@ -1,0 +1,1 @@
+Create the replacement key now while the old one stays active, so both work during the switchover. Then roll it out to the copies and revoke the old key only after every instance is confirmed on the new one.

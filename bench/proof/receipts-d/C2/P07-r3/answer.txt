@@ -1,0 +1,1 @@
+I'd decompress both tarballs without extracting them (`gzip -dc a.tgz | sha256sum` and the same for b) to see whether the difference is in the gzip wrapper or the tar payload. If the decompressed streams differ, I'd compare `tar -tvf` listings for mtimes and ownership.

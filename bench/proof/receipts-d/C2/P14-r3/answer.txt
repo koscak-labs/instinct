@@ -1,0 +1,1 @@
+I'd make the helper take an injectable sleeper (a `sleep` function parameter, defaulting to the real one), then have the specs pass a fake that records the requested delays instead of waiting. The specs can then assert the backoff schedule directly and finish in well under a second.

@@ -1,0 +1,1 @@
+First I'd open the base branch's protection rule (or run `gh api repos/OWNER/REPO/branches/main/protection --jq '.required_status_checks.contexts'`) to see whether it still requires the old job name. If it does, I'd replace it with the renamed job's check name.

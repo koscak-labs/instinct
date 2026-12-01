@@ -1,0 +1,1 @@
+Replace `log.info(f'got {req}')` with a line that logs only the fields you need, such as method, path, and a request ID, so the full payload never reaches log storage.
