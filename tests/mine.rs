@@ -18,7 +18,7 @@ fn run(args: &[&str], store: Option<&PathBuf>) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
     // never read or write the real default bank: point it at a private folder
     let home = std::env::temp_dir().join(format!("instinct-mine-test-home-{}", std::process::id()));
-    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home).args(args);
+    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home).env("LOCALAPPDATA", &home).args(args);
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
     }
@@ -161,7 +161,7 @@ fn apply_uses_the_default_bank_and_options_are_checked() {
     // no INSTINCT_STORE: --apply writes to $XDG_DATA_HOME/instinct/bank.hxdb, like every other command
     let home = dir("default-bank");
     let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
-    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home);
+    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home).env("LOCALAPPDATA", &home);
     let o = c.args(["mine", &fx("claude-correction.jsonl"), "--apply"]).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let bank = home.join("instinct").join("bank.hxdb");

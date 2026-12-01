@@ -14,7 +14,7 @@ fn dir(name: &str) -> PathBuf {
 fn run(args: &[&str], store: Option<&PathBuf>) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
     let home = dir("home");
-    c.env_remove("INSTINCT_STORE").env_remove("XDG_DATA_HOME").env("HOME", &home).env_remove("INSTINCT_OLLAMA").args(args);
+    c.env_remove("INSTINCT_STORE").env_remove("XDG_DATA_HOME").env("HOME", &home).env("LOCALAPPDATA", home.join(".local").join("share")).env_remove("INSTINCT_OLLAMA").args(args);
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
     }
@@ -103,6 +103,7 @@ fn apply_without_a_store_banks_into_the_default_one() {
         .env_remove("INSTINCT_STORE")
         .env_remove("XDG_DATA_HOME")
         .env("HOME", &home)
+        .env("LOCALAPPDATA", home.join(".local").join("share"))
         .output()
         .unwrap();
     assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
