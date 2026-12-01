@@ -164,6 +164,45 @@ fn main() {
     fs::create_dir_all(&dir).unwrap();
     let mut eng = Engine { bin: engine_path(), store: dir.join("bank.hxdb"), calls: 0, ms: 0.0 };
 
+    // Timing mode: `FLATFILE_LATENCY=N` writes N synthetic lessons, migrates them to the native store, and times
+    // 33 cold `recall --k=1` processes (the first 3 build the index snapshot and are dropped). Prints p50 and p95
+    // in ms. This is the hook path with a verified snapshot on disk.
+    if let Ok(n) = env::var("FLATFILE_LATENCY") {
+        let n: usize = n.parse().expect("FLATFILE_LATENCY is a lesson count");
+        let jsonl = dir.join("lat.jsonl");
+        let mut body = String::new();
+        for i in 0..n {
+            let cue = if i == 0 { "approved headline".to_string() } else { format!("delivery packing group{i} item{i}") };
+            body.push_str(&format!(
+                "{{\"kind\":\"discovery\",\"id\":\"fixture-{i}\",\"title\":\"Task {i}\",\"when\":\"{cue}\",\"found\":\"The requested edit worked\",\"how\":\"Use the accepted revision\",\"evidence\":\"Checked the output\",\"source\":\"banked\",\"state\":\"candidate\"}}\n"
+            ));
+        }
+        fs::write(&jsonl, body).unwrap();
+        let native = dir.join("lat.hxdb");
+        let mut mig = Command::new(&eng.bin);
+        for (k, _) in env::vars_os().filter(|(k, _)| k.to_string_lossy().starts_with("INSTINCT_")) {
+            mig.env_remove(k);
+        }
+        let ok = mig.arg("migrate").arg("--store").arg(&jsonl).arg("--to").arg(&native).output().expect("migrate").status.success();
+        assert!(ok, "migrate failed");
+        eng.store = native;
+        let mut samples: Vec<f64> = Vec::new();
+        for trial in 0..33 {
+            let id = 1 + (trial * 271) % (n - 1);
+            let t = Instant::now();
+            let out = eng.run(&["recall".into(), format!("--q=delivery packing group{id} item{id}"), "--k=1".into()]);
+            let ms = t.elapsed().as_secs_f64() * 1000.0;
+            assert!(out.contains(&format!("Task {id}")), "wrong lesson for {id}: {out}");
+            if trial >= 3 {
+                samples.push(ms);
+            }
+        }
+        samples.sort_by(f64::total_cmp);
+        println!("latency lessons={n} p50_ms={:.2} p95_ms={:.2} snapshot_idx={}", samples[samples.len() / 2], samples[samples.len() * 95 / 100], eng.store.with_extension("hxdb.idx").exists());
+        let _ = fs::remove_dir_all(&dir);
+        return;
+    }
+
     // Arm B: bank every lesson the way a user would.
     let mut ids: HashMap<String, String> = HashMap::new();
     for l in &lessons {
@@ -181,6 +220,38 @@ fn main() {
     }
     let by_id: HashMap<String, String> = ids.iter().map(|(k, v)| (v.clone(), k.clone())).collect();
     let n_lessons = lessons.len();
+
+    // Blind-set mode: `FLATFILE_HOLDOUT=path` banks the lessons, asks every `para|Lxx|q` and `none|-|q` line
+    // for one result, prints per-line detail and the score `correct_first - 2 * wrong_injected`, then exits.
+    if let Ok(path) = env::var("FLATFILE_HOLDOUT") {
+        let src = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+        let set = parse_queries(&src);
+        let (mut correct, mut wrong, mut none_inj, mut n_para, mut n_none) = (0, 0, 0, 0, 0);
+        for q in &set {
+            let out = eng.run(&["recall".into(), format!("--q={}", q.text), "--k=1".into()]);
+            let got: Vec<String> = ids_of(&out).iter().map(|i| by_id.get(i).cloned().unwrap_or(i.clone())).collect();
+            let first = got.first().cloned().unwrap_or_else(|| "-".into());
+            if q.target != "-" {
+                n_para += 1;
+                if first == q.target {
+                    correct += 1;
+                } else if !got.is_empty() {
+                    wrong += 1;
+                }
+            } else {
+                n_none += 1;
+                none_inj += got.len();
+                wrong += got.len();
+            }
+            println!("{}\t{}\t{}\t{}", q.tag, q.target, first, q.text);
+        }
+        println!(
+            "para={n_para} none={n_none} correct_first={correct} wrong_injected={wrong} (of which none_injected={none_inj}) score={}",
+            correct as i64 - 2 * wrong as i64
+        );
+        let _ = fs::remove_dir_all(&dir);
+        return;
+    }
 
     // Arm A: one flat file.
     let flat = render_flat(&lessons);
