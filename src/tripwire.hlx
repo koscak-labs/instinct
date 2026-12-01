@@ -1,0 +1,82 @@
+# Instinct tripwire matcher: does a shell command match a lesson's `cmd:` tags? Read this one file; nothing else decides.
+# starter.rs and guard.rs call in. The tag text and the command are plain strings, so this unit has no dependencies.
+
+# The command as lower-cased whole words: quotes dropped, `; | & ( )` as separators, `>` and `>>` apart.
+AAA # pub fn words(command: &str) -> Vec<String>
+AAC # let mut s = String::with_capacity(command.len() + 8)
+AAC # let mut chars = command.chars().peekable()
+CAA # while let Some(c) = chars.next()
+TAC # match c {
+TAC # '"' | '\'' | '`' => {}
+TAC # ';' | '|' | '&' | '(' | ')' => s.push(' '),
+TAC # '>' => {
+CAA # if chars.peek() == Some(&'>')
+AAC # chars.next()
+AAC # s.push_str(" >> ")
+CAC # else
+AAC # s.push_str(" > ")
+TTT # end
+TAC # }
+TAC # c => s.push(c),
+TAC # }
+TTT # end
+TAC # s.split_whitespace().map(str::to_owned).collect()
+TTT # end
+
+# Flags and paths compare exactly (`-D` is not `-d`); a token of letters only (a keyword such as `where` or `flushall`) ignores case, and so does `*text` unless it starts with `-`.
+AAA # fn token_hits(tok: &str, word: &str) -> bool
+TAC # match tok.strip_prefix('*') {
+TAC # Some("") => word == "*",
+TAC # Some(sub) => word.contains(sub) || (!sub.starts_with('-') && word.to_lowercase().contains(&sub.to_lowercase())),
+TAC # None => word == tok || (tok.chars().all(|c| c.is_ascii_alphabetic()) && word.eq_ignore_ascii_case(tok)),
+TAC # }
+TTT # end
+
+# Number of positive tokens when the spec matches the words in order, else None. `!tok` must match no word at all.
+AAA # pub fn spec_matches(spec: &str, words: &[String]) -> Option<usize>
+AAC # let mut at = 0
+AAC # let mut positive = 0
+AGA # for tok in spec.split_whitespace()
+CAA # if let Some(neg) = tok.strip_prefix('!')
+CAA # if words.iter().any(|w| token_hits(neg, w))
+AAC # return None
+TTT # end
+GAG # continue
+TTT # end
+AAC # let found = words.iter().skip(at).position(|w| token_hits(tok, w))?
+AAC # at += found + 1
+AAC # positive += 1
+TTT # end
+TAC # (positive > 0).then_some(positive)
+TTT # end
+
+# The spec of a `cmd:` tag (prefix matched without case, not trimmed), else None.
+AAA # fn tag_spec(tag: &str) -> Option<&str>
+TAC # tag.get(..4).filter(|p| p.eq_ignore_ascii_case("cmd:")).map(|_| &tag[4..])
+TTT # end
+
+# Whether a lesson's `;`-separated tags carry a `cmd:` matcher.
+AAA # pub fn has_cmd(tags: &str) -> bool
+TAC # tags.split(';').any(|t| t.trim().to_lowercase().starts_with("cmd:"))
+TTT # end
+
+# The `cmd:` matchers of a lesson, trimmed and sorted; empty for a prose lesson.
+AAA # pub fn cmd_specs(tags: &str) -> Vec<String>
+AAC # let mut v: Vec<String> = tags.split(';').map(str::trim).filter(|t| t.to_lowercase().starts_with("cmd:")).map(str::to_owned).collect()
+AAC # v.sort()
+TAC # v
+TTT # end
+
+# The most positive tokens any `cmd:` tag of the lesson matches in the words, else None.
+AAA # pub fn best_match(tags: &str, words: &[String]) -> Option<usize>
+AAC # let mut best: Option<usize> = None
+AGA # for t in tags.split(';')
+AAC # let Some(spec) = tag_spec(t.trim()) else { continue }
+CAA # if let Some(n) = spec_matches(spec, words)
+CAA # if best.is_none_or(|b| n > b)
+AAC # best = Some(n)
+TTT # end
+TTT # end
+TTT # end
+TAC # best
+TTT # end
