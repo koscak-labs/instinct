@@ -1,0 +1,80 @@
+[
+  {
+    "kind": "analogy/v1",
+    "project": "synthetic-handoff",
+    "persona": "trial",
+    "op": "learn",
+    "id": "audio-dual-path-drum-mute",
+    "input": {
+      "id": "audio-dual-path-drum-mute",
+      "domain": "audio",
+      "context": [
+        [
+          "drum",
+          "feeds",
+          "dry"
+        ],
+        [
+          "dry",
+          "feeds",
+          "monitor"
+        ],
+        [
+          "drum",
+          "feeds",
+          "wet"
+        ],
+        [
+          "wet",
+          "feeds",
+          "monitor"
+        ]
+      ],
+      "observed": [
+        "drum",
+        "silences",
+        "monitor"
+      ],
+      "evidence": "Tabletop audio simulator recorded a dependency failure: with two paths (drum->dry->monitor, drum->wet->monitor), when drum was muted the monitor was silent. Single observed case; no other facts recorded."
+    }
+  },
+  {
+    "kind": "analogy/v1",
+    "project": "synthetic-handoff",
+    "persona": "trial",
+    "op": "discover",
+    "id": "audio-dual-path-drum-mute",
+    "input": {
+      "domain": "print",
+      "case": "P17",
+      "facts": [
+        [
+          "master plate",
+          "supplies",
+          "red stencil"
+        ],
+        [
+          "master plate",
+          "supplies",
+          "blue stencil"
+        ],
+        [
+          "red stencil",
+          "supplies",
+          "poster"
+        ],
+        [
+          "blue stencil",
+          "supplies",
+          "poster"
+        ]
+      ],
+      "outcome_relation": "disables"
+    },
+    "claim": [
+      "master plate",
+      "disables",
+      "poster"
+    ]
+  }
+]

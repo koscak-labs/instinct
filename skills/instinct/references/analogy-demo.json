@@ -1,0 +1,95 @@
+[
+  {
+    "op": "learn",
+    "input": {
+      "id": "relay",
+      "domain": "live-show",
+      "context": [
+        [
+          "curtain",
+          "waits-for",
+          "soundcheck"
+        ],
+        [
+          "soundcheck",
+          "waits-for",
+          "the van"
+        ]
+      ],
+      "observed": [
+        "curtain",
+        "delayed-by",
+        "the van"
+      ],
+      "evidence": "Synthetic show trace: the van arrived 20 minutes late; soundcheck and curtain moved by 20 minutes."
+    },
+    "decision": "learned",
+    "caption": "A concert started late after its soundcheck waited for a delayed van. Instinct stored what happened."
+  },
+  {
+    "op": "discover",
+    "input": {
+      "domain": "publishing",
+      "case": "issue-12",
+      "facts": [
+        [
+          "issue",
+          "includes",
+          "layout"
+        ],
+        [
+          "layout",
+          "includes",
+          "photo"
+        ]
+      ],
+      "outcome_relation": "held-up-by"
+    },
+    "decision": "hypothesis",
+    "claim": [
+      "issue",
+      "held-up-by",
+      "photo"
+    ],
+    "caption": "A magazine layout needs a photo. Searching the bank by the shape of the dependencies produced a question for the editor."
+  },
+  {
+    "op": "observe",
+    "input": {
+      "id": "relay",
+      "domain": "publishing",
+      "case": "issue-12",
+      "claim": [
+        "issue",
+        "held-up-by",
+        "photo"
+      ],
+      "confirmed": false,
+      "evidence": "Synthetic edition log: the photo arrived after the deadline; the issue shipped on time with a stock replacement."
+    },
+    "decision": "recorded",
+    "caption": "The editor used a stock photo and published on time. That observation refuted the prediction."
+  },
+  {
+    "op": "discover",
+    "input": {
+      "domain": "publishing",
+      "case": "issue-13",
+      "facts": [
+        [
+          "issue",
+          "includes",
+          "layout"
+        ],
+        [
+          "layout",
+          "includes",
+          "photo"
+        ]
+      ],
+      "outcome_relation": "held-up-by"
+    },
+    "decision": "abstain",
+    "caption": "On the next issue Instinct withheld the same prediction. The publishing counterexample is in the bank."
+  }
+]

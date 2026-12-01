@@ -1,0 +1,52 @@
+{
+  "condition_before_holdout_outcomes": {
+    "schema": "instinct.analogy-contrast/v1",
+    "decision": "candidate_condition",
+    "reason": "training_discriminator",
+    "train_confirmed": 1,
+    "train_refuted": 1,
+    "holdout_count": 0,
+    "candidates": [
+      {
+        "role": "subject",
+        "predicate": "fallback-state",
+        "value": "none",
+        "contrast_values": [
+          "ready"
+        ],
+        "train_confirmed": 1,
+        "train_refuted": 1,
+        "holdout_hits": 0,
+        "holdout_misses": 0,
+        "holdout_abstentions": 0
+      }
+    ],
+    "id": "relay",
+    "domain": "publishing"
+  },
+  "replay_with_holdouts": {
+    "schema": "instinct.analogy-contrast/v1",
+    "decision": "candidate_condition",
+    "reason": "training_discriminator",
+    "train_confirmed": 1,
+    "train_refuted": 1,
+    "holdout_count": 4,
+    "candidates": [
+      {
+        "role": "subject",
+        "predicate": "fallback-state",
+        "value": "none",
+        "contrast_values": [
+          "ready"
+        ],
+        "train_confirmed": 1,
+        "train_refuted": 1,
+        "holdout_hits": 2,
+        "holdout_misses": 1,
+        "holdout_abstentions": 1
+      }
+    ],
+    "id": "relay",
+    "domain": "publishing"
+  }
+}

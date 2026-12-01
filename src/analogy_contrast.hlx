@@ -1,0 +1,245 @@
+# Contrast a learned claim against adjudicated observations from one lesson and domain.
+TAC # use super::{analogy_match::Triple, Json};
+TAC # use std::collections::BTreeSet;
+
+TAG # #[derive(Clone)]
+GCA # pub(super) struct Sample
+GCC # pub(super) case_id: String
+GCC # pub(super) facts: Vec<Triple>
+GCC # pub(super) claim: Triple
+GCC # pub(super) confirmed: bool
+TTT # end
+
+AAC # const MAX_SAMPLES: usize = 256
+AAC # const MAX_FACTS: usize = 96
+AAC # const MAX_MEASUREMENTS: usize = 16
+AAC # const MAX_SYMBOL_BYTES: usize = 128
+
+AAA # fn valid_symbol(name: &str) -> bool
+TAC # name.len() <= MAX_SYMBOL_BYTES && !name.trim().is_empty()
+TTT # end
+
+AAA # fn sample_ids(samples: &[Sample]) -> Result<BTreeSet<&str>, String>
+CAA # if samples.is_empty() || samples.len() > MAX_SAMPLES
+CAG # return Err(format!("contrast requires 1..={MAX_SAMPLES} adjudicated cases"))
+TTT # end
+AAC # let mut ids = BTreeSet::new()
+AGA # for sample in samples
+CAA # if !valid_symbol(&sample.case_id) || !ids.insert(sample.case_id.as_str())
+CAG # return Err("case IDs must be valid and distinct".into())
+TTT # end
+CAA # if sample.claim.iter().any(|name| !valid_symbol(name)) || sample.claim[1] != samples[0].claim[1]
+CAG # return Err("all claims require valid symbols and one common outcome relation".into())
+TTT # end
+CAA # if sample.facts.len() > MAX_FACTS
+CAG # return Err(format!("a case may contain at most {MAX_FACTS} facts"))
+TTT # end
+AAC # let mut unique = BTreeSet::new()
+AGA # for fact in &sample.facts
+CAA # if fact.iter().any(|name| !valid_symbol(name)) || !unique.insert(fact)
+CAG # return Err("case facts require valid symbols and distinct triples".into())
+TTT # end
+TTT # end
+TTT # end
+TAC # Ok(ids)
+TTT # end
+
+# Only outgoing explicit facts are measurements. Every case must identify one category.
+AAA # fn category<'a>(sample: &'a Sample, endpoint: usize, predicate: &str) -> Option<&'a str>
+AAC # let mut readings = sample.facts.iter().filter(|fact| fact[0] == sample.claim[endpoint] && fact[1] == predicate)
+AAC # let first = &readings.next()?[2]
+TAC # readings.next().is_none().then_some(first.as_str())
+TTT # end
+
+GCA # struct Condition<'a>
+GCC # value: &'a str
+GCC # contrasts: BTreeSet<&'a str>
+TTT # end
+
+AAA # fn fit<'a>(training: &[&'a Sample], endpoint: usize, predicate: &str) -> Option<Condition<'a>>
+AAC # let mut value = None
+AAC # let mut contrasts = BTreeSet::new()
+AGA # for sample in training
+AAC # let reading = category(sample, endpoint, predicate)?
+CAA # if sample.confirmed
+CAA # if value.replace(reading).is_some_and(|earlier| earlier != reading)
+CAG # return None
+TTT # end
+CAC # else
+AAC # contrasts.insert(reading)
+TTT # end
+TTT # end
+AAC # let value = value?
+CAA # if contrasts.is_empty() || contrasts.contains(value)
+CAG # return None
+TTT # end
+TAC # Some(Condition { value, contrasts })
+TTT # end
+
+AAA # fn text(s: &str) -> Json
+TAC # Json::Str(s.to_owned())
+TTT # end
+
+AAA # fn count(n: usize) -> Json
+TAC # Json::Num(n as f64)
+TTT # end
+
+AAA # fn score(condition: &Condition<'_>, holdout: &[&Sample], endpoint: usize, predicate: &str) -> (usize, usize, usize)
+AAC # let (mut hits, mut misses, mut abstentions) = (0, 0, 0)
+AGA # for sample in holdout
+AAC # let predicted = match category(sample, endpoint, predicate) { Some(v) if v == condition.value => Some(true), Some(v) if condition.contrasts.contains(v) => Some(false), _ => None }
+ACG # match predicted
+TAC # Some(value) if value == sample.confirmed => hits += 1,
+TAC # Some(_) => misses += 1,
+TAC # None => abstentions += 1,
+TTT # end
+TTT # end
+TAC # (hits, misses, abstentions)
+TTT # end
+
+AAA # pub(super) fn explain(samples: &[Sample], measurements: &[String], holdouts: &[String]) -> Result<Json, String>
+AAC # let ids = sample_ids(samples)?
+CAA # if measurements.is_empty() || measurements.len() > MAX_MEASUREMENTS
+CAG # return Err(format!("supply 1..={MAX_MEASUREMENTS} categorical measurement predicates"))
+TTT # end
+AAC # let mut predicates = BTreeSet::new()
+AGA # for measurement in measurements
+CAA # if !valid_symbol(measurement) || measurement == &samples[0].claim[1] || !predicates.insert(measurement.as_str())
+CAG # return Err("measurements must be valid, distinct predicates other than the outcome relation".into())
+TTT # end
+TTT # end
+CAA # if holdouts.len() > samples.len()
+CAG # return Err("too many holdout IDs".into())
+TTT # end
+AAC # let mut withheld = BTreeSet::new()
+AGA # for id in holdouts
+CAA # if !valid_symbol(id) || !ids.contains(id.as_str()) || !withheld.insert(id.as_str())
+CAG # return Err("holdout IDs must identify distinct known cases".into())
+TTT # end
+TTT # end
+AAC # let (holdout, training): (Vec<_>, Vec<_>) = samples.iter().partition(|s| withheld.contains(s.case_id.as_str()))
+AAC # let confirmed = training.iter().filter(|s| s.confirmed).count()
+AAC # let refuted = training.len() - confirmed
+AAC # let mut candidates = Vec::new()
+CAA # if confirmed > 0 && refuted > 0
+AGA # for (endpoint, role) in [(0,"subject"), (2,"object")]
+AGA # for &predicate in &predicates
+AAC # let Some(condition) = fit(&training, endpoint, predicate) else { continue; }
+AAC # let (hits, misses, abstentions) = score(&condition, &holdout, endpoint, predicate)
+AAC # candidates.push(Json::Obj(vec![("role".into(),text(role)), ("predicate".into(),text(predicate)), ("value".into(),text(condition.value)), ("contrast_values".into(),Json::Arr(condition.contrasts.iter().map(|v| text(v)).collect())), ("train_confirmed".into(),count(confirmed)), ("train_refuted".into(),count(refuted)), ("holdout_hits".into(),count(hits)), ("holdout_misses".into(),count(misses)), ("holdout_abstentions".into(),count(abstentions))]))
+TTT # end
+TTT # end
+TTT # end
+AAC # let (decision, reason) = if confirmed == 0 || refuted == 0 { ("abstain", "both_training_outcomes_required") } else if candidates.is_empty() { ("abstain", "no_complete_discriminator") } else { ("candidate_condition", "training_discriminator") }
+TAC # Ok(Json::Obj(vec![("schema".into(),text("instinct.analogy-contrast/v1")), ("decision".into(),text(decision)), ("reason".into(),text(reason)), ("train_confirmed".into(),count(confirmed)), ("train_refuted".into(),count(refuted)), ("holdout_count".into(),count(holdout.len())), ("candidates".into(),Json::Arr(candidates))]))
+TTT # end
+
+TAG # #[cfg(test)]
+CGC # mod tests
+TAC # use super::*;
+
+AAA # fn case(id: &str, confirmed: bool, subject_values: &[&str], object_values: &[&str]) -> Sample
+AAC # let claim: Triple = [format!("s-{id}"),"transfers".into(),format!("o-{id}")]
+AAC # let mut facts = Vec::new()
+AGA # for (endpoint,values) in [(0, subject_values),(2, object_values)]
+AGA # for &v in values
+AAC # facts.push([claim[endpoint].clone(),"state".to_owned(),v.to_owned()])
+TTT # end
+TTT # end
+TAC # Sample {case_id:id.into(), facts, claim, confirmed}
+TTT # end
+
+AAA # fn report(samples: &[Sample], holdouts: &[&str]) -> Json
+TAC # explain(samples, &["state".into()], &holdouts.iter().map(|s| s.to_string()).collect::<Vec<_>>()).unwrap()
+TTT # end
+
+AAA # fn candidates(report: &Json) -> &[Json]
+AAC # let Some(Json::Arr(rows)) = report.get("candidates") else { panic!("missing candidate list"); }
+TAC # rows
+TTT # end
+
+TAG # #[test]
+AAA # fn heldout_disjoint_and_unknown_is_not_refutation()
+AAC # let samples = [case("train-1",true,&["live"],&[]),case("train-2",false,&["paused"],&[]),case("hit",true,&["live"],&[]),case("contrast",false,&["paused"],&[]),case("contradiction",true,&["paused"],&[]),case("wrong-positive",false,&["live"],&[]),case("novel",false,&["retired"],&[]),case("missing",false,&[],&[]),case("ambiguous",true,&["live","paused"],&[])]
+AAC # let result = report(&samples,&["hit","contrast","contradiction","wrong-positive","novel","missing","ambiguous"])
+AAC # let only = &candidates(&result)[0]
+AAC # assert_eq!(candidates(&result).len(),1)
+AGA # for (key,n) in [("train_confirmed",1),("train_refuted",1),("holdout_hits",2),("holdout_misses",2),("holdout_abstentions",3)]
+AAC # assert_eq!(only.get(key),Some(&count(n)))
+TTT # end
+AAC # assert_eq!(only.get("value"),Some(&text("live")))
+AAC # assert_eq!(only.get("contrast_values"),Some(&Json::Arr(vec![text("paused")])))
+TTT # end
+
+TAG # #[test]
+AAA # fn holdout_only_contrast_cannot_create_a_candidate()
+AAC # let cases = [case("a",true,&["live"],&[]),case("b",false,&["paused"],&[])]
+AAC # let result = report(&cases,&["b"])
+AAC # assert_eq!(result.get("reason"),Some(&text("both_training_outcomes_required")))
+AAC # assert!(candidates(&result).is_empty())
+AAC # assert_eq!(report(&cases,&["a","b"]).get("train_confirmed"),Some(&count(0)))
+TTT # end
+
+TAG # #[test]
+AAA # fn training_requires_complete_readings_and_both_labels_to_agree()
+AGA # for failing in [case("bad",false,&[],&[]),case("bad",true,&["live","other"],&[]),case("bad",true,&["different"],&[]),case("bad",false,&["live"],&[])]
+AAC # let cases = [case("one",true,&["live"],&[]),case("two",false,&["paused"],&[]),failing]
+AAC # let result = report(&cases,&[])
+AAC # assert_eq!(result.get("reason"),Some(&text("no_complete_discriminator")))
+AAC # assert!(candidates(&result).is_empty())
+TTT # end
+TTT # end
+
+TAG # #[test]
+AAA # fn evaluates_every_explicit_role_with_multiple_training_contrasts()
+AAC # let mut cases = [case("a",true,&["yes"],&["hot"]),case("b",false,&["no"],&["warm"]),case("c",false,&["unknown"],&["cold"])]
+AAC # let result = report(&cases,&[])
+AAC # let rows = candidates(&result)
+AAC # assert_eq!(rows.len(),2)
+AAC # assert_eq!(rows[0].get("role"),Some(&text("subject")))
+AAC # assert_eq!(rows[1].get("role"),Some(&text("object")))
+AAC # assert_eq!(rows[1].get("contrast_values"),Some(&Json::Arr(vec![text("cold"),text("warm")])))
+AAC # assert_eq!(rows[1].get("holdout_hits"),Some(&count(0)))
+AAC # cases.reverse()
+AAC # assert_eq!(result,report(&cases,&[]))
+TTT # end
+
+TAG # #[test]
+AAA # fn invalid_samples_do_not_silently_change_counts()
+AAC # let a = case("a",true,&["yes"],&[])
+AAC # let b = case("b",false,&["no"],&[])
+AAC # let normal = [a.clone(), b.clone()]
+AAC # let state = ["state".into()]
+AAC # assert!(explain(&[a.clone(), a],&state,&[]).is_err())
+AAC # assert!(explain(&normal,&state,&["b".into(),"b".into()]).is_err())
+AAC # assert!(explain(&normal,&state,&["unknown".into()]).is_err())
+AAC # assert!(explain(&normal,&["transfers".into()],&[]).is_err())
+AAC # assert!(explain(&normal,&["state".into(),"state".into()],&[]).is_err())
+AAC # let mut mixed = normal.clone()
+AAC # mixed[1].claim[1] = "other".into()
+AAC # assert!(explain(&mixed,&state,&["b".into()]).is_err())
+AAC # let mut duplicate = normal.clone()
+AAC # duplicate[0].facts.extend(normal[0].facts.clone())
+AAC # assert!(explain(&duplicate,&state,&[]).is_err())
+AAC # let mut oversized = normal
+AAC # oversized[1].facts = vec![b.claim.clone();97]
+AAC # assert!(explain(&oversized,&state,&[]).is_err())
+TTT # end
+
+TAG # #[test]
+AAA # fn exhaustive_binary_training_labels_and_readings()
+# Four cases, two explicit possible readings. Independent classification by enumerating the two possible positive categories.
+AGA # for labels in 0..16
+AGA # for readings in 0..16
+AAC # let mut cases = Vec::new()
+AGA # for i in 0..4
+AAC # let reading = if readings & (1 << i) == 0 { "off" } else { "on" }
+AAC # cases.push(case(&format!("case{i}"),labels & (1 << i) != 0,&[reading],&[]))
+TTT # end
+AAC # let expected = labels != 0 && labels != 15 && (labels == readings || labels == (readings ^ 15))
+AAC # let result = report(&cases,&[])
+AAC # assert_eq!(candidates(&result).len(),usize::from(expected),"labels {labels} readings {readings}")
+TTT # end
+TTT # end
+TTT # end
+TTT # end

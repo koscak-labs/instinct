@@ -1,0 +1,360 @@
+{
+  "baselines_reproduced": true,
+  "binary_sha256": "17cc0c50cd91ea6e651ec6b7d9b61a3fe56742c66b1b4264d1030d2f992bf449",
+  "native": {
+    "scored_scenarios": 16,
+    "emitted": 12,
+    "true": 6,
+    "false": 5,
+    "unknown": 1,
+    "abstain": 4,
+    "known_correct_over_known_emitted": [
+      6,
+      11
+    ],
+    "unique_true_unseen_outcomes_missed_by_abstention": 1,
+    "cases": [
+      {
+        "case": "c01",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "acorn",
+          "earns",
+          "lantern"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c02",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "harp",
+          "stereo_capture",
+          "reel"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c02",
+        "operation": "predict",
+        "scored": false,
+        "decision": "hypothesis",
+        "claim": [
+          "harp",
+          "stereo_capture",
+          "reel"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c03",
+        "operation": "predict",
+        "scored": false,
+        "decision": "hypothesis",
+        "claim": [
+          "harp",
+          "stereo_capture",
+          "reel"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c04",
+        "operation": "predict",
+        "scored": true,
+        "decision": "abstain",
+        "claim": null,
+        "truth": "abstain"
+      },
+      {
+        "case": "c05",
+        "operation": "predict",
+        "scored": true,
+        "decision": "abstain",
+        "claim": null,
+        "truth": "abstain"
+      },
+      {
+        "case": "c06",
+        "operation": "predict",
+        "scored": true,
+        "decision": "abstain",
+        "claim": null,
+        "truth": "abstain"
+      },
+      {
+        "case": "c07",
+        "operation": "discover",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "quay",
+          "reaches_before_noon",
+          "museum"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c08",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "quay",
+          "reaches_before_noon",
+          "museum"
+        ],
+        "truth": "false"
+      },
+      {
+        "case": "c09",
+        "operation": "predict",
+        "scored": true,
+        "decision": "abstain",
+        "claim": null,
+        "truth": "abstain"
+      },
+      {
+        "case": "c10",
+        "operation": "discover",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "vignette",
+          "ready_to_publish",
+          "folio"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c11",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "vignette",
+          "ready_to_publish",
+          "folio"
+        ],
+        "truth": "false"
+      },
+      {
+        "case": "c12",
+        "operation": "discover",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "pencil",
+          "fills_order",
+          "dispatch"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c13",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "pencil",
+          "fills_order",
+          "dispatch"
+        ],
+        "truth": "false"
+      },
+      {
+        "case": "c14",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "etching",
+          "publicly_findable",
+          "catalogue"
+        ],
+        "truth": "true"
+      },
+      {
+        "case": "c15",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "etching",
+          "publicly_findable",
+          "catalogue"
+        ],
+        "truth": "false"
+      },
+      {
+        "case": "c16",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "etching",
+          "publicly_findable",
+          "catalogue"
+        ],
+        "truth": "unknown"
+      },
+      {
+        "case": "c17",
+        "operation": "predict",
+        "scored": true,
+        "decision": "hypothesis",
+        "claim": [
+          "harp",
+          "stereo_capture",
+          "reel"
+        ],
+        "truth": "false"
+      }
+    ]
+  },
+  "controls": [
+    {
+      "check": "ungrounded_source",
+      "result": {
+        "decision": "rejected",
+        "exit": 2
+      },
+      "pass": true
+    },
+    {
+      "check": "repeat_unconfirmed",
+      "result": {
+        "decision": "hypothesis",
+        "claim": [
+          "harp",
+          "stereo_capture",
+          "reel"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "fabricated_observation",
+      "result": {
+        "decision": "rejected",
+        "exit": 2
+      },
+      "pass": true
+    },
+    {
+      "check": "confirmed_once",
+      "result": {
+        "decision": "recorded",
+        "confirmed": 1,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "duplicate_observation",
+      "result": {
+        "decision": "recorded",
+        "confirmed": 1,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "exactly_one_support_after_duplicate",
+      "result": {
+        "decision": "hypothesis",
+        "claim": [
+          "harp",
+          "stereo_capture",
+          "reel"
+        ],
+        "confirmed": 1,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "incomplete_branch",
+      "result": {
+        "decision": "abstain",
+        "reason": "missing_structure",
+        "confirmed": 1,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "ambiguous_claim",
+      "result": {
+        "decision": "abstain",
+        "reason": "ambiguous",
+        "confirmed": 1,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "already_in_input",
+      "result": {
+        "decision": "abstain",
+        "reason": "already_known",
+        "confirmed": 1,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "discovery_without_source_or_roles",
+      "result": {
+        "decision": "hypothesis",
+        "claim": [
+          "quay",
+          "reaches_before_noon",
+          "museum"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "pass": true
+    },
+    {
+      "check": "linked_refutation",
+      "result": {
+        "decision": "recorded",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "pass": true
+    },
+    {
+      "check": "negative_carries_forward",
+      "result": {
+        "decision": "abstain",
+        "reason": "refuted_in_target_domain",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "pass": true
+    },
+    {
+      "check": "other_domain_remains_open",
+      "result": {
+        "decision": "hypothesis",
+        "claim": [
+          "vignette",
+          "ready_to_publish",
+          "folio"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "pass": true
+    }
+  ]
+}

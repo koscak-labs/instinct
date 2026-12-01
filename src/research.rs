@@ -4,7 +4,7 @@ use super::{
 };
 use std::io::Read;
 
-const INPUT_LIMIT: usize = 1 << 20;
+pub(super) const INPUT_LIMIT: usize = 1 << 20;
 const HELP: &str = "instinct research example --kind ramsey-core|room-swap\ninstinct research check --kind ramsey-core|room-swap --input FILE|-\ninstinct research learn|status --kind ramsey-core|room-swap [--store BANK] [--project P]";
 
 pub(super) struct Verdict {
@@ -129,20 +129,20 @@ fn mcp_check(args: Option<&Json>) -> Result<String, String> {
 pub(super) fn check_wire(line: &str) -> Result<(String, Vec<String>), String> {
     // The limit here includes the MCP envelope. No filesystem access is exposed by this tool.
     if line.len() > INPUT_LIMIT {
-        return Err("research request exceeds 1 MiB".into());
+        return Err("request exceeds 1 MiB".into());
     }
     let msg = parse_json_mode(line, true)?;
     mcp_check(msg.get("params").and_then(|p| p.get("arguments"))).map(|s| (s, vec![]))
 }
 
-fn checked_input(reader: impl Read) -> Result<Json, String> {
+pub(super) fn checked_input(reader: impl Read) -> Result<Json, String> {
     let mut input = String::new();
     reader
         .take(INPUT_LIMIT as u64 + 1)
         .read_to_string(&mut input)
         .map_err(|e| e.to_string())?;
     if input.len() > INPUT_LIMIT {
-        return Err("research request exceeds 1 MiB".into());
+        return Err("request exceeds 1 MiB".into());
     }
     parse_json_mode(&input, true)
 }
