@@ -406,10 +406,6 @@ fn used_words<'a>(novel: &'a [String], haystack: &str) -> Vec<&'a str> {
     novel.iter().filter(|w| h.contains(w.as_str())).map(String::as_str).collect()
 }
 
-fn enough(found: usize, novel: usize) -> bool {
-    novel > 0 && found >= novel.min(2)
-}
-
 fn one_line(t: &str, n: usize) -> String {
     let flat: String = t.split_whitespace().collect::<Vec<_>>().join(" ");
     let c: String = flat.chars().take(n).collect();
@@ -433,6 +429,16 @@ pub enum Label {
 }
 
 impl Label {
+    /// The label a trust verdict names.
+    fn of(name: &str) -> Label {
+        match name {
+            "helped" => Label::Helped,
+            "misled" => Label::Misled,
+            "unused" => Label::Unused,
+            _ => Label::Unclear,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Label::Helped => "helped",
@@ -646,37 +652,34 @@ pub fn judge_delivery(d: &Delivery, t: Option<&Transcript>, lesson_text: &str, n
         let novel = novel_words(lesson_text, &situation(at));
         let (w, repeat) = guard_window(t, at, &novel, now);
         let n = w.tools;
-        let (label, evidence) = if !w.complete {
-            (Label::Unclear, format!("window still open: {n} of {GUARD_CALLS} tool calls seen"))
-        } else if w.repeat_failed {
-            (Label::Misled, format!("the warned action failed again: `{repeat}`"))
-        } else if w.warned_failed == Some(true) && w.errors == 0 && n > 0 {
-            let how = if w.repeat_ok { "it was retried and passed" } else { "it was not repeated" };
-            (Label::Helped, format!("warned call failed once; {how}, and the next {n} calls ran clean"))
-        } else if w.warned_failed == Some(false) && w.errors == 0 {
-            (Label::Unused, format!("the warned call succeeded and the next {n} calls ran clean"))
-        } else if w.warned_failed.is_none() {
-            (Label::Unclear, "the warned call has no recorded result".into())
-        } else {
-            (Label::Unclear, format!("{} of the next {n} calls failed, none like the warned one", w.errors))
+        let (name, case) = trust::guard_verdict(w.complete, w.repeat_failed, w.warned_failed, w.errors, n);
+        let label = Label::of(name);
+        let evidence = match case {
+            "open" => format!("window still open: {n} of {GUARD_CALLS} tool calls seen"),
+            "repeat_failed" => format!("the warned action failed again: `{repeat}`"),
+            "failed_once" => {
+                let how = if w.repeat_ok { "it was retried and passed" } else { "it was not repeated" };
+                format!("warned call failed once; {how}, and the next {n} calls ran clean")
+            }
+            "clean" => format!("the warned call succeeded and the next {n} calls ran clean"),
+            "no_result" => "the warned call has no recorded result".to_string(),
+            _ => format!("{} of the next {n} calls failed, none like the warned one", w.errors),
         };
         return out(if held { None } else { Some(label) }, evidence, Some(w));
     }
     let Some((at, _)) = p else { return unclear("no user turn near the delivery in the transcript".into()) };
     let novel = novel_words(lesson_text, &situation(at));
     let (w, correction) = prompt_window(t, at, &novel, now);
-    let acted = enough(w.used.len(), novel.len());
+    let acted = trust::acted(w.used.len(), novel.len());
     let shown = w.used.iter().take(3).cloned().collect::<Vec<_>>().join(", ");
-    let (label, evidence) = if !w.complete {
-        (Label::Unclear, format!("window still open: {} of {PROMPT_TURNS} user turns seen", w.turns))
-    } else if w.corrected && acted {
-        (Label::Misled, format!("acted on it ({shown}), then the user corrected: \"{correction}\""))
-    } else if acted && !w.corrected {
-        (Label::Helped, format!("acted on it ({shown}); no correction in {} user turns", w.turns))
-    } else if w.corrected {
-        (Label::Unused, format!("not acted on (no lesson words in the next calls); a correction followed anyway: \"{correction}\""))
-    } else {
-        (Label::Unused, format!("not acted on: no lesson words in the next {} calls; no correction", w.tools))
+    let (name, case) = trust::prompt_verdict(w.complete, w.corrected, acted);
+    let label = Label::of(name);
+    let evidence = match case {
+        "open" => format!("window still open: {} of {PROMPT_TURNS} user turns seen", w.turns),
+        "acted_then_corrected" => format!("acted on it ({shown}), then the user corrected: \"{correction}\""),
+        "acted" => format!("acted on it ({shown}); no correction in {} user turns", w.turns),
+        "corrected_anyway" => format!("not acted on (no lesson words in the next calls); a correction followed anyway: \"{correction}\""),
+        _ => format!("not acted on: no lesson words in the next {} calls; no correction", w.tools),
     };
     out(if held { None } else { Some(label) }, evidence, Some(w))
 }
@@ -1141,6 +1144,14 @@ pub fn comparison_json(r: &Report) -> String {
     )
 }
 
+/// How the report names its window: `last 7d`, or `all recorded time` for `--since all`.
+fn since_label(v: &str) -> String {
+    match v.trim() {
+        "all" => "all recorded time".to_string(),
+        d => format!("last {d}"),
+    }
+}
+
 /// `instinct outcomes [TRANSCRIPTS...] [--since 7d] [--apply] [--json]`.
 pub fn run(store: &Path, a: &Args) -> Result<String, String> {
     let since_secs = parse_since(a.opt("since").filter(|v| !v.is_empty()).unwrap_or("7d"))?;
@@ -1155,7 +1166,7 @@ pub fn run(store: &Path, a: &Args) -> Result<String, String> {
     let opts = Options { since: now.saturating_sub(since_secs), now, transcripts: named };
     let report = evaluate(store, &opts);
     let applied = a.flag("apply").then(|| apply(store, &report));
-    let label = format!("last {}", a.opt("since").filter(|v| !v.is_empty()).unwrap_or("7d"));
+    let label = since_label(a.opt("since").filter(|v| !v.is_empty()).unwrap_or("7d"));
     Ok(if a.flag("json") { render_json(&report, applied.as_ref()) } else { render_text(&report, &label, applied.as_ref()) })
 }
 
@@ -1308,6 +1319,15 @@ mod tests {
         assert_eq!((c.guard_held.tools, c.guard_held.errors), (8, 3));
         assert_eq!(c.prompt_delivered.correction_rate(), Some(0.25));
         assert_eq!(c.guard_held.error_rate(), Some(0.375));
+    }
+
+    #[test]
+    fn since_all_reads_as_all_recorded_time() {
+        assert_eq!(since_label("all"), "all recorded time");
+        assert_eq!(since_label("7d"), "last 7d");
+        let text = render_text(&Report::default(), &since_label("all"), None);
+        assert!(text.contains("instinct outcomes: all recorded time,"), "{text}");
+        assert!(!text.contains("last all"), "{text}");
     }
 
     #[test]
