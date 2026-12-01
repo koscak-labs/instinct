@@ -645,14 +645,41 @@ fn env_or(key: &str, default: &str) -> String {
         .unwrap_or_else(|| default.to_string())
 }
 
+/// Where the bank lives when nothing says otherwise: `$INSTINCT_STORE`, else `$XDG_DATA_HOME/instinct/bank.hxdb`,
+/// else `~/.local/share/instinct/bank.hxdb` (Unix) or `%LOCALAPPDATA%\instinct\bank.hxdb` (Windows).
+pub(crate) fn default_store() -> Result<PathBuf, String> {
+    let set = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+    if let Some(p) = set("INSTINCT_STORE") {
+        return Ok(p);
+    }
+    let base = if cfg!(windows) {
+        set("LOCALAPPDATA")
+    } else {
+        set("XDG_DATA_HOME")
+            .filter(|p| p.is_absolute())
+            .or_else(|| set("HOME").map(|h| h.join(".local").join("share")))
+    };
+    base.map(|b| b.join("instinct").join("bank.hxdb"))
+        .ok_or_else(|| "no home directory found; set INSTINCT_STORE to a bank file path".into())
+}
+
 fn store_path(a: &Args) -> Result<PathBuf, String> {
-    if let Some(p) = a.opt("store") {
-        return Ok(PathBuf::from(p));
+    match a.opt("store") {
+        Some(p) => Ok(PathBuf::from(p)),
+        None => default_store(),
     }
-    match std::env::var("INSTINCT_STORE") {
-        Ok(p) if !p.is_empty() => Ok(PathBuf::from(p)),
-        _ => Err("INSTINCT_STORE is not set (each agent has its own store; there is deliberately no default)".into()),
-    }
+}
+
+/// Create the default bank's folder (0700 on Unix). Explicit stores are the caller's to manage.
+pub(crate) fn ensure_default_dir(path: &std::path::Path) -> Result<(), String> {
+    let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty() && !d.exists()) else {
+        return Ok(());
+    };
+    let mut b = std::fs::DirBuilder::new();
+    b.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut b, 0o700);
+    b.create(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))
 }
 
 /// Fold the append-only event log: discovery lines create entries, hit/miss lines count against them.
@@ -1865,11 +1892,48 @@ fn json_out(v: &Json) -> String {
 // ---------------------------------------------------------------- MCP (JSON-RPC 2.0 over newline-delimited stdio)
 
 fn tool_schema() -> &'static str {
-    r#"[{"name":"instinct_bank","description":"Bank a discovery and its method as an unverified candidate. Supply applicability explicitly: omitted dimensions remain unspecified, not verified global applicability. Evidence text does not grant verified status.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
-{"name":"instinct_recall","description":"Recall scoped discoveries. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons. Returned claims still require evidence checks.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
-{"name":"instinct_feedback","description":"Record whether a recalled discovery paid off (hit) or not (miss). Hits promote a discovery to an instinct.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
-{"name":"instinct_list","description":"List instincts: discoveries that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
+    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+{"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task in plain words as q. Returns the lessons that fit; act on those marked proven in use and check the evidence of the rest. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
+{"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
+{"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
+
+/// Sent in the MCP `initialize` result so an agent that only has the tools still knows the loop.
+const MCP_INSTRUCTIONS: &str = "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task in plain words. Act on lessons marked proven in use; check the evidence of the others. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note.";
+
+/// MCP prompts, shown as /mcp__instinct__NAME in Claude Code and /NAME in Gemini CLI: (name, description, text).
+const PROMPTS: [(&str, &str, &str); 6] = [
+    (
+        "learn",
+        "Bank the fix that just worked in this conversation as an Instinct lesson",
+        "Bank the fix that just worked in this conversation as one Instinct lesson.\n\n1. Pick the single fix that was verified here (a command ran, a test passed, the error went away). If nothing was verified yet, say so and stop. Do not bank a guess.\n2. Write the lesson: title (short, names the problem); when (the words a future question would use when the problem shows up again: symptoms, error text, tool names); found (the cause, one sentence); how (the exact fix or command); evidence (what you observed that proves it worked); tags (1 to 3 lowercase words).\n3. Bank it with the instinct_bank tool.\n4. Read it back with instinct_recall using the `when` text and show the saved lesson: id, when, how. If the `when` does not find it, rewrite the `when` and bank again.",
+    ),
+    (
+        "recall",
+        "Show what Instinct already knows about a topic or the current task",
+        "Call the instinct_recall tool with the topic below (k = 3). If no topic is given, use a one-line summary of the current task. Show each lesson with its id, WHEN, HOW and hit/miss counts as returned. If nothing fits, say 'Instinct has nothing for this yet' in one line and do not invent a lesson. Remember the id of the top lesson for /worked and /wrong.",
+    ),
+    (
+        "worked",
+        "Record that the lesson Instinct recalled last paid off",
+        "Record one hit on the lesson Instinct recalled last in this conversation.\n\n1. Find the id of the most recent lesson Instinct returned here (an in-xxxxxxx id). If there is none, say so and stop. Do not guess an id.\n2. Write a one-sentence note: what the lesson said and how it helped.\n3. Call instinct_feedback with that id, paid_off true and the note.\n4. Show the id, the note and the new hit/miss counts (instinct_recall with the lesson's `when` prints them).",
+    ),
+    (
+        "wrong",
+        "Record that the lesson Instinct recalled last was wrong or did not help",
+        "Record one miss on the lesson Instinct recalled last in this conversation.\n\n1. Find the id of the most recent lesson Instinct returned here (an in-xxxxxxx id). If there is none, say so and stop. Do not guess an id.\n2. Write a one-sentence note: what the lesson said and what was true instead.\n3. Call instinct_feedback with that id, paid_off false and the note.\n4. Show the id, the note and the new hit/miss counts (instinct_recall with the lesson's `when` prints them).",
+    ),
+    (
+        "grade",
+        "Grade this folder's agent memory files (CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules)",
+        "Run `instinct audit` in the project folder (with no file it grades whichever of CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules and .github/copilot-instructions.md exist), then `instinct audit --share`. Show the grade and numbers as printed, then the share line on its own so it can be copied. Say in one sentence how many tokens the file adds to every prompt and how many one Instinct lookup adds instead, and give `instinct import FILE --apply` (with the real file name) as the way to turn its rules into lessons. If no file was found, say so and stop.",
+    ),
+    (
+        "saved",
+        "Show Instinct savings and the shareable one-line summary",
+        "Run `instinct stats`, then `instinct stats --share`. Show both blocks as printed and add no numbers of your own. If the bank is empty, say Instinct has no lessons yet and that /learn banks the first one.",
+    ),
+];
 
 fn recall_receipt(picked: &[String], args: Option<&Json>) -> Option<Json> {
     let ids: Vec<Json> = picked.iter().map(|id| Json::Str(id.clone())).collect();
@@ -2084,7 +2148,40 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .and_then(|p| p.get("protocolVersion"))
                     .and_then(Json::as_str)
                     .unwrap_or("2024-11-05");
-                format!("{{\"protocolVersion\":\"{}\",\"capabilities\":{{\"tools\":{{}}}},\"serverInfo\":{{\"name\":\"instinct\",\"version\":\"{}\"}}}}", escape_json(pv), env!("CARGO_PKG_VERSION"))
+                format!("{{\"protocolVersion\":\"{}\",\"capabilities\":{{\"tools\":{{}},\"prompts\":{{}}}},\"serverInfo\":{{\"name\":\"instinct\",\"version\":\"{}\"}},\"instructions\":\"{}\"}}", escape_json(pv), env!("CARGO_PKG_VERSION"), escape_json(MCP_INSTRUCTIONS))
+            }
+            "prompts/list" => {
+                let items: Vec<String> = PROMPTS
+                    .iter()
+                    .map(|(name, desc, _)| {
+                        format!(
+                            "{{\"name\":\"{name}\",\"description\":\"{}\",\"arguments\":[{{\"name\":\"text\",\"description\":\"optional detail\",\"required\":false}}]}}",
+                            escape_json(desc)
+                        )
+                    })
+                    .collect();
+                format!("{{\"prompts\":[{}]}}", items.join(","))
+            }
+            "prompts/get" => {
+                let p = msg.get("params");
+                let name = p.and_then(|p| p.get("name")).and_then(Json::as_str).unwrap_or("");
+                let text = p
+                    .and_then(|p| p.get("arguments"))
+                    .and_then(|a| a.get("text"))
+                    .and_then(Json::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let Some((_, desc, body)) = PROMPTS.iter().find(|(n, _, _)| *n == name) else {
+                    writeln!(out, "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32602,\"message\":\"unknown prompt {}\"}}}}", escape_json(name)).ok();
+                    out.flush().ok();
+                    continue;
+                };
+                let extra = if text.is_empty() { String::new() } else { format!("\n\nFrom the user: {text}") };
+                format!(
+                    "{{\"description\":\"{}\",\"messages\":[{{\"role\":\"user\",\"content\":{{\"type\":\"text\",\"text\":\"{}\"}}}}]}}",
+                    escape_json(desc),
+                    escape_json(&format!("{body}{extra}"))
+                )
             }
             "tools/list" => format!("{{\"tools\":{}}}", tool_schema().replace('\n', "")),
             "tools/call" => {
@@ -2136,7 +2233,43 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: audit FILE... [--share] [--json] [--k N] (grade by tokens per prompt: A <= 400, B <= 1000, C <= 2500, D <= 5000, F above) | import FILE... [--project P] [--apply] | migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | skill [--guide] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] [--applicability-machine M] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--machine M] | recall --q Q [--k 5] [--machine M] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats [--since 7d|30d|all] [--json|--share] | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | guard [--project PROJECT] [--format text|json] | mcp";
+const USAGE: &str = "instinct: a local memory of what worked, for any AI agent
+
+usage: instinct COMMAND [options]
+
+everyday
+  bank --title T --when W --found F --how H --evidence E [--tags a,b]
+                           save a lesson; write WHEN in the words a future question will use
+  recall --q QUESTION [--k 5]
+                           the lessons that fit (a lesson marked proven has paid off in use)
+  hit ID [--note N]        a recalled lesson paid off
+  miss ID [--note N]       it did not
+  instincts [--min-hits 2] the lessons that proved themselves
+  stats [--since 7d|30d|all] [--json|--share]
+  audit [FILE...] [--share] [--json] [--k N]
+                           grade memory files by tokens per prompt (A <= 400 ... F above 5000);
+                           no FILE: every CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules and
+                           .github/copilot-instructions.md in this folder
+  demo [SITUATION]         a short tour in a temporary bank
+  skill [--guide]          print the agent skill
+
+hooks and agents
+  mcp                      MCP server on stdio
+  prompt [--project P]     UserPromptSubmit hook: one fitting lesson per prompt
+  guard [--project P] [--format text|json]
+                           pre-tool hook: warns when a saved lesson fits the command
+
+maintenance
+  import FILE... [--project P] [--apply]
+  export | migrate --to NEW.hxdb | reembed [--when]
+  retract hit|miss ID | unsupersede ID | review ID --state quarantined --reason WHY --source-ref REF
+  default ID --project P (--instruction TEXT --source-ref REF | --clear)
+  dream --q USUAL --changed EXCEPTION | decide --q SITUATION
+  bank scope options: --project P --persona P --applicability-harness H --applicability-version V
+                      --applicability-machine M --reconsider R
+
+store: $INSTINCT_STORE, else $XDG_DATA_HOME/instinct/bank.hxdb, else ~/.local/share/instinct/bank.hxdb
+       (%LOCALAPPDATA%\\instinct\\bank.hxdb on Windows); --store PATH overrides for one call";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -2171,12 +2304,27 @@ fn run(argv: &[String]) -> Result<(), String> {
     if cmd == "import" {
         return audit::run_import(&argv[1..]);
     }
+    const STORE_CMDS: &[&str] = &[
+        "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
+        "instincts", "stats", "reembed", "unsupersede", "retract", "mcp", "guard",
+    ];
+    if !STORE_CMDS.contains(&cmd) {
+        return Err(format!("unknown command {cmd}\n\n{USAGE}"));
+    }
+    if cmd != "guard" && matches!(argv.get(1).map(String::as_str), Some("--help" | "-h")) {
+        println!("{USAGE}");
+        return Ok(());
+    }
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
     if cmd == "guard" {
         guard::run(&a);
         return Ok(());
     }
+    // The store is resolved only now, for commands that read or write it.
     let path = store_path(&a)?;
+    if a.opt("store").is_none() && std::env::var_os("INSTINCT_STORE").map_or(true, |v| v.is_empty()) {
+        ensure_default_dir(&path)?;
+    }
     for (key, env) in [
         ("project", "INSTINCT_PROJECT"),
         ("persona", "INSTINCT_PERSONA"),

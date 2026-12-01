@@ -1,6 +1,8 @@
 # Connect Instinct to your agent
 
-Instinct is one command, `instinct`, and one bank file. Any agent that can run that command, or talk to an MCP server, can use it. Install the command first (see the [README](../README.md#install)), set `INSTINCT_STORE` to your bank file, then pick the first route your agent supports:
+Instinct is one command, `instinct`, and one bank file. Any agent that can run that command, or talk to an MCP server, can use it. Install the command first (see the [README](../README.md#install)), then pick the first route your agent supports:
+
+The bank is created on first use at `$XDG_DATA_HOME/instinct/bank.hxdb`, else `~/.local/share/instinct/bank.hxdb` (`%LOCALAPPDATA%\instinct\bank.hxdb` on Windows). `INSTINCT_STORE` is optional: set it only to use another file. The `INSTINCT_STORE` entries in the config snippets below are that override; leave them out to use the default.
 
 1. **Plugin.** Claude Code installs the skill and the MCP server in two commands.
 2. **Skill folder.** `npx skills add koscak-labs/instinct --skill instinct` installs the skill into [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md). The skill runs `instinct` for the agent, so the command must be on its PATH.
@@ -51,7 +53,7 @@ Tested here. Install the plugin:
 Add `/plugin install instinct-autorecall@koscak-labs` to look up a lesson on every prompt. Without the plugin, register the server yourself:
 
 ```sh
-claude mcp add --transport stdio --scope local instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
+claude mcp add --transport stdio --scope local instinct -- instinct mcp
 ```
 
 For automatic lookup without the plugin, add this to `.claude/settings.local.json`:
@@ -65,7 +67,7 @@ For automatic lookup without the plugin, add this to `.claude/settings.local.jso
 Tested here: `codex mcp list` shows the server enabled.
 
 ```sh
-codex mcp add instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
+codex mcp add instinct -- instinct mcp
 ```
 
 That writes this to `~/.codex/config.toml`:
@@ -226,7 +228,7 @@ droid mcp add instinct "instinct mcp" --env INSTINCT_STORE=/home/you/.local/shar
 
 ## Tripwires
 
-`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when `INSTINCT_STORE` is unset. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
+`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when there is no bank yet. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
 
 **Claude Code.** The `instinct-autorecall` plugin registers it for shell commands. Without the plugin, add this to `.claude/settings.local.json`:
 
@@ -260,4 +262,4 @@ Write `--when` in the words someone would use when they hit the problem again.
 When a recalled lesson helped, run `instinct hit ID`. When it was wrong, run `instinct miss ID --note "why"`.
 ```
 
-The agent needs `INSTINCT_STORE` set in the environment it runs commands in.
+The agent needs nothing else: the bank is at `~/.local/share/instinct/bank.hxdb` (`%LOCALAPPDATA%\instinct\bank.hxdb` on Windows). Set `INSTINCT_STORE` in the environment it runs commands in only to use a different file.

@@ -13,7 +13,8 @@ fn dir(name: &str) -> PathBuf {
 
 fn run(args: &[&str], store: Option<&PathBuf>) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
-    c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").args(args);
+    let home = dir("home");
+    c.env_remove("INSTINCT_STORE").env_remove("XDG_DATA_HOME").env("HOME", &home).env_remove("INSTINCT_OLLAMA").args(args);
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
     }
@@ -95,10 +96,17 @@ fn import_dry_run_apply_and_idempotent() {
 }
 
 #[test]
-fn apply_needs_a_store() {
-    let (code, _, err) = run(&["import", FIXTURE, "--apply"], None);
-    assert_eq!(code, 2);
-    assert!(err.contains("INSTINCT_STORE"), "{err}");
+fn apply_without_a_store_banks_into_the_default_one() {
+    let home = dir("apply-home");
+    let o = Command::new(env!("CARGO_BIN_EXE_instinct"))
+        .args(["import", FIXTURE, "--apply"])
+        .env_remove("INSTINCT_STORE")
+        .env_remove("XDG_DATA_HOME")
+        .env("HOME", &home)
+        .output()
+        .unwrap();
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    assert!(bank_lines(&home.join(".local/share/instinct/bank.hxdb")) > 0);
 }
 
 #[test]

@@ -10,8 +10,9 @@ use super::*;
 const GRADES: [(usize, &str); 4] = [(400, "A"), (1000, "B"), (2500, "C"), (5000, "D")];
 const GRADE_HELP: &str = "grade by tokens added to every prompt: A <= 400, B <= 1000, C <= 2500, D <= 5000, F above 5000";
 
-pub const AUDIT_HELP: &str = "usage: instinct audit FILE... [--share] [--json]\n\
-Grades memory files (CLAUDE.md, AGENTS.md, .cursorrules): bytes, estimated tokens added to every prompt\n\
+pub const AUDIT_HELP: &str = "usage: instinct audit [FILE...] [--share] [--json]\n\
+With no FILE: audits whichever of CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules and .github/copilot-instructions.md exist here.\n\
+Grades memory files (CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules): bytes, estimated tokens added to every prompt\n\
 (about 4 bytes per token), rules, sections, tokens per 100 prompts. Then imports the rules into a temporary\n\
 bank and measures lookups: the mean bytes one lookup adds, and how often unrelated questions get nothing.\n\
 Nothing is written outside a temporary directory.\n\
@@ -24,7 +25,16 @@ pub const IMPORT_HELP: &str = "usage: instinct import FILE... [--project P] [--a
 Turns each rule (bullet, numbered item or rule line) into a lesson: title from the first words,\n\
 when = section heading + rule text, found = how = the rule, evidence = \"Imported from FILE line N\",\n\
 tags from the heading. Code blocks, blank lines and pure headings are skipped.\n\
-Dry run by default; --apply banks into INSTINCT_STORE. Importing the same file again adds nothing.";
+Dry run by default; --apply banks into the default bank (INSTINCT_STORE overrides). Importing the same file again adds nothing.";
+
+/// Memory files `instinct audit` looks for in the current folder when no FILE is given.
+const MEMORY_FILES: [&str; 5] = [
+    "CLAUDE.md",
+    "AGENTS.md",
+    "GEMINI.md",
+    ".cursorrules",
+    ".github/copilot-instructions.md",
+];
 
 /// Questions with no connection to a coding-agent memory file.
 const CONTROLS: [&str; 5] = [
@@ -297,12 +307,13 @@ pub fn run_import(argv: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let sources = read_sources(&o.files)?;
-    let env_store = std::env::var("INSTINCT_STORE")
-        .ok()
-        .filter(|p| !p.is_empty())
-        .map(PathBuf::from);
-    if o.apply && env_store.is_none() {
-        return Err("INSTINCT_STORE is not set: --apply needs a bank to write into".into());
+    let env_store = crate::default_store().ok();
+    if o.apply {
+        match &env_store {
+            Some(p) if std::env::var_os("INSTINCT_STORE").map_or(true, |v| v.is_empty()) => crate::ensure_default_dir(p)?,
+            Some(_) => {}
+            None => return Err("no home directory found: --apply needs a bank; set INSTINCT_STORE".into()),
+        }
     }
     let existing: HashSet<String> = match &env_store {
         Some(p) if p.is_file() => load(p)?.into_iter().map(|d| d.id).collect(),
@@ -454,10 +465,24 @@ fn commas(n: usize) -> String {
 }
 
 pub fn run_audit(argv: &[String]) -> Result<(), String> {
-    let o = opts(argv)?;
+    let mut o = opts(argv)?;
     if o.help {
         println!("{AUDIT_HELP}");
         return Ok(());
+    }
+    if o.files.is_empty() {
+        o.files = MEMORY_FILES
+            .iter()
+            .filter(|f| std::path::Path::new(f).is_file())
+            .map(|f| f.to_string())
+            .collect();
+        if o.files.is_empty() {
+            let cwd = std::env::current_dir().map(|d| d.display().to_string()).unwrap_or_else(|_| ".".into());
+            return Err(format!(
+                "no FILE given and none of {} found in {cwd}",
+                MEMORY_FILES.join(", ")
+            ));
+        }
     }
     let sources = read_sources(&o.files)?;
     let bytes: usize = sources.iter().map(|s| s.bytes).sum();

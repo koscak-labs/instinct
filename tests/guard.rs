@@ -14,6 +14,10 @@ fn store(name: &str) -> PathBuf {
     dir.join("bank.hxdb")
 }
 
+fn empty_home() -> PathBuf {
+    store("no-home").parent().unwrap().to_path_buf()
+}
+
 fn bank(store: &PathBuf, when: &str, project: Option<&str>) {
     let mut c = Command::new(bin());
     c.env("INSTINCT_STORE", store)
@@ -28,7 +32,7 @@ fn bank(store: &PathBuf, when: &str, project: Option<&str>) {
 /// Returns (exit code, stdout).
 fn guard(store: Option<&PathBuf>, args: &[&str], stdin: &str) -> (i32, String) {
     let mut c = Command::new(bin());
-    c.arg("guard").args(args).env_remove("INSTINCT_STORE");
+    c.arg("guard").args(args).env_remove("INSTINCT_STORE").env_remove("XDG_DATA_HOME").env("HOME", empty_home());
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
     }
@@ -133,7 +137,7 @@ fn codex_payload_gets_the_same_json_form() {
 fn the_prompt_hook_never_blocks_the_users_prompt() {
     let run = |store: Option<&PathBuf>, stdin: &str| -> i32 {
         let mut c = Command::new(bin());
-        c.arg("prompt").env_remove("INSTINCT_STORE");
+        c.arg("prompt").env_remove("INSTINCT_STORE").env_remove("XDG_DATA_HOME").env("HOME", empty_home());
         if let Some(s) = store {
             c.env("INSTINCT_STORE", s);
         }
