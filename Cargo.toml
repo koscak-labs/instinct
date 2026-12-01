@@ -1,13 +1,27 @@
 [package]
-name = "instinct"
-version = "0.1.2"
+name = "instinct-cli"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
 authors = ["Filip Koščák"]
-description = "An inference-time adaptation skill for AI agents: learn methods from experience and use them to choose a first move across harnesses."
+description = "Local-first RAG memory for AI agents. Give Claude Code, Codex and MCP agents the methods your last agent earned, backed by embedded Helix DB."
+repository = "https://github.com/koscak-labs/instinct"
+homepage = "https://koscak.ai/instinct/"
+readme = "CRATE.md"
+keywords = ["agent-memory", "rag", "agent-skills", "mcp", "ai-agents"]
+categories = ["command-line-utilities", "development-tools"]
+include = [
+    "/src/**", "/runtime/helix-db.rs", "/skills/instinct/**",
+    "/bench/*.rs", "/bench/*.hlx", "/bench/*.json", "/bench/transfer-cues.txt",
+    "/bench/backtest/run.*", "/bench/backtest/fixtures.json", "/bench/everyday/fixtures.json",
+    "/bench/first-use/*.json", "/tools/db-workbench.*", "/examples/*.hlx", "/tests/demo.rs",
+    "/Cargo.toml", "/Cargo.lock", "/CRATE.md", "/LICENSE", "/NOTICE",
+]
 
-keywords = ["agent-memory", "agent-skills", "mcp", "ai-agents", "decision-making"]
+[[bin]]
+name = "instinct"
+path = "src/main.rs"
 
 [[example]]
 name = "transfer"

@@ -9,6 +9,7 @@ GCC # pub project: String
 GCC # pub persona: String
 GCC # pub harness: String
 GCC # pub version: String
+GCC # pub machine: String
 GCC # pub valid_until: u64
 TTT # end
 TAG # #[derive(Clone, Default, Debug)]
@@ -17,10 +18,11 @@ GCC # pub project: String
 GCC # pub persona: String
 GCC # pub harness: String
 GCC # pub version: String
+GCC # pub machine: String
 TTT # end
 AAA # pub fn env_scope() -> Scope
 AAC # let v = |k: &str| std::env::var(k).unwrap_or_default()
-TAC # Scope { project: v("INSTINCT_PROJECT"), persona: v("INSTINCT_PERSONA"), harness: v("INSTINCT_HARNESS"), version: v("INSTINCT_HARNESS_VERSION") }
+TAC # Scope { project: v("INSTINCT_PROJECT"), persona: v("INSTINCT_PERSONA"), harness: v("INSTINCT_HARNESS"), version: v("INSTINCT_HARNESS_VERSION"), machine: v("INSTINCT_MACHINE") }
 TTT # end
 AAA # pub fn scope_check(m: &Meta, s: &Scope, now: u64) -> Result<(), &'static str>
 CAA # if m.state == "quarantined" || m.evidence_status == "contradicted"
@@ -29,7 +31,7 @@ TTT # end
 CAA # if m.valid_until != 0 && now > m.valid_until
 AAC # return Err("expired")
 TTT # end
-AGA # for (required, actual, reason) in [(&m.project, &s.project, "project"), (&m.persona, &s.persona, "persona"), (&m.harness, &s.harness, "harness"), (&m.version, &s.version, "version")]
+AGA # for (required, actual, reason) in [(&m.project, &s.project, "project"), (&m.persona, &s.persona, "persona"), (&m.harness, &s.harness, "harness"), (&m.version, &s.version, "version"), (&m.machine, &s.machine, "machine")]
 CAA # if !required.is_empty() && required != actual
 AAC # return Err(reason)
 TTT # end

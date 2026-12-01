@@ -78,3 +78,20 @@ instinct default "$id" --project studio --clear
 CLI decisions expose the instruction and reference separately from the observed method. The prompt hook and MCP recall show both. An older bank has no standing instructions until its owner records one. Quarantining a lesson clears its instruction.
 
 The two rehearsal cases read the same scoped journal snapshot and run through the normal recall policy. A host can compare each case’s decision in its idle or sleep job. Both cases may recall the same lesson. The agent still has to interpret the changed brief. The command records zero hits, misses or deliveries and never banks its own hypothetical result. Optional query embeddings use the host's configured endpoint just as during ordinary recall.
+
+
+## Machine-specific experience
+
+Give each host a stable alias such as `laptop` or `build-runner`. Use the same alias after a restart. Instinct reads it from `INSTINCT_MACHINE`, the CLI's `--machine`, or the MCP recall argument `machine`. No hostname is collected automatically.
+
+```sh
+export INSTINCT_MACHINE=laptop
+instinct bank --applicability-machine laptop --title 'Find the preview export' \
+  --when 'Preview export opens an older draft' --found 'The viewer was reading the previous export folder' \
+  --how 'Open the file shown in the viewer and compare it with the export destination' \
+  --evidence 'Synthetic check on the laptop found a second export folder'
+instinct decide --q 'Preview export opens an older draft' --machine laptop
+instinct decide --q 'Preview export opens an older draft' --machine build-runner
+```
+
+In a bank containing just that lesson, the first lookup returns it and the second returns no experience. An unspecified machine also excludes that lesson. Two agents that share a trusted bank can adapt to different machines. Each host manages its own file unless you have explicitly arranged to share it. Older binaries skip the new machine-only record type. Previously banked portable lessons keep their IDs and remain usable.

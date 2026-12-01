@@ -1,5 +1,11 @@
 # Instinct 0.1.1
 
+## 0.2.0
+
+**Give your next agent the instincts your last one earned.** A lesson can now travel between agents while staying scoped to the one machine where a particular setup works. Portable methods and existing bank IDs keep working. Share the package’s exact skill with any harness using `instinct skill`.
+
+This release also carries scoped standing instructions, rehearsal for changed briefs, faster warm offline recall, dash-prefixed CLI field values, and a verified-recovery exercise for Helix DB contributors. [Review the agent decisions](bench/standing/README.md) · [Try the recovery exercise](CONTRIBUTING.md)
+
 ## 0.1.2
 
 The lesson studio, replay and three-round test now share the Koščák Labs visual system with the portfolio. The portable HTML downloads include their fonts, mark and styles. The new captioned clip still uses the recorded badge sheets. Agent behavior and the Helix DB file format are compatible with 0.1.1.
