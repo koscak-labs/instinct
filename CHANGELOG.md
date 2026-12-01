@@ -7,6 +7,12 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ### Changed
 - The tripwire hook now ships in the main `instinct` plugin, so `/plugin install instinct@koscak-labs` alone warns before risky shell commands and seeds the starter tripwires on the first one. `instinct-autorecall` keeps only the per-prompt lesson, so installing both still warns once per command. Checked live with Claude Code loading the plugin from a checkout (`--plugin-dir`): a missing bank was created with 36 tripwires and the agent's `rm -rf "$BUILD_DIR"/*` got one warning, with both plugins loaded or only the main one.
 
+### Fixed
+- One observation now counts once. When two lessons recorded the same outcome (two agents reporting the same successful edit, say), consolidating them could turn that one edit into two hits. The Helix fold in `src/consolidation.hlx` now counts an identified observation once and gives conflicting live verdicts no vote. All ten consolidation regressions fail on 0.3.1 and pass now.
+- Racing hooks deliver once. A prompt hook and a tool hook running at the same moment in one session now share one recorded delivery, under a cross-process lock. In a synchronized 12-hook race, 0.3.1 emitted 12 copies in one session and lost 5 of 12 records across sessions while pruning. Now it delivers once and keeps all 12. Warm lookups are unchanged (15.92 ms before, 15.88 ms after, median at 2,000 lessons).
+- The skill teaches agents to reuse one observation reference (`--outcome-id`) when they retry a verdict, and to carry a correction into a plain chat as a portable lesson card.
+- The Simplified Chinese and Japanese READMEs list the binaries for all five platforms and the install scripts, instead of saying they come with the next release.
+
 ## 0.3.1 - 2026-12-01
 
 ### Added

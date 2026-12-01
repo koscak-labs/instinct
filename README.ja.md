@@ -144,7 +144,24 @@ cargo install --locked instinct-cli
 instinct demo
 ```
 
-Linux x86_64 では、Rust なしで[ビルド済みバイナリ](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-linux-x86_64.tar.gz)をダウンロードできます。macOS、Windows、ARM 版 Linux 向けのビルドは次のリリースで提供します。`instinct demo` は使い捨ての bank を使い、新しいエージェントが、見覚えのある依頼と無関係な依頼に対して何を受け取るかを見せます。
+`instinct demo` は使い捨ての bank を使い、新しいエージェントが、見覚えのある依頼と無関係な依頼に対して何を受け取るかを見せます。
+
+#### Rust なしで入れる
+
+ビルド済みバイナリは Linux（x86_64、arm64）、macOS（Intel、Apple シリコン）、Windows 向けにあります。スクリプトをダウンロードし、中身を読んでから実行してください。
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
+```
+
+Windows の PowerShell では：
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+スクリプトは最新リリースからお使いのシステム用のバイナリを取得し、そのリリースの `SHA256SUMS` で検証して、一致しなければインストールしません。
 
 ### 2. レッスンの置き場所を選ぶ
 

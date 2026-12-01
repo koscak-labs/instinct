@@ -144,7 +144,24 @@ cargo install --locked instinct-cli
 instinct demo
 ```
 
-在 Linux x86_64 上可以跳过 Rust，直接下载[预编译二进制文件](https://github.com/koscak-labs/instinct/releases/latest/download/instinct-linux-x86_64.tar.gz)。macOS、Windows 和 ARM 上的 Linux 版本会随下一个版本发布。`instinct demo` 用一个临时 bank，演示全新的 agent 面对熟悉的请求和不相关的请求时分别会拿到什么。
+`instinct demo` 用一个临时 bank，演示全新的 agent 面对熟悉的请求和不相关的请求时分别会拿到什么。
+
+#### 不装 Rust
+
+预编译二进制文件覆盖 Linux（x86_64、arm64）、macOS（Intel、Apple 芯片）和 Windows。先下载脚本，读一遍，再运行：
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
+```
+
+在 Windows 的 PowerShell 里：
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+脚本会从最新版本下载适合你系统的二进制文件，用该版本的 `SHA256SUMS` 校验，不一致就拒绝安装。
 
 ### 2. 选择经验存放的位置
 
