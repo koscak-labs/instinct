@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct guard`, a pre-tool tripwire. It reads a PreToolUse payload (Claude Code, Codex; Gemini CLI and Copilot CLI shapes are parsed), runs the same scoped recall as `instinct prompt` on the tool name plus its command or path, and adds a matching lesson as context. It never blocks, and stays silent with exit 0 when nothing fits, on bad input, or without `INSTINCT_STORE`. `instinct-autorecall` now registers it on shell tools.
 - Claude Code plugin marketplace in the repo. `/plugin marketplace add koscak-labs/instinct` then `/plugin install instinct@koscak-labs` installs the skill and the MCP server. `instinct-autorecall` is a separate, opt-in plugin for the prompt hook.
 - Release workflow that builds `instinct` for macOS (arm64 and x86_64), Linux (x86_64 and arm64) and Windows on every `v*` tag, with one SHA256SUMS file.
 - `cargo binstall instinct-cli` support, starting with the first release built by that workflow.

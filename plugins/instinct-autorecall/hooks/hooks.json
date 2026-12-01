@@ -12,6 +12,19 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|shell|run_shell_command|exec_command",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "[ -n \"$INSTINCT_STORE\" ] || { umask 077; export INSTINCT_STORE=\"$HOME/.local/share/instinct/bank.hxdb\"; }; exec instinct guard",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
