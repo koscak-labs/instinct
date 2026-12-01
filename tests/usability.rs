@@ -22,6 +22,7 @@ fn cmd(home: &Path, args: &[&str]) -> Command {
         .env_remove("XDG_DATA_HOME")
         .env_remove("INSTINCT_TELEMETRY_DIR")
         .env("HOME", home)
+        .env("LOCALAPPDATA", home.join(".local").join("share"))
         .current_dir(home);
     c
 }
@@ -62,12 +63,12 @@ fn default_store_is_under_home_and_private() {
 fn xdg_data_home_then_env_override() {
     let home = dir("xdg-home");
     let xdg = dir("xdg-data");
-    let (code, _, err) = out(cmd(&home, &BANK).env("XDG_DATA_HOME", &xdg));
+    let (code, _, err) = out(cmd(&home, &BANK).env("XDG_DATA_HOME", &xdg).env("LOCALAPPDATA", &xdg));
     assert_eq!(code, 0, "{err}");
     assert!(xdg.join("instinct/bank.hxdb").is_file());
     assert!(!home.join(".local").exists());
     let explicit = dir("explicit").join("mine.hxdb");
-    let (code, _, err) = out(cmd(&home, &BANK).env("INSTINCT_STORE", &explicit).env("XDG_DATA_HOME", &xdg));
+    let (code, _, err) = out(cmd(&home, &BANK).env("INSTINCT_STORE", &explicit).env("XDG_DATA_HOME", &xdg).env("LOCALAPPDATA", &xdg));
     assert_eq!(code, 0, "{err}");
     assert!(explicit.is_file());
 }
