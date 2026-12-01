@@ -13,5 +13,5 @@ cargo build --release --locked --offline --target wasm32-unknown-unknown \
 
 mkdir -p "$out"
 cp "$target/wasm32-unknown-unknown/release/instinct_playground.wasm" "$out/"
-cp "$here/web/index.html" "$here/web/app.js" "$out/"
+cp "$here/web/index.html" "$here/web/app.js" "$here/web/grade.js" "$out/"
 echo "wrote $out ($(wc -c < "$out/instinct_playground.wasm") byte wasm)"

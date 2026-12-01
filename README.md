@@ -20,7 +20,7 @@ It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode a
 
 [![Install Instinct](docs/assets/readme/install.png)](#install)
 
-[Try the engine in your browser](https://koscak-labs.github.io/instinct/playground/). The page runs the same recall code as the CLI, compiled to WebAssembly. Save a lesson, mark it wrong twice, and watch it go quiet. You can share what you built as a link.
+**[Grade your CLAUDE.md](https://koscak-labs.github.io/instinct/playground/)** in your browser: paste it and see how many tokens it adds to every prompt, next to what Instinct would add. Nothing leaves the page. The same page runs the real engine, compiled to WebAssembly. Save a lesson, mark it wrong twice, and watch it go quiet. You can share what you built as a link.
 
 ## See it in 30 seconds
 
@@ -177,7 +177,7 @@ The hook reads your prompt and working folder, finds at most one lesson, and add
 
 ## Instinct vs CLAUDE.md and AGENTS.md
 
-If you have a handful of rules, put them in `CLAUDE.md` or `AGENTS.md` and stop there. In our [Claude to Codex handoff test](bench/relay/README.md), pasting the lesson straight into the prompt worked as well as Instinct.
+If you have a handful of rules, put them in `CLAUDE.md` or `AGENTS.md` and stop there. In our [Claude to Codex handoff test](bench/relay/README.md), pasting the lesson straight into the prompt worked as well as Instinct. Not sure how big yours is? [Grade it in your browser](https://koscak-labs.github.io/instinct/playground/).
 
 Instinct starts to pay off as the list grows, and when a lesson stops being true. We put 80 developer lessons in one memory file and in an Instinct bank, then asked 60 questions. Forty of them have a matching lesson and twenty are unrelated:
 

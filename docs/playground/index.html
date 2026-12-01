@@ -57,6 +57,23 @@
     ul.bank li.shared { border-left: 3px solid var(--green); padding-left: 14px; }
     pre.copied { margin: 8px 0 0; padding: 10px 12px; background: var(--black); border: 1px solid var(--rule); font: 13px/1.5 var(--mono); color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
     .hint { font: 13px/1.5 var(--mono); color: var(--mute); margin: 10px 0 0; }
+    .gtext { font: 13px/1.5 var(--mono); }
+    .gcard { display: grid; grid-template-columns: auto 1fr; border: 1px solid var(--rule); border-left: 3px solid var(--green); background: var(--panel); margin-top: 24px; }
+    .gletter { font: 700 clamp(4rem, 12vw, 6.5rem)/1 var(--mono); color: var(--green); padding: 24px 32px; border-right: 1px solid var(--rule); display: flex; align-items: center; }
+    .gbody { padding: 20px 24px; min-width: 0; }
+    .gbody h3 { margin: 0 0 14px; font-size: 1.15rem; }
+    .gtitle { font: 600 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--green); margin: 0 0 10px; }
+    .gsub { font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--rule); }
+    dl.gstats { margin: 8px 0 0; display: grid; grid-template-columns: 19em 1fr; gap: 6px 24px; }
+    .gstats dt { color: var(--soft); font-size: 15px; }
+    .gstats dd { margin: 0; font: 15px/1.5 var(--mono); }
+    ul.gscale { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 24px; font: 13px/1.4 var(--mono); color: var(--soft); }
+    ul.gscale strong { color: var(--green); }
+    .gnote { font: 13px/1.5 var(--mono); color: var(--mute); margin: 10px 0 0; max-width: 46em; }
+    .gimport { border: 1px solid var(--rule); padding: 14px 16px; margin-top: 24px; }
+    .gimport h3 { margin: 0 0 8px; font-size: 1rem; }
+    .gimport pre { margin: 8px 0 0; padding: 10px 12px; background: var(--black); border: 1px solid var(--rule); font: 13px/1.5 var(--mono); color: var(--soft); overflow-wrap: anywhere; white-space: pre-wrap; }
+    .soon { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--green); color: var(--green); padding: 3px 6px; margin-left: 8px; }
     .note { font: 13px/1.5 var(--mono); color: var(--mute); margin-top: 12px; }
     ul.bank { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
     ul.bank li { border-bottom: 1px solid var(--rule); padding: 16px 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: center; }
@@ -76,6 +93,10 @@
       .lesson dl { grid-template-columns: 1fr; gap: 0; }
       .lesson dt { margin-top: 10px; }
       ul.bank li { grid-template-columns: 1fr; }
+      .gcard { grid-template-columns: 1fr; }
+      .gletter { border-right: 0; border-bottom: 1px solid var(--rule); padding: 16px 24px; }
+      dl.gstats { grid-template-columns: 1fr; gap: 0; }
+      .gstats dt { margin-top: 10px; }
       .stat { text-align: left; }
     }
   </style>
@@ -96,6 +117,19 @@
     <p id="shared" class="shared-note" role="status" hidden></p>
 
     <noscript><p>This page needs JavaScript to run the engine. The <a href="https://github.com/koscak-labs/instinct">source and CLI</a> work without it.</p></noscript>
+
+    <section id="grade" aria-labelledby="grade-h">
+      <h2 id="grade-h">Grade your memory file</h2>
+      <p>Paste your CLAUDE.md, AGENTS.md or .cursorrules. It is read in this tab and never leaves it. Nothing is uploaded or stored.</p>
+      <div id="g-shared" aria-live="polite"></div>
+      <form id="grade-form">
+        <label for="g-text">Your memory file</label>
+        <textarea id="g-text" class="gtext" rows="9" spellcheck="false" placeholder="# Project rules&#10;- Use pnpm, not npm.&#10;- Run the tests before you commit."></textarea>
+        <div class="actions"><button type="submit">Grade it</button><button id="g-sample" class="ghost" type="button">Try a sample</button></div>
+      </form>
+      <p id="g-msg" class="gnote" role="status"></p>
+      <div id="g-out" aria-live="polite"></div>
+    </section>
 
     <section aria-labelledby="recall-h">
       <h2 id="recall-h">1. Describe a situation</h2>
