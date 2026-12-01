@@ -1,0 +1,196 @@
+yes|No, use pnpm, not npm.
+yes|I told you, the tests live in tests/, not src/.
+yes|That's the wrong file. The config is in config/app.toml.
+yes|Stop adding comments to everything.
+yes|Don't use mocks for the database tests, I said we hit a real Postgres.
+yes|That's not what I asked for. I wanted the function renamed, not rewritten.
+yes|You keep using npm. This repo uses pnpm.
+yes|no no, we use yarn here
+yes|I already told you not to touch the lockfile
+yes|nope, it's in lib/, not src/
+yes|Wrong directory. The migrations go in db/migrate.
+yes|please stop reformatting files I didn't ask you to change
+yes|As I said before, always run cargo fmt before committing.
+yes|Why do you keep deleting my TODO comments? Leave them alone.
+yes|No. Use the existing logger instead of println.
+yes|I said use tabs, not spaces.
+yes|You forgot to run the tests again.
+yes|That's wrong, the port is 8081 not 3000.
+yes|Don't ever commit directly to main. I told you that yesterday.
+yes|Again with the semicolons? We don't use them in this project.
+yes|No, I meant the staging branch, not production.
+yes|how many times do I have to say it, use snake_case
+yes|Never push without asking me first.
+yes|From now on, run the linter before you say you're done.
+yes|not the root package.json, the one inside apps/web
+yes|You didn't read the README. The build is make all, not cargo build.
+yes|stop it, don't rewrite the whole file for a one-line fix
+yes|No, that's not how we name things here. Components are PascalCase.
+yes|Use rg instead of grep in this repo.
+yes|I asked you to fix the bug, not refactor the module.
+yes|Stop using var, we use const.
+yes|Uh no, the tests go under tests/unit, not next to the source.
+yes|It's not in src, it's in packages/core.
+yes|wrong branch, we release from develop
+yes|Nope. Don't touch the generated files in dist/.
+yes|You ignored what I said about the style guide.
+yes|I never asked you to install anything. Remove that dependency.
+yes|Don't add type annotations to the old code, I said only new files.
+yes|that is not what i wanted at all, I need the retry in the client not the server
+yes|Please don't use emojis in commit messages
+yes|We always use bun here. Please stop reaching for npm.
+yes|No more force pushes. Ever.
+yes|that's the wrong approach, use the cache layer
+yes|Read the instructions again: output goes to out/, not build/.
+yes|I said no mocks!
+yes|You used the wrong test runner. It's vitest.
+yes|hold on, that's wrong. we deploy with fly, not heroku
+yes|Don't change the public API, I told you the CLI must stay stable.
+yes|For the last time: never edit files in vendor/.
+yes|Stop it with the print debugging, use the logger
+yes|No - put it in the utils folder, like I said.
+yes|It should be pytest, not unittest. We talked about this.
+yes|You did it again, you deleted the migration.
+yes|No, run it with --release. Always with --release.
+yes|you shouldn't change the Cargo.lock by hand
+yes|Not like that. We use early returns, not nested ifs.
+yes|ugh, wrong again. the config file is .env.local
+yes|Don't mock the clock, use the fake time helper.
+yes|Incorrect, the API returns snake_case and we map it in the adapter.
+yes|No, stop. Don't run migrations on the dev database.
+yes|I did not ask you to change the tests.
+yes|That's not right. Our changelog goes at the top.
+yes|Nope, do it with a transaction instead.
+yes|The tests are in __tests__, I keep telling you that.
+yes|you always put the imports in the wrong order, they're sorted alphabetically here
+yes|Don't ask me which package manager, it's pnpm
+yes|we don't use classes in this codebase, only functions
+yes|NO. Do not add new dependencies.
+yes|Actually we use tabs here, please redo that.
+yes|you edited the wrong file again
+no|No rush, whenever you get to it.
+no|Don't forget to add tests for the new endpoint.
+no|Is there no way to make this faster?
+no|Sorry, I meant pnpm, typo in my last message.
+no|Add a retry to the fetch helper.
+no|Why is the build failing on Windows?
+no|Can you run the tests again?
+no|No problem, that works for me.
+no|Don't worry about the lint warnings for now.
+no|Let's use pnpm for this project.
+no|Please write a function that parses ISO dates.
+no|What does this error mean?
+no|Nothing wrong with the approach, looks good. Ship it.
+no|no worries, thanks
+no|Stop the dev server when you're done.
+no|Can you explain how the cache invalidation works?
+no|There's no config file yet, create one.
+no|I think we should use postgres, what do you think?
+no|Rename getUser to fetchUser everywhere.
+no|oops, wrong paste. ignore that
+no|Don't hesitate to ask if the spec is unclear.
+no|Thanks, that fixed it!
+no|Which file has the wrong timezone handling?
+no|Never mind, I found it myself.
+no|Run the tests and tell me what fails.
+no|Summarize the diff between main and this branch.
+no|I told my team about the migration plan, can you draft the doc?
+no|Could you use rg to find every TODO?
+no|Looks right to me. Commit it.
+no|There's a bug where the cache is not invalidated, please fix it.
+no|My bad, I pasted the wrong file. Here is the right one.
+no|No, thanks, I'm good.
+no|Add a flag so users can opt out, not an env var.
+no|Is it wrong to store the token in a cookie?
+no|I need you to stop and look at this log first.
+no|Please don't hesitate to refactor if it makes it clearer.
+no|The wrong file got deployed last week, how do we prevent that?
+no|I said hi to the maintainers, they're friendly.
+no|Why did the test fail?
+no|Write a script that never exits on error but logs it.
+no|Make sure not to leak secrets in the logs.
+no|Don't you think we should split this module?
+no|we need to talk about the roadmap
+no|yes, go ahead
+no|ok do it
+no|Use a hashmap for the lookup.
+no|Show me the stop condition of the loop.
+no|Fix the failing test in tests/parser.rs
+no|How do I stop a docker container?
+no|Do not worry, it is only a draft.
+no|Create a new branch called fix/login and push it.
+no|What's wrong with this regex?
+no|Again, thanks for the help.
+no|I'd like to use tabs, is that okay?
+no|No one has touched this module in years, can you document it?
+no|Is the lockfile up to date?
+no|Check whether the wrong version is pinned in package.json.
+no|This is not urgent, but please look at it today.
+no|We use pnpm in this repo.
+no|Don't use this pattern in production code, explain why.
+no|Wait, let me think about that.
+no|no longer needed, delete it
+no|Not sure about the naming, any suggestions?
+no|You are a senior Rust reviewer. Review src/main.rs.
+no|The tests are in tests/, can you add one for the parser?
+no|Great, now do the same for the second endpoint.
+no|Don't do anything yet, just read the file and wait.
+no|That's right, use pnpm.
+no|Add retries, not just a timeout, to the client.
+no|Update the README and don't forget the changelog.
+no|Run it again with --verbose.
+no|Never run this in production without a backup, explain the risks.
+no|Explain why we use pnpm and not npm.
+no|Install the deps and start the server.
+no|Hello, are you there?
+no|Where is the wrong turn in this algorithm?
+yes|No, the logs go to /var/log/app, not the repo root.
+yes|Hey, I said to keep the old API intact.
+yes|that is wrong, we use postgres not mysql
+yes|Never use sudo in these scripts.
+yes|stop creating new files, edit the existing one
+yes|you broke the build again, run the tests before you say its done
+yes|Not again. We have a rule about this: no direct DB access from handlers.
+yes|No, I want it in TypeScript, not JavaScript.
+yes|you did not follow the style guide
+yes|Why are you still using moment? We moved to date-fns.
+yes|Wrong. Commit messages are lowercase here.
+yes|I asked for a small patch, not a rewrite.
+yes|Please do not touch anything under legacy/.
+yes|Nope, the env var is DATABASE_URL.
+yes|that was the wrong command, we build with just not make
+yes|I keep telling you: never auto-format the whole repo.
+yes|Don't add new deps without asking me.
+yes|Use the repo helper instead of rolling your own.
+yes|Come on, I literally said no emojis.
+yes|ahh no, put the test next to the module like we always do
+no|Can you add an emoji picker to the settings page?
+no|Never gonna give you up, but seriously, add the feature.
+no|I told Sarah we would ship on Friday, what is left?
+no|Don't you need to restart the server after that?
+no|Please run the linter and fix what it finds.
+no|Explain what "no such file or directory" means in this context.
+no|I want the output in JSON, not a table.
+no|Stop. Let me look at this myself first.
+no|Wrong number of arguments error on line 40, can you fix it?
+no|Use the logger from utils.
+no|Sounds good, but please add one more test.
+no|This is not working, the page is blank.
+no|The tests are failing in CI but not locally.
+no|Do not run it yet, I want to review the plan.
+no|No questions from me. Go ahead.
+no|Can you stop the process that is using port 3000?
+no|What did I say in the last standup about the deploy?
+no|git reset is wrong here, what should I use?
+no|Don't forget the docs.
+no|Is the config wrong or is it the code?
+no|Nope, not yet, still waiting on review.
+no|It is not a bug, it is a feature request.
+no|Do you want me to use pnpm or npm?
+no|Show the files I did not change.
+no|Great job, no more changes needed.
+no|Write the tests first, then the implementation.
+no|We use pnpm here, so write the install docs accordingly.
+no|you are doing great, keep going
+no|Please do not delete anything, just list what is unused.
+no|Never mind the formatting, focus on the logic.
