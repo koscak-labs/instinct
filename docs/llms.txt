@@ -4,7 +4,7 @@
 
 Instinct works with Claude Code (plugin), Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp and more than 70 other agents through an agent skill (`npx skills add koscak-labs/instinct --skill instinct`), an MCP server over stdio (`instinct mcp`), prompt and tool hooks (`instinct prompt`, `instinct guard`), or a shell block in AGENTS.md.
 
-Measured at 80 lessons and 60 questions: about 249 bytes added per question against 22,957 for pasting the same lessons as one memory file (about 92 times less), 0 wrong lessons on the 40 matching questions against 79, and a warm MCP lookup of 0.22 ms at 10,000 lessons. Recall is lexical (BM25 with word-form folding) and misses some reworded questions; optional Ollama embeddings match by meaning.
+Measured at 80 lessons and 60 questions: about 301 bytes added per question against 22,957 for pasting the same lessons as one memory file (about 76 times less), 1 wrong lesson in total on the 40 matching questions against 79 per question, and a warm MCP lookup of 0.22 ms at 10,000 lessons. Recall is lexical (BM25 with word-form folding) and misses some reworded questions; optional Ollama embeddings match by meaning.
 
 ## Docs
 

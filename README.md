@@ -12,6 +12,29 @@
 
 **Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
 
+<p align="center">
+  <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
+</p>
+
+**Install**
+
+```sh
+# Claude Code
+/plugin marketplace add koscak-labs/instinct
+/plugin install instinct@koscak-labs
+
+# everything else
+cargo install --locked instinct-cli
+```
+
+Prebuilt binaries and other agents: [Install](#install).
+
+- **About 76x fewer bytes per prompt** than the same lessons in a CLAUDE.md. [Memory-file bench](bench/flat-file/README.md)
+- **Killed shells fell from 8.4 a day to 0.3** with tripwires, 57 days on our own machine. [Field report](docs/field-report.md)
+- **Hooks answer in about 12 to 15 ms** at 2,000 lessons. [PR #59](https://github.com/koscak-labs/instinct/pull/59)
+
+⭐ Star it if your agent should stop repeating your corrections.
+
 You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
 
 Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, it saves the fix as a short lesson in a file on your machine. Before its next decision, any agent that reads that file gets the one lesson that fits, or nothing. Before a command a lesson is about, Claude Code and Codex get it as a warning. Lessons that keep getting marked wrong stop coming back.
@@ -65,7 +88,7 @@ When you are done, run `unset INSTINCT_STORE` so the next commands use your real
 
 | | What we measured | Details |
 | --- | --- | --- |
-| Tokens | At 80 lessons, a lookup adds about 249 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 92 times more. | [Memory-file bench](bench/flat-file/README.md) |
+| Tokens | At 80 lessons, a lookup adds about 301 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 76 times more. | [Memory-file bench](bench/flat-file/README.md) |
 | Lookup time | A warm lookup through the MCP server takes 0.22 ms at 10,000 lessons. A cold CLI call takes about 5 ms at 100 lessons. | [Storage measurements](docs/helix-showcase.md) |
 | Asking you again | With the lesson available, a fresh Codex printed all four badges. With an empty bank, it stopped and asked for the desk note. | [Handoff test](bench/relay/README.md) |
 | Context per task | Across six first-use tasks, the lessons handed over came to 4,365 bytes, against 13,776 for always including the whole bank. | [First-use replies](bench/first-use/README.md) |
@@ -193,10 +216,10 @@ Instinct starts to pay off as the list grows, and when a lesson stops being true
 
 | | Memory file | Instinct (`--k 1`) |
 | --- | ---: | ---: |
-| Text added per question, all 60 | 22,957 bytes | 249 bytes |
-| Wrong lessons added, 40 matching questions | 79 per question | 0 |
+| Text added per question, all 60 | 22,957 bytes | 301 bytes |
+| Wrong lessons added, 40 matching questions | 79 per question | 1 in total |
 | Unrelated questions that got a lesson anyway | 20 of 20 | 1 of 20 |
-| Right lesson ranked first | in the file, unranked | 34 of 40 |
+| Right lesson ranked first | in the file, unranked | 38 of 40 |
 | A lesson after three recorded misses | still in the file | no longer returned |
 
 The memory file never misses a lesson it contains. Instinct missed 6 of 40, all of them questions worded differently from the lesson. No model read either version, so this measures what reaches the prompt and not what the agent does with it. [Lessons, questions and every result](bench/flat-file/README.md) · `cargo run --release --locked --offline --example flatfile`
@@ -289,7 +312,7 @@ The [transfer experiment](bench/README.md) has the discovery prompt, the saved l
 
 **How is this different from CLAUDE.md or AGENTS.md?** A memory file goes into every prompt in full, and a wrong rule stays until someone edits it out. Instinct hands over the one lesson that fits, nothing when none does, and drops lessons that keep missing. With a few rules, the memory file is simpler.
 
-**Does it save tokens?** Compared with pasting a memory file into every prompt, yes. At 80 lessons a lookup adds about 249 bytes where the file adds 22,957, and an unrelated question usually adds nothing. With only a few rules the difference is small.
+**Does it save tokens?** Compared with pasting a memory file into every prompt, yes. At 80 lessons a lookup adds about 301 bytes where the file adds 22,957, and an unrelated question usually adds nothing. With only a few rules the difference is small.
 
 **Is it fast enough to run on every prompt?** A warm lookup through the MCP server takes well under a millisecond, even at 10,000 lessons. A hook that starts the CLI each time takes a few milliseconds.
 

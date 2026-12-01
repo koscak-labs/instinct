@@ -17,7 +17,7 @@ The files came from 2,392 distinct repositories. The largest single file was 214
 
 ## What this means
 
-A memory file is the simplest way to give an agent context, and for a handful of rules it is the right one. The cost is that every rule rides along on every prompt, whether it applies or not. Instinct hands over only the lesson that fits: at 80 lessons it adds about 249 bytes per question where the same lessons as one file add 22,957 ([bench](../flat-file/README.md)). To see what your own file costs, run `instinct audit CLAUDE.md` or [grade it in your browser](https://koscak-labs.github.io/instinct/playground/).
+A memory file is the simplest way to give an agent context, and for a handful of rules it is the right one. The cost is that every rule rides along on every prompt, whether it applies or not. Instinct hands over only the lesson that fits: at 80 lessons it adds about 301 bytes per question where the same lessons as one file add 22,957 ([bench](../flat-file/README.md)). To see what your own file costs, run `instinct audit CLAUDE.md` or [grade it in your browser](https://koscak-labs.github.io/instinct/playground/).
 
 ## Method
 

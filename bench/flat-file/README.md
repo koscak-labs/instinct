@@ -51,7 +51,7 @@ Bytes injected is the size of what the agent would read. For B it is the stdout 
 | A flat file | unrelated near (8) | 8 | - | - | 22,957 | 183,656 | 640 | 8 |
 | B k=1 and k=3 | unrelated near (8) | 8 | - | - | 54 | 429 | 1 | 1 |
 
-Across all 60 queries, A injected 1,377,420 bytes (22,957 each). B with `--k 1` injected 14,921 bytes (249 each, about 92 times less). B with `--k 3` injected 25,830 bytes (431 each, about 53 times less).
+Across all 60 queries, A injected 1,377,420 bytes (22,957 each). B with `--k 1` injected 18,059 bytes (301 each, about 76 times less). B with `--k 3` injected 33,094 bytes (552 each, about 42 times less).
 
 Recall in one line each:
 
