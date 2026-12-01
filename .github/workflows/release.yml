@@ -102,3 +102,59 @@ jobs:
           rm -f assets/SHA256SUMS
           (cd assets && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" assets/SHA256SUMS --clobber
+  publish-crate:
+    # Runs only after every platform built and tested. Needs the CARGO_REGISTRY_TOKEN repo secret; without it the
+    # job says so and skips, so a tag still produces the binaries. A version already on crates.io is skipped.
+    needs: checksums
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Publish instinct-cli to crates.io
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::notice::CARGO_REGISTRY_TOKEN is not set; skipping crates.io publish"; exit 0
+          fi
+          if curl -fsS -A "instinct-release (github.com/koscak-labs/instinct)" "https://crates.io/api/v1/crates/instinct-cli/$version" >/dev/null 2>&1; then
+            echo "::notice::instinct-cli $version is already on crates.io"; exit 0
+          fi
+          cargo publish --locked
+  publish-mcp:
+    # The MCP Registry checks the crate on crates.io, so this waits until the version is there (published by the job
+    # above or by hand). Login is GitHub OIDC, which needs no secret for io.github.* names.
+    needs: publish-crate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Wait for the crate on crates.io
+        id: crate
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for i in $(seq 1 20); do
+            if curl -fsS -A "instinct-release (github.com/koscak-labs/instinct)" "https://crates.io/api/v1/crates/instinct-cli/$version" >/dev/null 2>&1; then
+              echo "present=yes" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            sleep 30
+          done
+          echo "::notice::instinct-cli $version is not on crates.io yet; skipping the MCP Registry publish"
+          echo "present=no" >> "$GITHUB_OUTPUT"
+      - name: Publish server.json to the MCP Registry
+        if: steps.crate.outputs.present == 'yes'
+        run: |
+          curl -fsSL -o mcp.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.21/mcp-publisher_linux_amd64.tar.gz
+          echo "ca2e5b24e8fc2718be4bb58ab086b39b7d60c79840c24b2057bc3f36d6ab2a59  mcp.tar.gz" | sha256sum -c -
+          tar -xzf mcp.tar.gz mcp-publisher
+          ./mcp-publisher login github-oidc
+          if ! out=$(./mcp-publisher publish 2>&1); then
+            echo "$out"
+            echo "$out" | grep -qi 'already' && { echo "::notice::this version is already in the MCP Registry"; exit 0; }
+            exit 1
+          fi
+          echo "$out"
