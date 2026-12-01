@@ -123,3 +123,30 @@ fn codex_payload_gets_the_same_json_form() {
     let input = "{\"session_id\":\"s\",\"turn_id\":\"t\",\"cwd\":\"/tmp\",\"hook_event_name\":\"PreToolUse\",\"model\":\"m\",\"permission_mode\":\"default\",\"tool_name\":\"Bash\",\"tool_use_id\":\"u\",\"tool_input\":{\"command\":\"pkill -f server\"}}";
     assert!(guard(Some(&s), &[], input).1.contains("\"hookEventName\":\"PreToolUse\""));
 }
+
+/// `instinct prompt` is a UserPromptSubmit hook. Claude Code treats exit 2 as "block and erase the
+/// prompt", so every failure (no store, bad payload, damaged bank) must exit 0.
+#[test]
+fn the_prompt_hook_never_blocks_the_users_prompt() {
+    let run = |store: Option<&PathBuf>, stdin: &str| -> i32 {
+        let mut c = Command::new(bin());
+        c.arg("prompt").env_remove("INSTINCT_STORE");
+        if let Some(s) = store {
+            c.env("INSTINCT_STORE", s);
+        }
+        let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        if let Err(e) = child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+            assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "unexpected write error: {e}");
+        }
+        child.wait_with_output().unwrap().status.code().unwrap()
+    };
+    let payload = "{\"prompt\":\"run the test suite\",\"cwd\":\"/tmp\"}";
+    assert_eq!(run(None, payload), 0, "no store");
+    let good = store("prompt-badjson");
+    bank(&good, "running the test suite offline", None);
+    assert_eq!(run(Some(&good), "not json"), 0, "bad payload");
+    let damaged = store("prompt-damaged");
+    std::fs::write(&damaged, b"this is not a bank\n\x00\x01").unwrap();
+    assert_eq!(run(Some(&damaged), payload), 0, "damaged bank");
+    assert_eq!(run(Some(&good), payload), 0, "normal run");
+}

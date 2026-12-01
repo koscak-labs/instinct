@@ -136,6 +136,7 @@ pub fn read(store: &Path, window: Option<u64>, now: u64) -> Totals {
     let floor = window.map(|w| now.saturating_sub(w)).unwrap_or(0);
     let mut t = Totals::default();
     let mut times = Vec::new();
+    let mut guard_bytes = 0u64;
     for line in text.lines() {
         let f: Vec<&str> = line.split(' ').collect();
         if f.len() != 6 {
@@ -149,10 +150,17 @@ pub fn read(store: &Path, window: Option<u64>, now: u64) -> Totals {
         t.lookups += 1;
         if lessons > 0 { t.found += 1 } else { t.empty += 1 }
         t.delivered += bytes;
-        t.whole += whole;
-        t.kept_out += whole.saturating_sub(bytes);
+        // A memory file costs once per prompt, not once per tool call, so a tripwire check never counts
+        // as keeping the whole bank out. What a tripwire adds is a real cost and is subtracted below.
+        if f[1] == "guard" {
+            guard_bytes += bytes;
+        } else {
+            t.whole += whole;
+            t.kept_out += whole.saturating_sub(bytes);
+        }
         times.push(us);
     }
+    t.kept_out = t.kept_out.saturating_sub(guard_bytes);
     times.sort_unstable();
     if !times.is_empty() {
         t.median_us = times[times.len() / 2];
@@ -270,7 +278,9 @@ mod tests {
         fs::write(meter_path(&s), body).unwrap();
         let t = read(&s, None, now);
         assert_eq!((t.lookups, t.found, t.empty), (4, 3, 1));
-        assert_eq!((t.delivered, t.whole, t.kept_out), (150, 3400, 3250));
+        // The guard line is a tripwire check: its 400-byte bank is not "kept out", and its 40 delivered
+        // bytes count against the savings. Whole = 3 x 1000; kept out = 900 + 1000 + 990 - 40.
+        assert_eq!((t.delivered, t.whole, t.kept_out), (150, 3000, 2850));
         assert_eq!((t.median_us, t.p95_us), (30, 50));
     }
 

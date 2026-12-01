@@ -4,6 +4,11 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+### Fixed
+- `instinct prompt` never exits 2 any more. As a UserPromptSubmit hook, exit 2 tells Claude Code to block and erase the prompt, so a missing store, a bad payload or a damaged bank now leaves a note on stderr and exits 0.
+- `instinct guard` reads its payload before any early return, so a harness never writes into a closed pipe.
+- `instinct stats` no longer counts tripwire checks as keeping the whole bank out of a prompt, and what tripwires add is subtracted from the savings.
+
 ### Added
 - `instinct audit FILE`: grades a CLAUDE.md, AGENTS.md or .cursorrules by the tokens it adds to every prompt (A up to 400, B 1,000, C 2,500, D 5,000, F above) and measures what Instinct would add instead, through a temporary bank at top 1. `--share`, `--json`, `--k`.
 - `instinct import FILE --apply`: turns each rule into a lesson with the heading as context and the file and line as evidence. A dry run by default, and idempotent.
@@ -26,7 +31,6 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## 0.2.1 - 2026-12-01
 
 ### Changed
-- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - The skill opens with the decision an agent has to make and the outcome it can learn from.
 - The README walks through a first decision, a lasting bank and the Claude to Codex handoff.
 
@@ -40,7 +44,6 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - Published to crates.io as `instinct-cli`.
 
 ### Changed
-- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - Faster warm offline recall.
 
 ### Fixed
@@ -49,7 +52,6 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## 0.1.2 - 2026-11-30
 
 ### Changed
-- A lesson with at least two hits and a strength of 0.6 or more now recalls as `proven in use`, telling the agent to act on it instead of re-checking its evidence, and `instinct decide` adds `"proven": true`. The skill says the same.
 - The lesson studio, replay and three-round test share the Koščák Labs visual system. The HTML downloads carry their own fonts and styles.
 
 ## 0.1.1 - 2026-11-30

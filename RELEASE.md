@@ -2,7 +2,7 @@
 
 ## 0.2.1
 
-The portable skill now opens with the decision an agent needs to make and the outcome it can learn from. The illustrated setup walks through a first decision, a lasting bank and the Claude-to-Codex badge handoff. [Install Instinct](README.md#install-instinct)
+The portable skill now opens with the decision an agent needs to make and the outcome it can learn from. The illustrated setup walks through a first decision, a lasting bank and the Claude-to-Codex badge handoff. [Install Instinct](README.md#install)
 
 ## 0.2.0
 
