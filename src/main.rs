@@ -1534,6 +1534,47 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
     (text, ids)
 }
 
+/// Byte length of `render_entry(d)` without building it (the meter needs it for every eligible lesson on every
+/// lookup). A test pins it to `render_entry(d).len()`.
+fn render_len(d: &Discovery) -> usize {
+    fn digits(n: u32) -> usize {
+        n.checked_ilog10().map_or(1, |l| l as usize + 1)
+    }
+    let s = d.strength();
+    if !(0.0..9.995).contains(&s) {
+        return render_entry(d).len();
+    }
+    let mut n = "[".len() + d.id.len() + "] ".len() + d.title.len() + "  (strength ".len() + 4
+        + ", ".len() + digits(d.hits) + " hit / ".len() + digits(d.misses) + " miss)".len()
+        + "\n  WHEN: ".len() + d.when.len() + "\n  FOUND: ".len() + d.found.len()
+        + "\n  HOW: ".len() + d.how.len() + "\n  EVIDENCE: ".len() + d.evidence.len();
+    for (key, v) in [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &d.tags)] {
+        if !v.is_empty() {
+            n += "\n  ".len() + key.len() + ": ".len() + v.len();
+        }
+    }
+    n += "\n  VALIDITY: ".len();
+    if d.hits >= 2 && s >= 0.6 {
+        n += VALID_PROVEN_HEAD.len() + digits(d.hits) + " hits, ".len() + digits(d.misses)
+            + VALID_PROVEN_TAIL.len();
+    } else {
+        n += if eligibility::unverified(&d.meta) { VALID_UNVERIFIED } else { VALID_VERIFIED }.len();
+        if d.meta.state == "candidate" || d.meta.source == "mined" {
+            n += VALID_CANDIDATE.len();
+        }
+    }
+    if let Some(i) = &d.standing {
+        n += "\n  STANDING INSTRUCTION (".len() + i.reference.len() + "): ".len() + i.text.len();
+    }
+    n
+}
+
+const VALID_UNVERIFIED: &str = "source claim not independently verified";
+const VALID_VERIFIED: &str = "verified within recorded scope";
+const VALID_CANDIDATE: &str = "; candidate, check original evidence";
+const VALID_PROVEN_HEAD: &str = "proven in use (";
+const VALID_PROVEN_TAIL: &str = " misses); act on it unless the reconsider condition applies";
+
 fn render_entry(d: &Discovery) -> String {
     let standing = d
         .standing
@@ -1552,23 +1593,12 @@ fn render_entry(d: &Discovery) -> String {
 /// act on it instead of re-checking the original evidence every time.
 fn validity_text(d: &Discovery) -> String {
     if d.hits >= 2 && d.strength() >= 0.6 {
-        format!(
-            "proven in use ({} hits, {} misses); act on it unless the reconsider condition applies",
-            d.hits, d.misses
-        )
+        format!("{VALID_PROVEN_HEAD}{} hits, {}{VALID_PROVEN_TAIL}", d.hits, d.misses)
     } else {
         format!(
             "{}{}",
-            if eligibility::unverified(&d.meta) {
-                "source claim not independently verified"
-            } else {
-                "verified within recorded scope"
-            },
-            if d.meta.state == "candidate" || d.meta.source == "mined" {
-                "; candidate, check original evidence"
-            } else {
-                ""
-            }
+            if eligibility::unverified(&d.meta) { VALID_UNVERIFIED } else { VALID_VERIFIED },
+            if d.meta.state == "candidate" || d.meta.source == "mined" { VALID_CANDIDATE } else { "" }
         )
     }
 }
@@ -2462,6 +2492,32 @@ mod reliable_tests {
         ));
         fs::create_dir_all(&p).unwrap();
         p.join("bank.jsonl")
+    }
+    #[test]
+    fn render_len_matches_the_rendered_bytes() {
+        let p = fixture();
+        let mut with_everything = bank_input();
+        with_everything.title = "čas \"quoted\" ünïcode".into();
+        with_everything.tags = "a,b".into();
+        with_everything.reconsider = "if it changes".into();
+        with_everything.applicability_machine = Some("box-1".into());
+        with_everything.when = "fixture condition two".into();
+        op_bank(&p, bank_input()).unwrap();
+        op_bank(&p, with_everything).unwrap();
+        let all = load(&p).unwrap();
+        for d in &all {
+            op_mark(&p, "hit", &d.id, "", "").unwrap();
+        }
+        op_mark(&p, "miss", &all[0].id, "", "").unwrap();
+        for _ in 0..11 {
+            op_mark(&p, "hit", &all[1].id, "", "").unwrap();
+        }
+        let all = load(&p).unwrap();
+        assert_eq!(all.len(), 2);
+        for d in &all {
+            assert_eq!(render_len(d), render_entry(d).len(), "{}", render_entry(d));
+        }
+        assert!(all.iter().any(|d| d.hits >= 10), "two-digit hit counts covered");
     }
     #[test]
     fn lexical_score_preserves_lengths_case_and_repeated_terms() {

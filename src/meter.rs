@@ -38,7 +38,7 @@ pub fn note_eligible(all: &[Discovery]) {
     let t = Instant::now();
     let mut bytes = 0u64;
     for d in all {
-        bytes += render_entry(d).len() as u64;
+        bytes += render_len(d) as u64;
     }
     bytes += 2 * all.len().saturating_sub(1) as u64;
     WHOLE.with(|w| w.set((bytes, t.elapsed().as_micros() as u64)));
