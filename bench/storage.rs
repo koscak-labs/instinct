@@ -136,32 +136,56 @@ fn resident(engine: &Path, store: &Path, count: usize, format: &str) -> io::Resu
     Ok(())
     // hlx:35
 }
-// hlx:36
-fn measure(engine: &Path, store: &Path, count: usize) -> io::Result<()> {
-    // hlx:37
-    let mut writer = BufWriter::new(File::create(store)?);
+// hlx:37
+fn write_cached_vectors(path: &Path, count: usize) -> io::Result<()> {
     // hlx:38
+    let mut sidecar = BufWriter::new(File::create(path.with_extension("hxdb.when.bin"))?);
+    // hlx:39
+    let vector = 0.25f32.to_le_bytes().repeat(768);
+    // hlx:40
     for i in 0..count {
-        // hlx:39
+        // hlx:41
+        let id = format!("fixture-{i}");
+        // hlx:42
+        sidecar.write_all(&(id.len() as u16).to_le_bytes())?;
+        // hlx:43
+        sidecar.write_all(id.as_bytes())?;
+        // hlx:44
+        sidecar.write_all(&768u16.to_le_bytes())?;
+        // hlx:45
+        sidecar.write_all(&vector)?;
+        // hlx:46
+    }
+    // hlx:47
+    sidecar.flush()
+    // hlx:48
+}
+// hlx:49
+fn measure(engine: &Path, store: &Path, count: usize, offline_vectors: bool) -> io::Result<()> {
+    // hlx:50
+    let mut writer = BufWriter::new(File::create(store)?);
+    // hlx:51
+    for i in 0..count {
+        // hlx:52
         let cue = if i == 0 {
             "approved headline".to_owned()
         } else {
             format!("delivery packing group{i} item{i}")
         };
-        // hlx:40
+        // hlx:53
         writeln!(
             writer,
             r#"{{"kind":"discovery","id":"fixture-{i}","title":"Task {i}","when":"{cue}","found":"The requested edit worked","how":"Use the accepted revision","evidence":"Checked the output","source":"banked","state":"candidate","scope_project":"studio"}}"#
         )?;
-        // hlx:41
+        // hlx:54
     }
-    // hlx:42
+    // hlx:55
     writer.flush()?;
-    // hlx:43
+    // hlx:56
     drop(writer);
-    // hlx:44
+    // hlx:57
     let native = store.with_extension("hxdb");
-    // hlx:45
+    // hlx:58
     let migration = Command::new(engine)
         .arg("migrate")
         .arg("--store")
@@ -169,35 +193,45 @@ fn measure(engine: &Path, store: &Path, count: usize) -> io::Result<()> {
         .arg("--to")
         .arg(&native)
         .output()?;
-    // hlx:46
+    // hlx:59
     if !migration.status.success() {
-        // hlx:47
+        // hlx:60
         return Err(io::Error::other(
             String::from_utf8_lossy(&migration.stderr).to_string(),
         ));
-        // hlx:48
+        // hlx:61
     }
-    // hlx:49
+    // hlx:62
     let paths = [store, native.as_path()];
-    // hlx:50
+    // hlx:63
+    if offline_vectors {
+        // hlx:64
+        resident(engine, &native, count, "helix-db-no-sidecar")?;
+        // hlx:65
+        write_cached_vectors(&native, count)?;
+        // hlx:66
+        return resident(engine, &native, count, "helix-db-with-sidecar");
+        // hlx:67
+    }
+    // hlx:68
     let mut samples = [Vec::new(), Vec::new()];
-    // hlx:51
+    // hlx:69
     for trial in 0..33 {
-        // hlx:52
+        // hlx:70
         for step in 0..2 {
-            // hlx:53
+            // hlx:71
             let arm = (trial + step) % 2;
-            // hlx:54
+            // hlx:72
             let mut cmd = Command::new(engine);
-            // hlx:55
+            // hlx:73
             for (key, _) in
                 env::vars_os().filter(|(k, _)| k.to_string_lossy().starts_with("INSTINCT_"))
             {
-                // hlx:56
+                // hlx:74
                 cmd.env_remove(key);
-                // hlx:57
+                // hlx:75
             }
-            // hlx:58
+            // hlx:76
             cmd.env("INSTINCT_STORE", paths[arm]).args([
                 "decide",
                 "--project",
@@ -205,38 +239,38 @@ fn measure(engine: &Path, store: &Path, count: usize) -> io::Result<()> {
                 "--q",
                 "Keep the approved headline",
             ]);
-            // hlx:59
+            // hlx:77
             let start = Instant::now();
-            // hlx:60
+            // hlx:78
             let output = cmd.output()?;
-            // hlx:61
+            // hlx:79
             let elapsed = start.elapsed().as_secs_f64() * 1000.0;
-            // hlx:62
+            // hlx:80
             let reply = String::from_utf8_lossy(&output.stdout);
-            // hlx:63
+            // hlx:81
             if !output.status.success()
                 || !reply.contains(r#""id":"fixture-0""#)
                 || reply.matches(r#""id":"#).count() != 1
             {
-                // hlx:64
+                // hlx:82
                 return Err(io::Error::other("unexpected fixture result"));
-                // hlx:65
+                // hlx:83
             }
-            // hlx:66
+            // hlx:84
             if trial >= 2 {
-                // hlx:67
+                // hlx:85
                 samples[arm].push(elapsed);
-                // hlx:68
+                // hlx:86
             }
-            // hlx:69
+            // hlx:87
         }
-        // hlx:70
+        // hlx:88
     }
-    // hlx:71
+    // hlx:89
     for (arm, times) in samples.iter_mut().enumerate() {
-        // hlx:72
+        // hlx:90
         times.sort_by(f64::total_cmp);
-        // hlx:73
+        // hlx:91
         println!(
             "cold-cli,{},{},{},{:.2},{:.2}",
             ["jsonl", "helix-db"][arm],
@@ -245,42 +279,49 @@ fn measure(engine: &Path, store: &Path, count: usize) -> io::Result<()> {
             times[15],
             times[29]
         );
-        // hlx:74
+        // hlx:92
         resident(engine, paths[arm], count, ["jsonl", "helix-db"][arm])?;
-        // hlx:75
+        // hlx:93
     }
-    // hlx:76
+    // hlx:94
     Ok(())
-    // hlx:77
+    // hlx:95
 }
-// hlx:78
+// hlx:96
 fn main() -> io::Result<()> {
-    // hlx:79
+    // hlx:97
+    let offline_vectors = match env::args_os().nth(2) {
+        None => false,
+        Some(arg) if arg == "--offline-vectors" => true,
+        _ => return Err(io::Error::other("expected optional --offline-vectors")),
+    };
+    // hlx:98
     let engine = env::args_os()
         .nth(1)
         .ok_or_else(|| io::Error::other("supply the path to the release instinct executable"))?;
-    // hlx:80
+    // hlx:99
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    // hlx:81
+    // hlx:100
     let scratch = env::temp_dir().join(format!("instinct-storage-{}-{stamp}", std::process::id()));
-    // hlx:82
+    // hlx:101
     fs::create_dir(&scratch)?;
-    // hlx:83
+    // hlx:102
     println!("mode,format,lessons,bytes,p50_ms,p95_ms");
-    // hlx:84
+    // hlx:103
     let result = [100, 1000, 10000].into_iter().try_for_each(|n| {
         measure(
             Path::new(&engine),
             &scratch.join(format!("bank-{n}.jsonl")),
             n,
+            offline_vectors,
         )
     });
-    // hlx:85
+    // hlx:104
     fs::remove_dir_all(&scratch)?;
-    // hlx:86
+    // hlx:105
     result
-    // hlx:87
+    // hlx:106
 }

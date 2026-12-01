@@ -63,3 +63,17 @@ target/release/examples/storage target/release/instinct
 ```
 
 [Benchmark source](../bench/storage.hlx) · [Historical replay](../bench/backtest/README.md) · [Native storage and backup](../skills/instinct/references/architecture.md)
+
+### Returning to offline use
+
+A bank can retain cue vectors from an earlier online session. Without a query embedding, recall now skips reading that file. To reproduce, run the storage benchmark above with `--offline-vectors` after the engine path. The runner compares a native bank with and without a synthetic 768-dimensional vector per lesson. It checks the expected lesson for every query.
+
+On one Linux host, two runs per engine in before/after/after/before order gave the following median warm MCP lookup times with vectors on disk and embeddings disabled. Each run timed 31 queries after two warmups.
+
+| Lessons | Before (ms), both runs | After (ms), both runs |
+| ---: | ---: | ---: |
+| 100 | 0.71, 1.06 | 0.10, 0.10 |
+| 1,000 | 8.58, 10.73 | 0.06, 0.11 |
+| 10,000 | 93.44, 108.67 | 0.11, 0.20 |
+
+With 10,000 lessons and **no vector file**, the before medians were 0.22 and 0.22 ms, and the after medians were 0.23 and 0.21 ms. These measurements cover lookup only. Model generation, startup, and index construction were outside the timed interval.

@@ -1202,13 +1202,13 @@ fn rank_methods(
     for (r, &i) in ranking(&lex).iter().enumerate() {
         fused[i] += w_lex / (RRF_K + r as f32 + 1.0);
     }
-    let mode = env_or("INSTINCT_VEC_MODE", "both");
-    let whenv = if env_or("INSTINCT_WHEN_VEC", "1") == "0" || mode == "full" {
-        std::collections::HashMap::new()
-    } else {
-        load_when(path)
-    };
     if let Ok(qe) = embed("search_query: ", q) {
+        let mode = env_or("INSTINCT_VEC_MODE", "both");
+        let whenv = if env_or("INSTINCT_WHEN_VEC", "1") == "0" || mode == "full" {
+            std::collections::HashMap::new()
+        } else {
+            load_when(path)
+        };
         for (i, d) in all.iter().enumerate() {
             if !d.embedding.is_empty() {
                 similarities[i] = Some(cosine(&qe, &d.embedding));

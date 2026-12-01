@@ -33,7 +33,20 @@ AAC # samples.sort_by(f64::total_cmp)
 AAC # println!("resident-mcp,{format},{count},{},{:.2},{:.2}",store.metadata()?.len(),samples[15],samples[29])
 TAC # Ok(())
 TTT # end
-AAA # fn measure(engine: &Path, store: &Path, count: usize) -> io::Result<()>
+# Model a bank previously embedded online. Each ID has one 768-dimensional trigger vector.
+AAA # fn write_cached_vectors(path: &Path, count: usize) -> io::Result<()>
+AAC # let mut sidecar = BufWriter::new(File::create(path.with_extension("hxdb.when.bin"))?)
+AAC # let vector = 0.25f32.to_le_bytes().repeat(768)
+AGA # for i in 0..count
+AAC # let id = format!("fixture-{i}")
+AAC # sidecar.write_all(&(id.len() as u16).to_le_bytes())?
+AAC # sidecar.write_all(id.as_bytes())?
+AAC # sidecar.write_all(&768u16.to_le_bytes())?
+AAC # sidecar.write_all(&vector)?
+TTT # end
+TAC # sidecar.flush()
+TTT # end
+AAA # fn measure(engine: &Path, store: &Path, count: usize, offline_vectors: bool) -> io::Result<()>
 AAC # let mut writer = BufWriter::new(File::create(store)?)
 AGA # for i in 0..count
 AAC # let cue = if i == 0 { "approved headline".to_owned() } else { format!("delivery packing group{i} item{i}") }
@@ -47,6 +60,11 @@ CAA # if !migration.status.success()
 AAC # return Err(io::Error::other(String::from_utf8_lossy(&migration.stderr).to_string()))
 TTT # end
 AAC # let paths = [store, native.as_path()]
+CAA # if offline_vectors
+AAC # resident(engine,&native,count,"helix-db-no-sidecar")?
+AAC # write_cached_vectors(&native,count)?
+AAC # return resident(engine,&native,count,"helix-db-with-sidecar")
+TTT # end
 AAC # let mut samples = [Vec::new(),Vec::new()]
 AGA # for trial in 0..33
 AGA # for step in 0..2
@@ -76,12 +94,13 @@ TTT # end
 TAC # Ok(())
 TTT # end
 AAA # fn main() -> io::Result<()>
+AAC # let offline_vectors = match env::args_os().nth(2) { None => false, Some(arg) if arg == "--offline-vectors" => true, _ => return Err(io::Error::other("expected optional --offline-vectors")) }
 AAC # let engine = env::args_os().nth(1).ok_or_else(|| io::Error::other("supply the path to the release instinct executable"))?
 AAC # let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
 AAC # let scratch = env::temp_dir().join(format!("instinct-storage-{}-{stamp}", std::process::id()))
 AAC # fs::create_dir(&scratch)?
 AAC # println!("mode,format,lessons,bytes,p50_ms,p95_ms")
-AAC # let result = [100, 1000, 10000].into_iter().try_for_each(|n| measure(Path::new(&engine), &scratch.join(format!("bank-{n}.jsonl")), n))
+AAC # let result = [100, 1000, 10000].into_iter().try_for_each(|n| measure(Path::new(&engine), &scratch.join(format!("bank-{n}.jsonl")), n, offline_vectors))
 AAC # fs::remove_dir_all(&scratch)?
 TAC # result
 TTT # end
