@@ -2,6 +2,14 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Changed
+- Synonym groups: about 45 new groups of general software vocabulary (CI runners, lint and format, migrations, pull requests, state leftovers, probes, time and date, caches, checksums and more), and a few members added to existing groups. Paraphrased questions that share no words with a lesson find it more often. Bump the crate version with this change so an existing index snapshot is rebuilt.
+
+### Added
+- `FLATFILE_HOLDOUT=path` runs the flat-file bench on one query file and prints `correct_first - 2 * wrong_injected`.
+
 ## 0.3.3 - 2026-12-01
 
 ### Added
