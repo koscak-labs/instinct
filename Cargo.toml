@@ -5,11 +5,11 @@ edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
 authors = ["Filip Koščák"]
-description = "Instinct for your AI agent, in any harness: one local memory of what worked, so agents decide faster and spend fewer tokens. Works with Claude Code, Codex, Cursor and any MCP client."
+description = "Local memory for AI coding agents: an MCP server and CLI that gives Claude Code, Codex, Cursor and any MCP client the one lesson that fits. Lessons that keep failing go quiet."
 repository = "https://github.com/koscak-labs/instinct"
 homepage = "https://koscak.ai/instinct/"
 readme = "CRATE.md"
-keywords = ["ai-agents", "agent-memory", "mcp", "llm", "rag"]
+keywords = ["ai-agents", "agent-memory", "mcp", "llm", "claude-code"]
 categories = ["command-line-utilities", "development-tools"]
 include = [
     "/src/**", "/runtime/helix-db.rs", "/skills/instinct/**",

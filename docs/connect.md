@@ -226,7 +226,7 @@ droid mcp add instinct "instinct mcp" --env INSTINCT_STORE=/home/you/.local/shar
 
 ## Tripwires
 
-`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when `INSTINCT_STORE` is unset. Tag command lessons with the tool and the command (for example `--tags 'bash pkill'`) so the guard can match them.
+`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when `INSTINCT_STORE` is unset. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
 
 **Claude Code.** The `instinct-autorecall` plugin registers it for shell commands. Without the plugin, add this to `.claude/settings.local.json`:
 

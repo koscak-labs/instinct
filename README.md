@@ -10,11 +10,11 @@
 
 # Instinct
 
-**Instinct for your AI agent, in any harness.**
+**Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
 
 You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
 
-Instinct gives all your agents one memory of what worked, so they act on what they already learned instead of working it out again. When an agent finds a method that works, or you correct it, the fix is saved as a short lesson in a file on your machine. Before the next decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. Before a risky command, it can warn the agent about what went wrong last time. A lesson marked wrong twice stops coming back.
+Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, it saves the fix as a short lesson in a file on your machine. Before its next decision, any agent that reads that file gets the one lesson that fits, or nothing. Before a command a lesson is about, Claude Code and Codex get it as a warning. Lessons that keep getting marked wrong stop coming back.
 
 It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
@@ -80,10 +80,10 @@ instinct bank --title 'pkill -f can kill your own shell' \
   --found 'The pattern also matched the shell running the command, so the script died' \
   --how 'Find the exact PID with pgrep, then kill that PID' \
   --evidence 'Shell exited mid-script twice' \
-  --tags 'bash pkill;pkill pattern'
+  --tags 'tool_bash pkill;pkill pattern'
 ```
 
-Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with the tool and the command, like `bash pkill`, so the guard can match them. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
+Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
 ## Install
 
@@ -126,7 +126,7 @@ The skill tells your agent when to look up a lesson and when to save one. For MC
 
 Start a fresh session. The next time your agent gets something right that it got wrong before, ask it to save the lesson.
 
-## Connect any agent or harness
+## Connect Claude Code, Codex, Cursor or any other agent
 
 Instinct works with anything that can run a command or talk to an MCP server. Pick the first route your agent supports:
 
@@ -135,7 +135,7 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | Skill | [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md), including Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp, OpenCode and Warp | `npx skills add koscak-labs/instinct --skill instinct` |
 | MCP server | Claude Code, Codex, OpenCode, Copilot CLI, VS Code, Cursor, Gemini CLI, Qwen Code, Cline, Roo Code, Kilo Code, Continue, Zed, Junie, Kiro, Claude Desktop, Goose, Amp and Droid | `instinct mcp` over stdio. [Config for each agent](docs/connect.md) |
 | Prompt hook | Claude Code (tested), plus Codex, Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
-| Tool hook (tripwire) | Claude Code and Codex | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
+| Tool hook (tripwire) | Claude Code and Codex (payload-tested) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
 
@@ -160,7 +160,7 @@ The hook reads your prompt and working folder, finds at most one lesson, and add
 
 **Who you share with.** Anyone who can write to a bank can change what your agents are told. Share a bank only between agents and people you trust, and give everyone else their own file.
 
-## Instinct or a memory file?
+## Instinct vs CLAUDE.md and AGENTS.md
 
 If you have a handful of rules, put them in `CLAUDE.md` or `AGENTS.md` and stop there. In our [Claude to Codex handoff test](bench/relay/README.md), pasting the lesson straight into the prompt worked as well as Instinct.
 
@@ -180,7 +180,7 @@ The memory file never misses a lesson it contains. Instinct missed 6 of 40, all 
 
 A lesson has five parts: when it applies (`--when`), what was found (`--found`), the method (`--how`), the evidence (`--evidence`), and an optional note on when to reconsider (`--reconsider`).
 
-Lookup matches words. Instinct ranks lessons with BM25 and returns one only when your question shares two words of four or more letters with its `when` line or one of its tags. Different forms of a word count as the same word, so "tests", "testing" and "tested" all match "test". A question worded very differently can still miss a lesson that fits, so write the `when` line in the words you would use to ask about it later. To match by meaning as well, run [Ollama](https://ollama.com) and set `INSTINCT_OLLAMA=host:port` and `INSTINCT_EMBED_MODEL`. Lessons saved before that get embeddings when you run `instinct reembed`.
+Lookup matches words. Instinct ranks lessons with BM25 and returns one only when your question shares two words of four or more letters with its `when` line or one of its tags. Common endings are folded, so "tests", "testing" and "tested" all match "test", and "updated" matches "update". Irregular forms (wrote, written) are not, and a question worded very differently can still miss a lesson that fits, so write the `when` line in the words you would use to ask about it later. To match by meaning as well, run [Ollama](https://ollama.com) and set `INSTINCT_OLLAMA=host:port` and `INSTINCT_EMBED_MODEL`. Lessons saved before that get embeddings when you run `instinct reembed`.
 
 Looking a lesson up never changes its score. Only hits and misses do. Strength is (hits + 1) / (hits + misses + 2), so a new lesson starts at 0.50. Repeated misses silence a lesson, and `instinct instincts` lists the ones with at least two hits and a strength of 0.6 or more. You can quarantine a lesson to withdraw it while keeping its evidence, and `instinct retract` undoes a hit or miss recorded by mistake.
 

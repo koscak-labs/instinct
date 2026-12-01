@@ -63,7 +63,9 @@ pub fn parse(input: &str) -> Option<Event> {
         Format::Json
     };
     Some(Event {
-        situation: format!("{name}: {target}"),
+        // The tool name becomes one `tool_<name>` word: lesson text never contains it by accident, so
+        // it only counts toward a match when a lesson is tagged with it (for example `tool_bash pkill`).
+        situation: format!("tool_{} {target}", name.to_lowercase()),
         cwd: event.get("cwd").and_then(Json::as_str).map(str::to_owned),
         format,
     })

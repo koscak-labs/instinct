@@ -1262,9 +1262,19 @@ fn anchors(text: &str) -> HashSet<String> {
 }
 
 /// Folds common English word forms onto one key, so "tests", "testing" and "tested" all match
-/// "test", and "running" matches "runs". Both sides of a trigger match go through this, so the
-/// rule only has to be consistent, not linguistically exact. Non-ASCII words are left alone.
+/// "test", "running" matches "runs" and "updated" matches "update". Both sides of a trigger match go
+/// through this, so the rule only has to be consistent, not linguistically exact. A plural folds a
+/// second time so "warnings" and "warning" share a key. Non-ASCII words are left alone.
 fn fold_word(w: &str) -> String {
+    let once = fold_once(w);
+    if once.len() < w.len() && w.ends_with('s') {
+        fold_once(&once)
+    } else {
+        once
+    }
+}
+
+fn fold_once(w: &str) -> String {
     if !w.is_ascii() {
         return w.to_string();
     }
@@ -1298,6 +1308,9 @@ fn fold_word(w: &str) -> String {
         return w[..n - 2].to_string();
     }
     if n > 3 && w.ends_with('s') && !w.ends_with("ss") && !w.ends_with("us") && !w.ends_with("is") {
+        return w[..n - 1].to_string();
+    }
+    if n > 4 && w.ends_with('e') && !w.ends_with("ee") {
         return w[..n - 1].to_string();
     }
     w.to_string()
@@ -2347,6 +2360,14 @@ mod fold_tests {
             ("fixes", "fix"),
             ("passes", "pass"),
             ("stopped", "stop"),
+            ("warnings", "warning"),
+            ("settings", "setting"),
+            ("updated", "update"),
+            ("updates", "updating"),
+            ("cached", "cache"),
+            ("merging", "merge"),
+            ("writing", "write"),
+            ("issues", "issue"),
         ] {
             assert_eq!(fold_word(a), fold_word(b), "{a} vs {b}");
         }
