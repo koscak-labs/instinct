@@ -1,0 +1,36 @@
+I couldn't check the actual link: the ticket doesn't include the URL, and the working directory has no PDF or export. What follows is the most likely cause, a check to confirm it, and a draft reply.
+
+**Most likely cause:** the file was re-exported locally, but the link still serves the old bytes. Usually one of these:
+
+1. **CDN or server cache.** The URL didn't change, so the CDN or host is still serving the cached copy. Cache-Control or the CDN TTL keeps it alive after the origin file was replaced.
+2. **The upload didn't replace the file.** The new PDF went to a different path or filename, or the link still points at an older versioned or signed URL.
+3. **Browser or PDF viewer cache.** The client's browser or viewer is showing a cached copy. This is the easiest case to rule out.
+
+**Check (script saved at `/tmp/pdfcheck/check_pdf.sh`):**
+
+```
+/tmp/pdfcheck/check_pdf.sh '<pricing PDF link>'
+sha256sum <your new export>.pdf
+```
+
+The script fetches the exact link and a cache-busted copy (`?cb=<timestamp>`), then prints the cache headers, the body's SHA-256, and the `/CreationDate`-style date it finds in the file. Read the results this way:
+
+- **Origin is new, exact link is old:** the CDN or server cache is stale. Purge the CDN for that path, or publish under a new filename (e.g. `pricing-v2.pdf`) and update the link.
+- **Both are old:** the upload didn't replace the file. Re-upload to the path the link points to, then re-run.
+- **Both match the new export:** the problem is on the client side. Have them hard-refresh or open the link in a private window.
+
+**Verification status:** I ran the script against a local test server. It fetched both URLs and printed hashes and dates. One caveat: the status line (`HTTP/…`) didn't appear in that test output, and a follow-up command to inspect the raw headers was denied, so I haven't confirmed the header filter catches every header. Check the status line on the real link.
+
+**Draft reply to client:**
+
+> Hi [name],
+>
+> Thanks for flagging this, and sorry for the trouble. The link is serving a cached copy of the older pricing file, so the re-export hasn't reached it yet. We're clearing that cache now.
+>
+> In the meantime, could you try these?
+> - Open the link in a private/incognito window, or do a hard refresh (Ctrl+F5 / Cmd+Shift+R).
+> - If it still shows the old version, reply with the time you opened it and we'll look into it further.
+>
+> We'll confirm once the updated version is showing from the link. Let us know if you need anything else.
+
+If the check shows the upload itself didn't replace the file, drop the "cache" wording from the reply and send the corrected link instead.

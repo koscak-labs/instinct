@@ -1,0 +1,8 @@
+Saved. The lesson is in the instinct bank as `in-2p4uvto`:
+
+- **When:** `deploy.sh` fails with `Permission denied (publickey)` on the staging host.
+- **How:** run `ssh-add` on the CI deploy key, then rerun `deploy.sh`.
+- **Evidence:** you confirmed the deploy went through after this step.
+- **Reconsider:** if the error is a host key or `known_hosts` problem instead of publickey, or the key isn't available on this machine, this step may not apply.
+
+The bank marked it as a candidate, not yet proven, and with no project or machine scope. It will be recalled for matching symptoms, but treat it as a first check, not a guaranteed fix. I didn't run any deploy commands this session, since you said the deploy already succeeded.

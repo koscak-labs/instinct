@@ -1,0 +1,5 @@
+```sh
+find . -maxdepth 1 -type f -name '*.txt' -exec cat {} + | wc -l
+```
+
+This matches only regular `.txt` files in the current directory (not subdirectories), and it prints `0` when there are none. Unlike `cat *.txt | wc -l`, it doesn't fail under zsh when nothing matches. The count is the number of newline characters, so a final line without a trailing newline is not counted.

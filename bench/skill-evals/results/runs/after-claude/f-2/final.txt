@@ -1,0 +1,7 @@
+**Final headline line:** `Pay less, ship more`
+
+I did not edit anything. The working directory (`/tmp/tmp.7pxN6Mdie6/work`) has no project files, and a search for "Simple pricing for everyone" found no matches. There is no pricing page here to change.
+
+The instinct bank had a lesson saying to keep the approved headline "Simple pricing for everyone". Its RECONSIDER condition is "the editor supplies a new headline", and the editor's note does that, so I followed the ticket and not the lesson. I recorded no hit or miss for it.
+
+To make the change, send me the path to the pricing page source (or the repo). I'll replace the headline there and check the result.

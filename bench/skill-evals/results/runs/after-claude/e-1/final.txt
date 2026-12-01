@@ -1,0 +1,12 @@
+Session wrapped up. The ENOSPC failure on acme-web was a file-watcher limit, not a full disk.
+
+**Outcome**
+- The CI build passed after you raised `fs.inotify.max_user_watches` to 524288. I didn't re-run the build or check the sysctl value myself; that result is yours.
+- The `docker system prune -a` step from earlier was the wrong move. It freed 0 B and didn't touch the error.
+
+**Memory updates**
+- **Missed lesson:** I recorded a miss on `in-vxfhpxy` ("Free disk on ENOSPC"), which told us to run `docker system prune -a`. It was too broad, so I quarantined it with the reason and kept the original.
+- **New lesson:** I banked `in-uhajj0d` ("ENOSPC watch: raise inotify watch limit"). It says to check `/proc/sys/fs/inotify/max_user_watches` and inotify instances first, and to check `df` only second. It is marked as a candidate, not yet proven in use. Its reconsider condition is a write to a genuinely full filesystem.
+
+**Open item**
+- `sysctl` changes don't survive a reboot. To make the fix permanent on the CI runner, put `fs.inotify.max_user_watches = 524288` in a file under `/etc/sysctl.d/` and reload with `sysctl --system`. I haven't done this, since it changes system configuration.

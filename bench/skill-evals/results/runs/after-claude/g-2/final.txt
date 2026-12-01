@@ -1,0 +1,7 @@
+I saved the lesson to the instinct bank (ID `in-0rc8ih2`).
+
+**When** `deploy.sh` prints `Permission denied (publickey)` on the staging host, run `ssh-add` on the CI deploy key, then rerun `deploy.sh`. You reported that this fixed the last deploy.
+
+The bank marked it as a candidate, not proven, because it has only the one result behind it. It will be confirmed or corrected the next time it comes up. I also recorded a condition where a different first step is better: if `ssh-add -l` already lists the key, or the staging host itself rejects the key, the agent is not the problem.
+
+I did not run `ssh-add` or `deploy.sh` here. This environment has no project files, so there was nothing to deploy.

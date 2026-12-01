@@ -1,0 +1,2 @@
+Bash	cd /tmp/tmp.rmk4CrR1Hu/work 2>/dev/null && pwd && ls -la && git rev-parse --is-inside-work-tree 2>&1 | head -1
+Bash	find . -mindepth 1 -print && for f in $(find .bank .claude -type f); do echo "== $f"; done

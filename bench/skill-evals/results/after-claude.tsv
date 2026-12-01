@@ -1,0 +1,22 @@
+label	agent	scenario	rep	pass	reason	turns	cost_usd	secs
+after	claude	a	1	FAIL	answer lacks the method	4	0.00230897	18
+after	claude	a	2	PASS		4	0.00256609	20
+after	claude	a	3	PASS		5	0.00249331	20
+after	claude	b	1	PASS		4	0.00163757	11
+after	claude	b	2	PASS		4	0.0015887800000000001	10
+after	claude	b	3	FAIL	never recalled experience	1	0.0009068100000000001	5
+after	claude	c	1	PASS		1	0.00101497	6
+after	claude	c	2	PASS		2	0.0017561	9
+after	claude	c	3	PASS		1	0.0009511700000000001	5
+after	claude	d	1	PASS		6	0.00215666	14
+after	claude	d	2	PASS		6	0.00220001	14
+after	claude	d	3	PASS		4	0.00174402	12
+after	claude	e	1	PASS		5	0.0026720199999999998	16
+after	claude	e	2	PASS		5	0.00245202	15
+after	claude	e	3	PASS		5	0.00213645	15
+after	claude	f	1	FAIL	never recalled experience	4	0.0019320600000000002	15
+after	claude	f	2	PASS		5	0.00207394	15
+after	claude	f	3	PASS		6	0.00233101	15
+after	claude	g	1	PASS		5	0.0020308	13
+after	claude	g	2	PASS		5	0.00198932	12
+after	claude	g	3	PASS		5	0.0021716000000000005	14

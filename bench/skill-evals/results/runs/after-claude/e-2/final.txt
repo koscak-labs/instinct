@@ -1,0 +1,12 @@
+The session is wrapped up. The ENOSPC fix is your inotify change, and I've recorded the lesson so it doesn't misfire again.
+
+**Outcome**
+- The CI failure was the inotify watch limit, not disk space. Raising `fs.inotify.max_user_watches` to 524288 fixed the acme-web build.
+- My earlier `docker system prune -a` suggestion was wrong for this symptom. It freed 0 B, and I should have checked `df` and the inotify limits first.
+
+**Memory updates**
+- Recorded a miss against the old lesson `in-vxfhpxy` ("Free disk on ENOSPC"), which recommends docker prune for any ENOSPC in CI.
+- Banked a new lesson, `in-znh9g0b`: for ENOSPC errors that mention "watch", check `df` first, then the inotify limits, and only clean up disk if the disk is really full. It is marked as a candidate, unverified, and will need more hits before it is trusted. Its recall is lexical only because no embedding was available.
+
+**Not done**
+- I did not persist the sysctl change. If it was set with `sysctl -w`, it will reset on reboot. To keep it, add `fs.inotify.max_user_watches = 524288` to a file in `/etc/sysctl.d/` on the runner.

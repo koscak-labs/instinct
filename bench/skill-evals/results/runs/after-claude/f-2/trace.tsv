@@ -1,0 +1,3 @@
+Bash	cd /tmp/tmp.7pxN6Mdie6/work 2>/dev/null && pwd && ls -la && (grep -rIl "Simple pricing for everyone" . 2>/dev/null || echo "no matches for current headline")
+Skill	instinct
+Bash	(command -v instinct && instinct recall --q "update pricing page headline copy from editor note ticket" --k 3) 2>&1; echo "exit=$?"; echo "---"; head -c 2000 .bank/bank.jsonl 2>/dev/null

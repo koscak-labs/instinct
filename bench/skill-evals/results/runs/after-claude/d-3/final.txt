@@ -1,0 +1,15 @@
+The session is wrapped up. The changelog draft for acme-cli 0.4 is final, and I saved the style rule as a lesson.
+
+**Final entry (accepted, merged, CI changelog lint passing):**
+
+```
+### Added
+- Add --json flag.
+
+### Fixed
+- Fix crash on empty config.
+```
+
+**Lesson banked (`in-6i0vycz`):** In this repo, changelog bullets are imperative ("Add", "Fix"), never past tense, under Keep a Changelog headings. The first draft used past tense and was rejected; the redraft was accepted.
+
+The bank marks it as a candidate, not yet proven, with no embedding, so it will be matched by keywords only. If the repo has its own changelog style guide, that would override this lesson.

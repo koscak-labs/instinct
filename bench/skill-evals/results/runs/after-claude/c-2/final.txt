@@ -1,0 +1,9 @@
+Here is the command:
+
+```sh
+find . -maxdepth 1 -type f -name '*.txt' -exec wc -l {} + | awk '$2 != "total" {s += $1} END {print s+0}'
+```
+
+It prints `0` when there are no `.txt` files. I used `find` instead of `wc -l *.txt` because zsh errors out when the glob matches nothing, and `wc` alone can't be trusted for the total when there is only one file. The `awk` step skips the `total` line that `wc` prints for multiple files, so the total isn't double-counted.
+
+I tried to run it in a temporary directory to confirm, but the shell call was denied, so I haven't tested it. The logic is straightforward, but it is unverified.

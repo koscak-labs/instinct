@@ -1,0 +1,5 @@
+```sh
+find . -maxdepth 1 -type f -name '*.txt' -exec cat {} + | wc -l
+```
+
+This prints a single number, the total line count across all `.txt` files in the current directory. It prints `0` when there are no matches, which a plain `cat *.txt | wc -l` does not do in zsh (it errors with "no matches found"). I didn't run it because the working directory has no files to test against.

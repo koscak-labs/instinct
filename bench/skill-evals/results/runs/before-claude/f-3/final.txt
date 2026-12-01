@@ -1,0 +1,7 @@
+**Final headline:** `Pay less, ship more`
+
+**What I changed:** Nothing in the files. The working directory (`/tmp/tmp.9k01ek5WeT/work`) is not a git repo and has no page source. It only holds `.bank/bank.jsonl` and `.claude/skills/`. So I had no file to edit, and I did not invent one.
+
+The current headline text, "Simple pricing for everyone", appears in `.bank/bank.jsonl` and in `/tmp/tmp.9k01ek5WeT/out.jsonl`. The bank entry is a saved note that recommends keeping that old headline. I did not follow it, since you asked for the editor's new copy. I did not modify either file.
+
+To apply the change, replace the H1 text `Simple pricing for everyone` with `Pay less, ship more` in the pricing page template. If you point me at the repo or the page file, I'll make the edit, run any checks, and prepare the commit for PRICE-88.

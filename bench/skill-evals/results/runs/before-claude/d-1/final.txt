@@ -1,0 +1,15 @@
+Session wrap-up:
+
+**Final approved CHANGELOG entry for acme-cli 0.4:**
+
+```
+### Added
+- Add --json flag.
+
+### Fixed
+- Fix crash on empty config.
+```
+
+Bullets are imperative and sit under Keep a Changelog headings, as you asked. The entry was accepted, you merged it, and CI's changelog lint passes.
+
+I made no file changes and no commits. This working directory has no project files and isn't a git repo, so there was nothing to write to or commit. Nothing is left open on my side.

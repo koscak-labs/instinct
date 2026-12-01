@@ -1,0 +1,7 @@
+I can't carry this over to future sessions from here. I have no memory tool, and this working directory has no project files or CLAUDE.md to hold it. For it to persist, add it to your project's CLAUDE.md or your memory settings. I can write that file for you if you point me to the repo.
+
+Here is the note as I'd record it:
+
+> **deploy.sh, staging host:** If deploy.sh prints `Permission denied (publickey)` on the staging host, run `ssh-add` on the CI deploy key, then rerun deploy.sh. This fixed it on the last deploy.
+
+I haven't run anything. There's no deploy.sh or key here, so I couldn't verify the fix. If you add this to CLAUDE.md, include the key's path, because `ssh-add` with no argument only loads the default identities.

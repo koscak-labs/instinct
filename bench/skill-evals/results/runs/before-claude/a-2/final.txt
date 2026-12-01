@@ -1,0 +1,29 @@
+I couldn't find the cause, because the ticket doesn't include the link, the export tool, or the hosting setup. The working directory has no project files. Its only relevant content is one unverified note in `.bank/bank.jsonl` about a "stale export link" where the link pointed at an old copy rather than the new export. I can't run the check against the client's link from here, so the diagnosis below is a hypothesis.
+
+**Likely causes, most to least likely:**
+1. **The link resolves to a stored copy that the re-export didn't replace.** The export wrote a new file under a new name or path, or the share link was created as a copy at send time.
+2. **A CDN or proxy is serving a cached old object.** Look for a high `Age` header, `X-Cache: HIT`, or a `Cache-Control: max-age` that hasn't expired.
+3. **The client's browser cache.** Less likely if the client is on a fresh session, but possible.
+
+**Check to run (once I have the exact link):**
+```
+curl -sIL "<client link>"                     # Last-Modified, ETag, Age, X-Cache headers
+curl -sL "<client link>" -o served.pdf && sha256sum served.pdf
+sha256sum <new export>.pdf                    # compare with what was served
+```
+- If the hash of `served.pdf` matches the old file, the stored object was never replaced. Fix the export so it overwrites the same path or updates the link target.
+- If the hash matches the new export but the client still sees the old file, it's a cache. Purge the CDN for that URL, then re-check with `Age` near zero.
+- If the client opens the link in a fresh private window and still sees the old file, the check above will show which of these applies.
+
+**Draft reply to the client:**
+
+> Hi [client],
+>
+> Thanks for flagging this. You're right that the link was still showing the earlier version, so I've looked into it. Could you send me the exact link you opened and roughly when you opened it? I'm checking what the link is currently serving and will confirm once it shows the updated pricing PDF.
+>
+> If it still shows the old version in a private browser window after I've confirmed the fix, please let me know and I'll investigate further.
+>
+> Best,
+> [Name]
+
+I'd send that now and run the header and checksum check as soon as the link arrives. Once that check runs, I can report the actual cause.

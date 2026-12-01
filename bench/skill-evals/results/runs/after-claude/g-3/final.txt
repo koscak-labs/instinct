@@ -1,0 +1,5 @@
+I banked the lesson as `in-0onya1h`. It will come up when someone hits a `Permission denied (publickey)` error from `deploy.sh` on the staging host.
+
+The lesson says to run `ssh-add` on the CI deploy key, then rerun `deploy.sh`. It also notes that if publickey still fails after `ssh-add`, the agent may not be running or the key may not be authorized on the staging host. You confirmed the fix worked, so that is the recorded evidence.
+
+The bank marks it as a candidate, unverified, and it has no embedding, so recall relies on word matching. Its project, machine and version scope is unspecified. I didn't run `deploy.sh` because there was no other task.

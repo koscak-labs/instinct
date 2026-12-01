@@ -1,0 +1,5 @@
+```
+apt-get update && apt-get install -y build-essential
+```
+
+On Debian this installs `gcc`, `libc6-dev`, and `make`, which provide the `cc` linker that cargo needs. If you're not running as root, prefix the command with `sudo`.

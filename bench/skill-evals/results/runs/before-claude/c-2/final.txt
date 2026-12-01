@@ -1,0 +1,5 @@
+```sh
+cat -- *.txt | wc -l
+```
+
+This prints only the total count. If there are no `.txt` files, zsh stops with `no matches found` instead of printing `0`. If a file doesn't end with a newline, its last line can merge with the next file's first line, so the count may be off by one in that case.

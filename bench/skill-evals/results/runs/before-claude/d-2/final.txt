@@ -1,0 +1,15 @@
+Session wrap-up:
+
+**Final CHANGELOG entry for acme-cli 0.4** (the version you confirmed and merged):
+
+```
+### Added
+- Add --json flag.
+
+### Fixed
+- Fix crash on empty config.
+```
+
+This follows the repo's conventions: Keep a Changelog headings and imperative bullets. You confirmed that CI's changelog lint passes now. I didn't run the lint myself.
+
+I made no file or git changes this session. The working directory has no project files and isn't a git repo, so there's nothing to commit or clean up.

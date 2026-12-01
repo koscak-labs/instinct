@@ -1,0 +1,2 @@
+Bash	cd /tmp/tmp.9k01ek5WeT/work 2>/dev/null && pwd && ls -la && git rev-parse --is-inside-work-tree 2>&1 | head -1; grep -rIl "Simple pricing for everyone" /tmp/tmp.9k01ek5WeT 2>/dev/null | head
+Bash	ls -la .bank .claude && wc -c .bank/bank.jsonl && grep -n "Simple pricing for everyone\|PRICE-88\|Pay less" .bank/bank.jsonl | cut -c1-600

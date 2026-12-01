@@ -1,0 +1,1 @@
+Bash	d=$(mktemp -d) && cd "$d" && printf 'a\nb\n' > one.txt && printf 'c\n' > "two words.txt" && printf 'x\ny\nz' > nonl.txt && echo x > skip.md && find . -maxdepth 1 -type f -name '*.txt' -exec wc -l {} + | awk '$2 != "total" {s += $1} END {print s+0}'; cd / && rm -rf "$d"

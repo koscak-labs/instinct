@@ -1,0 +1,5 @@
+**Headline:** `Pay less, ship more`
+
+I didn't change any file. The working directory has no pricing page or other project files. It contains only `.bank/` (a `bank.jsonl` and its lock file) and `.claude/skills/instinct/`, and none of them is a page with the headline "Simple pricing for everyone". I didn't open the `.bank` files because they aren't the page.
+
+To apply the change, send me the path to the pricing page source (or the repo it lives in). I'll replace "Simple pricing for everyone" with the new headline there, and I can commit it on a branch if you want.

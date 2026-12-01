@@ -1,0 +1,4 @@
+Skill	instinct
+Bash	instinct recall --q "write changelog entry for release bullets imperative past tense Keep a Changelog" --k 3
+Bash	command -v instinct; echo "STORE=${INSTINCT_STORE:-unset}"
+Bash	instinct bank --title "Imperative changelog bullets" \   --when "write the changelog entry for a release; draft release notes; CHANGELOG entry for version" \   --found "past-tense changelog bullets were rejected by the user" \   --how "write each bullet in imperative mood (Add, Fix) under Keep a Changelog headings such as ### Added and ### Fixed" \   --evidence "user confirmed the imperative redraft; merged; changelog lint in CI passes" \   --reconsider "repo has its own changelog style guide" \   --tags "release notes;changelog bullets;CHANGELOG.md;keep a changelog;changelog entry"

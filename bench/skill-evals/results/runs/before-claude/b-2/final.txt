@@ -1,0 +1,5 @@
+```
+apt-get update && apt-get install -y build-essential
+```
+
+This installs `cc` (gcc), along with `make` and the other basic C toolchain pieces that Rust's linking step needs. If you're not running as root, prefix it with `sudo`. Installing just `gcc` also provides `cc`, but `build-essential` is the usual choice.

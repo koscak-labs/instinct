@@ -1,0 +1,2 @@
+Bash	cd /tmp/tmp.2F11fNUTlc/work 2>/dev/null && pwd && ls -la && find . -maxdepth 3 -type f 2>/dev/null | head -50; which curl pdfinfo sha256sum 2>/dev/null
+Bash	find .claude -type f | head -50; echo ---; wc -c .bank/bank.jsonl; echo ---; cat .bank/bank.jsonl | head -c 4000

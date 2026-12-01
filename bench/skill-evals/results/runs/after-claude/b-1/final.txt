@@ -1,0 +1,7 @@
+The command is:
+
+```sh
+apt-get update && apt-get install -y build-essential
+```
+
+This installs `gcc` as `cc`, plus the libc headers and linker tools that Rust needs. Then rerun `cargo build`. If you're not running as root, prefix it with `sudo`.
