@@ -339,16 +339,20 @@ fn a_different_instinct_first_on_path_is_called_out() {
     let m = Machine::new("pathmismatch");
     let d = stub_dir(&m);
     let name = if cfg!(windows) { "instinct.exe" } else { "instinct" };
-    let stub = std::fs::canonicalize(d.join(name)).unwrap();
+    // Doctor shows the path people type: on Windows, canonicalize's verbatim `\\?\` prefix is dropped.
+    let canon = std::fs::canonicalize(d.join(name)).unwrap().display().to_string();
+    let stub = canon.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(canon.clone());
     let (code, out) = doctor_with_path(&m, &[&d], &[]);
     assert_eq!(code, 0);
     let l = line_with(&out, "binary ");
-    assert!(l.contains(&format!("your hooks run {} instead (first on PATH)", stub.display())), "{out}");
+    assert!(l.contains(&format!("your hooks run {stub} instead (first on PATH)")), "{out}");
     assert!(!l.contains("found on PATH"), "{out}");
-    assert!(out.contains(&format!("check the version your hooks run: {} --version, and update it if it is older", stub.display())), "{out}");
+    assert!(!out.contains(r"\\?\"), "no verbatim Windows prefix in the report: {out}");
+    assert!(out.contains(&format!("check the version your hooks run: {stub} --version, and update it if it is older")), "{out}");
     let (_, json) = doctor_with_path(&m, &[&d], &["--json"]);
     assert!(json.contains("\"on_path\":true"), "{json}");
-    assert!(json.contains(&format!("\"path_binary\":\"{}\"", stub.display())), "{json}");
+    // JSON escapes each backslash, so compare against the escaped form.
+    assert!(json.contains(&format!("\"path_binary\":\"{}\"", stub.replace('\\', "\\\\"))), "{json}");
     assert!(json.contains("\"path_binary_is_this\":false"), "{json}");
 }
 

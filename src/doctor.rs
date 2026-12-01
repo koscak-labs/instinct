@@ -345,12 +345,25 @@ struct PathBin {
     same: bool,
 }
 
+/// Windows `canonicalize` returns verbatim paths (`\\?\C:\...`, `\\?\UNC\host\share\...`).
+/// Show and compare the form people type: `C:\...` and `\\host\share\...`.
+fn plain(p: PathBuf) -> PathBuf {
+    let s = p.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    if let Some(rest) = s.strip_prefix(r"\\?\") {
+        return PathBuf::from(rest);
+    }
+    p
+}
+
 fn first_on_path(exe: Option<&Path>) -> PathBin {
     let name = if cfg!(windows) { "instinct.exe" } else { "instinct" };
     let found = std::env::var_os("PATH").and_then(|p| {
-        std::env::split_paths(&p).map(|d| d.join(name)).find(|c| c.is_file()).map(|c| fs::canonicalize(&c).unwrap_or(c))
+        std::env::split_paths(&p).map(|d| d.join(name)).find(|c| c.is_file()).map(|c| plain(fs::canonicalize(&c).unwrap_or(c)))
     });
-    let me = exe.map(|e| fs::canonicalize(e).unwrap_or_else(|_| e.to_path_buf()));
+    let me = exe.map(|e| plain(fs::canonicalize(e).unwrap_or_else(|_| e.to_path_buf())));
     let same = found.is_some() && found == me;
     PathBin { found, same }
 }
