@@ -229,10 +229,10 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     }
 
     if a.flag("json") {
-        return Ok(json(
+        return super::check::feedback::annotate_eval(path, json(
             since, now, lessons.len(), &paid, &misled, &to_quarantine, &unjudged, &never, &dups, &totals, &bank,
             &actions, &applied, tracked, deliveries_total, sessions_total, explore.as_ref(),
-        ));
+        ), true, Some(floor));
     }
 
     // ---- plain-language report
@@ -389,7 +389,7 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     for (i, act) in actions.iter().enumerate() {
         o.push_str(&format!("  {}. {}\n     {}\n", i + 1, act.why, act.command));
     }
-    Ok(o.trim_end().to_string())
+    super::check::feedback::annotate_eval(path, o.trim_end().to_string(), false, Some(floor))
 }
 
 fn row_json(r: &Row) -> Vec<(String, Json)> {

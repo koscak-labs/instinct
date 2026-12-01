@@ -1,0 +1,1608 @@
+# Independent acceptance tests for docs/check-receipt-wire.md (instinct check receipt|replay); every line is literal Rust via TAG.
+# Source of truth for tests/check_receipt.rs: regenerate with  /home/yin/bin/hxc export-rust tests/check_receipt.hlx
+TAG # use std::io::Write;
+TAG # use std::path::{Path, PathBuf};
+TAG # use std::process::{Command, Stdio};
+TAG # use std::sync::atomic::{AtomicUsize, Ordering};
+TAG # use std::time::Duration;
+TAG # fn bin() -> &'static str {
+TAG #     env!("CARGO_BIN_EXE_instinct")
+TAG # }
+TAG # // ---------------------------------------------------------------- minimal JSON reader for the outputs
+TAG # #[derive(Debug, Clone, PartialEq)]
+TAG # enum J {
+TAG #     Null,
+TAG #     Bool(bool),
+TAG #     Num(String),
+TAG #     Str(String),
+TAG #     Arr(Vec<J>),
+TAG #     Obj(Vec<(String, J)>),
+TAG # }
+TAG # impl J {
+TAG #     fn get(&self, k: &str) -> Option<&J> {
+TAG #         match self {
+TAG #             J::Obj(v) => v.iter().find(|(a, _)| a == k).map(|(_, b)| b),
+TAG #             _ => None,
+TAG #         }
+TAG #     }
+TAG #     fn as_str(&self) -> Option<&str> {
+TAG #         match self {
+TAG #             J::Str(s) => Some(s),
+TAG #             _ => None,
+TAG #         }
+TAG #     }
+TAG # }
+TAG # struct P<'a> {
+TAG #     b: &'a [u8],
+TAG #     i: usize,
+TAG # }
+TAG # impl<'a> P<'a> {
+TAG #     fn ws(&mut self) {
+TAG #         while self.i < self.b.len() && matches!(self.b[self.i], b' ' | b'\n' | b'\t' | b'\r') {
+TAG #             self.i += 1;
+TAG #         }
+TAG #     }
+TAG #     fn lit(&mut self, w: &str, v: J) -> Result<J, String> {
+TAG #         if self.b[self.i..].starts_with(w.as_bytes()) {
+TAG #             self.i += w.len();
+TAG #             Ok(v)
+TAG #         } else {
+TAG #             Err(format!("bad literal at {}", self.i))
+TAG #         }
+TAG #     }
+TAG #     fn hex4(&mut self) -> Result<u32, String> {
+TAG #         let h = self.b.get(self.i..self.i + 4).ok_or("short \\u")?;
+TAG #         let h = std::str::from_utf8(h).map_err(|e| e.to_string())?;
+TAG #         self.i += 4;
+TAG #         u32::from_str_radix(h, 16).map_err(|e| e.to_string())
+TAG #     }
+TAG #     fn string(&mut self) -> Result<String, String> {
+TAG #         if self.b.get(self.i) != Some(&b'"') {
+TAG #             return Err(format!("expected string at {}", self.i));
+TAG #         }
+TAG #         self.i += 1;
+TAG #         let mut out: Vec<u8> = Vec::new();
+TAG #         loop {
+TAG #             let c = *self.b.get(self.i).ok_or("unterminated string")?;
+TAG #             self.i += 1;
+TAG #             match c {
+TAG #                 b'"' => return String::from_utf8(out).map_err(|e| e.to_string()),
+TAG #                 b'\\' => {
+TAG #                     let e = *self.b.get(self.i).ok_or("bad escape")?;
+TAG #                     self.i += 1;
+TAG #                     let ch = match e {
+TAG #                         b'"' => '"',
+TAG #                         b'\\' => '\\',
+TAG #                         b'/' => '/',
+TAG #                         b'b' => '\u{8}',
+TAG #                         b'f' => '\u{c}',
+TAG #                         b'n' => '\n',
+TAG #                         b'r' => '\r',
+TAG #                         b't' => '\t',
+TAG #                         b'u' => {
+TAG #                             let hi = self.hex4()?;
+TAG #                             if (0xD800..0xDC00).contains(&hi) {
+TAG #                                 if self.b.get(self.i) != Some(&b'\\') || self.b.get(self.i + 1) != Some(&b'u') {
+TAG #                                     return Err("lone surrogate".into());
+TAG #                                 }
+TAG #                                 self.i += 2;
+TAG #                                 let lo = self.hex4()?;
+TAG #                                 char::from_u32(0x10000 + ((hi - 0xD800) << 10) + (lo.wrapping_sub(0xDC00)))
+TAG #                                     .ok_or("bad pair")?
+TAG #                             } else {
+TAG #                                 char::from_u32(hi).ok_or("lone surrogate")?
+TAG #                             }
+TAG #                         }
+TAG #                         _ => return Err("bad escape".into()),
+TAG #                     };
+TAG #                     let mut buf = [0u8; 4];
+TAG #                     out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+TAG #                 }
+TAG #                 _ => out.push(c),
+TAG #             }
+TAG #         }
+TAG #     }
+TAG #     fn val(&mut self) -> Result<J, String> {
+TAG #         self.ws();
+TAG #         match self.b.get(self.i).copied() {
+TAG #             None => Err("eof".into()),
+TAG #             Some(b'{') => {
+TAG #                 self.i += 1;
+TAG #                 let mut v = Vec::new();
+TAG #                 self.ws();
+TAG #                 if self.b.get(self.i) == Some(&b'}') {
+TAG #                     self.i += 1;
+TAG #                     return Ok(J::Obj(v));
+TAG #                 }
+TAG #                 loop {
+TAG #                     self.ws();
+TAG #                     let k = self.string()?;
+TAG #                     self.ws();
+TAG #                     if self.b.get(self.i) != Some(&b':') {
+TAG #                         return Err("expected colon".into());
+TAG #                     }
+TAG #                     self.i += 1;
+TAG #                     let x = self.val()?;
+TAG #                     v.push((k, x));
+TAG #                     self.ws();
+TAG #                     match self.b.get(self.i) {
+TAG #                         Some(b',') => self.i += 1,
+TAG #                         Some(b'}') => {
+TAG #                             self.i += 1;
+TAG #                             return Ok(J::Obj(v));
+TAG #                         }
+TAG #                         _ => return Err("bad object".into()),
+TAG #                     }
+TAG #                 }
+TAG #             }
+TAG #             Some(b'[') => {
+TAG #                 self.i += 1;
+TAG #                 let mut v = Vec::new();
+TAG #                 self.ws();
+TAG #                 if self.b.get(self.i) == Some(&b']') {
+TAG #                     self.i += 1;
+TAG #                     return Ok(J::Arr(v));
+TAG #                 }
+TAG #                 loop {
+TAG #                     v.push(self.val()?);
+TAG #                     self.ws();
+TAG #                     match self.b.get(self.i) {
+TAG #                         Some(b',') => self.i += 1,
+TAG #                         Some(b']') => {
+TAG #                             self.i += 1;
+TAG #                             return Ok(J::Arr(v));
+TAG #                         }
+TAG #                         _ => return Err("bad array".into()),
+TAG #                     }
+TAG #                 }
+TAG #             }
+TAG #             Some(b'"') => Ok(J::Str(self.string()?)),
+TAG #             Some(b't') => self.lit("true", J::Bool(true)),
+TAG #             Some(b'f') => self.lit("false", J::Bool(false)),
+TAG #             Some(b'n') => self.lit("null", J::Null),
+TAG #             Some(_) => {
+TAG #                 let st = self.i;
+TAG #                 while self.i < self.b.len() && matches!(self.b[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+TAG #                     self.i += 1;
+TAG #                 }
+TAG #                 if st == self.i {
+TAG #                     return Err(format!("unexpected byte at {st}"));
+TAG #                 }
+TAG #                 Ok(J::Num(String::from_utf8_lossy(&self.b[st..self.i]).into_owned()))
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # fn parse_json(s: &str) -> Result<J, String> {
+TAG #     let mut p = P { b: s.as_bytes(), i: 0 };
+TAG #     let v = p.val()?;
+TAG #     p.ws();
+TAG #     if p.i != p.b.len() {
+TAG #         return Err("trailing data".into());
+TAG #     }
+TAG #     Ok(v)
+TAG # }
+TAG # fn to_s(j: &J) -> String {
+TAG #     match j {
+TAG #         J::Null => "null".into(),
+TAG #         J::Bool(b) => b.to_string(),
+TAG #         J::Num(n) => n.clone(),
+TAG #         J::Str(s) => format!("{s:?}"),
+TAG #         J::Arr(v) => format!("[{}]", v.iter().map(to_s).collect::<Vec<_>>().join(",")),
+TAG #         J::Obj(v) => format!("{{{}}}", v.iter().map(|(k, x)| format!("{k:?}:{}", to_s(x))).collect::<Vec<_>>().join(",")),
+TAG #     }
+TAG # }
+TAG # // ---------------------------------------------------------------- isolated environment and process runner
+TAG # struct Out {
+TAG #     code: Option<i32>,
+TAG #     out: Vec<u8>,
+TAG #     err: Vec<u8>,
+TAG # }
+TAG # impl Out {
+TAG #     fn text(&self) -> String {
+TAG #         String::from_utf8_lossy(&self.out).into_owned()
+TAG #     }
+TAG # }
+TAG # fn fnv(b: &[u8]) -> u64 {
+TAG #     let mut h = 0xcbf29ce484222325u64;
+TAG #     for x in b {
+TAG #         h ^= *x as u64;
+TAG #         h = h.wrapping_mul(0x100000001b3);
+TAG #     }
+TAG #     h
+TAG # }
+TAG # fn walk(base: &Path, dir: &Path, acc: &mut Vec<String>) {
+TAG #     let mut ents: Vec<_> = match std::fs::read_dir(dir) {
+TAG #         Ok(r) => r.filter_map(|e| e.ok()).collect(),
+TAG #         Err(_) => return,
+TAG #     };
+TAG #     ents.sort_by_key(|e| e.file_name());
+TAG #     for e in ents {
+TAG #         let p = e.path();
+TAG #         let rel = p.strip_prefix(base).unwrap().display().to_string();
+TAG #         let md = match std::fs::symlink_metadata(&p) {
+TAG #             Ok(m) => m,
+TAG #             Err(_) => continue,
+TAG #         };
+TAG #         if md.is_dir() {
+TAG #             acc.push(format!("d {rel}"));
+TAG #             walk(base, &p, acc);
+TAG #         } else {
+TAG #             let b = std::fs::read(&p).unwrap_or_default();
+TAG #             acc.push(format!("f {rel} {} {:x}", b.len(), fnv(&b)));
+TAG #         }
+TAG #     }
+TAG # }
+TAG # struct Env {
+TAG #     root: PathBuf,
+TAG # }
+TAG # impl Env {
+TAG #     fn new(name: &str) -> Env {
+TAG #         static N: AtomicUsize = AtomicUsize::new(0);
+TAG #         let root = std::env::temp_dir().join(format!(
+TAG #             "instinct-check-contract-{}-{}-{name}",
+TAG #             std::process::id(),
+TAG #             N.fetch_add(1, Ordering::Relaxed)
+TAG #         ));
+TAG #         let _ = std::fs::remove_dir_all(&root);
+TAG #         for d in ["home", "data", "local", "cfg", "state", "cache", "cwd", "in"] {
+TAG #             std::fs::create_dir_all(root.join(d)).unwrap();
+TAG #         }
+TAG #         Env { root }
+TAG #     }
+TAG #     fn bank(&self) -> PathBuf {
+TAG #         let base = if cfg!(windows) { "local" } else { "data" };
+TAG #         self.root.join(base).join("instinct").join("bank.hxdb")
+TAG #     }
+TAG #     fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
+TAG #         let p = self.root.join("in").join(name);
+TAG #         std::fs::write(&p, bytes).unwrap();
+TAG #         p
+TAG #     }
+TAG #     fn snapshot(&self) -> Vec<String> {
+TAG #         let mut acc = Vec::new();
+TAG #         walk(&self.root, &self.root, &mut acc);
+TAG #         acc
+TAG #     }
+TAG #     fn exec_env(&self, args: &[&str], stdin: &[u8], envs: &[(&str, &str)]) -> Out {
+TAG #         let before = self.snapshot();
+TAG #         let mut c = Command::new(bin());
+TAG #         c.args(args)
+TAG #             .current_dir(self.root.join("cwd"))
+TAG #             .env("HOME", self.root.join("home"))
+TAG #             .env("XDG_DATA_HOME", self.root.join("data"))
+TAG #             .env("XDG_CONFIG_HOME", self.root.join("cfg"))
+TAG #             .env("XDG_STATE_HOME", self.root.join("state"))
+TAG #             .env("XDG_CACHE_HOME", self.root.join("cache"))
+TAG #             .env("LOCALAPPDATA", self.root.join("local"))
+TAG #             .env("APPDATA", self.root.join("local"));
+TAG #         for (k, _) in std::env::vars() {
+TAG #             if k.starts_with("INSTINCT_") {
+TAG #                 c.env_remove(k);
+TAG #             }
+TAG #         }
+TAG #         for (k, v) in envs {
+TAG #             c.env(k, v);
+TAG #         }
+TAG #         c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+TAG #         let mut child = c.spawn().unwrap();
+TAG #         let mut si = child.stdin.take().unwrap();
+TAG #         let data = stdin.to_vec();
+TAG #         let w = std::thread::spawn(move || {
+TAG #             let _ = si.write_all(&data);
+TAG #         });
+TAG #         let (tx, rx) = std::sync::mpsc::channel();
+TAG #         std::thread::spawn(move || {
+TAG #             let _ = tx.send(child.wait_with_output());
+TAG #         });
+TAG #         let o = rx.recv_timeout(Duration::from_secs(180)).expect("instinct check hung").unwrap();
+TAG #         let _ = w.join();
+TAG #         let after = self.snapshot();
+TAG #         assert_eq!(before, after, "command changed the filesystem: {args:?}");
+TAG #         if std::env::var_os("CHECK_CONTRACT_COUNT").is_some() {
+TAG #             eprintln!("check_contract_exec");
+TAG #         }
+TAG #         Out { code: o.status.code(), out: o.stdout, err: o.stderr }
+TAG #     }
+TAG #     fn exec(&self, args: &[&str], stdin: &[u8]) -> Out {
+TAG #         self.exec_env(args, stdin, &[])
+TAG #     }
+TAG #     fn run(&self, sub: &str, doc: &str) -> Out {
+TAG #         self.exec(&["check", sub, "--input", "-"], doc.as_bytes())
+TAG #     }
+TAG #     fn run_bytes(&self, sub: &str, doc: &[u8]) -> Out {
+TAG #         self.exec(&["check", sub, "--input", "-"], doc)
+TAG #     }
+TAG # }
+TAG # impl Drop for Env {
+TAG #     fn drop(&mut self) {
+TAG #         let _ = std::fs::remove_dir_all(&self.root);
+TAG #     }
+TAG # }
+TAG # // ---------------------------------------------------------------- output assertions
+TAG # fn trunc(s: &str) -> String {
+TAG #     s.chars().take(400).collect()
+TAG # }
+TAG # fn obj(o: &Out) -> J {
+TAG #     let t = o.text();
+TAG #     let j = parse_json(t.trim()).unwrap_or_else(|e| panic!("stdout is not one JSON value ({e}): {}", trunc(&t)));
+TAG #     assert!(matches!(j, J::Obj(_)), "stdout must be one JSON object: {}", trunc(&t));
+TAG #     j
+TAG # }
+TAG # fn sf<'a>(j: &'a J, k: &str) -> &'a str {
+TAG #     j.get(k).and_then(J::as_str).unwrap_or_else(|| panic!("missing string field {k} in {}", trunc(&to_s(j))))
+TAG # }
+TAG # fn names(j: &J) -> Vec<String> {
+TAG #     match j {
+TAG #         J::Arr(v) => v.iter().map(|x| x.as_str().expect("array of strings").to_string()).collect(),
+TAG #         other => panic!("expected an array, got {}", to_s(other)),
+TAG #     }
+TAG # }
+TAG # fn result(o: &Out) -> J {
+TAG #     assert_eq!(o.code, Some(0), "expected exit 0: {}", trunc(&o.text()));
+TAG #     let j = obj(o);
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.check-result/v1", "{}", trunc(&o.text()));
+TAG #     assert!(["pass", "fail", "abstain"].contains(&sf(&j, "verdict")), "{}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated");
+TAG #     assert_eq!(sf(&j, "evidence_origin"), "caller_reported");
+TAG #     assert!(!sf(&j, "reason").is_empty());
+TAG #     assert!(!sf(&j, "check_id").is_empty());
+TAG #     match j.get("revision") {
+TAG #         Some(J::Num(n)) => assert!(n.parse::<u32>().is_ok(), "revision must be an integer: {n}"),
+TAG #         other => panic!("revision must be a number: {other:?}"),
+TAG #     }
+TAG #     match j.get("steps") {
+TAG #         Some(J::Num(n)) => assert!(n.parse::<u64>().is_ok(), "steps must be a non-negative integer: {n}"),
+TAG #         other => panic!("steps must be a number: {other:?}"),
+TAG #     }
+TAG #     match j.get("witness") {
+TAG #         Some(J::Null) | Some(J::Str(_)) => {}
+TAG #         other => panic!("witness must be string or null: {other:?}"),
+TAG #     }
+TAG #     let m = names(j.get("missing").expect("missing field"));
+TAG #     let mut sorted = m.clone();
+TAG #     sorted.sort();
+TAG #     sorted.dedup();
+TAG #     assert_eq!(m, sorted, "missing must be sorted and unique");
+TAG #     assert!(matches!(j.get("scope"), Some(J::Obj(_))), "scope must be an object");
+TAG #     let verdict = sf(&j, "verdict");
+TAG #     if verdict == "pass" || verdict == "abstain" {
+TAG #         assert_eq!(j.get("witness"), Some(&J::Null), "only a failed check has a witness: {}", trunc(&o.text()));
+TAG #     }
+TAG #     j
+TAG # }
+TAG # fn err(o: &Out, ctx: &str) {
+TAG #     assert_eq!(o.code, Some(2), "{ctx}: expected exit 2, stdout={}", trunc(&o.text()));
+TAG #     let j = obj(o);
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.check-error/v1", "{ctx}: {}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "verdict"), "error", "{ctx}");
+TAG #     assert!(!sf(&j, "reason").is_empty(), "{ctx}");
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated", "{ctx}");
+TAG #     assert!(o.out.len() <= 65_537, "{ctx}: error output must be bounded, got {} bytes", o.out.len());
+TAG # }
+TAG # #[derive(Clone)]
+TAG # struct D {
+TAG #     schema: String,
+TAG #     id: String,
+TAG #     rev: String,
+TAG #     inputs: String,
+TAG #     claim: String,
+TAG #     req: Option<String>,
+TAG #     dscope: Option<String>,
+TAG #     facts: Option<String>,
+TAG #     conds: Option<String>,
+TAG #     scope: Option<String>,
+TAG # }
+TAG # fn d(inputs: &str, claim: &str) -> D {
+TAG #     D {
+TAG #         schema: "\"instinct.check/v1\"".into(),
+TAG #         id: "\"t1\"".into(),
+TAG #         rev: "1".into(),
+TAG #         inputs: inputs.into(),
+TAG #         claim: claim.into(),
+TAG #         req: None,
+TAG #         dscope: None,
+TAG #         facts: None,
+TAG #         conds: None,
+TAG #         scope: None,
+TAG #     }
+TAG # }
+TAG # impl D {
+TAG #     fn facts(mut self, s: &str) -> D {
+TAG #         self.facts = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn conds(mut self, s: &str) -> D {
+TAG #         self.conds = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn scope(mut self, s: &str) -> D {
+TAG #         self.scope = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn dscope(mut self, s: &str) -> D {
+TAG #         self.dscope = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn req(mut self, s: &str) -> D {
+TAG #         self.req = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn id(mut self, s: &str) -> D {
+TAG #         self.id = s.into();
+TAG #         self
+TAG #     }
+TAG #     fn rev(mut self, s: &str) -> D {
+TAG #         self.rev = s.into();
+TAG #         self
+TAG #     }
+TAG #     fn json(&self) -> String {
+TAG #         let mut c = format!(
+TAG #             "{{\"schema\":{},\"id\":{},\"revision\":{},\"inputs\":{},\"claim\":{}",
+TAG #             self.schema, self.id, self.rev, self.inputs, self.claim
+TAG #         );
+TAG #         if let Some(r) = &self.req {
+TAG #             c.push_str(&format!(",\"required_conditions\":{r}"));
+TAG #         }
+TAG #         if let Some(s) = &self.dscope {
+TAG #             c.push_str(&format!(",\"scope\":{s}"));
+TAG #         }
+TAG #         c.push('}');
+TAG #         let mut t = format!("{{\"check\":{c}");
+TAG #         if let Some(f) = &self.facts {
+TAG #             t.push_str(&format!(",\"facts\":{f}"));
+TAG #         }
+TAG #         if let Some(f) = &self.conds {
+TAG #             t.push_str(&format!(",\"conditions\":{f}"));
+TAG #         }
+TAG #         if let Some(f) = &self.scope {
+TAG #             t.push_str(&format!(",\"scope\":{f}"));
+TAG #         }
+TAG #         t.push('}');
+TAG #         t
+TAG #     }
+TAG # }
+TAG # fn fact(n: &str) -> String {
+TAG #     format!("{{\"fact\":\"{n}\"}}")
+TAG # }
+TAG # fn op2(op: &str, l: &str, r: &str) -> String {
+TAG #     format!("{{\"op\":\"{op}\",\"left\":{},\"right\":{}}}", fact(l), fact(r))
+TAG # }
+TAG # fn all_of(a: &[String]) -> String {
+TAG #     format!("{{\"op\":\"all\",\"args\":[{}]}}", a.join(","))
+TAG # }
+TAG # fn any_of(a: &[String]) -> String {
+TAG #     format!("{{\"op\":\"any\",\"args\":[{}]}}", a.join(","))
+TAG # }
+TAG # fn not_of(a: &str) -> String {
+TAG #     format!("{{\"op\":\"not\",\"arg\":{a}}}")
+TAG # }
+TAG # // the example from the contract, on one line
+TAG # const BASE: &str = "{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"artifact-membership\",\"revision\":1,\"inputs\":{\"actual\":\"set<string>\",\"allowed\":\"set<string>\"},\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}},\"required_conditions\":[\"complete-inventory\",\"explicit-policy\"],\"scope\":{\"project\":\"release-lab\"}},\"facts\":{\"actual\":[\"release.bin\",\"scratch.env\"],\"allowed\":[\"release.bin\"]},\"conditions\":{\"complete-inventory\":true,\"explicit-policy\":true},\"scope\":{\"project\":\"release-lab\"}}";
+TAG # const SET_IN: &str = "{\"actual\":\"set<string>\",\"allowed\":\"set<string>\"}";
+TAG # fn mutate(from: &str, to: &str) -> String {
+TAG #     assert_eq!(BASE.matches(from).count(), 1, "mutation anchor must be unique: {from}");
+TAG #     BASE.replacen(from, to, 1)
+TAG # }
+TAG # fn set_doc(op: &str, l: &str, r: &str) -> String {
+TAG #     d(SET_IN, &op2(op, "actual", "allowed")).facts(&format!("{{\"actual\":{l},\"allowed\":{r}}}")).json()
+TAG # }
+TAG # fn many(n: usize, prefix: &str) -> String {
+TAG #     format!("[{}]", (0..n).map(|i| format!("\"{prefix}{i:05}\"")).collect::<Vec<_>>().join(","))
+TAG # }
+TAG # // ================================================================ independent oracle (from docs/check-receipt-wire.md)
+TAG # fn sha256(data: &[u8]) -> [u8; 32] {
+TAG #     const K: [u32; 64] = [
+TAG #         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be,
+TAG #         0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa,
+TAG #         0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85,
+TAG #         0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3,
+TAG #         0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f,
+TAG #         0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+TAG #     ];
+TAG #     let mut h: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+TAG #     let mut msg = data.to_vec();
+TAG #     let bits = (data.len() as u64).wrapping_mul(8);
+TAG #     msg.push(0x80);
+TAG #     while msg.len() % 64 != 56 {
+TAG #         msg.push(0);
+TAG #     }
+TAG #     msg.extend_from_slice(&bits.to_be_bytes());
+TAG #     for chunk in msg.chunks(64) {
+TAG #         let mut w = [0u32; 64];
+TAG #         for i in 0..16 {
+TAG #             w[i] = u32::from_be_bytes([chunk[4 * i], chunk[4 * i + 1], chunk[4 * i + 2], chunk[4 * i + 3]]);
+TAG #         }
+TAG #         for i in 16..64 {
+TAG #             let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+TAG #             let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+TAG #             w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+TAG #         }
+TAG #         let mut v = h;
+TAG #         for i in 0..64 {
+TAG #             let s1 = v[4].rotate_right(6) ^ v[4].rotate_right(11) ^ v[4].rotate_right(25);
+TAG #             let ch = (v[4] & v[5]) ^ (!v[4] & v[6]);
+TAG #             let t1 = v[7].wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+TAG #             let s0 = v[0].rotate_right(2) ^ v[0].rotate_right(13) ^ v[0].rotate_right(22);
+TAG #             let maj = (v[0] & v[1]) ^ (v[0] & v[2]) ^ (v[1] & v[2]);
+TAG #             let t2 = s0.wrapping_add(maj);
+TAG #             v[7] = v[6];
+TAG #             v[6] = v[5];
+TAG #             v[5] = v[4];
+TAG #             v[4] = v[3].wrapping_add(t1);
+TAG #             v[3] = v[2];
+TAG #             v[2] = v[1];
+TAG #             v[1] = v[0];
+TAG #             v[0] = t1.wrapping_add(t2);
+TAG #         }
+TAG #         for i in 0..8 {
+TAG #             h[i] = h[i].wrapping_add(v[i]);
+TAG #         }
+TAG #     }
+TAG #     let mut out = [0u8; 32];
+TAG #     for i in 0..8 {
+TAG #         out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
+TAG #     }
+TAG #     out
+TAG # }
+TAG # fn hex(b: &[u8]) -> String {
+TAG #     b.iter().map(|x| format!("{x:02x}")).collect()
+TAG # }
+TAG # fn is_hex64(s: &str) -> bool {
+TAG #     s.len() == 64 && s.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+TAG # }
+TAG # fn put_len(out: &mut Vec<u8>, n: usize) {
+TAG #     out.extend_from_slice(&(n as u64).to_be_bytes());
+TAG # }
+TAG # // typed, length-framed binary encoding: Null 0, Bool 1+byte, Number 2+len+literal, String 3+len+bytes,
+TAG # // Array 4+count+elements, Object 5+count+(key as String, value) with keys in Unicode scalar order
+TAG # fn enc(j: &J, out: &mut Vec<u8>) {
+TAG #     match j {
+TAG #         J::Null => out.push(0),
+TAG #         J::Bool(b) => {
+TAG #             out.push(1);
+TAG #             out.push(*b as u8);
+TAG #         }
+TAG #         J::Num(n) => {
+TAG #             out.push(2);
+TAG #             put_len(out, n.len());
+TAG #             out.extend_from_slice(n.as_bytes());
+TAG #         }
+TAG #         J::Str(s) => {
+TAG #             out.push(3);
+TAG #             put_len(out, s.len());
+TAG #             out.extend_from_slice(s.as_bytes());
+TAG #         }
+TAG #         J::Arr(v) => {
+TAG #             out.push(4);
+TAG #             put_len(out, v.len());
+TAG #             for x in v {
+TAG #                 enc(x, out);
+TAG #             }
+TAG #         }
+TAG #         J::Obj(v) => {
+TAG #             let mut kv = v.clone();
+TAG #             kv.sort_by(|a, b| a.0.cmp(&b.0));
+TAG #             out.push(5);
+TAG #             put_len(out, kv.len());
+TAG #             for (k, x) in kv {
+TAG #                 enc(&J::Str(k), out);
+TAG #                 enc(&x, out);
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # fn digest(prefix: &str, j: &J) -> String {
+TAG #     let mut pre = prefix.as_bytes().to_vec();
+TAG #     pre.push(0);
+TAG #     enc(j, &mut pre);
+TAG #     hex(&sha256(&pre))
+TAG # }
+TAG # fn strs(j: &J) -> Vec<String> {
+TAG #     match j {
+TAG #         J::Arr(v) => v.iter().map(|x| x.as_str().expect("string").to_string()).collect(),
+TAG #         other => panic!("{}", to_s(other)),
+TAG #     }
+TAG # }
+TAG # // the canonical request: defaults materialized, set facts and required_conditions sorted, everything else as written
+TAG # fn canon_request(req: &J) -> J {
+TAG #     let check = req.get("check").expect("check");
+TAG #     let types: Vec<(String, String)> = match check.get("inputs") {
+TAG #         Some(J::Obj(v)) => v.iter().map(|(k, t)| (k.clone(), t.as_str().unwrap().to_string())).collect(),
+TAG #         _ => panic!("inputs"),
+TAG #     };
+TAG #     let facts = match req.get("facts") {
+TAG #         Some(J::Obj(v)) => J::Obj(
+TAG #             v.iter()
+TAG #                 .map(|(k, x)| {
+TAG #                     let is_set = types.iter().any(|(n, t)| n == k && t == "set<string>");
+TAG #                     if is_set {
+TAG #                         let mut m = strs(x);
+TAG #                         m.sort();
+TAG #                         (k.clone(), J::Arr(m.into_iter().map(J::Str).collect()))
+TAG #                     } else {
+TAG #                         (k.clone(), x.clone())
+TAG #                     }
+TAG #                 })
+TAG #                 .collect(),
+TAG #         ),
+TAG #         _ => J::Obj(vec![]),
+TAG #     };
+TAG #     let obj_or_empty = |k: &str| req.get(k).cloned().unwrap_or(J::Obj(vec![]));
+TAG #     let mut cv: Vec<(String, J)> = match check {
+TAG #         J::Obj(v) => v.iter().filter(|(k, _)| k != "required_conditions" && k != "scope").cloned().collect(),
+TAG #         _ => panic!("check"),
+TAG #     };
+TAG #     let mut rc = check.get("required_conditions").map(strs).unwrap_or_default();
+TAG #     rc.sort();
+TAG #     cv.push(("required_conditions".into(), J::Arr(rc.into_iter().map(J::Str).collect())));
+TAG #     cv.push(("scope".into(), check.get("scope").cloned().unwrap_or(J::Obj(vec![]))));
+TAG #     J::Obj(vec![
+TAG #         ("check".into(), J::Obj(cv)),
+TAG #         ("facts".into(), facts),
+TAG #         ("conditions".into(), obj_or_empty("conditions")),
+TAG #         ("scope".into(), obj_or_empty("scope")),
+TAG #     ])
+TAG # }
+TAG # fn oracle_input(req_text: &str) -> String {
+TAG #     digest("instinct.check-input/v1", &canon_request(&parse_json(req_text).expect("request json")))
+TAG # }
+TAG # // the result core is the kernel `run` result without `steps`
+TAG # fn oracle_result(run_out: &J) -> String {
+TAG #     match run_out {
+TAG #         J::Obj(v) => digest("instinct.check-result-core/v1", &J::Obj(v.iter().filter(|(k, _)| k != "steps").cloned().collect())),
+TAG #         _ => panic!("result"),
+TAG #     }
+TAG # }
+TAG # fn esc_str(s: &str, ascii: bool) -> String {
+TAG #     let mut o = String::from("\"");
+TAG #     for c in s.chars() {
+TAG #         match c {
+TAG #             '"' => o.push_str("\\\""),
+TAG #             '\\' => o.push_str("\\\\"),
+TAG #             '\n' => o.push_str("\\n"),
+TAG #             c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+TAG #             c if ascii && (c as u32) > 0x7e => {
+TAG #                 let mut b = [0u16; 2];
+TAG #                 for u in c.encode_utf16(&mut b) {
+TAG #                     o.push_str(&format!("\\u{:04x}", u));
+TAG #                 }
+TAG #             }
+TAG #             c => o.push(c),
+TAG #         }
+TAG #     }
+TAG #     o.push('"');
+TAG #     o
+TAG # }
+TAG # fn ser(j: &J, ws: bool, ascii: bool) -> String {
+TAG #     let (sep, colon) = if ws { (",\n  ", " : ") } else { (",", ":") };
+TAG #     match j {
+TAG #         J::Null => "null".into(),
+TAG #         J::Bool(b) => b.to_string(),
+TAG #         J::Num(n) => n.clone(),
+TAG #         J::Str(s) => esc_str(s, ascii),
+TAG #         J::Arr(v) => format!("[{}]", v.iter().map(|x| ser(x, ws, ascii)).collect::<Vec<_>>().join(sep)),
+TAG #         J::Obj(v) => format!("{{{}}}", v.iter().map(|(k, x)| format!("{}{colon}{}", esc_str(k, ascii), ser(x, ws, ascii))).collect::<Vec<_>>().join(sep)),
+TAG #     }
+TAG # }
+TAG # fn reorder<T>(mut v: Vec<T>, mode: usize) -> Vec<T> {
+TAG #     match mode {
+TAG #         0 => v.reverse(),
+TAG #         1 => {
+TAG #             if !v.is_empty() {
+TAG #                 v.rotate_left(1)
+TAG #             }
+TAG #         }
+TAG #         _ => {
+TAG #             let n = v.len();
+TAG #             if n > 2 {
+TAG #                 v.swap(0, n - 1);
+TAG #                 v.swap(1, n / 2);
+TAG #             }
+TAG #         }
+TAG #     }
+TAG #     v
+TAG # }
+TAG # // reorder every object's keys and every set-like array (but never the ordered `args` of all/any)
+TAG # fn permute(j: &J, mode: usize) -> J {
+TAG #     match j {
+TAG #         J::Obj(v) => J::Obj(
+TAG #             reorder(v.clone(), mode)
+TAG #                 .into_iter()
+TAG #                 .map(|(k, x)| {
+TAG #                     let nx = match (&k[..], &x) {
+TAG #                         ("args", J::Arr(items)) => J::Arr(items.iter().map(|i| permute(i, mode)).collect()),
+TAG #                         (_, J::Arr(items)) => J::Arr(reorder(items.clone(), mode)),
+TAG #                         _ => permute(&x, mode),
+TAG #                     };
+TAG #                     (k, nx)
+TAG #                 })
+TAG #                 .collect(),
+TAG #         ),
+TAG #         other => other.clone(),
+TAG #     }
+TAG # }
+TAG # // ================================================================ CLI helpers
+TAG # const MEANING: &str = "matches_recomputed_supplied_facts_not_world_truth";
+TAG # fn keys_of(j: &J) -> Vec<String> {
+TAG #     match j {
+TAG #         J::Obj(v) => {
+TAG #             let mut k: Vec<String> = v.iter().map(|(k, _)| k.clone()).collect();
+TAG #             k.sort();
+TAG #             k
+TAG #         }
+TAG #         _ => panic!("object"),
+TAG #     }
+TAG # }
+TAG # fn rcpt(o: &Out) -> J {
+TAG #     assert_eq!(o.code, Some(0), "receipt: {}", trunc(&o.text()));
+TAG #     assert!(o.out.len() <= 65_537, "{} bytes", o.out.len());
+TAG #     let j = obj(o);
+TAG #     let mut want = vec!["authorization", "check_id", "evidence_origin", "input_sha256", "result_sha256", "revision", "schema", "verdict", "verifier"];
+TAG #     want.sort();
+TAG #     assert_eq!(keys_of(&j), want, "a receipt has exactly these keys: {}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.check-receipt/v1");
+TAG #     assert_eq!(sf(&j, "verifier"), "instinct.check-kernel/v1");
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated");
+TAG #     assert_eq!(sf(&j, "evidence_origin"), "caller_reported");
+TAG #     assert!(is_hex64(sf(&j, "input_sha256")) && is_hex64(sf(&j, "result_sha256")), "{}", trunc(&o.text()));
+TAG #     assert!(["pass", "fail", "abstain"].contains(&sf(&j, "verdict")));
+TAG #     assert!(!sf(&j, "check_id").is_empty());
+TAG #     assert!(matches!(j.get("revision"), Some(J::Num(n)) if n.parse::<u32>().is_ok()));
+TAG #     let t = o.text();
+TAG #     for bad in ["safe_to_release", "signature", "authenticated", "adapter_observed", "\"witness\"", "\"scope\"", "\"facts\""] {
+TAG #         assert!(!t.contains(bad), "a receipt must not contain {bad}: {}", trunc(&t));
+TAG #     }
+TAG #     j
+TAG # }
+TAG # fn replay_doc(req: &str, receipt: &str) -> String {
+TAG #     format!("{{\"request\":{req},\"receipt\":{receipt}}}")
+TAG # }
+TAG # fn consistent(o: &Out, verdict: &str, input: &str, result: &str) {
+TAG #     assert_eq!(o.code, Some(0), "replay: {}", trunc(&o.text()));
+TAG #     assert!(o.out.len() <= 65_537);
+TAG #     let j = obj(o);
+TAG #     let mut want = vec!["authorization", "evidence_origin", "input_sha256", "meaning", "result_sha256", "schema", "status", "verdict"];
+TAG #     want.sort();
+TAG #     assert_eq!(keys_of(&j), want, "{}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.check-replay/v1");
+TAG #     assert_eq!(sf(&j, "status"), "consistent", "{}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "verdict"), verdict);
+TAG #     assert_eq!(sf(&j, "input_sha256"), input);
+TAG #     assert_eq!(sf(&j, "result_sha256"), result);
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated");
+TAG #     assert_eq!(sf(&j, "evidence_origin"), "caller_reported");
+TAG #     assert_eq!(sf(&j, "meaning"), MEANING);
+TAG # }
+TAG # fn mismatch(o: &Out, forbidden: &[&str], ctx: &str) {
+TAG #     assert_eq!(o.code, Some(0), "{ctx}: {}", trunc(&o.text()));
+TAG #     assert!(o.out.len() <= 65_537);
+TAG #     let j = obj(o);
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.check-replay/v1", "{ctx}");
+TAG #     assert_eq!(sf(&j, "status"), "mismatch", "{ctx}: {}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "verdict"), "abstain", "{ctx}");
+TAG #     assert_eq!(sf(&j, "reason"), "receipt_mismatch", "{ctx}");
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated");
+TAG #     assert_eq!(sf(&j, "evidence_origin"), "caller_reported");
+TAG #     assert_eq!(sf(&j, "meaning"), MEANING);
+TAG #     let t = o.text();
+TAG #     for f in forbidden {
+TAG #         assert!(!t.contains(f), "{ctx}: a mismatch must not echo {f}: {}", trunc(&t));
+TAG #     }
+TAG # }
+TAG # struct Made {
+TAG #     receipt: J,
+TAG #     input: String,
+TAG #     result: String,
+TAG #     verdict: String,
+TAG # }
+TAG # // receipt for a request, checked against the independent oracle
+TAG # fn make(env: &Env, req: &str) -> Made {
+TAG #     let o = env.run("receipt", req);
+TAG #     let r = rcpt(&o);
+TAG #     let run = result(&env.run("run", req));
+TAG #     let input = oracle_input(req);
+TAG #     let res = oracle_result(&run);
+TAG #     assert_eq!(sf(&r, "input_sha256"), input, "input digest must equal the independent oracle for {}", trunc(req));
+TAG #     assert_eq!(sf(&r, "result_sha256"), res, "result digest must equal the independent oracle for {}", trunc(req));
+TAG #     assert_eq!(sf(&r, "verdict"), sf(&run, "verdict"));
+TAG #     assert_eq!(sf(&r, "check_id"), sf(&run, "check_id"));
+TAG #     assert_eq!(r.get("revision"), run.get("revision"));
+TAG #     Made { receipt: r.clone(), input, result: res, verdict: sf(&r, "verdict").to_string() }
+TAG # }
+TAG # // a request exercising every type, nested ordered logic, big sets and several conditions
+TAG # fn rich() -> String {
+TAG #     let ins = "{\"z\":\"string\",\"actual\":\"set<string>\",\"allowed\":\"set<string>\",\"n\":\"int\",\"m\":\"int\",\"b\":\"bool\",\"c\":\"bool\"}";
+TAG #     let claim = all_of(&[
+TAG #         op2("subset", "actual", "allowed"),
+TAG #         op2("contains", "allowed", "z"),
+TAG #         any_of(&[op2("lt", "n", "m"), op2("eq", "b", "c")]),
+TAG #         not_of(&op2("disjoint", "actual", "allowed")),
+TAG #     ]);
+TAG #     d(ins, &claim)
+TAG #         .id("\"rich-check_1.x\"")
+TAG #         .rev("7")
+TAG #         .req("[\"c3\",\"c1\",\"c2\"]")
+TAG #         .dscope("{\"project\":\"p\",\"persona\":\"q\"}")
+TAG #         .facts("{\"z\":\"\\u00e9\",\"actual\":[\"d\",\"b\",\"a\",\"\\u00e9\",\"c\"],\"allowed\":[\"e\",\"a\",\"b\",\"d\",\"c\",\"\\u00e9\"],\"n\":\"9007199254740993\",\"m\":\"9007199254740995\",\"b\":true,\"c\":false}")
+TAG #         .conds("{\"c2\":true,\"c1\":true,\"c3\":true}")
+TAG #         .scope("{\"project\":\"p\",\"persona\":\"q\",\"machine\":\"m1\"}")
+TAG #         .json()
+TAG # }
+TAG # fn corpus() -> Vec<(&'static str, String)> {
+TAG #     let heavy_sets = {
+TAG #         let n = 4900;
+TAG #         let left = many(n, "m");
+TAG #         let mut rev: Vec<String> = (0..n).map(|i| format!("\"m{i:05}\"")).collect();
+TAG #         rev.reverse();
+TAG #         let sub = op2("subset", "actual", "allowed");
+TAG #         d(SET_IN, &all_of(&(0..30).map(|_| sub.clone()).collect::<Vec<_>>()))
+TAG #             .facts(&format!("{{\"actual\":{left},\"allowed\":[{}]}}", rev.join(",")))
+TAG #             .json()
+TAG #     };
+TAG #     vec![
+TAG #         ("contract example (fail)", BASE.to_string()),
+TAG #         ("pass", mutate("\"allowed\":[\"release.bin\"]", "\"allowed\":[\"scratch.env\",\"release.bin\"]")),
+TAG #         ("abstain: facts omitted", d(SET_IN, &op2("subset", "actual", "allowed")).json()),
+TAG #         ("abstain: one fact missing", d(SET_IN, &op2("subset", "actual", "allowed")).facts("{\"actual\":[\"a\"]}").json()),
+TAG #         ("abstain: condition false", mutate("\"complete-inventory\":true", "\"complete-inventory\":false")),
+TAG #         ("abstain: condition missing", mutate("\"complete-inventory\":true,", "")),
+TAG #         ("abstain: scope mismatch", mutate("\"explicit-policy\":true},\"scope\":{\"project\":\"release-lab\"}}", "\"explicit-policy\":true},\"scope\":{\"project\":\"other\"}}")),
+TAG #         ("abstain: fuel exhaustion", heavy_sets),
+TAG #         ("rich", rich()),
+TAG #         ("ints", d("{\"a\":\"int\",\"b\":\"int\"}", &op2("lt", "a", "b")).facts("{\"a\":\"170141183460469231731687303715884105726\",\"b\":\"170141183460469231731687303715884105727\"}").json()),
+TAG #         ("long exact witness", set_doc("subset", &format!("[\"{}\"]", "w".repeat(5000)), "[]")),
+TAG #         ("unicode set", set_doc("subset", "[\"e\\u0301\",\"\\u00e9\",\"\\ud83d\\ude00\"]", "[\"\\u00e9\"]")),
+TAG #         ("empty sets", set_doc("subset", "[]", "[]")),
+TAG #         ("scope 20k", d("{\"a\":\"bool\"}", &op2("eq", "a", "a")).facts("{\"a\":true}").scope(&format!("{{\"project\":\"{}\"}}", "p".repeat(20_000))).json()),
+TAG #     ]
+TAG # }
+TAG # // ================================================================ the oracle itself
+TAG # #[test]
+TAG # fn the_independent_sha256_oracle_matches_the_standard_vectors() {
+TAG #     assert_eq!(hex(&sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+TAG #     assert_eq!(hex(&sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+TAG #     assert_eq!(
+TAG #         hex(&sha256(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq")),
+TAG #         "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+TAG #     );
+TAG #     assert_eq!(hex(&sha256(&vec![b'a'; 1_000_000])), "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+TAG #     // the framing is exactly as documented: tag, big-endian u64 length, bytes
+TAG #     let mut v = Vec::new();
+TAG #     enc(&J::Str("ab".into()), &mut v);
+TAG #     assert_eq!(v, [3, 0, 0, 0, 0, 0, 0, 0, 2, b'a', b'b']);
+TAG #     let mut v = Vec::new();
+TAG #     enc(&J::Obj(vec![("b".into(), J::Bool(true)), ("a".into(), J::Num("1".into()))]), &mut v);
+TAG #     assert_eq!(v, [5, 0, 0, 0, 0, 0, 0, 0, 2, 3, 0, 0, 0, 0, 0, 0, 0, 1, b'a', 2, 0, 0, 0, 0, 0, 0, 0, 1, b'1', 3, 0, 0, 0, 0, 0, 0, 0, 1, b'b', 1, 1]);
+TAG # }
+TAG # // ================================================================ receipts
+TAG # #[test]
+TAG # fn a_receipt_has_exactly_the_documented_keys_and_digests_that_match_the_independent_oracle() {
+TAG #     let env = Env::new("receipt");
+TAG #     for (name, req) in corpus() {
+TAG #         let m = make(&env, &req);
+TAG #         assert!(is_hex64(&m.input) && is_hex64(&m.result), "{name}");
+TAG #         assert_ne!(m.input, m.result, "{name}");
+TAG #     }
+TAG #     let m = make(&env, BASE);
+TAG #     assert_eq!(sf(&m.receipt, "check_id"), "artifact-membership");
+TAG #     assert_eq!(m.receipt.get("revision"), Some(&J::Num("1".into())));
+TAG #     assert_eq!(m.verdict, "fail");
+TAG # }
+TAG # #[test]
+TAG # fn receipts_are_deterministic_and_identical_from_file_stdin_and_other_machines() {
+TAG #     let a = Env::new("det-a");
+TAG #     let b = Env::new("det-b");
+TAG #     for (name, req) in corpus() {
+TAG #         let x = a.run("receipt", &req);
+TAG #         assert_eq!(x.out, a.run("receipt", &req).out, "{name}");
+TAG #         assert_eq!(x.out, b.run("receipt", &req).out, "{name}");
+TAG #         let f = a.put("req.json", req.as_bytes());
+TAG #         let y = a.exec(&["check", "receipt", "--input", f.to_str().unwrap()], b"");
+TAG #         assert_eq!(x.out, y.out, "{name}: file == stdin");
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn missing_evidence_gives_an_abstain_receipt_never_a_pass() {
+TAG #     let env = Env::new("abstain");
+TAG #     for (name, req) in corpus() {
+TAG #         if !name.starts_with("abstain") {
+TAG #             continue;
+TAG #         }
+TAG #         let m = make(&env, &req);
+TAG #         assert_eq!(m.verdict, "abstain", "{name}");
+TAG #         let o = env.run("replay", &replay_doc(&req, &ser(&m.receipt, false, false)));
+TAG #         consistent(&o, "abstain", &m.input, &m.result);
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn malformed_requests_and_output_limit_errors_are_structured_errors_not_receipts() {
+TAG #     let env = Env::new("receipt-errors");
+TAG #     let huge = "w".repeat(100_000);
+TAG #     let bad: Vec<String> = vec![
+TAG #         "".into(),
+TAG #         "{".into(),
+TAG #         "[]".into(),
+TAG #         "{}".into(),
+TAG #         mutate("\"op\":\"subset\"", "\"op\":\"nope\""),
+TAG #         mutate("\"revision\":1", "\"revision\":0"),
+TAG #         mutate("\"revision\":1", "\"revision\":1.0"),
+TAG #         mutate("\"id\":\"artifact-membership\"", "\"id\":\"0bad\""),
+TAG #         mutate("\"actual\":[\"release.bin\",\"scratch.env\"]", "\"actual\":[\"a\",\"a\"]"),
+TAG #         mutate("\"actual\":[\"release.bin\",\"scratch.env\"]", "\"actual\":\"a\""),
+TAG #         mutate("\"facts\":{", "\"facts\":{\"ghost\":true,"),
+TAG #         mutate("\"facts\":{", "\"facts\":{\"actual\":[],"),
+TAG #         mutate("\"id\":\"artifact-membership\"", "\"id\":\"artifact-membership\",\"\\u0069d\":\"x\""),
+TAG #         mutate("\"complete-inventory\":true", "\"complete-inventory\":\"true\""),
+TAG #         mutate("\"project\":\"release-lab\"}},\"facts\"", "\"env\":\"x\"}},\"facts\""),
+TAG #         format!("{BASE} x"),
+TAG #         set_doc("subset", "[\"\\ud800\"]", "[]"),
+TAG #         // an output-limit error: the exact witness cannot fit
+TAG #         set_doc("subset", &format!("[\"{huge}\"]"), "[]"),
+TAG #         d("{\"a\":\"bool\"}", &op2("eq", "a", "a")).facts("{\"a\":true}").scope(&format!("{{\"project\":\"{}\"}}", "p".repeat(90_000))).json(),
+TAG #     ];
+TAG #     for doc in &bad {
+TAG #         let r = env.run("receipt", doc);
+TAG #         err(&r, &format!("receipt {}", trunc(doc)));
+TAG #         let run = env.run("run", doc);
+TAG #         assert_eq!(run.code, Some(2), "the kernel agrees that this request is an error: {}", trunc(doc));
+TAG #         let o = env.run("replay", &replay_doc(doc, &ser(&make(&env, BASE).receipt, false, false)));
+TAG #         err(&o, &format!("replay {}", trunc(doc)));
+TAG #     }
+TAG #     let mut padded = BASE.as_bytes().to_vec();
+TAG #     padded.resize(1_048_576, b' ');
+TAG #     assert_eq!(env.run_bytes("receipt", &padded).code, Some(0), "exactly 1 MiB is accepted");
+TAG #     padded.push(b' ');
+TAG #     err(&env.run_bytes("receipt", &padded), "1 MiB + 1");
+TAG #     let mut bytes = BASE.as_bytes().to_vec();
+TAG #     bytes.splice(10..10, [0xffu8]);
+TAG #     err(&env.run_bytes("receipt", &bytes), "invalid UTF-8");
+TAG # }
+TAG # // ================================================================ canonical identity
+TAG # #[test]
+TAG # fn key_order_set_order_whitespace_and_escapes_do_not_change_the_identity() {
+TAG #     let env = Env::new("equiv");
+TAG #     for (name, req) in [("contract", BASE.to_string()), ("rich", rich())] {
+TAG #         let base = make(&env, &req);
+TAG #         let tree = parse_json(&req).unwrap();
+TAG #         let mut variants: Vec<(String, String)> = Vec::new();
+TAG #         for mode in 0..3 {
+TAG #             for (ws, ascii) in [(false, false), (true, false), (false, true), (true, true)] {
+TAG #                 variants.push((format!("{name} mode {mode} ws={ws} ascii={ascii}"), ser(&permute(&tree, mode), ws, ascii)));
+TAG #             }
+TAG #         }
+TAG #         for (label, v) in variants {
+TAG #             let m = make(&env, &v);
+TAG #             assert_eq!(m.input, base.input, "{label}: input identity");
+TAG #             assert_eq!(m.result, base.result, "{label}: result identity (steps are telemetry, not identity)");
+TAG #             assert_eq!(ser(&m.receipt, false, false), ser(&base.receipt, false, false), "{label}");
+TAG #             // a receipt made from the original replays against the permuted request and vice versa
+TAG #             consistent(&env.run("replay", &replay_doc(&v, &ser(&base.receipt, false, false))), &base.verdict, &base.input, &base.result);
+TAG #             consistent(&env.run("replay", &replay_doc(&req, &ser(&m.receipt, true, true))), &base.verdict, &base.input, &base.result);
+TAG #         }
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn omitted_defaults_equal_their_explicit_empty_forms() {
+TAG #     let env = Env::new("defaults");
+TAG #     let ins = "{\"a\":\"bool\",\"x\":\"set<string>\"}";
+TAG #     let claim = op2("eq", "a", "a");
+TAG #     let omitted = d(ins, &claim).json();
+TAG #     let explicit = d(ins, &claim).req("[]").dscope("{}").facts("{}").conds("{}").scope("{}").json();
+TAG #     let a = make(&env, &omitted);
+TAG #     let b = make(&env, &explicit);
+TAG #     assert_eq!((a.input.clone(), a.result.clone()), (b.input, b.result));
+TAG #     assert_eq!(a.verdict, "abstain");
+TAG #     // each default individually
+TAG #     for variant in [
+TAG #         d(ins, &claim).req("[]").json(),
+TAG #         d(ins, &claim).dscope("{}").json(),
+TAG #         d(ins, &claim).facts("{}").json(),
+TAG #         d(ins, &claim).conds("{}").json(),
+TAG #         d(ins, &claim).scope("{}").json(),
+TAG #     ] {
+TAG #         let m = make(&env, &variant);
+TAG #         assert_eq!(m.input, a.input, "{}", trunc(&variant));
+TAG #     }
+TAG #     // but an empty set is a supplied fact, not a missing one, and a false condition is not a missing one
+TAG #     let supplied = d(ins, &claim).facts("{\"x\":[]}").json();
+TAG #     assert_ne!(make(&env, &supplied).input, a.input);
+TAG #     let c_missing = d(ins, &claim).req("[\"c\"]").json();
+TAG #     let c_false = d(ins, &claim).req("[\"c\"]").conds("{\"c\":false}").json();
+TAG #     let c_true = d(ins, &claim).req("[\"c\"]").conds("{\"c\":true}").json();
+TAG #     let ids = [make(&env, &c_missing).input, make(&env, &c_false).input, make(&env, &c_true).input];
+TAG #     assert!(ids[0] != ids[1] && ids[1] != ids[2] && ids[0] != ids[2], "missing, false and true conditions are three identities");
+TAG # }
+TAG # #[test]
+TAG # fn every_semantic_change_alters_the_input_identity_even_when_the_verdict_stays_the_same() {
+TAG #     let env = Env::new("identity");
+TAG #     let allowed_a = "\"allowed\":[\"release.bin\"]},\"conditions\"";
+TAG #     let actual_a = "\"actual\":[\"release.bin\",\"scratch.env\"]";
+TAG #     let cond_a = "\"conditions\":{\"complete-inventory\":true,\"explicit-policy\":true}";
+TAG #     let req_a = "\"required_conditions\":[\"complete-inventory\",\"explicit-policy\"]";
+TAG #     let claim_a = "\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}}";
+TAG #     let scope_def = "\"scope\":{\"project\":\"release-lab\"}},\"facts\"";
+TAG #     let scope_req = "\"explicit-policy\":true},\"scope\":{\"project\":\"release-lab\"}}";
+TAG #     let variants: Vec<(&str, String)> = vec![
+TAG #         ("base", BASE.to_string()),
+TAG #         ("revision 2", mutate("\"revision\":1", "\"revision\":2")),
+TAG #         ("revision 3", mutate("\"revision\":1", "\"revision\":3")),
+TAG #         ("check id", mutate("\"id\":\"artifact-membership\"", "\"id\":\"artifact-membership2\"")),
+TAG #         ("fact value, same verdict and witness", mutate(allowed_a, "\"allowed\":[\"release.bin\",\"zzz\"]},\"conditions\"")),
+TAG #         ("fact value, other witness", mutate(actual_a, "\"actual\":[\"aaa\",\"release.bin\",\"scratch.env\"]")),
+TAG #         ("fact missing", mutate(allowed_a, "},\"conditions\"").replace(",},\"conditions\"", "},\"conditions\"")),
+TAG #         ("fact case", mutate(allowed_a, "\"allowed\":[\"Release.bin\"]},\"conditions\"")),
+TAG #         ("fact trailing space", mutate(allowed_a, "\"allowed\":[\"release.bin \"]},\"conditions\"")),
+TAG #         ("fact composed unicode", mutate(allowed_a, "\"allowed\":[\"release.bin\",\"\\u00e9\"]},\"conditions\"")),
+TAG #         ("fact decomposed unicode", mutate(allowed_a, "\"allowed\":[\"release.bin\",\"e\\u0301\"]},\"conditions\"")),
+TAG #         ("request scope extra dimension", mutate(scope_req, "\"explicit-policy\":true},\"scope\":{\"project\":\"release-lab\",\"persona\":\"p\"}}")),
+TAG #         ("request and definition scope extra", mutate(scope_req, "\"explicit-policy\":true},\"scope\":{\"project\":\"release-lab\",\"persona\":\"p\"}}").replace(scope_def, "\"scope\":{\"project\":\"release-lab\",\"persona\":\"p\"}},\"facts\"")),
+TAG #         ("scope value (both sides)", BASE.replace("release-lab", "release-lab-2")),
+TAG #         ("scope value case", BASE.replace("release-lab", "Release-Lab")),
+TAG #         ("condition false", mutate("\"complete-inventory\":true", "\"complete-inventory\":false")),
+TAG #         ("condition missing", mutate("\"complete-inventory\":true,", "")),
+TAG #         ("extra required condition", mutate(req_a, "\"required_conditions\":[\"complete-inventory\",\"explicit-policy\",\"third\"]").replace(cond_a, "\"conditions\":{\"complete-inventory\":true,\"explicit-policy\":true,\"third\":true}")),
+TAG #         ("fewer required conditions", mutate(req_a, "\"required_conditions\":[\"complete-inventory\"]").replace(cond_a, "\"conditions\":{\"complete-inventory\":true}")),
+TAG #         ("claim operands swapped", mutate(claim_a, "\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"allowed\"},\"right\":{\"fact\":\"actual\"}}")),
+TAG #         ("claim operator", mutate(claim_a, "\"claim\":{\"op\":\"disjoint\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}}")),
+TAG #         ("claim wrapped in not(not())", mutate(claim_a, "\"claim\":{\"op\":\"not\",\"arg\":{\"op\":\"not\",\"arg\":{\"op\":\"subset\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}}}}")),
+TAG #     ];
+TAG #     let mut seen: Vec<(String, &str)> = Vec::new();
+TAG #     let mut made: Vec<Made> = Vec::new();
+TAG #     for (name, req) in &variants {
+TAG #         let m = make(&env, req);
+TAG #         if let Some((_, other)) = seen.iter().find(|(d, _)| *d == m.input) {
+TAG #             panic!("{name} has the same input identity as {other}");
+TAG #         }
+TAG #         seen.push((m.input.clone(), name));
+TAG #         made.push(m);
+TAG #     }
+TAG #     // a receipt never replays as consistent against any other variant
+TAG #     let base = &made[0];
+TAG #     for ((name, req), _m) in variants.iter().zip(made.iter()).skip(1) {
+TAG #         let o = env.run("replay", &replay_doc(req, &ser(&base.receipt, false, false)));
+TAG #         mismatch(&o, &[&base.input, &base.result], name);
+TAG #     }
+TAG #     // the same verdict and witness with different facts: equal result identity, different input identity
+TAG #     let same = &made[4];
+TAG #     assert_eq!(same.verdict, base.verdict);
+TAG #     assert_eq!(same.result, base.result, "result identity excludes steps and raw facts");
+TAG #     assert_ne!(same.input, base.input);
+TAG #     // changes that alter the decision alter the result identity
+TAG #     for i in [1usize, 2, 3, 5, 6, 11, 14, 15, 16, 19, 20] {
+TAG #         assert_ne!(made[i].result, base.result, "{}", variants[i].0);
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn ordered_logic_is_part_of_the_identity() {
+TAG #     let env = Env::new("ordered");
+TAG #     let ins = "{\"one\":\"bool\",\"zero\":\"bool\"}";
+TAG #     let t = op2("eq", "one", "one");
+TAG #     let f = op2("eq", "one", "zero");
+TAG #     let facts = "{\"one\":true,\"zero\":false}";
+TAG #     let mk = |claim: String| make(&env, &d(ins, &claim).facts(facts).json());
+TAG #     let tf = mk(all_of(&[t.clone(), f.clone()]));
+TAG #     let ft = mk(all_of(&[f.clone(), t.clone()]));
+TAG #     let tf_any = mk(any_of(&[t.clone(), f.clone()]));
+TAG #     let ft_any = mk(any_of(&[f.clone(), t.clone()]));
+TAG #     assert_eq!(tf.verdict, ft.verdict, "same verdict");
+TAG #     assert_ne!(tf.input, ft.input, "all[T,F] and all[F,T] are different definitions");
+TAG #     assert_ne!(tf_any.input, ft_any.input);
+TAG #     assert_ne!(tf.input, tf_any.input);
+TAG #     // but permuting keys inside the same ordered logic keeps the identity
+TAG #     let doc = d(ins, &all_of(&[t.clone(), f.clone()])).facts(facts).json();
+TAG #     let v = ser(&permute(&parse_json(&doc).unwrap(), 0), false, false);
+TAG #     assert_eq!(make(&env, &v).input, tf.input);
+TAG #     // the order of args survives permutation of everything else
+TAG #     let v1 = ser(&permute(&parse_json(&d(ins, &all_of(&[f.clone(), t.clone()])).facts(facts).json()).unwrap(), 1), false, false);
+TAG #     assert_eq!(make(&env, &v1).input, ft.input);
+TAG # }
+TAG # #[test]
+TAG # fn unicode_values_are_exact_and_no_extra_normalization_happens() {
+TAG #     let env = Env::new("unicode-id");
+TAG #     let mk = |s: &str| make(&env, &d("{\"s\":\"string\"}", &op2("eq", "s", "s")).facts(&format!("{{\"s\":\"{s}\"}}")).json()).input;
+TAG #     let composed = mk("\\u00e9");
+TAG #     assert_eq!(composed, mk("\u{e9}"), "an escape and the raw character are the same scalar");
+TAG #     assert_ne!(composed, mk("e\\u0301"), "composed and decomposed are different");
+TAG #     assert_ne!(mk("a"), mk("A"));
+TAG #     assert_ne!(mk("a"), mk("a "));
+TAG #     assert_ne!(mk("a b"), mk("a  b"));
+TAG #     assert_ne!(mk("a\\nb"), mk("a b"));
+TAG #     assert_ne!(mk("a/b"), mk("a\\\\b"));
+TAG #     assert_ne!(mk("a/b"), mk("a//b"));
+TAG #     assert_eq!(mk("a\\/b"), mk("a/b"));
+TAG #     assert_eq!(mk("\\ud83d\\ude00"), mk("\u{1F600}"));
+TAG #     assert_ne!(mk(""), mk(" "));
+TAG #     // set members sort in Unicode scalar order whatever their spelling or position
+TAG #     let mkset = |items: &str| make(&env, &set_doc("subset", items, "[]")).input;
+TAG #     let one = mkset("[\"\\u00e9\",\"z\",\"\\ud83d\\ude00\",\"A\",\"a\"]");
+TAG #     assert_eq!(one, mkset("[\"a\",\"A\",\"\u{1F600}\",\"z\",\"\u{e9}\"]"));
+TAG #     assert_eq!(one, mkset("[\"\\ud83d\\ude00\",\"\\u00e9\",\"a\",\"z\",\"A\"]"));
+TAG #     assert_ne!(one, mkset("[\"\\u00e9\",\"z\",\"\\ud83d\\ude00\",\"A\"]"));
+TAG #     // int identities are the exact canonical strings
+TAG #     let mki = |a: &str| make(&env, &d("{\"n\":\"int\"}", &op2("eq", "n", "n")).facts(&format!("{{\"n\":\"{a}\"}}")).json()).input;
+TAG #     assert_ne!(mki("9007199254740992"), mki("9007199254740993"));
+TAG #     assert_ne!(mki("1"), mki("-1"));
+TAG #     assert_ne!(mki("0"), mki("1"));
+TAG # }
+TAG # // ================================================================ replay
+TAG # #[test]
+TAG # fn replay_of_a_matching_receipt_is_consistent_and_says_what_it_does_not_prove() {
+TAG #     let env = Env::new("replay-ok");
+TAG #     for (name, req) in corpus() {
+TAG #         let m = make(&env, &req);
+TAG #         let doc = replay_doc(&req, &ser(&m.receipt, false, false));
+TAG #         let o = env.run("replay", &doc);
+TAG #         consistent(&o, &m.verdict, &m.input, &m.result);
+TAG #         let t = o.text();
+TAG #         for bad in ["safe_to_release", "signature", "authenticated", "adapter_observed", "\"witness\"", "\"facts\""] {
+TAG #             assert!(!t.contains(bad), "{name}: {bad}");
+TAG #         }
+TAG #         // a receipt written by the independent oracle (not by the CLI) is consistent too
+TAG #         let forged = format!(
+TAG #             "{{\"schema\":\"instinct.check-receipt/v1\",\"verifier\":\"instinct.check-kernel/v1\",\"check_id\":{},\"revision\":{},\"input_sha256\":\"{}\",\"result_sha256\":\"{}\",\"verdict\":\"{}\",\"authorization\":\"not_evaluated\",\"evidence_origin\":\"caller_reported\"}}",
+TAG #             esc_str(sf(&m.receipt, "check_id"), false),
+TAG #             to_s(m.receipt.get("revision").unwrap()),
+TAG #             m.input,
+TAG #             m.result,
+TAG #             m.verdict
+TAG #         );
+TAG #         consistent(&env.run("replay", &replay_doc(&req, &forged)), &m.verdict, &m.input, &m.result);
+TAG #         // spelling of the envelope and of the receipt does not matter
+TAG #         let pretty = format!("{{\n \"receipt\" : {},\n \"request\" : {}\n}}", ser(&m.receipt, true, true), ser(&parse_json(&req).unwrap(), true, true));
+TAG #         consistent(&env.run("replay", &pretty), &m.verdict, &m.input, &m.result);
+TAG #         let f = env.put("replay.json", doc.as_bytes());
+TAG #         let via_file = env.exec(&["check", "replay", "--input", f.to_str().unwrap()], b"");
+TAG #         assert_eq!(via_file.out, o.out, "{name}: file == stdin");
+TAG #         assert_eq!(env.run("replay", &doc).out, o.out, "{name}: deterministic");
+TAG #     }
+TAG #     // a receipt for changed facts that was recomputed is legitimately consistent: replay is not authentication
+TAG #     let changed = mutate("\"allowed\":[\"release.bin\"]", "\"allowed\":[\"release.bin\",\"scratch.env\"]");
+TAG #     let m = make(&env, &changed);
+TAG #     consistent(&env.run("replay", &replay_doc(&changed, &ser(&m.receipt, false, false))), "pass", &m.input, &m.result);
+TAG # }
+TAG # #[test]
+TAG # fn any_one_byte_digest_mutation_forgery_or_changed_request_is_a_mismatch_never_consistent() {
+TAG #     let env = Env::new("replay-bad");
+TAG #     let m = make(&env, BASE);
+TAG #     let r = &m.receipt;
+TAG #     let set = |k: &str, v: J| -> String {
+TAG #         let mut o = match r {
+TAG #             J::Obj(kv) => kv.clone(),
+TAG #             _ => unreachable!(),
+TAG #         };
+TAG #         for e in o.iter_mut() {
+TAG #             if e.0 == k {
+TAG #                 e.1 = v.clone();
+TAG #             }
+TAG #         }
+TAG #         ser(&J::Obj(o), false, false)
+TAG #     };
+TAG #     let forbid: Vec<&str> = vec![];
+TAG #     // flip each hex digit of each digest
+TAG #     for k in ["input_sha256", "result_sha256"] {
+TAG #         let orig = sf(r, k).to_string();
+TAG #         for i in 0..64 {
+TAG #             let mut b = orig.clone().into_bytes();
+TAG #             b[i] = if b[i] == b'0' { b'1' } else { b'0' };
+TAG #             let mutated = String::from_utf8(b).unwrap();
+TAG #             let o = env.run("replay", &replay_doc(BASE, &set(k, J::Str(mutated.clone()))));
+TAG #             mismatch(&o, &[&mutated, &orig], &format!("{k}[{i}]"));
+TAG #         }
+TAG #     }
+TAG #     // forged fields on an otherwise valid receipt
+TAG #     let forged: Vec<(&str, String)> = vec![
+TAG #         ("verdict pass", set("verdict", J::Str("pass".into()))),
+TAG #         ("verdict abstain", set("verdict", J::Str("abstain".into()))),
+TAG #         ("check_id", set("check_id", J::Str("other-check".into()))),
+TAG #         ("revision 2", set("revision", J::Num("2".into()))),
+TAG #         ("revision 2147483647", set("revision", J::Num("2147483647".into()))),
+TAG #         ("input digest zeros", set("input_sha256", J::Str("0".repeat(64)))),
+TAG #         ("result digest ffs", set("result_sha256", J::Str("f".repeat(64)))),
+TAG #         ("digests swapped", {
+TAG #             let mut o = match r {
+TAG #                 J::Obj(kv) => kv.clone(),
+TAG #                 _ => unreachable!(),
+TAG #             };
+TAG #             let (a, b) = (sf(r, "input_sha256").to_string(), sf(r, "result_sha256").to_string());
+TAG #             for e in o.iter_mut() {
+TAG #                 if e.0 == "input_sha256" {
+TAG #                     e.1 = J::Str(b.clone());
+TAG #                 }
+TAG #                 if e.0 == "result_sha256" {
+TAG #                     e.1 = J::Str(a.clone());
+TAG #                 }
+TAG #             }
+TAG #             ser(&J::Obj(o), false, false)
+TAG #         }),
+TAG #     ];
+TAG #     for (name, rc) in &forged {
+TAG #         mismatch(&env.run("replay", &replay_doc(BASE, rc)), &["other-check", &m.input, &m.result], name);
+TAG #     }
+TAG #     // a receipt for one request replayed against another
+TAG #     let other = mutate("\"allowed\":[\"release.bin\"]", "\"allowed\":[\"release.bin\",\"zzz\"]");
+TAG #     mismatch(&env.run("replay", &replay_doc(&other, &ser(r, false, false))), &[&m.input, &m.result], "different facts, same verdict");
+TAG #     let other_rev = mutate("\"revision\":1", "\"revision\":2");
+TAG #     mismatch(&env.run("replay", &replay_doc(&other_rev, &ser(r, false, false))), &[&m.input, &m.result], "different revision");
+TAG #     // a receipt for a different check whose digests and verdict are right but whose id differs
+TAG #     let renamed = mutate("\"id\":\"artifact-membership\"", "\"id\":\"renamed\"");
+TAG #     mismatch(&env.run("replay", &replay_doc(&renamed, &ser(r, false, false))), &["renamed", &m.input], "different id");
+TAG #     let _ = forbid;
+TAG # }
+TAG # #[test]
+TAG # fn malformed_receipts_and_envelopes_are_errors_not_mismatches() {
+TAG #     let env = Env::new("replay-malformed");
+TAG #     let m = make(&env, BASE);
+TAG #     let r = ser(&m.receipt, false, false);
+TAG #     let kv = match &m.receipt {
+TAG #         J::Obj(kv) => kv.clone(),
+TAG #         _ => unreachable!(),
+TAG #     };
+TAG #     let with = |k: &str, v: Option<J>| -> String {
+TAG #         let mut o: Vec<(String, J)> = kv.iter().filter(|(n, _)| n != k).cloned().collect();
+TAG #         if let Some(v) = v {
+TAG #             o.push((k.to_string(), v));
+TAG #         }
+TAG #         ser(&J::Obj(o), false, false)
+TAG #     };
+TAG #     let mut bad: Vec<(String, String)> = Vec::new();
+TAG #     for (k, _) in &kv {
+TAG #         bad.push((format!("missing {k}"), with(k, None)));
+TAG #         bad.push((format!("{k} null"), with(k, Some(J::Null))));
+TAG #         bad.push((format!("{k} array"), with(k, Some(J::Arr(vec![])))));
+TAG #         bad.push((format!("{k} object"), with(k, Some(J::Obj(vec![])))));
+TAG #         bad.push((format!("{k} bool"), with(k, Some(J::Bool(true)))));
+TAG #     }
+TAG #     for (name, k, v) in [
+TAG #         ("schema v2", "schema", J::Str("instinct.check-receipt/v2".into())),
+TAG #         ("schema other", "schema", J::Str("instinct.check-result/v1".into())),
+TAG #         ("schema empty", "schema", J::Str("".into())),
+TAG #         ("schema case", "schema", J::Str("Instinct.check-receipt/v1".into())),
+TAG #         ("verifier v2", "verifier", J::Str("instinct.check-kernel/v2".into())),
+TAG #         ("verifier other", "verifier", J::Str("someone-else".into())),
+TAG #         ("verifier empty", "verifier", J::Str("".into())),
+TAG #         ("authorization granted", "authorization", J::Str("granted".into())),
+TAG #         ("authorization allowed", "authorization", J::Str("allowed".into())),
+TAG #         ("authorization empty", "authorization", J::Str("".into())),
+TAG #         ("origin adapter_observed", "evidence_origin", J::Str("adapter_observed".into())),
+TAG #         ("origin observed", "evidence_origin", J::Str("observed".into())),
+TAG #         ("origin world", "evidence_origin", J::Str("world_verified".into())),
+TAG #         ("verdict error", "verdict", J::Str("error".into())),
+TAG #         ("verdict PASS", "verdict", J::Str("PASS".into())),
+TAG #         ("verdict empty", "verdict", J::Str("".into())),
+TAG #         ("verdict true", "verdict", J::Bool(true)),
+TAG #         ("id number", "check_id", J::Num("7".into())),
+TAG #         ("revision string", "revision", J::Str("1".into())),
+TAG #         ("revision zero", "revision", J::Num("0".into())),
+TAG #         ("revision negative", "revision", J::Num("-1".into())),
+TAG #         ("revision too big", "revision", J::Num("2147483648".into())),
+TAG #         ("revision float", "revision", J::Num("1.0".into())),
+TAG #         ("revision exponent", "revision", J::Num("1e0".into())),
+TAG #         ("revision leading zero", "revision", J::Num("01".into())),
+TAG #         ("input digest short", "input_sha256", J::Str("a".repeat(63))),
+TAG #         ("input digest long", "input_sha256", J::Str("a".repeat(65))),
+TAG #         ("input digest empty", "input_sha256", J::Str("".into())),
+TAG #         ("input digest uppercase", "input_sha256", J::Str(sf(&m.receipt, "input_sha256").to_uppercase())),
+TAG #         ("input digest non-hex", "input_sha256", J::Str("g".repeat(64))),
+TAG #         ("input digest with prefix", "input_sha256", J::Str(format!("sha256:{}", &sf(&m.receipt, "input_sha256")[..57]))),
+TAG #         ("input digest padded", "input_sha256", J::Str(format!(" {}", &sf(&m.receipt, "input_sha256")[..63]))),
+TAG #         ("result digest short", "result_sha256", J::Str("a".repeat(63))),
+TAG #         ("result digest uppercase", "result_sha256", J::Str(sf(&m.receipt, "result_sha256").to_uppercase())),
+TAG #         ("result digest non-hex", "result_sha256", J::Str("z".repeat(64))),
+TAG #         ("result digest number", "result_sha256", J::Num("0".into())),
+TAG #     ] {
+TAG #         bad.push((name.to_string(), with(k, Some(v))));
+TAG #     }
+TAG #     bad.push(("unknown key".into(), r.replacen('{', "{\"extra\":1,", 1)));
+TAG #     bad.push(("signature key".into(), r.replacen('{', "{\"signature\":\"abc\",", 1)));
+TAG #     bad.push(("witness key".into(), r.replacen('{', "{\"witness\":\"x\",", 1)));
+TAG #     bad.push(("scope key".into(), r.replacen('{', "{\"scope\":{},", 1)));
+TAG #     bad.push(("duplicate schema".into(), r.replacen('{', "{\"schema\":\"instinct.check-receipt/v1\",", 1)));
+TAG #     bad.push(("duplicate escaped".into(), r.replacen('{', "{\"sch\\u0065ma\":\"instinct.check-receipt/v1\",", 1)));
+TAG #     bad.push(("duplicate digest".into(), r.replacen('{', &format!("{{\"input_sha256\":\"{}\",", sf(&m.receipt, "input_sha256")), 1)));
+TAG #     bad.push(("duplicate escaped id".into(), r.replacen('{', "{\"check\\u005fid\":\"artifact-membership\",", 1)));
+TAG #     bad.push(("not an object: array".into(), "[]".into()));
+TAG #     bad.push(("not an object: string".into(), "\"receipt\"".into()));
+TAG #     bad.push(("not an object: null".into(), "null".into()));
+TAG #     bad.push(("empty object".into(), "{}".into()));
+TAG #     bad.push(("truncated".into(), r[..r.len() - 1].to_string()));
+TAG #     bad.push(("trailing garbage".into(), format!("{r} x")));
+TAG #     for (name, rc) in &bad {
+TAG #         let o = env.run("replay", &replay_doc(BASE, rc));
+TAG #         err(&o, name);
+TAG #         assert!(!o.text().contains("\"consistent\"") && !o.text().contains("\"mismatch\""), "{name}");
+TAG #     }
+TAG #     // envelope shape
+TAG #     let envelope_bad: Vec<(&str, String)> = vec![
+TAG #         ("missing receipt", format!("{{\"request\":{BASE}}}")),
+TAG #         ("missing request", format!("{{\"receipt\":{r}}}")),
+TAG #         ("extra key", format!("{{\"request\":{BASE},\"receipt\":{r},\"extra\":1}}")),
+TAG #         ("extra key root", format!("{{\"request\":{BASE},\"receipt\":{r},\"root\":\"/tmp\"}}")),
+TAG #         ("duplicate request", format!("{{\"request\":{BASE},\"request\":{BASE},\"receipt\":{r}}}")),
+TAG #         ("duplicate receipt", format!("{{\"request\":{BASE},\"receipt\":{r},\"receipt\":{r}}}")),
+TAG #         ("duplicate escaped", format!("{{\"request\":{BASE},\"receipt\":{r},\"rec\\u0065ipt\":{r}}}")),
+TAG #         ("request null", format!("{{\"request\":null,\"receipt\":{r}}}")),
+TAG #         ("receipt null", format!("{{\"request\":{BASE},\"receipt\":null}}")),
+TAG #         ("request string", format!("{{\"request\":\"x\",\"receipt\":{r}}}")),
+TAG #         ("receipt string", format!("{{\"request\":{BASE},\"receipt\":\"x\"}}")),
+TAG #         ("array envelope", format!("[{BASE},{r}]")),
+TAG #         ("bare request", BASE.to_string()),
+TAG #         ("bare receipt", r.clone()),
+TAG #         ("empty", String::new()),
+TAG #         ("invalid request inside", replay_doc(&mutate("\"op\":\"subset\"", "\"op\":\"nope\""), &r)),
+TAG #         ("duplicate key inside request", replay_doc(&mutate("\"id\":\"artifact-membership\"", "\"id\":\"artifact-membership\",\"id\":\"x\""), &r)),
+TAG #     ];
+TAG #     for (name, doc) in &envelope_bad {
+TAG #         err(&env.run("replay", doc), name);
+TAG #     }
+TAG #     // REVISION NOTE (docs/check-receipt-clarifications.md): the replay envelope alone may carry 1 MiB + 4096 bytes.
+TAG #     // The original expectation "1 MiB + 1 is an error" applied to the envelope; it now applies at 1 MiB + 4096 + 1.
+TAG #     let mut padded = replay_doc(BASE, &r).into_bytes();
+TAG #     padded.resize(1_048_576, b' ');
+TAG #     consistent(&env.run_bytes("replay", &padded), "fail", &m.input, &m.result);
+TAG #     padded.resize(1_048_576 + 4096, b' ');
+TAG #     consistent(&env.run_bytes("replay", &padded), "fail", &m.input, &m.result);
+TAG #     padded.push(b' ');
+TAG #     err(&env.run_bytes("replay", &padded), "envelope over 1 MiB + 4096");
+TAG # }
+TAG # // ================================================================ privacy, authority and isolation
+TAG # #[test]
+TAG # fn receipts_and_replays_never_echo_facts_witnesses_scope_or_paths() {
+TAG #     let env = Env::new("privacy");
+TAG #     let s = "SECRET_SENTINEL_731";
+TAG #     let ins = "{\"actual\":\"set<string>\",\"allowed\":\"set<string>\",\"note\":\"string\"}";
+TAG #     let req = d(ins, &op2("subset", "actual", "allowed"))
+TAG #         .id("\"public-check-id\"")
+TAG #         .dscope(&format!("{{\"project\":\"{s}-proj\"}}"))
+TAG #         .facts(&format!("{{\"actual\":[\"{s}-member\",\"/home/user/{s}/path\"],\"allowed\":[],\"note\":\"{s}-note\"}}"))
+TAG #         .scope(&format!("{{\"project\":\"{s}-proj\",\"persona\":\"{s}-persona\"}}"))
+TAG #         .json();
+TAG #     let m = make(&env, &req);
+TAG #     assert_eq!(m.verdict, "fail");
+TAG #     let run = env.run("run", &req).text();
+TAG #     assert!(run.contains(s), "the kernel result itself carries the witness; the receipt must not");
+TAG #     let rc_text = env.run("receipt", &req).text();
+TAG #     assert!(!rc_text.contains(s) && !rc_text.contains("/home/user"), "{rc_text}");
+TAG #     assert!(rc_text.contains("public-check-id"), "the public check id is the one allowed identifier");
+TAG #     let good = replay_doc(&req, &ser(&m.receipt, false, false));
+TAG #     assert!(!env.run("replay", &good).text().contains(s));
+TAG #     let other = req.replace(&format!("{s}-note"), "changed");
+TAG #     let o = env.run("replay", &replay_doc(&other, &ser(&m.receipt, false, false)));
+TAG #     mismatch(&o, &[s, "/home/user", &m.input, &m.result], "changed note");
+TAG #     // errors do not echo the request either
+TAG #     let broken = req.replace("\"allowed\":[]", &format!("\"allowed\":\"{s}\""));
+TAG #     for sub in ["receipt", "replay"] {
+TAG #         let doc = if sub == "receipt" { broken.clone() } else { replay_doc(&broken, &ser(&m.receipt, false, false)) };
+TAG #         let o = env.run(sub, &doc);
+TAG #         err(&o, sub);
+TAG #         assert!(!o.text().contains(s), "{sub}: {}", trunc(&o.text()));
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn authority_and_origin_are_fixed_and_the_environment_never_changes_a_receipt() {
+TAG #     let env = Env::new("authority");
+TAG #     for (name, req) in corpus() {
+TAG #         let m = make(&env, &req);
+TAG #         assert_eq!(sf(&m.receipt, "authorization"), "not_evaluated", "{name}");
+TAG #         assert_eq!(sf(&m.receipt, "evidence_origin"), "caller_reported", "{name}");
+TAG #     }
+TAG #     let doc = d("{\"a\":\"bool\"}", &op2("eq", "a", "a")).facts("{\"a\":true}").dscope("{\"project\":\"release-lab\"}").json();
+TAG #     let plain = env.run("receipt", &doc);
+TAG #     let envs = [("INSTINCT_PROJECT", "release-lab"), ("INSTINCT_PERSONA", "p"), ("INSTINCT_HARNESS", "h"), ("INSTINCT_MACHINE", "m"), ("PWD", "/")];
+TAG #     let with = env.exec_env(&["check", "receipt", "--input", "-"], doc.as_bytes(), &envs);
+TAG #     assert_eq!(plain.out, with.out, "no ambient scope");
+TAG #     assert_eq!(sf(&rcpt(&plain), "verdict"), "abstain", "the definition requires a project that was not supplied");
+TAG #     let r = rcpt(&with);
+TAG #     assert_eq!(sf(&r, "verdict"), "abstain");
+TAG #     // the kernel's own run output still says caller_reported
+TAG #     assert_eq!(sf(&result(&env.run("run", &doc)), "evidence_origin"), "caller_reported");
+TAG # }
+TAG # #[test]
+TAG # fn receipt_and_replay_write_nothing_and_leave_a_bank_alone() {
+TAG #     let env = Env::new("nowrites");
+TAG #     std::fs::create_dir_all(env.bank().parent().unwrap()).unwrap();
+TAG #     std::fs::write(env.bank(), b"\xff\xfenot a bank").unwrap();
+TAG #     let m = make(&env, BASE);
+TAG #     let r = ser(&m.receipt, false, false);
+TAG #     for doc in [BASE.to_string(), "{".to_string()] {
+TAG #         let _ = env.run("receipt", &doc);
+TAG #     }
+TAG #     for doc in [replay_doc(BASE, &r), replay_doc(BASE, "{}"), "{".to_string()] {
+TAG #         let _ = env.run("replay", &doc);
+TAG #     }
+TAG #     assert_eq!(std::fs::read(env.bank()).unwrap(), b"\xff\xfenot a bank");
+TAG #     // INSTINCT_STORE pointing nowhere does not matter and nothing is created
+TAG #     let missing = env.root.join("elsewhere").join("bank.hxdb");
+TAG #     let o = env.exec_env(&["check", "receipt", "--input", "-"], BASE.as_bytes(), &[("INSTINCT_STORE", missing.to_str().unwrap())]);
+TAG #     assert_eq!(o.code, Some(0));
+TAG #     assert!(!missing.exists() && !missing.parent().unwrap().exists());
+TAG #     // the exec wrapper snapshots the whole tree around every call: no temp, sidecar, ledger or journal file appeared
+TAG # }
+TAG # // ================================================================ CLI shape
+TAG # #[test]
+TAG # fn receipt_and_replay_argument_mistakes_are_errors_and_help_is_side_effect_free() {
+TAG #     let env = Env::new("cli");
+TAG #     let f = env.put("req.json", BASE.as_bytes());
+TAG #     let f = f.to_str().unwrap();
+TAG #     for sub in ["receipt", "replay"] {
+TAG #         let rows: Vec<Vec<&str>> = vec![
+TAG #             vec!["check", sub],
+TAG #             vec!["check", sub, "--input"],
+TAG #             vec!["check", sub, "--input", f, "--input", f],
+TAG #             vec!["check", sub, "--input", "-", "--input", f],
+TAG #             vec!["check", sub, "--input", f, "extra"],
+TAG #             vec!["check", sub, f],
+TAG #             vec!["check", sub, "--bogus"],
+TAG #             vec!["check", sub, "--input", f, "--bogus"],
+TAG #             vec!["check", sub, "--root", f, "--input", f],
+TAG #             vec!["check", sub, "--Input", f],
+TAG #             vec!["check", sub, "-i", f],
+TAG #             vec!["check", sub, "--input", f, "--help"],
+TAG #         ];
+TAG #         for row in rows {
+TAG #             let o = env.exec(&row, BASE.as_bytes());
+TAG #             err(&o, &format!("{row:?}"));
+TAG #         }
+TAG #         let o = env.exec(&["check", sub, "--help"], BASE.as_bytes());
+TAG #         assert_eq!(o.code, Some(0), "check {sub} --help: {}", trunc(&o.text()));
+TAG #         let all = format!("{}{}", o.text(), String::from_utf8_lossy(&o.err));
+TAG #         assert!(all.contains("--input"), "{sub}: {}", trunc(&all));
+TAG #         assert!(!o.text().contains("check-receipt") && !o.text().contains("check-replay") && !o.text().contains("check-error"), "help is not a result");
+TAG #     }
+TAG #     // the legacy commands keep their behavior
+TAG #     assert_eq!(env.run("run", BASE).code, Some(0));
+TAG #     assert_eq!(env.run("validate", BASE).code, Some(0));
+TAG #     assert_eq!(env.run("explain", BASE).code, Some(0));
+TAG #     err(&env.exec(&["check", "run", "--input", f, "--input", f], b""), "legacy duplicate");
+TAG # }
+TAG # // ================================================================ round-trip boundaries (docs/check-receipt-clarifications.md)
+TAG # fn nested_all(k: usize) -> String {
+TAG #     let mut c = op2("eq", "a", "a");
+TAG #     for _ in 0..k {
+TAG #         c = all_of(&[c]);
+TAG #     }
+TAG #     d("{\"a\":\"bool\"}", &c).facts("{\"a\":true}").json()
+TAG # }
+TAG # // a compact request of exactly `total` bytes: one big set fact, a short string fact and a cheap claim
+TAG # fn exact_size_request(total: usize) -> String {
+TAG #     let n = 9000usize;
+TAG #     let ins = "{\"actual\":\"set<string>\",\"z\":\"string\"}";
+TAG #     let claim = op2("contains", "actual", "z");
+TAG #     let mk = |members: &str| format!("{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"big\",\"revision\":1,\"inputs\":{ins},\"claim\":{claim}}},\"facts\":{{\"actual\":[{members}],\"z\":\"m00001\"}}}}");
+TAG #     let base = mk("").len();
+TAG #     let per = (total - base - (n - 1)) / n - 2;
+TAG #     let member = |i: usize, len: usize| format!("\"m{i:05}{}\"", "x".repeat(len - 6));
+TAG #     let mut parts: Vec<String> = (0..n).map(|i| member(i, per)).collect();
+TAG #     let used = mk(&parts.join(",")).len();
+TAG #     let extra = total - used;
+TAG #     parts[n - 1] = member(n - 1, per + extra);
+TAG #     let doc = mk(&parts.join(","));
+TAG #     assert_eq!(doc.len(), total, "fixture builder");
+TAG #     doc
+TAG # }
+TAG # #[test]
+TAG # fn a_valid_request_at_the_nesting_limit_round_trips_through_receipt_and_replay() {
+TAG #     let env = Env::new("roundtrip-depth");
+TAG #     // the request nesting limit is 64: 30 nested `all` is the deepest valid shape (the 29-level control is shallower)
+TAG #     for k in [0usize, 1, 10, 28, 29, 30] {
+TAG #         let req = nested_all(k);
+TAG #         let m = make(&env, &req);
+TAG #         assert_eq!(m.verdict, "pass", "k={k}");
+TAG #         let o = env.run("replay", &replay_doc(&req, &ser(&m.receipt, false, false)));
+TAG #         consistent(&o, "pass", &m.input, &m.result);
+TAG #         // spelled with whitespace and escapes too (whitespace does not count toward nesting)
+TAG #         let pretty = ser(&parse_json(&req).unwrap(), true, true);
+TAG #         consistent(&env.run("replay", &replay_doc(&pretty, &ser(&m.receipt, true, true))), "pass", &m.input, &m.result);
+TAG #     }
+TAG #     // one level deeper is not a valid request, so there is no receipt and replay cannot succeed either
+TAG #     let valid_receipt = ser(&make(&env, &nested_all(30)).receipt, false, false);
+TAG #     for k in [31usize, 32, 40] {
+TAG #         let req = nested_all(k);
+TAG #         err(&env.run("receipt", &req), &format!("receipt k={k}"));
+TAG #         err(&env.run("run", &req), &format!("run k={k}"));
+TAG #         err(&env.run("replay", &replay_doc(&req, &valid_receipt)), &format!("replay k={k}"));
+TAG #     }
+TAG #     // other operators at the same depth
+TAG #     let mut c = op2("eq", "a", "a");
+TAG #     for i in 0..30 {
+TAG #         c = if i % 2 == 0 { any_of(&[c]) } else { all_of(&[c]) };
+TAG #     }
+TAG #     let req = d("{\"a\":\"bool\"}", &c).facts("{\"a\":true}").json();
+TAG #     let m = make(&env, &req);
+TAG #     consistent(&env.run("replay", &replay_doc(&req, &ser(&m.receipt, false, false))), "pass", &m.input, &m.result);
+TAG # }
+TAG # #[test]
+TAG # fn a_request_of_exactly_one_mebibyte_round_trips_and_one_byte_more_is_still_rejected() {
+TAG #     let env = Env::new("roundtrip-size");
+TAG #     let limit = 1_048_576usize;
+TAG #     let req = exact_size_request(limit);
+TAG #     assert_eq!(req.len(), limit);
+TAG #     let m = make(&env, &req);
+TAG #     let rc = ser(&m.receipt, false, false);
+TAG #     let doc = replay_doc(&req, &rc);
+TAG #     assert!(doc.len() > limit && doc.len() <= limit + 4096, "the envelope overhead is the receipt plus the wrapper: {}", doc.len() - limit);
+TAG #     let o = env.run("replay", &doc);
+TAG #     consistent(&o, &m.verdict, &m.input, &m.result);
+TAG #     // the same through files
+TAG #     let f = env.put("replay.json", doc.as_bytes());
+TAG #     assert_eq!(env.exec(&["check", "replay", "--input", f.to_str().unwrap()], b"").out, o.out);
+TAG #     let rf = env.put("request.json", req.as_bytes());
+TAG #     assert_eq!(env.exec(&["check", "receipt", "--input", rf.to_str().unwrap()], b"").code, Some(0));
+TAG #     // inner request beyond 1 MiB errors on receipt and inside the larger envelope
+TAG #     let over = exact_size_request(limit + 1);
+TAG #     assert_eq!(over.len(), limit + 1);
+TAG #     err(&env.run("receipt", &over), "receipt over 1 MiB");
+TAG #     err(&env.run("run", &over), "run over 1 MiB");
+TAG #     let doc_over = replay_doc(&over, &rc);
+TAG #     assert!(doc_over.len() <= limit + 4096, "the envelope itself is within its own cap");
+TAG #     err(&env.run("replay", &doc_over), "inner request over 1 MiB inside a legal envelope");
+TAG #     err(&env.run("replay", &replay_doc(&exact_size_request(limit + 64), &rc)), "inner request over 1 MiB by 64 bytes");
+TAG #     // a legal request plus a legal receipt whose outer whitespace exceeds the envelope cap
+TAG #     let mut padded = doc.into_bytes();
+TAG #     padded.resize(limit + 4096, b' ');
+TAG #     assert_eq!(env.run_bytes("replay", &padded).code, Some(0), "exactly at the envelope cap");
+TAG #     padded.push(b' ');
+TAG #     err(&env.run_bytes("replay", &padded), "envelope one byte over its cap");
+TAG # }
+TAG # #[test]
+TAG # fn only_replay_gets_the_envelope_allowance_and_other_modes_keep_the_ordinary_cap() {
+TAG #     let env = Env::new("cap-scope");
+TAG #     let limit = 1_048_576usize;
+TAG #     for extra in [1usize, 100, 4096] {
+TAG #         let mut padded = BASE.as_bytes().to_vec();
+TAG #         padded.resize(limit + extra, b' ');
+TAG #         for sub in ["receipt", "run", "validate", "explain"] {
+TAG #             err(&env.run_bytes(sub, &padded), &format!("{sub} +{extra}"));
+TAG #         }
+TAG #     }
+TAG #     let mut padded = BASE.as_bytes().to_vec();
+TAG #     padded.resize(limit, b' ');
+TAG #     for sub in ["receipt", "run", "validate", "explain"] {
+TAG #         assert_eq!(env.run_bytes(sub, &padded).code, Some(0), "{sub} at exactly 1 MiB");
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn envelope_depth_allows_one_extra_level_and_no_more_and_deep_input_is_bounded() {
+TAG #     let env = Env::new("env-depth");
+TAG #     let m = make(&env, &nested_all(30));
+TAG #     let rc = ser(&m.receipt, false, false);
+TAG #     // request depth 64 + envelope = 65: accepted (also covered above); the receipt object adds no depth beyond 2
+TAG #     consistent(&env.run("replay", &replay_doc(&nested_all(30), &rc)), "pass", &m.input, &m.result);
+TAG #     // anything deeper than 65 in total is an error, whatever sits in the deep position, and never a crash
+TAG #     let head = format!("{{\"request\":{},\"receipt\":{rc},\"x\":", nested_all(30));
+TAG #     for n in [1usize, 2, 64, 65, 66, 1000, 100_000] {
+TAG #         for (open, close) in [("[", "]"), ("{\"k\":", "}")] {
+TAG #             let doc = format!("{head}{}0{}}}", open.repeat(n), close.repeat(n));
+TAG #             if doc.len() > 1_048_576 + 4096 {
+TAG #                 continue;
+TAG #             }
+TAG #             let o = env.run("replay", &doc);
+TAG #             assert!(o.code.is_some(), "a signal killed the process at nesting {n}");
+TAG #             err(&o, &format!("extra key nested {n}"));
+TAG #         }
+TAG #     }
+TAG #     // a receipt stuffed with arbitrary payload cannot use the allowance: its exact schema is enforced
+TAG #     let mut stuffed = rc.clone();
+TAG #     stuffed.pop();
+TAG #     stuffed.push_str(&format!(",\"pad\":\"{}\"}}", "x".repeat(4000)));
+TAG #     err(&env.run("replay", &replay_doc(&nested_all(30), &stuffed)), "receipt with a padding field");
+TAG #     let long_id = "a".repeat(3000);
+TAG #     let mut long = m.receipt.clone();
+TAG #     if let J::Obj(kv) = &mut long {
+TAG #         for e in kv.iter_mut() {
+TAG #             if e.0 == "check_id" {
+TAG #                 e.1 = J::Str(long_id.clone());
+TAG #             }
+TAG #         }
+TAG #     }
+TAG #     let o = env.run("replay", &replay_doc(&nested_all(30), &ser(&long, false, false)));
+TAG #     assert!(o.code == Some(2) || o.code == Some(0), "{}", trunc(&o.text()));
+TAG #     if o.code == Some(0) {
+TAG #         mismatch(&o, &[&long_id], "long id");
+TAG #     } else {
+TAG #         err(&o, "long id");
+TAG #     }
+TAG #     // 29 levels still replays the ordinary way
+TAG #     let m29 = make(&env, &nested_all(29));
+TAG #     consistent(&env.run("replay", &replay_doc(&nested_all(29), &ser(&m29.receipt, false, false))), "pass", &m29.input, &m29.result);
+TAG # }

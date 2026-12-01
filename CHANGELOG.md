@@ -2,6 +2,13 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Added
+- `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
+- `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.
+- `instinct check receipt|replay --input FILE|-`: canonical supplied-fact decision identity and recomputation, with bounded replay-envelope overhead. Hashes are not authentication or authorization; no receipt ledger is written by these commands.
+
 ## 0.3.3 - 2026-12-01
 
 ### Added

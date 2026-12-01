@@ -1,0 +1,578 @@
+# Instinct scoped checks: pure receipt creation and replay. Authored as raw Rust lines (TAA); hxc export-rust writes src/check/receipt.rs.
+TAA # // Pure receipt creation and replay (docs/check-receipt-wire.md). Byte identity of a supplied-fact decision only:
+TAA # // no ledger, no I/O, no environment, no signature, no authority. The kernel and strict parser decide everything.
+TAA # use super::digest::{hex, sha256};
+TAA # use super::json::{self, J};
+TAA # use super::kernel::{error_json, evaluate, Mode};
+TAA # const RECEIPT_SCHEMA: &str = "instinct.check-receipt/v1";
+TAA # const VERIFIER: &str = "instinct.check-kernel/v1";
+TAA # const INPUT_DOMAIN: &[u8] = b"instinct.check-input/v1\0";
+TAA # const RESULT_DOMAIN: &[u8] = b"instinct.check-result-core/v1\0";
+TAA # const MEANING: &str = "matches_recomputed_supplied_facts_not_world_truth";
+TAA # const MAX_OUTPUT_BYTES: usize = 65536;
+TAA # struct Expected {
+TAA #     check_id: String,
+TAA #     revision: String,
+TAA #     input_sha256: String,
+TAA #     result_sha256: String,
+TAA #     verdict: String,
+TAA # }
+TAA # fn get<'a>(o: &'a [(String, J)], k: &str) -> Option<&'a J> {
+TAA #     o.iter().find(|(key, _)| key == k).map(|(_, v)| v)
+TAA # }
+TAA # fn sorted_obj(o: &[(String, J)]) -> J {
+TAA #     let mut kv: Vec<(String, J)> = o.iter().map(|(k, v)| (k.clone(), sort_keys(v))).collect();
+TAA #     kv.sort_by(|a, b| a.0.cmp(&b.0));
+TAA #     J::Obj(kv)
+TAA # }
+TAA # /// Object keys in Unicode scalar order; arrays keep their order (ordered expression arrays are semantic).
+TAA # fn sort_keys(j: &J) -> J {
+TAA #     match j {
+TAA #         J::Obj(o) => sorted_obj(o),
+TAA #         J::Arr(a) => J::Arr(a.iter().map(sort_keys).collect()),
+TAA #         other => other.clone(),
+TAA #     }
+TAA # }
+TAA # fn sorted_strings(j: &J) -> J {
+TAA #     match j {
+TAA #         J::Arr(a) => {
+TAA #             let mut v: Vec<J> = a.clone();
+TAA #             v.sort_by(|x, y| match (x, y) {
+TAA #                 (J::Str(p), J::Str(q)) => p.cmp(q),
+TAA #                 _ => std::cmp::Ordering::Equal,
+TAA #             });
+TAA #             J::Arr(v)
+TAA #         }
+TAA #         other => other.clone(),
+TAA #     }
+TAA # }
+TAA # fn empty_obj() -> J {
+TAA #     J::Obj(Vec::new())
+TAA # }
+TAA # /// The validated request with documented defaults filled in, sorted keys, and nonsemantic set orders sorted.
+TAA # fn canonical_request(top: &[(String, J)]) -> Result<J, String> {
+TAA #     let check = match get(top, "check") {
+TAA #         Some(J::Obj(c)) => c,
+TAA #         _ => return Err("malformed_definition: check must be an object".to_string()),
+TAA #     };
+TAA #     let mut set_facts: Vec<&str> = Vec::new();
+TAA #     if let Some(J::Obj(inputs)) = get(check, "inputs") {
+TAA #         for (k, v) in inputs {
+TAA #             if matches!(v, J::Str(t) if t == "set<string>") {
+TAA #                 set_facts.push(k);
+TAA #             }
+TAA #         }
+TAA #     }
+TAA #     let mut c: Vec<(String, J)> = Vec::new();
+TAA #     for (k, v) in check {
+TAA #         match k.as_str() {
+TAA #             "required_conditions" => c.push((k.clone(), sorted_strings(v))),
+TAA #             _ => c.push((k.clone(), sort_keys(v))),
+TAA #         }
+TAA #     }
+TAA #     if get(check, "required_conditions").is_none() {
+TAA #         c.push(("required_conditions".to_string(), J::Arr(Vec::new())));
+TAA #     }
+TAA #     if get(check, "scope").is_none() {
+TAA #         c.push(("scope".to_string(), empty_obj()));
+TAA #     }
+TAA #     c.sort_by(|a, b| a.0.cmp(&b.0));
+TAA #     let facts = match get(top, "facts") {
+TAA #         Some(J::Obj(f)) => {
+TAA #             let mut kv: Vec<(String, J)> = f
+TAA #                 .iter()
+TAA #                 .map(|(k, v)| (k.clone(), if set_facts.contains(&k.as_str()) { sorted_strings(v) } else { v.clone() }))
+TAA #                 .collect();
+TAA #             kv.sort_by(|a, b| a.0.cmp(&b.0));
+TAA #             J::Obj(kv)
+TAA #         }
+TAA #         _ => empty_obj(),
+TAA #     };
+TAA #     let plain = |k: &str| match get(top, k) {
+TAA #         Some(v) => sort_keys(v),
+TAA #         None => empty_obj(),
+TAA #     };
+TAA #     let mut out = vec![
+TAA #         ("check".to_string(), J::Obj(c)),
+TAA #         ("conditions".to_string(), plain("conditions")),
+TAA #         ("facts".to_string(), facts),
+TAA #         ("scope".to_string(), plain("scope")),
+TAA #     ];
+TAA #     out.sort_by(|a, b| a.0.cmp(&b.0));
+TAA #     Ok(J::Obj(out))
+TAA # }
+TAA # fn put_len(n: usize, out: &mut Vec<u8>) {
+TAA #     out.extend_from_slice(&(n as u64).to_be_bytes());
+TAA # }
+TAA # fn put_text(tag: u8, s: &str, out: &mut Vec<u8>) {
+TAA #     out.push(tag);
+TAA #     put_len(s.len(), out);
+TAA #     out.extend_from_slice(s.as_bytes());
+TAA # }
+TAA # /// Typed, length-framed binary form: Null 0, Bool 1, Number 2, String 3, Array 4, Object 5.
+TAA # fn encode(j: &J, out: &mut Vec<u8>) {
+TAA #     match j {
+TAA #         J::Null => out.push(0),
+TAA #         J::Bool(b) => {
+TAA #             out.push(1);
+TAA #             out.push(u8::from(*b));
+TAA #         }
+TAA #         J::Num(n) => put_text(2, n, out),
+TAA #         J::Str(s) => put_text(3, s, out),
+TAA #         J::Arr(a) => {
+TAA #             out.push(4);
+TAA #             put_len(a.len(), out);
+TAA #             for x in a {
+TAA #                 encode(x, out);
+TAA #             }
+TAA #         }
+TAA #         J::Obj(o) => {
+TAA #             out.push(5);
+TAA #             put_len(o.len(), out);
+TAA #             for (k, v) in o {
+TAA #                 put_text(3, k, out);
+TAA #                 encode(v, out);
+TAA #             }
+TAA #         }
+TAA #     }
+TAA # }
+TAA # fn digest(domain: &[u8], tree: &J) -> String {
+TAA #     let mut buf = domain.to_vec();
+TAA #     encode(tree, &mut buf);
+TAA #     hex(&sha256(&buf))
+TAA # }
+TAA # fn expected(request: &[u8]) -> Result<Expected, String> {
+TAA #     let (res, is_err) = evaluate(Mode::Run, request);
+TAA #     if is_err {
+TAA #         return Err(res);
+TAA #     }
+TAA #     let tree = json::parse(request).map_err(|e| error_json(&e))?;
+TAA #     let top = match &tree {
+TAA #         J::Obj(o) => o,
+TAA #         _ => return Err(error_json("malformed_definition: the request must be a JSON object")),
+TAA #     };
+TAA #     let canon = canonical_request(top).map_err(|e| error_json(&e))?;
+TAA #     let check = match get(top, "check") {
+TAA #         Some(J::Obj(c)) => c,
+TAA #         _ => return Err(error_json("malformed_definition: check must be an object")),
+TAA #     };
+TAA #     let (check_id, revision) = match (get(check, "id"), get(check, "revision")) {
+TAA #         (Some(J::Str(i)), Some(J::Num(r))) => (i.clone(), r.clone()),
+TAA #         _ => return Err(error_json("malformed_definition: check id or revision is missing")),
+TAA #     };
+TAA #     let result = json::parse(res.as_bytes()).map_err(|e| error_json(&e))?;
+TAA #     let core: Vec<(String, J)> = match &result {
+TAA #         J::Obj(o) => o.iter().filter(|(k, _)| k != "steps").cloned().collect(),
+TAA #         _ => return Err(error_json("internal: kernel result is not an object")),
+TAA #     };
+TAA #     let verdict = match get(&core, "verdict") {
+TAA #         Some(J::Str(v)) => v.clone(),
+TAA #         _ => return Err(error_json("internal: kernel result has no verdict")),
+TAA #     };
+TAA #     Ok(Expected {
+TAA #         check_id,
+TAA #         revision,
+TAA #         input_sha256: digest(INPUT_DOMAIN, &canon),
+TAA #         result_sha256: digest(RESULT_DOMAIN, &sort_keys(&J::Obj(core))),
+TAA #         verdict,
+TAA #     })
+TAA # }
+TAA # fn jstr(s: &str) -> String {
+TAA #     let mut o = String::with_capacity(s.len() + 2);
+TAA #     o.push('"');
+TAA #     for ch in s.chars() {
+TAA #         match ch {
+TAA #             '"' => o.push_str("\\\""),
+TAA #             '\\' => o.push_str("\\\\"),
+TAA #             '\n' => o.push_str("\\n"),
+TAA #             '\r' => o.push_str("\\r"),
+TAA #             '\t' => o.push_str("\\t"),
+TAA #             '\u{8}' => o.push_str("\\b"),
+TAA #             '\u{c}' => o.push_str("\\f"),
+TAA #             c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+TAA #             c => o.push(c),
+TAA #         }
+TAA #     }
+TAA #     o.push('"');
+TAA #     o
+TAA # }
+TAA # fn ser(j: &J, out: &mut String) {
+TAA #     match j {
+TAA #         J::Null => out.push_str("null"),
+TAA #         J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+TAA #         J::Num(n) => out.push_str(n),
+TAA #         J::Str(s) => out.push_str(&jstr(s)),
+TAA #         J::Arr(a) => {
+TAA #             out.push('[');
+TAA #             for (i, x) in a.iter().enumerate() {
+TAA #                 if i > 0 {
+TAA #                     out.push(',');
+TAA #                 }
+TAA #                 ser(x, out);
+TAA #             }
+TAA #             out.push(']');
+TAA #         }
+TAA #         J::Obj(o) => {
+TAA #             out.push('{');
+TAA #             for (i, (k, v)) in o.iter().enumerate() {
+TAA #                 if i > 0 {
+TAA #                     out.push(',');
+TAA #                 }
+TAA #                 out.push_str(&jstr(k));
+TAA #                 out.push(':');
+TAA #                 ser(v, out);
+TAA #             }
+TAA #             out.push('}');
+TAA #         }
+TAA #     }
+TAA # }
+TAA # fn bounded(out: String) -> (String, bool) {
+TAA #     if out.len() > MAX_OUTPUT_BYTES {
+TAA #         return (error_json("limit_exceeded: result would exceed 64 KiB"), true);
+TAA #     }
+TAA #     (out, false)
+TAA # }
+TAA # fn receipt_json(e: &Expected) -> String {
+TAA #     format!(
+TAA #         "{{\"schema\":\"{RECEIPT_SCHEMA}\",\"verifier\":\"{VERIFIER}\",\"check_id\":{},\"revision\":{},\"input_sha256\":\"{}\",\"result_sha256\":\"{}\",\"verdict\":\"{}\",\"authorization\":\"not_evaluated\",\"evidence_origin\":\"caller_reported\"}}",
+TAA #         jstr(&e.check_id),
+TAA #         e.revision,
+TAA #         e.input_sha256,
+TAA #         e.result_sha256,
+TAA #         e.verdict
+TAA #     )
+TAA # }
+TAA # /// `check receipt`: evaluate a pure check request and return its receipt, or the kernel's structured error.
+TAA # pub fn create(input: &[u8]) -> (String, bool) {
+TAA #     match expected(input) {
+TAA #         Ok(e) => bounded(receipt_json(&e)),
+TAA #         Err(err) => (err, true),
+TAA #     }
+TAA # }
+TAA # /// Same grammar as the kernel's check id: 1-128 ASCII letters, digits or `._-`, starting with a letter.
+TAA # fn is_ident(s: &str) -> bool {
+TAA #     let b = s.as_bytes();
+TAA #     !b.is_empty() && b.len() <= 128 && b[0].is_ascii_alphabetic() && b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+TAA # }
+TAA # fn is_hex64(s: &str) -> bool {
+TAA #     s.len() == 64 && s.bytes().all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+TAA # }
+TAA # struct Supplied {
+TAA #     check_id: String,
+TAA #     revision: String,
+TAA #     input_sha256: String,
+TAA #     result_sha256: String,
+TAA #     verdict: String,
+TAA # }
+TAA # fn read_receipt(j: &J) -> Result<Supplied, String> {
+TAA #     let o = match j {
+TAA #         J::Obj(o) => o,
+TAA #         _ => return Err("malformed_receipt: receipt must be an object".to_string()),
+TAA #     };
+TAA #     const KEYS: [&str; 9] = ["schema", "verifier", "check_id", "revision", "input_sha256", "result_sha256", "verdict", "authorization", "evidence_origin"];
+TAA #     for (k, _) in o {
+TAA #         if !KEYS.contains(&k.as_str()) {
+TAA #             return Err("malformed_receipt: unknown receipt field".to_string());
+TAA #         }
+TAA #     }
+TAA #     let text = |k: &str| -> Result<&str, String> {
+TAA #         match get(o, k) {
+TAA #             Some(J::Str(s)) => Ok(s),
+TAA #             Some(_) => Err(format!("malformed_receipt: {k} must be a string")),
+TAA #             None => Err(format!("malformed_receipt: {k} is required")),
+TAA #         }
+TAA #     };
+TAA #     if text("schema")? != RECEIPT_SCHEMA {
+TAA #         return Err("malformed_receipt: unsupported receipt schema".to_string());
+TAA #     }
+TAA #     if text("verifier")? != VERIFIER {
+TAA #         return Err("unsupported_verifier: receipt was not made by this check kernel version".to_string());
+TAA #     }
+TAA #     if text("authorization")? != "not_evaluated" || text("evidence_origin")? != "caller_reported" {
+TAA #         return Err("malformed_receipt: authorization must be not_evaluated and evidence_origin caller_reported".to_string());
+TAA #     }
+TAA #     let revision = match get(o, "revision") {
+TAA #         Some(J::Num(n)) => match n.parse::<u32>() {
+TAA #             Ok(v) if (1..=2147483647).contains(&v) && n.bytes().all(|c| c.is_ascii_digit()) && !n.starts_with('0') => n.clone(),
+TAA #             _ => return Err("unsupported_revision: receipt revision must be an integer from 1 to 2147483647".to_string()),
+TAA #         },
+TAA #         Some(_) => return Err("malformed_receipt: revision must be an integer literal".to_string()),
+TAA #         None => return Err("malformed_receipt: revision is required".to_string()),
+TAA #     };
+TAA #     let check_id = text("check_id")?;
+TAA #     if !is_ident(check_id) {
+TAA #         return Err("malformed_receipt: check_id must be 1-128 ASCII letters, digits or ._- starting with a letter".to_string());
+TAA #     }
+TAA #     let (i, r) = (text("input_sha256")?, text("result_sha256")?);
+TAA #     if !is_hex64(i) || !is_hex64(r) {
+TAA #         return Err("malformed_receipt: digests must be 64 lowercase hex characters".to_string());
+TAA #     }
+TAA #     let verdict = text("verdict")?;
+TAA #     if !matches!(verdict, "pass" | "fail" | "abstain") {
+TAA #         return Err("malformed_receipt: verdict must be pass, fail or abstain".to_string());
+TAA #     }
+TAA #     Ok(Supplied {
+TAA #         check_id: check_id.to_string(),
+TAA #         revision,
+TAA #         input_sha256: i.to_string(),
+TAA #         result_sha256: r.to_string(),
+TAA #         verdict: verdict.to_string(),
+TAA #     })
+TAA # }
+TAA # /// `check replay`: input is exactly {"request": ..., "receipt": ...}. Recompute from the supplied request and compare
+TAA # /// every field; a supplied receipt is never trusted. A forged receipt over changed facts can be consistent: no authentication.
+TAA # pub fn replay(input: &[u8]) -> (String, bool) {
+TAA #     let tree = match json::parse_with_limits(input, json::MAX_BYTES + json::REPLAY_EXTRA_BYTES, json::REPLAY_MAX_DEPTH) {
+TAA #         Ok(t) => t,
+TAA #         Err(e) => return (error_json(&e), true),
+TAA #     };
+TAA #     let o = match &tree {
+TAA #         J::Obj(o) => o,
+TAA #         _ => return (error_json("malformed_receipt: replay input must be an object"), true),
+TAA #     };
+TAA #     if o.len() != 2 || get(o, "request").is_none() || get(o, "receipt").is_none() {
+TAA #         return (error_json("malformed_receipt: replay input must be exactly {\"request\", \"receipt\"}"), true);
+TAA #     }
+TAA #     let supplied = match read_receipt(get(o, "receipt").unwrap_or(&J::Null)) {
+TAA #         Ok(s) => s,
+TAA #         Err(e) => return (error_json(&e), true),
+TAA #     };
+TAA #     let mut request = String::new();
+TAA #     ser(get(o, "request").unwrap_or(&J::Null), &mut request);
+TAA #     let want = match expected(request.as_bytes()) {
+TAA #         Ok(w) => w,
+TAA #         Err(err) => return (err, true),
+TAA #     };
+TAA #     let same = supplied.check_id == want.check_id
+TAA #         && supplied.revision == want.revision
+TAA #         && supplied.input_sha256 == want.input_sha256
+TAA #         && supplied.result_sha256 == want.result_sha256
+TAA #         && supplied.verdict == want.verdict;
+TAA #     let out = if same {
+TAA #         format!(
+TAA #             "{{\"schema\":\"instinct.check-replay/v1\",\"status\":\"consistent\",\"verdict\":\"{}\",\"input_sha256\":\"{}\",\"result_sha256\":\"{}\",\"authorization\":\"not_evaluated\",\"evidence_origin\":\"caller_reported\",\"meaning\":\"{MEANING}\"}}",
+TAA #             want.verdict, want.input_sha256, want.result_sha256
+TAA #         )
+TAA #     } else {
+TAA #         format!(
+TAA #             "{{\"schema\":\"instinct.check-replay/v1\",\"status\":\"mismatch\",\"verdict\":\"abstain\",\"reason\":\"receipt_mismatch\",\"authorization\":\"not_evaluated\",\"evidence_origin\":\"caller_reported\",\"meaning\":\"{MEANING}\"}}"
+TAA #         )
+TAA #     };
+TAA #     bounded(out)
+TAA # }
+TAA # #[cfg(test)]
+TAA # mod tests {
+TAA #     use super::*;
+TAA #     fn req(inputs_a: &str, allowed: &str, extra_check: &str, top_extra: &str) -> String {
+TAA #         format!(
+TAA #             "{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"m\",\"revision\":1,\"inputs\":{{\"a\":\"set<string>\",\"b\":\"set<string>\"}},\"claim\":{{\"op\":\"subset\",\"left\":{{\"fact\":\"a\"}},\"right\":{{\"fact\":\"b\"}}}}{extra_check}}},\"facts\":{{\"a\":{inputs_a},\"b\":{allowed}}}{top_extra}}}"
+TAA #         )
+TAA #     }
+TAA #     fn rec(request: &str) -> String {
+TAA #         let (o, e) = create(request.as_bytes());
+TAA #         assert!(!e, "{o}");
+TAA #         o
+TAA #     }
+TAA #     fn field(receipt: &str, k: &str) -> String {
+TAA #         let p = format!("\"{k}\":\"");
+TAA #         let s = receipt.find(&p).unwrap() + p.len();
+TAA #         receipt[s..s + 64].to_string()
+TAA #     }
+TAA #     #[test]
+TAA #     fn encoding_is_typed_and_length_framed() {
+TAA #         let j = J::Obj(vec![("a".to_string(), J::Arr(vec![J::Bool(true), J::Num("12".to_string()), J::Null, J::Str("x".to_string())]))]);
+TAA #         let mut b = Vec::new();
+TAA #         encode(&j, &mut b);
+TAA #         let mut want = vec![5u8];
+TAA #         want.extend_from_slice(&1u64.to_be_bytes());
+TAA #         want.push(3);
+TAA #         want.extend_from_slice(&1u64.to_be_bytes());
+TAA #         want.push(b'a');
+TAA #         want.push(4);
+TAA #         want.extend_from_slice(&4u64.to_be_bytes());
+TAA #         want.extend_from_slice(&[1, 1]);
+TAA #         want.push(2);
+TAA #         want.extend_from_slice(&2u64.to_be_bytes());
+TAA #         want.extend_from_slice(b"12");
+TAA #         want.push(0);
+TAA #         want.push(3);
+TAA #         want.extend_from_slice(&1u64.to_be_bytes());
+TAA #         want.push(b'x');
+TAA #         assert_eq!(b, want);
+TAA #     }
+TAA #     #[test]
+TAA #     fn receipts_are_deterministic_fixed_shape_and_carry_no_inputs() {
+TAA #         let r = req("[\"secret-fact-1\",\"b\"]", "[\"b\"]", "", ",\"scope\":{\"project\":\"private-project\"}");
+TAA #         let one = rec(&r);
+TAA #         assert_eq!(one, rec(&r));
+TAA #         assert!(one.starts_with("{\"schema\":\"instinct.check-receipt/v1\",\"verifier\":\"instinct.check-kernel/v1\",\"check_id\":\"m\",\"revision\":1,\"input_sha256\":\""));
+TAA #         assert!(one.ends_with("\"verdict\":\"fail\",\"authorization\":\"not_evaluated\",\"evidence_origin\":\"caller_reported\"}"));
+TAA #         assert!(!one.contains("secret-fact-1") && !one.contains("private-project"));
+TAA #     }
+TAA #     #[test]
+TAA #     fn key_order_set_order_defaults_and_condition_order_keep_the_digests() {
+TAA #         let base = rec(&req("[\"x\",\"y\"]", "[\"y\"]", "", ""));
+TAA #         let permuted = rec(&req("[\"y\",\"x\"]", "[\"y\"]", "", ""));
+TAA #         assert_eq!(field(&base, "input_sha256"), field(&permuted, "input_sha256"));
+TAA #         assert_eq!(field(&base, "result_sha256"), field(&permuted, "result_sha256"));
+TAA #         let explicit = rec(&req("[\"x\",\"y\"]", "[\"y\"]", ",\"required_conditions\":[],\"scope\":{}", ",\"conditions\":{},\"scope\":{}"));
+TAA #         assert_eq!(field(&base, "input_sha256"), field(&explicit, "input_sha256"));
+TAA #         let reordered = "{\"facts\":{\"b\":[\"y\"],\"a\":[\"y\",\"x\"]},\"check\":{\"claim\":{\"right\":{\"fact\":\"b\"},\"left\":{\"fact\":\"a\"},\"op\":\"subset\"},\"inputs\":{\"b\":\"set<string>\",\"a\":\"set<string>\"},\"revision\":1,\"id\":\"m\",\"schema\":\"instinct.check/v1\"}}";
+TAA #         assert_eq!(field(&base, "input_sha256"), field(&rec(reordered), "input_sha256"));
+TAA #         let c1 = req("[\"x\"]", "[\"x\"]", ",\"required_conditions\":[\"p\",\"q\"]", ",\"conditions\":{\"p\":true,\"q\":true}");
+TAA #         let c2 = req("[\"x\"]", "[\"x\"]", ",\"required_conditions\":[\"q\",\"p\"]", ",\"conditions\":{\"q\":true,\"p\":true}");
+TAA #         assert_eq!(field(&rec(&c1), "input_sha256"), field(&rec(&c2), "input_sha256"));
+TAA #     }
+TAA #     #[test]
+TAA #     fn semantic_changes_alter_input_identity_even_when_the_verdict_stays() {
+TAA #         let base = rec(&req("[\"x\"]", "[\"x\"]", "", ""));
+TAA #         let scope_added = rec(&req("[\"x\"]", "[\"x\"]", "", ",\"scope\":{\"project\":\"p\"}"));
+TAA #         let revised = rec(&req("[\"x\"]", "[\"x\"]", "", "").replace("\"revision\":1", "\"revision\":2"));
+TAA #         let other_fact = rec(&req("[\"x\"]", "[\"x\",\"z\"]", "", ""));
+TAA #         let missing_b = rec("{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"m\",\"revision\":1,\"inputs\":{\"a\":\"set<string>\",\"b\":\"set<string>\"},\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"a\"},\"right\":{\"fact\":\"b\"}}},\"facts\":{\"a\":[\"x\"]}}");
+TAA #         let h = field(&base, "input_sha256");
+TAA #         for other in [&scope_added, &revised, &other_fact, &missing_b] {
+TAA #             assert_ne!(h, field(other, "input_sha256"));
+TAA #         }
+TAA #         assert!(missing_b.contains("\"verdict\":\"abstain\""));
+TAA #         let any_ab = "{\"op\":\"any\",\"args\":[{\"op\":\"subset\",\"left\":{\"fact\":\"a\"},\"right\":{\"fact\":\"b\"}},{\"op\":\"subset\",\"left\":{\"fact\":\"b\"},\"right\":{\"fact\":\"a\"}}]}";
+TAA #         let any_ba = "{\"op\":\"any\",\"args\":[{\"op\":\"subset\",\"left\":{\"fact\":\"b\"},\"right\":{\"fact\":\"a\"}},{\"op\":\"subset\",\"left\":{\"fact\":\"a\"},\"right\":{\"fact\":\"b\"}}]}";
+TAA #         let one = req("[\"x\"]", "[\"x\"]", "", "").replace("{\"op\":\"subset\",\"left\":{\"fact\":\"a\"},\"right\":{\"fact\":\"b\"}}", any_ab);
+TAA #         let two = req("[\"x\"]", "[\"x\"]", "", "").replace("{\"op\":\"subset\",\"left\":{\"fact\":\"a\"},\"right\":{\"fact\":\"b\"}}", any_ba);
+TAA #         assert_ne!(field(&rec(&one), "input_sha256"), field(&rec(&two), "input_sha256"));
+TAA #         assert_eq!(field(&rec(&one), "result_sha256"), field(&rec(&two), "result_sha256"));
+TAA #     }
+TAA #     #[test]
+TAA #     fn invalid_requests_are_errors_never_hashed() {
+TAA #         let (o, e) = create(b"{\"check\":{\"a\":1,\"a\":2}}");
+TAA #         assert!(e && o.contains("check-error"));
+TAA #         let (o, e) = create(b"[]");
+TAA #         assert!(e && o.contains("check-error"));
+TAA #     }
+TAA #     fn replay_of(request: &str, receipt: &str) -> (String, bool) {
+TAA #         replay(format!("{{\"request\":{request},\"receipt\":{receipt}}}").as_bytes())
+TAA #     }
+TAA #     #[test]
+TAA #     fn replay_is_consistent_for_permutations_and_mismatches_every_mutation() {
+TAA #         let r = req("[\"x\",\"y\"]", "[\"y\"]", "", "");
+TAA #         let receipt = rec(&r);
+TAA #         let (o, e) = replay_of(&r, &receipt);
+TAA #         assert!(!e && o.contains("\"status\":\"consistent\"") && o.contains("\"verdict\":\"fail\""), "{o}");
+TAA #         assert!(o.contains("\"authorization\":\"not_evaluated\"") && o.contains("not_world_truth"));
+TAA #         let (o, _) = replay_of(&req("[\"y\",\"x\"]", "[\"y\"]", "", ""), &receipt);
+TAA #         assert!(o.contains("consistent"), "{o}");
+TAA #         let flipped = receipt.replacen(&field(&receipt, "input_sha256"), &"0".repeat(64), 1);
+TAA #         let forged_verdict = receipt.replace("\"verdict\":\"fail\"", "\"verdict\":\"pass\"");
+TAA #         let forged_id = receipt.replace("\"check_id\":\"m\"", "\"check_id\":\"n\"");
+TAA #         let forged_rev = receipt.replace("\"revision\":1", "\"revision\":2");
+TAA #         for bad in [flipped, forged_verdict, forged_id, forged_rev] {
+TAA #             let (o, e) = replay_of(&r, &bad);
+TAA #             assert!(!e && o.contains("\"status\":\"mismatch\"") && o.contains("\"verdict\":\"abstain\"") && o.contains("receipt_mismatch"), "{o}");
+TAA #             assert!(!o.contains("input_sha256"));
+TAA #         }
+TAA #         let (o, _) = replay_of(&req("[\"x\",\"y\"]", "[\"x\",\"y\"]", "", ""), &receipt);
+TAA #         assert!(o.contains("mismatch"));
+TAA #         let mut last = receipt.clone();
+TAA #         let p = last.find(&field(&receipt, "result_sha256")).unwrap() + 63;
+TAA #         last.replace_range(p..p + 1, if &receipt[p..p + 1] == "0" { "1" } else { "0" });
+TAA #         assert!(replay_of(&r, &last).0.contains("mismatch"));
+TAA #     }
+TAA #     #[test]
+TAA #     fn malformed_receipts_and_replay_inputs_are_errors() {
+TAA #         let r = req("[\"x\"]", "[\"x\"]", "", "");
+TAA #         let receipt = rec(&r);
+TAA #         let cases = [
+TAA #             receipt.replace("}", ",\"extra\":1}"),
+TAA #             receipt.replace("\"schema\":\"instinct.check-receipt/v1\",", "\"schema\":\"instinct.check-receipt/v1\",\"schema\":\"x\","),
+TAA #             receipt.replace("instinct.check-kernel/v1", "instinct.check-kernel/v9"),
+TAA #             receipt.replace("\"revision\":1", "\"revision\":0"),
+TAA #             receipt.replace("\"revision\":1", "\"revision\":\"1\""),
+TAA #             receipt.replace("\"verdict\":\"pass\"", "\"verdict\":\"maybe\""),
+TAA #             receipt.replace("not_evaluated", "granted"),
+TAA #             receipt.replacen(&field(&receipt, "input_sha256"), &"A".repeat(64), 1),
+TAA #             "[]".to_string(),
+TAA #         ];
+TAA #         for bad in cases {
+TAA #             let (o, e) = replay_of(&r, &bad);
+TAA #             assert!(e && o.contains("check-error"), "{bad} => {o}");
+TAA #         }
+TAA #         assert!(replay(b"{\"request\":{}}").1);
+TAA #         assert!(replay(b"{\"request\":{},\"receipt\":{},\"x\":1}").1);
+TAA #         assert!(replay_of("{\"check\":1}", &receipt).1);
+TAA #     }
+TAA #     #[test]
+TAA #     fn missing_evidence_gives_an_abstain_receipt_not_pass() {
+TAA #         let r = "{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"m\",\"revision\":1,\"inputs\":{\"p\":\"bool\"},\"claim\":{\"op\":\"eq\",\"left\":{\"fact\":\"p\"},\"right\":{\"fact\":\"p\"}},\"required_conditions\":[\"c\"]}}";
+TAA #         let receipt = rec(r);
+TAA #         assert!(receipt.contains("\"verdict\":\"abstain\""));
+TAA #         let r2 = format!("{},\"conditions\":{{\"c\":false}}}}", &r[..r.len() - 1]);
+TAA #         let false_receipt = rec(&r2);
+TAA #         assert!(false_receipt.contains("\"verdict\":\"abstain\""));
+TAA #         assert_ne!(field(&receipt, "input_sha256"), field(&false_receipt, "input_sha256"));
+TAA #     }
+TAA #     fn nested_all(levels: usize) -> String {
+TAA #         let mut claim = "{\"op\":\"eq\",\"left\":{\"fact\":\"p\"},\"right\":{\"fact\":\"p\"}}".to_string();
+TAA #         for _ in 0..levels {
+TAA #             claim = format!("{{\"op\":\"all\",\"args\":[{claim}]}}");
+TAA #         }
+TAA #         format!("{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"m\",\"revision\":1,\"inputs\":{{\"p\":\"bool\"}},\"claim\":{claim}}},\"facts\":{{\"p\":true}}}}")
+TAA #     }
+TAA #     #[test]
+TAA #     fn a_request_at_the_nesting_limit_round_trips_through_replay() {
+TAA #         for levels in [29usize, 30] {
+TAA #             let r = nested_all(levels);
+TAA #             let receipt = rec(&r);
+TAA #             let (o, e) = replay_of(&r, &receipt);
+TAA #             assert!(!e && o.contains("\"status\":\"consistent\""), "{levels}: {o}");
+TAA #         }
+TAA #         let (o, e) = create(nested_all(31).as_bytes());
+TAA #         assert!(e && o.contains("nesting deeper than 64"), "{o}");
+TAA #     }
+TAA #     #[test]
+TAA #     fn an_inner_request_beyond_the_ordinary_limits_still_errors_inside_the_larger_envelope() {
+TAA #         let receipt = rec(&nested_all(30));
+TAA #         let (o, e) = replay_of(&nested_all(31), &receipt);
+TAA #         assert!(e && o.contains("nesting deeper than"), "{o}");
+TAA #     }
+TAA #     fn big_request(total: usize) -> String {
+TAA #         let head = "{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"m\",\"revision\":1,\"inputs\":{\"s\":\"string\"},\"claim\":{\"op\":\"eq\",\"left\":{\"fact\":\"s\"},\"right\":{\"fact\":\"s\"}}},\"facts\":{\"s\":\"";
+TAA #         let tail = "\"}}";
+TAA #         format!("{head}{}{tail}", "x".repeat(total - head.len() - tail.len()))
+TAA #     }
+TAA #     #[test]
+TAA #     fn a_request_of_exactly_one_mib_fits_the_replay_envelope() {
+TAA #         let r = big_request(json::MAX_BYTES);
+TAA #         assert_eq!(r.len(), json::MAX_BYTES);
+TAA #         let receipt = rec(&r);
+TAA #         let (o, e) = replay_of(&r, &receipt);
+TAA #         assert!(!e && o.contains("\"status\":\"consistent\""), "{o}");
+TAA #         let (o, e) = create(big_request(json::MAX_BYTES + 1).as_bytes());
+TAA #         assert!(e && o.contains("input_too_large"), "{o}");
+TAA #     }
+TAA #     #[test]
+TAA #     fn an_inner_request_over_one_mib_errors_even_when_the_envelope_fits() {
+TAA #         let receipt = rec(&big_request(json::MAX_BYTES));
+TAA #         let (o, e) = replay_of(&big_request(json::MAX_BYTES + 100), &receipt);
+TAA #         assert!(e && o.contains("input_too_large"), "{o}");
+TAA #     }
+TAA #     #[test]
+TAA #     fn a_replay_envelope_beyond_its_own_cap_errors_without_panicking() {
+TAA #         let cap = json::MAX_BYTES + json::REPLAY_EXTRA_BYTES;
+TAA #         let pad = " ".repeat(cap);
+TAA #         let (o, e) = replay(format!("{{\"request\":{{}},\"receipt\":{{}}}}{pad}").as_bytes());
+TAA #         assert!(e && o.contains("replay envelope exceeds"), "{o}");
+TAA #         let deep = format!("{}{}", "[".repeat(66), "]".repeat(66));
+TAA #         let (o, e) = replay(deep.as_bytes());
+TAA #         assert!(e && o.contains("nesting deeper than 65"), "{o}");
+TAA #     }
+TAA #     #[test]
+TAA #     fn receipt_check_id_uses_the_kernel_id_grammar() {
+TAA #         let r = req("[\"x\"]", "[\"x\"]", "", "");
+TAA #         let receipt = rec(&r);
+TAA #         for bad in ["1abc", "has space", "a/b", ""] {
+TAA #             let forged = receipt.replace("\"check_id\":\"m\"", &format!("\"check_id\":\"{bad}\""));
+TAA #             let (o, e) = replay_of(&r, &forged);
+TAA #             assert!(e && o.contains("check_id"), "{bad}: {o}");
+TAA #         }
+TAA #     }
+TAA # }

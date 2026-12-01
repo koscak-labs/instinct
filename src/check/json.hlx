@@ -1,0 +1,260 @@
+# Instinct scoped checks: json. Authored as raw Rust lines (TAA); hxc export-rust writes src/check/json.rs. Pure, std-only.
+TAA # // Strict bounded JSON reader for scoped checks. Pure: bytes in, tree out.
+TAA # // Rejects invalid UTF-8, raw control characters, duplicate keys (after escape decoding), lone surrogates,
+TAA # // invalid numbers, trailing bytes and nesting deeper than MAX_DEPTH. Numbers keep their literal text.
+TAA # use std::collections::BTreeSet;
+TAA # pub const MAX_BYTES: usize = 1 << 20;
+TAA # pub const MAX_DEPTH: usize = 64;
+TAA # // Replay-only envelope allowance: the wrapper object adds one nesting level and a fixed-size receipt.
+TAA # pub const REPLAY_EXTRA_BYTES: usize = 4096;
+TAA # pub const REPLAY_MAX_DEPTH: usize = MAX_DEPTH + 1;
+TAA # #[derive(Debug, Clone, PartialEq)]
+TAA # pub enum J {
+TAA #     Null,
+TAA #     Bool(bool),
+TAA #     Num(String),
+TAA #     Str(String),
+TAA #     Arr(Vec<J>),
+TAA #     Obj(Vec<(String, J)>),
+TAA # }
+TAA # struct P<'a> {
+TAA #     s: &'a str,
+TAA #     b: &'a [u8],
+TAA #     i: usize,
+TAA #     max_depth: usize,
+TAA # }
+TAA # pub fn parse(input: &[u8]) -> Result<J, String> {
+TAA #     parse_with_limits(input, MAX_BYTES, MAX_DEPTH)
+TAA # }
+TAA # /// Same strict grammar with explicit size and nesting caps; `parse` keeps the ordinary constants.
+TAA # pub fn parse_with_limits(input: &[u8], max_bytes: usize, max_depth: usize) -> Result<J, String> {
+TAA #     if input.len() > max_bytes {
+TAA #         return Err(if max_bytes == MAX_BYTES { "input_too_large: more than 1 MiB".to_string() } else { "input_too_large: replay envelope exceeds 1 MiB plus 4096 bytes".to_string() });
+TAA #     }
+TAA #     let s = std::str::from_utf8(input).map_err(|e| format!("invalid_json: invalid UTF-8 at byte {}", e.valid_up_to()))?;
+TAA #     let mut p = P { s, b: s.as_bytes(), i: 0, max_depth };
+TAA #     p.ws();
+TAA #     let v = p.value(0)?;
+TAA #     p.ws();
+TAA #     if p.i != p.b.len() {
+TAA #         return Err(p.err("trailing bytes after the value"));
+TAA #     }
+TAA #     Ok(v)
+TAA # }
+TAA # impl<'a> P<'a> {
+TAA #     fn err(&self, what: &str) -> String {
+TAA #         format!("invalid_json: {what} at byte {}", self.i)
+TAA #     }
+TAA #     fn ws(&mut self) {
+TAA #         while self.i < self.b.len() && matches!(self.b[self.i], b' ' | b'\t' | b'\n' | b'\r') {
+TAA #             self.i += 1;
+TAA #         }
+TAA #     }
+TAA #     fn lit(&mut self, word: &str, v: J) -> Result<J, String> {
+TAA #         if self.b[self.i..].starts_with(word.as_bytes()) {
+TAA #             self.i += word.len();
+TAA #             Ok(v)
+TAA #         } else {
+TAA #             Err(self.err("invalid literal"))
+TAA #         }
+TAA #     }
+TAA #     fn value(&mut self, depth: usize) -> Result<J, String> {
+TAA #         if self.i >= self.b.len() {
+TAA #             return Err(self.err("unexpected end of input"));
+TAA #         }
+TAA #         match self.b[self.i] {
+TAA #             b'{' => self.object(depth),
+TAA #             b'[' => self.array(depth),
+TAA #             b'"' => Ok(J::Str(self.string()?)),
+TAA #             b't' => self.lit("true", J::Bool(true)),
+TAA #             b'f' => self.lit("false", J::Bool(false)),
+TAA #             b'n' => self.lit("null", J::Null),
+TAA #             b'-' | b'0'..=b'9' => self.number(),
+TAA #             _ => Err(self.err("unexpected character")),
+TAA #         }
+TAA #     }
+TAA #     fn array(&mut self, depth: usize) -> Result<J, String> {
+TAA #         if depth + 1 > self.max_depth {
+TAA #             return Err(self.err(&format!("nesting deeper than {}", self.max_depth)));
+TAA #         }
+TAA #         self.i += 1;
+TAA #         let mut out = Vec::new();
+TAA #         self.ws();
+TAA #         if self.i < self.b.len() && self.b[self.i] == b']' {
+TAA #             self.i += 1;
+TAA #             return Ok(J::Arr(out));
+TAA #         }
+TAA #         loop {
+TAA #             self.ws();
+TAA #             out.push(self.value(depth + 1)?);
+TAA #             self.ws();
+TAA #             match self.b.get(self.i) {
+TAA #                 Some(b',') => self.i += 1,
+TAA #                 Some(b']') => {
+TAA #                     self.i += 1;
+TAA #                     return Ok(J::Arr(out));
+TAA #                 }
+TAA #                 _ => return Err(self.err("expected ',' or ']'")),
+TAA #             }
+TAA #         }
+TAA #     }
+TAA #     fn object(&mut self, depth: usize) -> Result<J, String> {
+TAA #         if depth + 1 > self.max_depth {
+TAA #             return Err(self.err(&format!("nesting deeper than {}", self.max_depth)));
+TAA #         }
+TAA #         self.i += 1;
+TAA #         let mut out: Vec<(String, J)> = Vec::new();
+TAA #         let mut seen: BTreeSet<String> = BTreeSet::new();
+TAA #         self.ws();
+TAA #         if self.i < self.b.len() && self.b[self.i] == b'}' {
+TAA #             self.i += 1;
+TAA #             return Ok(J::Obj(out));
+TAA #         }
+TAA #         loop {
+TAA #             self.ws();
+TAA #             if self.b.get(self.i) != Some(&b'"') {
+TAA #                 return Err(self.err("expected a string key"));
+TAA #             }
+TAA #             let at = self.i;
+TAA #             let k = self.string()?;
+TAA #             if !seen.insert(k.clone()) {
+TAA #                 self.i = at;
+TAA #                 return Err(self.err("duplicate key"));
+TAA #             }
+TAA #             self.ws();
+TAA #             if self.b.get(self.i) != Some(&b':') {
+TAA #                 return Err(self.err("expected ':'"));
+TAA #             }
+TAA #             self.i += 1;
+TAA #             self.ws();
+TAA #             let v = self.value(depth + 1)?;
+TAA #             out.push((k, v));
+TAA #             self.ws();
+TAA #             match self.b.get(self.i) {
+TAA #                 Some(b',') => self.i += 1,
+TAA #                 Some(b'}') => {
+TAA #                     self.i += 1;
+TAA #                     return Ok(J::Obj(out));
+TAA #                 }
+TAA #                 _ => return Err(self.err("expected ',' or '}'")),
+TAA #             }
+TAA #         }
+TAA #     }
+TAA #     fn hex4(&mut self) -> Result<u32, String> {
+TAA #         if self.i + 4 > self.b.len() {
+TAA #             return Err(self.err("short \\u escape"));
+TAA #         }
+TAA #         let mut n = 0u32;
+TAA #         for k in 0..4 {
+TAA #             let d = match self.b[self.i + k] {
+TAA #                 c @ b'0'..=b'9' => c - b'0',
+TAA #                 c @ b'a'..=b'f' => c - b'a' + 10,
+TAA #                 c @ b'A'..=b'F' => c - b'A' + 10,
+TAA #                 _ => return Err(self.err("invalid \\u escape")),
+TAA #             };
+TAA #             n = n * 16 + u32::from(d);
+TAA #         }
+TAA #         self.i += 4;
+TAA #         Ok(n)
+TAA #     }
+TAA #     fn string(&mut self) -> Result<String, String> {
+TAA #         self.i += 1;
+TAA #         let mut out = String::new();
+TAA #         let mut run = self.i;
+TAA #         loop {
+TAA #             let c = match self.b.get(self.i) {
+TAA #                 Some(c) => *c,
+TAA #                 None => return Err(self.err("unterminated string")),
+TAA #             };
+TAA #             if c == b'"' {
+TAA #                 out.push_str(&self.s[run..self.i]);
+TAA #                 self.i += 1;
+TAA #                 return Ok(out);
+TAA #             }
+TAA #             if c < 0x20 {
+TAA #                 return Err(self.err("raw control character in string"));
+TAA #             }
+TAA #             if c != b'\\' {
+TAA #                 self.i += 1;
+TAA #                 continue;
+TAA #             }
+TAA #             out.push_str(&self.s[run..self.i]);
+TAA #             self.i += 1;
+TAA #             let e = match self.b.get(self.i) {
+TAA #                 Some(e) => *e,
+TAA #                 None => return Err(self.err("unterminated escape")),
+TAA #             };
+TAA #             self.i += 1;
+TAA #             match e {
+TAA #                 b'"' => out.push('"'),
+TAA #                 b'\\' => out.push('\\'),
+TAA #                 b'/' => out.push('/'),
+TAA #                 b'b' => out.push('\u{8}'),
+TAA #                 b'f' => out.push('\u{c}'),
+TAA #                 b'n' => out.push('\n'),
+TAA #                 b'r' => out.push('\r'),
+TAA #                 b't' => out.push('\t'),
+TAA #                 b'u' => {
+TAA #                     let hi = self.hex4()?;
+TAA #                     let cp = if (0xD800..0xDC00).contains(&hi) {
+TAA #                         if self.b.get(self.i) != Some(&b'\\') || self.b.get(self.i + 1) != Some(&b'u') {
+TAA #                             return Err(self.err("lone high surrogate"));
+TAA #                         }
+TAA #                         self.i += 2;
+TAA #                         let lo = self.hex4()?;
+TAA #                         if !(0xDC00..0xE000).contains(&lo) {
+TAA #                             return Err(self.err("invalid surrogate pair"));
+TAA #                         }
+TAA #                         0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00)
+TAA #                     } else if (0xDC00..0xE000).contains(&hi) {
+TAA #                         return Err(self.err("lone low surrogate"));
+TAA #                     } else {
+TAA #                         hi
+TAA #                     };
+TAA #                     match char::from_u32(cp) {
+TAA #                         Some(ch) => out.push(ch),
+TAA #                         None => return Err(self.err("invalid code point")),
+TAA #                     }
+TAA #                 }
+TAA #                 _ => return Err(self.err("invalid escape")),
+TAA #             }
+TAA #             run = self.i;
+TAA #         }
+TAA #     }
+TAA #     fn digits(&mut self) -> usize {
+TAA #         let start = self.i;
+TAA #         while self.i < self.b.len() && self.b[self.i].is_ascii_digit() {
+TAA #             self.i += 1;
+TAA #         }
+TAA #         self.i - start
+TAA #     }
+TAA #     fn number(&mut self) -> Result<J, String> {
+TAA #         let start = self.i;
+TAA #         if self.b[self.i] == b'-' {
+TAA #             self.i += 1;
+TAA #         }
+TAA #         match self.b.get(self.i) {
+TAA #             Some(b'0') => self.i += 1,
+TAA #             Some(b'1'..=b'9') => {
+TAA #                 self.digits();
+TAA #             }
+TAA #             _ => return Err(self.err("invalid number")),
+TAA #         }
+TAA #         if self.b.get(self.i) == Some(&b'.') {
+TAA #             self.i += 1;
+TAA #             if self.digits() == 0 {
+TAA #                 return Err(self.err("invalid number fraction"));
+TAA #             }
+TAA #         }
+TAA #         if matches!(self.b.get(self.i), Some(b'e') | Some(b'E')) {
+TAA #             self.i += 1;
+TAA #             if matches!(self.b.get(self.i), Some(b'+') | Some(b'-')) {
+TAA #                 self.i += 1;
+TAA #             }
+TAA #             if self.digits() == 0 {
+TAA #                 return Err(self.err("invalid number exponent"));
+TAA #             }
+TAA #         }
+TAA #         Ok(J::Num(self.s[start..self.i].to_string()))
+TAA #     }
+TAA # }

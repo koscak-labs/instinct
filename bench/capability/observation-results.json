@@ -1,0 +1,30 @@
+{
+  "schema": "instinct.observation-development-result/v1",
+  "base_commit": "b6b5577c00b61a0063299c64e57c5f0f8e07cbfc",
+  "candidate": "uncommitted isolated feat/capability-check-kernel worktree",
+  "reviewed_binary_sha256": "76ab2364b1dfa97e08790ea8f4a5eb044dfb75342e12e0a8e2f0675a9ca0cacd",
+  "binary_identity_note": "Final full-suite rebuild superseded earlier e2faa8ac binary; independent reviewer and parent both verified the final hash and root-spelling controls.",
+  "wire_sha256": "2609d339e8187e654bece3952e5eee9787c6f3484f274fb7cb3aed2a1a6d5917",
+  "observe_hlx_sha256": "6b9e617a597ec3203fadbda7c3125e79a0e47eeb0e0dbada15d6b5f589c4d9e4",
+  "observe_rs_sha256": "55e650d86c1c02e763d5d5d71e30d72758f189bab692fbc9ae525ec4363813e5",
+  "gates": {
+    "full_offline_suite": {"passed":282,"failed":0,"ignored":3},
+    "observation_cli_suite": {"passed":31,"failed":0,"ignored":3},
+    "pure_contract_suite": {"passed":56,"failed":0},
+    "digest_standard_vector_tests": {"passed":4,"failed":0},
+    "package_build": {"exit_code":0,"files":141},
+    "packaged_acceptance": {"passed":87,"failed":0,"ignored":3},
+    "existing_wasm_compile": {"exit_code":0,"semantic_runtime_parity":"not exposed or tested"},
+    "helix_fingerprints": {"passed":40,"failed":0},
+    "real_tree_hidden_extra": {"verdict":"fail","witness":".scratch"},
+    "real_tree_missing_required": {"verdict":"fail","witness":"sig"},
+    "ancestor_symlink_regression": {"before":"observed_snapshot/pass", "after_exit":2, "after_reason":"root_invalid: symlink_rejected: root_ancestor", "direct_control":"observed_snapshot"},
+    "early_abstention_output_regression": {"before_bytes":90461,"after_bytes":153,"after_exit":2}
+  },
+  "ignored": [
+    "CLI cannot inject mutation between traversal passes; internal unit seam is separate evidence",
+    "Hostile concurrent replacement containment is not provided by portable traversal",
+    "Fingerprints and receipt persistence are not implemented in the observation seam"
+  ],
+  "limits": ["Requires explicit caller trusted_quiescent_staging assumption", "Unix implementation only; other platforms abstain", "Names/kinds only, no content safety proof", "Independent adapter review re-probed fixed root spellings and found no remaining defects in reviewed scope; no race proof claimed", "Broad53case data is not a report of53 executed cases", "No transfer, speedup or economic claim", "No commit/push/release"]
+}
