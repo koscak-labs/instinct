@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync, existsSync } from 'node:fs';
+import { createInterface } from 'node:readline';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -92,21 +93,23 @@ test('native earned cue can tolerate a typo, abstain on ambiguity and survive co
   assert.deepEqual(decide(native,typo), []);
 });
 
+function residentRecall(t, native) {
+  const child = spawn(executable,['mcp'],{env:{...env,INSTINCT_STORE:native},stdio:['pipe','pipe','pipe']});
+  t.after(() => { child.stdin.end(); child.kill(); });
+  const input = createInterface({input:child.stdout})[Symbol.asyncIterator]();
+  return async function recall(project,q) {
+    child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'instinct_recall',arguments:{project,q}}})+'\n');
+    return JSON.parse((await input.next()).value).result;
+  };
+}
+
 test('one native MCP process sees external feedback, changed scope, expiry and disk damage', async t => {
   const {native, legacy, discovery, run} = fixture(t);
-  const {spawn} = await import('node:child_process');
-  const {createInterface} = await import('node:readline');
   const until = Math.floor(Date.now()/1000) + 2;
   const second = {...discovery,id:'other',scope_project:'gallery',how:'Gallery rule'};
   writeFileSync(legacy, [discovery,second,{...discovery,id:'expiring',when:'sleeve pickup',valid_until:until}].map(v=>JSON.stringify(v)).join('\n'));
   run(legacy,'migrate','--to',native);
-  const child = spawn(executable,['mcp'],{env:{...env,INSTINCT_STORE:native},stdio:['pipe','pipe','pipe']});
-  t.after(() => { child.stdin.end(); child.kill(); });
-  const input = createInterface({input:child.stdout})[Symbol.asyncIterator]();
-  async function recall(project,q) {
-    child.stdin.write(JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'instinct_recall',arguments:{project,q}}})+'\n');
-    return JSON.parse((await input.next()).value).result;
-  }
+  const recall = residentRecall(t, native);
   assert.match((await recall('studio', 'approved headline repair')).content[0].text,/\[old\]/);
   run(native,'hit','old','--outcome-id','proof');
   assert.match((await recall('studio', 'aproved hedline repair')).content[0].text,/\[old\]/);
@@ -120,6 +123,62 @@ test('one native MCP process sees external feedback, changed scope, expiry and d
   const previous = readFileSync(native,'utf8');
   writeFileSync(native,previous.replace('superseded','overturned'));
   assert.equal((await recall('studio','approved headline repair')).isError,true);
+});
+
+test('cached trigger vectors rerank lexical matches when a query embedding is available', async t => {
+  const {native, legacy, discovery, run, options} = fixture(t);
+  const lessons = [
+    {...discovery, id:'yellow', when:'approved headline yellow'},
+    {...discovery, id:'green', when:'approved headline green'},
+  ];
+  writeFileSync(legacy, lessons.map(row => JSON.stringify(row)).join('\n'));
+  run(legacy, 'migrate', '--to', native);
+
+  const {createServer} = await import('node:http');
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const [input] = JSON.parse(body).input;
+    const vector = input.endsWith('yellow') ? [0, 1] : [1, 0];
+    res.end(JSON.stringify({embeddings:[vector]}));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  const online = {...options, env:{...options.env, INSTINCT_OLLAMA:'127.0.0.1:' + server.address().port,
+    INSTINCT_VEC_MODE:'when'}};
+  const cli = promisify(execFile);
+  await cli(executable, ['reembed', '--when', '--store', native], online);
+  const args = ['recall', '--q', 'approved headline', '--k', '1', '--store', native];
+  assert.match((await cli(executable, args, options)).stdout, /\[yellow\]/);
+  assert.match((await cli(executable, args, online)).stdout, /\[green\]/);
+});
+
+test('resident recall follows a same-size bank replacement at the same path', async t => {
+  const {dir, native, legacy, discovery, run} = fixture(t);
+  const replacement = join(dir, 'replacement.hxdb');
+  const stamp = new Date('2026-01-01T00:00:00Z');
+  function makeBank(path, local, other) {
+    const rows = [{...discovery, id:local}, {...discovery, id:other, scope_project:'remote'}];
+    writeFileSync(legacy, rows.map(row => JSON.stringify(row)).join('\n'));
+    run(legacy, 'migrate', '--to', path);
+    utimesSync(path, stamp, stamp);
+  }
+  makeBank(native, 'old', 'off');
+  makeBank(replacement, 'new', 'old');
+  assert.equal(statSync(native).size, statSync(replacement).size);
+  assert.equal(statSync(native).mtimeMs, statSync(replacement).mtimeMs);
+  const recall = residentRecall(t, native);
+  async function check(expected, excluded) {
+    const cold = run(native, 'recall', '--q', discovery.when, '--project', 'studio').trimEnd();
+    const reply = await recall('studio', discovery.when);
+    assert.equal(reply.isError, false);
+    assert.equal(reply.content[0].text.trimEnd(), cold);
+    assert.ok(cold.includes('[' + expected + ']'));
+    assert.ok(!cold.includes('[' + excluded + ']'));
+  }
+  await check('old', 'off');
+  renameSync(replacement, native);
+  await check('new', 'old');
 });
 
 test('a prompt hook can use a named project across checkouts and still isolate other projects', t => {
