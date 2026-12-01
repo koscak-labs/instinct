@@ -224,6 +224,24 @@ droid mcp add instinct "instinct mcp" --env INSTINCT_STORE=/home/you/.local/shar
 
 **Windsurf, Warp and Crush** load MCP servers too, but their config formats changed recently and we have not confirmed them. Use `npx skills add` for the skill, and follow their MCP docs with `instinct` as the command and `mcp` as the argument.
 
+## Tripwires
+
+`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when `INSTINCT_STORE` is unset. Tag command lessons with the tool and the command (for example `--tags 'bash pkill'`) so the guard can match them.
+
+**Claude Code.** The `instinct-autorecall` plugin registers it for shell commands. Without the plugin, add this to `.claude/settings.local.json`:
+
+```json
+{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
+```
+
+**Codex.** Add the same hook to `~/.codex/hooks.json`. Codex reads the warning from the JSON that `instinct guard` prints:
+
+```json
+{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
+```
+
+Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`, but not yet inside a live session. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
+
 ## Any agent with a shell: the instructions file
 
 If your agent can run commands, it can use Instinct with no MCP and no plugin. Paste this into `AGENTS.md` (Codex, Amp, Crush and others read it), `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, `.github/copilot-instructions.md`, or Aider's `CONVENTIONS.md` loaded with `aider --read CONVENTIONS.md`:

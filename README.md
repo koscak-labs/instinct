@@ -14,9 +14,9 @@
 
 You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it.
 
-Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, the fix is saved as a short lesson in a file on your machine. Before the next decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. A lesson marked wrong twice stops coming back.
+Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, the fix is saved as a short lesson in a file on your machine. Before the next decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. Before a risky command, it can warn the agent about what went wrong last time. A lesson marked wrong twice stops coming back.
 
-It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, a prompt hook or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
+It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
 [![Install Instinct](docs/assets/readme/install.png)](#install)
 
@@ -58,6 +58,21 @@ instinct hit in-ux8hsjq --note 'offline run passed'
 ```
 
 Strength goes from 0.50 to 0.67. Two misses silence a lesson with no hits. This one has a hit, so it takes three, and then recall stops returning it. Its history stays in the file.
+
+## Tripwires before risky commands
+
+Instinct can also speak up right before your agent acts. `instinct guard` runs as a pre-tool hook. When the agent is about to run a command that a saved lesson is about, the lesson reaches the agent as a warning. It never blocks the command, and it stays silent when nothing fits.
+
+```sh
+instinct bank --title 'pkill -f can kill your own shell' \
+  --when 'Stopping a process with pkill -f and a pattern' \
+  --found 'The pattern also matched the shell running the command, so the script died' \
+  --how 'Find the exact PID with pgrep, then kill that PID' \
+  --evidence 'Shell exited mid-script twice' \
+  --tags 'bash pkill;pkill pattern'
+```
+
+Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with the tool and the command, like `bash pkill`, so the guard can match them. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
 ## Install
 
@@ -109,6 +124,7 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | Skill | [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md), including Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp, OpenCode and Warp | `npx skills add koscak-labs/instinct --skill instinct` |
 | MCP server | Claude Code, Codex, OpenCode, Copilot CLI, VS Code, Cursor, Gemini CLI, Qwen Code, Cline, Roo Code, Kilo Code, Continue, Zed, Junie, Kiro, Claude Desktop, Goose, Amp and Droid | `instinct mcp` over stdio. [Config for each agent](docs/connect.md) |
 | Prompt hook | Claude Code (tested), plus Codex, Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
+| Tool hook (tripwire) | Claude Code and Codex | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
 
@@ -173,6 +189,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct default ID --project P --instruction … --source-ref …` | Attach a standing instruction from the bank's owner. `--clear` removes it. |
 | `instinct dream --q USUAL --changed CHANGED` | Show side by side which lessons the usual request and a changed one would get. Records nothing. |
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
+| `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |
 | `instinct stats` | Count lessons, hits and misses in the current bank. |
