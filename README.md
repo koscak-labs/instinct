@@ -195,6 +195,19 @@ The memory file never misses a lesson it contains. Instinct missed 6 of 40, all 
 
 ## How recall works
 
+```mermaid
+flowchart LR
+    A["Your agent"] -->|"prompt or tool call"| H["instinct hook"]
+    B[("bank.hxdb")] --> R["scope, rank,<br/>two-word gate, quiet"]
+    H --> R
+    R -->|"one lesson or nothing"| A
+    A -->|"hit or miss"| B
+    B --> E["instinct eval"]
+    E -->|"quarantine, reword, merge"| B
+```
+
+Every step, constant and measured number is in [How Instinct works](docs/architecture.md).
+
 A lesson has five parts: when it applies (`--when`), what was found (`--found`), the method (`--how`), the evidence (`--evidence`), and an optional note on when to reconsider (`--reconsider`).
 
 Lookup matches words. Instinct ranks lessons with BM25 and returns one only when your question shares two words of four or more letters with its title, its `when` line or one of its tags. When you bank without `--tags`, one tag phrase is derived from the title. Common endings are folded, so "tests", "testing" and "tested" all match "test", and "updated" matches "update". Irregular forms (wrote, written) are not, and a question worded very differently can still miss a lesson that fits, so write the `when` line in the words you would use to ask about it later. To match by meaning as well, run [Ollama](https://ollama.com) and set `INSTINCT_OLLAMA=host:port` and `INSTINCT_EMBED_MODEL`. Lessons saved before that get embeddings when you run `instinct reembed`.
@@ -254,6 +267,7 @@ Each match includes the method, the observed result, its evidence status, past h
 | First use | Claude pulled three lessons out of fictional chats. A fresh Codex used one to write Tess's client update in her format without asking for it again. Claude used the same format but added a recap she didn't want. On the editing tasks, both tools got it right without help. | [All 36 replies](bench/first-use/README.md) |
 | Standing instructions | In a pricing task, an assistant that had seen one approved edit asked which fields it could change. Given the editor's standing instruction, it changed only the allowed fields and followed a later override. | [Cases and misses](bench/standing/README.md) |
 | Everyday use | The engineering backtest, the everyday replay and the usage audit all include lookups that returned the wrong lesson and tasks where Instinct made no difference. | [Backtest](bench/backtest/README.md) · [Replay](bench/everyday/README.md) · [Audit](bench/usage.md) |
+| 57 days of daily use | A private prototype ran on our main workstation for 57 days. Tripwires cut killed shells from 8.4 a day to 0.3. Raising the match threshold made each lesson better but delivered almost none, and feedback dried up unless something asked for it. Both shaped `instinct eval` and `instinct settle`. | [Field report](docs/field-report.md) |
 
 [![The Claude to Codex handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
 
