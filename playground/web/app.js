@@ -1,6 +1,8 @@
 // Loader for instinct_playground.wasm. Raw exports, no glue generator.
 // The engine holds the bank in memory; localStorage keeps a log of operations that is replayed on load.
 
+import { MAX_CHARS, analyze, gradeFor, gradeLink, parseGrade, resultCard, scaleList } from "./grade.js";
+
 const KEY = "instinct-playground-v1";
 
 const SEED = [
@@ -269,8 +271,93 @@ function loadShared() {
   renderBank(id);
 }
 
+// ---- Grade your memory file
+
+const SAMPLE = `# Project rules
+
+## Workflow
+- Use pnpm, not npm or yarn.
+- Run the tests before you commit.
+- Keep pull requests under 400 lines.
+- Write commit messages in the imperative mood.
+
+## Code style
+- Prefer small pure functions over classes.
+- Never swallow an error silently. Log it or return it.
+- Use named exports. Avoid default exports.
+
+## Databases
+- Add a column as nullable first, backfill in batches, then add the constraint.
+- Never run a migration that locks a large table during working hours.
+
+## Security
+- Never put an API key in a commit, a log line or a test fixture.
+- Escape user input before it reaches a template.
+`;
+
+let engine = null; // the compiled module, once it has loaded
+
+function renderGrade(r) {
+  const out = $("g-out");
+  const share = el("button", { class: "ghost small", type: "button", text: "Share my grade" });
+  const shown = el("div", { "aria-live": "polite" });
+  share.onclick = async () => {
+    const link = gradeLink(r);
+    shown.replaceChildren(
+      el("p", { class: "hint", text: (await copyText(link)) ? "Link copied. It holds only these numbers, never your file." : "Copy this link. It holds only these numbers, never your file." }),
+      el("pre", { class: "copied", text: link }));
+  };
+  out.replaceChildren(
+    resultCard(r),
+    scaleList(),
+    el("p", { class: "gnote", text: "The scale is ours. It rates how many tokens the file adds to every prompt, at about 4 bytes per token and $3 per million input tokens. Prices vary and caching lowers them." }),
+    el("p", { class: "gnote", text: `Instinct was asked about ${r.lookups} of your rules in their own words, then ${r.unrelated} unrelated questions. It returns up to 3 rules per question.` }),
+    el("div", { class: "actions" }, share),
+    shown,
+    el("div", { class: "gimport" },
+      el("h3", {}, "Bring it into Instinct", el("span", { class: "soon", text: "Coming in the next release" })),
+      el("p", { class: "hint", text: "One command will turn each rule into a lesson in your own bank." }),
+      el("pre", { text: "instinct import CLAUDE.md --apply" })));
+}
+
+$("grade-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("g-text").value;
+  const msg = $("g-msg");
+  msg.textContent = "";
+  if (!text.trim()) { msg.textContent = "Paste a file first."; return; }
+  if (text.length > MAX_CHARS) { msg.textContent = "Files over 200,000 characters are not graded here."; return; }
+  if (!engine) { msg.textContent = "The engine is still loading. Try again in a moment."; return; }
+  try {
+    const r = await analyze(engine, text);
+    if (!r.rules) {
+      $("g-out").replaceChildren();
+      msg.textContent = "No rules found. Rules are bullet points or plain sentences. Headings alone do not count.";
+      return;
+    }
+    renderGrade(r);
+  } catch (err) {
+    msg.textContent = "Could not grade that file: " + err.message;
+  }
+});
+
+$("g-sample").addEventListener("click", () => { $("g-text").value = SAMPLE; $("g-msg").textContent = "Sample loaded. Press Grade it."; });
+
+// An opened grade link draws from its numbers alone and needs no engine.
+function loadSharedGrade() {
+  if (!location.hash.startsWith("#grade=")) return;
+  const r = parseGrade(location.hash);
+  $("g-shared").replaceChildren(r
+    ? el("div", {}, resultCard(r, { shared: true }), scaleList(), el("p", { class: "gnote", text: "These are numbers someone chose to share. Their file was never sent. Grade yours below." }))
+    : el("p", { class: "shared-note", text: "That grade link could not be read." }));
+  $("grade").scrollIntoView();
+}
+loadSharedGrade();
+
 try {
-  const { instance } = await WebAssembly.instantiateStreaming(fetch("./instinct_playground.wasm"));
+  const mod = await WebAssembly.compileStreaming(fetch("./instinct_playground.wasm"));
+  engine = mod;
+  const { instance } = { instance: await WebAssembly.instantiate(mod, {}) };
   x = instance.exports;
   log = readLog();
   boot();
