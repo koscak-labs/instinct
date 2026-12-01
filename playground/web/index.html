@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instinct playground | Koščák Labs</title>
+  <meta name="description" content="Run the real Instinct engine in your browser. Recall a lesson, bank your own, record a hit or a miss, and watch a lesson go quiet.">
+  <meta name="theme-color" content="#090b08">
+  <link rel="canonical" href="https://koscak-labs.github.io/instinct/playground/">
+  <link rel="icon" href="../assets/family/mark.webp">
+  <style>
+    :root {
+      --black: #090b08; --panel: #12150f; --white: #fafbf5; --soft: #bac1b2; --mute: #8a9482;
+      --green: #a5e529; --deep: #78bc00; --rule: #384030;
+      --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      --sans: Inter, "Helvetica Neue", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html { color-scheme: dark; }
+    body { margin: 0; background: var(--black); color: var(--white); font: 17px/1.55 var(--sans); }
+    a { color: var(--green); }
+    .frame { max-width: 1040px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 48px); }
+    header { border-bottom: 1px solid var(--rule); }
+    header .frame { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+    .mark { display: flex; align-items: center; gap: 10px; color: var(--white); text-decoration: none; font-weight: 600; }
+    .mark img { width: 28px; height: 28px; display: block; }
+    header nav a { color: var(--soft); text-decoration: none; font-size: 15px; }
+    header nav a:hover { color: var(--green); }
+    .kicker { font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--green); margin: 0 0 18px; }
+    h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1.04; letter-spacing: -.02em; margin: 0 0 18px; font-weight: 700; }
+    h2 { font-size: 1.35rem; margin: 0 0 6px; font-weight: 650; }
+    .lead { color: var(--soft); max-width: 40em; margin: 0; }
+    .hero { padding: clamp(40px, 8vw, 88px) 0 clamp(28px, 5vw, 48px); }
+    section { border-top: 1px solid var(--rule); padding: clamp(28px, 4.5vw, 48px) 0; }
+    section > p { color: var(--soft); margin: 0 0 20px; max-width: 40em; }
+    label { display: block; font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin: 18px 0 8px; }
+    input, textarea { width: 100%; background: var(--panel); color: var(--white); border: 1px solid var(--rule); border-radius: 0; padding: 12px 14px; font: inherit; }
+    input:focus, textarea:focus, button:focus-visible, a:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+    textarea { resize: vertical; }
+    .row { display: flex; gap: 12px; align-items: stretch; }
+    .row input { flex: 1; min-width: 0; }
+    button { font: 600 15px/1 var(--sans); border-radius: 0; cursor: pointer; padding: 13px 20px; border: 1px solid var(--green); background: var(--green); color: var(--black); }
+    button:hover { background: var(--white); border-color: var(--white); }
+    button.ghost { background: transparent; color: var(--white); border-color: var(--rule); }
+    button.ghost:hover { border-color: var(--green); color: var(--green); background: transparent; }
+    button.small { padding: 9px 14px; font-size: 14px; }
+    .out { margin-top: 20px; }
+    .lesson { border: 1px solid var(--rule); border-left: 3px solid var(--green); padding: 18px 20px; background: var(--panel); }
+    .lesson.none { border-left-color: var(--mute); color: var(--soft); }
+    .lesson h3 { margin: 0 0 10px; font-size: 1.1rem; }
+    .lesson dl { margin: 0; display: grid; grid-template-columns: 9em 1fr; gap: 6px 16px; }
+    .lesson dt { font: 600 12px/1.9 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--mute); }
+    .lesson dd { margin: 0; }
+    .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+    .meter { font: 13px/1 var(--mono); color: var(--soft); }
+    .shared-note { border: 1px solid var(--green); border-left-width: 3px; padding: 12px 16px; margin: 0 0 24px; color: var(--green); font: 14px/1.5 var(--mono); }
+    ul.bank li.shared { border-left: 3px solid var(--green); padding-left: 14px; }
+    pre.copied { margin: 8px 0 0; padding: 10px 12px; background: var(--black); border: 1px solid var(--rule); font: 13px/1.5 var(--mono); color: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+    .hint { font: 13px/1.5 var(--mono); color: var(--mute); margin: 10px 0 0; }
+    .note { font: 13px/1.5 var(--mono); color: var(--mute); margin-top: 12px; }
+    ul.bank { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+    ul.bank li { border-bottom: 1px solid var(--rule); padding: 16px 0; display: grid; grid-template-columns: 1fr auto; gap: 8px 20px; align-items: center; }
+    ul.bank .t { font-weight: 650; }
+    ul.bank .w { color: var(--soft); font-size: 15px; }
+    ul.bank li.quiet .t, ul.bank li.quiet .w { opacity: .45; }
+    .tag { font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--rule); padding: 3px 6px; margin-left: 8px; color: var(--mute); }
+    .tag.q { border-color: var(--green); color: var(--green); }
+    .stat { font: 13px/1.4 var(--mono); color: var(--soft); text-align: right; white-space: nowrap; }
+    #msg { min-height: 1.5em; margin: 12px 0 0; font: 14px/1.5 var(--mono); color: var(--green); }
+    #msg.err { color: #ff8f7a; }
+    footer { border-top: 1px solid var(--rule); padding: 28px 0 48px; color: var(--mute); font-size: 14px; }
+    footer p { margin: 0 0 8px; max-width: 46em; }
+    @media (max-width: 640px) {
+      body { font-size: 16px; }
+      .row { flex-direction: column; }
+      .lesson dl { grid-template-columns: 1fr; gap: 0; }
+      .lesson dt { margin-top: 10px; }
+      ul.bank li { grid-template-columns: 1fr; }
+      .stat { text-align: left; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="frame">
+    <a class="mark" href="../"><img src="../assets/family/mark.webp" alt="" width="28" height="28">Instinct</a>
+    <nav><a href="https://github.com/koscak-labs/instinct">Source</a></nav>
+  </div></header>
+
+  <main class="frame">
+    <div class="hero">
+      <p class="kicker">Playground</p>
+      <h1>Try the engine in your browser.</h1>
+      <p class="lead">This page runs the real Instinct recall code, compiled to WebAssembly. Describe a situation. It finds the lesson that fits, or says that none does.</p>
+    </div>
+
+    <p id="shared" class="shared-note" role="status" hidden></p>
+
+    <noscript><p>This page needs JavaScript to run the engine. The <a href="https://github.com/koscak-labs/instinct">source and CLI</a> work without it.</p></noscript>
+
+    <section aria-labelledby="recall-h">
+      <h2 id="recall-h">1. Describe a situation</h2>
+      <p>Say what you are doing in plain words. Try the one below, then something unrelated.</p>
+      <form id="recall-form">
+        <label for="q">Situation</label>
+        <div class="row">
+          <input id="q" autocomplete="off" value="our retries make the server slower during an outage">
+          <button type="submit">Recall</button>
+        </div>
+      </form>
+      <div id="result" class="out" aria-live="polite"></div>
+    </section>
+
+    <section aria-labelledby="bank-h">
+      <h2 id="bank-h">2. Bank your own lesson</h2>
+      <p>Write down what you learned. It joins the bank below and can be recalled at once.</p>
+      <form id="bank-form">
+        <label for="b-title">Title</label>
+        <input id="b-title" required autocomplete="off" placeholder="Pin the compiler version">
+        <label for="b-when">When does it come up?</label>
+        <input id="b-when" required autocomplete="off" placeholder="a build works locally but fails on the CI server">
+        <label for="b-found">What should the agent try first?</label>
+        <textarea id="b-found" rows="2" required placeholder="Compare the compiler version on both machines before reading the error."></textarea>
+        <label for="b-how">How did you find it?</label>
+        <textarea id="b-how" rows="2" required placeholder="Printed the version in both builds."></textarea>
+        <label for="b-evidence">What did you observe?</label>
+        <textarea id="b-evidence" rows="2" required placeholder="CI used 1.74. My laptop used 1.89."></textarea>
+        <label for="b-reconsider">When should it change course? (optional)</label>
+        <textarea id="b-reconsider" rows="1" placeholder="If the CI image is pinned, look elsewhere."></textarea>
+        <div class="actions"><button type="submit">Bank it</button></div>
+      </form>
+      <p id="msg" role="status"></p>
+    </section>
+
+    <section aria-labelledby="list-h">
+      <h2 id="list-h">3. The bank</h2>
+      <p>Record a hit when a lesson helped and a miss when it did not. After two misses with no hits, a lesson goes quiet and stops being recalled.</p>
+      <ul id="bank" class="bank"></ul>
+      <div class="actions"><button id="reset" class="ghost small" type="button">Reset the playground</button></div>
+    </section>
+  </main>
+
+  <footer><div class="frame">
+    <p>The bank lives in this tab and in your browser's local storage. Nothing is sent anywhere.</p>
+    <p>This build ranks with BM25 and reciprocal rank fusion over words. The CLI can also add embeddings from a local model.</p>
+  </div></footer>
+  <script src="./app.js" type="module"></script>
+</body>
+</html>
