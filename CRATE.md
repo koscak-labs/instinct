@@ -2,11 +2,13 @@
 
 [![Give your AI better instincts. Koščák Labs.](https://raw.githubusercontent.com/koscak-labs/instinct/fbfdb8d0222dd389b8d2f132282197c785a7a898/docs/assets/readme/instinct.jpg)](https://koscak.ai/instinct/)
 
-You correct your coding agent on Monday. On Tuesday a fresh session makes the same mistake, and Codex never heard about it at all.
+**Instinct for your AI agent, in any harness.**
 
-Instinct keeps those lessons in one file on your machine. Before a decision, your agent asks it whether something similar has come up before. It gets back the lesson that fits, or nothing if none does. Every agent that points at the same file can use what the others learned. When a lesson keeps turning out wrong, Instinct stops handing it out.
+You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it.
 
-It works with Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI and any other agent that can run a command or talk to an MCP server. It runs offline, and the engine has no third-party dependencies.
+Instinct gives all your agents one memory of what worked. Lessons live in a file on your machine. Before a decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. A lesson marked wrong twice stops coming back.
+
+It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
 ## Try it
 
@@ -30,9 +32,10 @@ Recall prints the lesson, and an unrelated question prints nothing. A hit raises
 
 ## Connect an agent
 
-- **Claude Code:** `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`.
-- **Codex and other agents:** `npx skills add koscak-labs/instinct --skill instinct`, or print the skill with `instinct skill`.
+- **Any of 79 agents:** `npx skills add koscak-labs/instinct --skill instinct`, or print the skill with `instinct skill`.
 - **Any MCP client:** run `instinct mcp` over stdio with `INSTINCT_STORE` set.
+- **Any agent with a shell:** paste the short block from the README into `AGENTS.md`.
+- **Claude Code in one step:** `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`.
 
 Setup for each agent, the full command list and the limits are in the [README](https://github.com/koscak-labs/instinct#readme).
 
