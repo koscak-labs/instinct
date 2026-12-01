@@ -1,5 +1,16 @@
 # Instinct releases
 
+## 0.2.2
+
+**Instinct for your agent or harness.** One local memory of what worked, now with a way in for whatever agent you use and numbers that show what it saves.
+
+- **Grade your CLAUDE.md.** `instinct audit CLAUDE.md` shows the tokens your memory file adds to every prompt and what Instinct would add instead, on an A to F scale. The same grade runs in the browser playground. `instinct import CLAUDE.md --apply` turns each rule into a lesson.
+- **Tripwires.** `instinct guard` runs before a tool call in Claude Code and Codex and adds a warning when a saved lesson is about that command. It never blocks.
+- **Proven lessons get trusted.** A lesson with two or more hits and a strength of 0.6 or more now tells the agent to act on it instead of re-checking its evidence.
+- **See what it saved.** `instinct stats` shows lookups served, tokens kept out of prompts, lookup time and proven lessons. `--share` prints one line you can post.
+- **Better recall.** Word forms are folded, so "tests", "testing" and "tested" match "test". On the 80-lesson bench recall@1 went from 32 to 34 of 40 with no new wrong lessons.
+- **Install in one step.** A Claude Code plugin marketplace, the skill for 79 agents through `npx skills`, setup for about 20 MCP clients, and release builds for macOS, Windows and Linux on ARM with `cargo binstall` support.
+
 ## 0.2.1
 
 The portable skill now opens with the decision an agent needs to make and the outcome it can learn from. The illustrated setup walks through a first decision, a lasting bank and the Claude-to-Codex badge handoff. [Install Instinct](README.md#install-instinct)

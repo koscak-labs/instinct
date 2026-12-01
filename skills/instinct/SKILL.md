@@ -4,7 +4,7 @@ description: Learn from the outcome of an action and use that experience to make
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.2.1"
+  version: "0.2.2"
 ---
 
 # Instinct

@@ -4,6 +4,8 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.2.2 - 2026-12-01
+
 ### Added
 - `instinct audit FILE`: grades a CLAUDE.md, AGENTS.md or .cursorrules by the tokens it adds to every prompt (A up to 400, B 1,000, C 2,500, D 5,000, F above) and measures what Instinct would add instead, through a temporary bank at top 1. `--share`, `--json`, `--k`.
 - `instinct import FILE --apply`: turns each rule into a lesson with the heading as context and the file and line as evidence. A dry run by default, and idempotent.
