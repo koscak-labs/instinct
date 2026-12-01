@@ -52,7 +52,7 @@ Start a fresh agent session in that environment. Ask it to bank a correction onc
 | A new event has different guests and another duplicate name. | Codex applies that method to the new roster and checks the four badges against the current desk rules. |
 | The desk changes its pickup rule. | The agent follows the new rule. Past success tells it which assumption to check. |
 
-The trial used fictional rosters. A fresh Codex with an empty bank asked for the desk note. With Claude’s banked lesson it printed four correct badges. Supplying the same lesson in the prompt also worked. [Inspect the inputs, controls and outputs](https://github.com/koscak-labs/instinct/tree/main/bench/relay)
+The trial used fictional rosters. In the native-tool run, Codex retrieved the right lesson and still asked for the desk note. Given the Instinct skill as well, a fresh Codex applied the lesson and printed all four badges. In a separate control, pasting the lesson directly into the prompt also worked. [Inspect the inputs, controls and outputs](https://github.com/koscak-labs/instinct/tree/main/bench/relay)
 
 [![The recorded handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
 
