@@ -109,9 +109,14 @@ pub fn run(a: &Args) {
         return;
     }
     let scope = eligibility::prompt_scope(a.opt("project"), event.cwd.as_deref());
-    if let Ok(lesson) = op_recall_scoped(&path, &event.situation, 1, &scope) {
-        if !lesson.trim().is_empty() {
-            println!("{}", render(&lesson, &event.format));
+    let timer = meter::start(&path, "guard");
+    if let Ok((lesson, ids)) = op_recall_data(&path, &event.situation, 1, &scope) {
+        let out = if lesson.trim().is_empty() { String::new() } else { render(&lesson, &event.format) };
+        if let Some(t) = timer {
+            t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());
+        }
+        if !out.is_empty() {
+            println!("{out}");
         }
     }
 }
