@@ -189,6 +189,8 @@ The skill tells your agent when to look up a lesson and when to save one. For MC
 
 Start a fresh session. The next time your agent gets something right that it got wrong before, ask it to save the lesson.
 
+Check your setup: `instinct doctor`
+
 ## Connect Claude Code, Codex, Cursor or any other agent
 
 Instinct works with anything that can run a command or talk to an MCP server. Pick the first route your agent supports:
@@ -284,6 +286,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
 | `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
+| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI and Cursor are wired, with the next command for each gap. Reads only. `--json`, `--store PATH`. |
 | `instinct audit CLAUDE.md` | Grade a memory file: tokens it adds to every prompt, and what Instinct would add instead. `--share`, `--json`, `--k N`. |
 | `instinct import CLAUDE.md --apply` | Turn each rule in a memory file into a lesson. Without `--apply` it only shows what it would save. Running it twice adds nothing new. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |

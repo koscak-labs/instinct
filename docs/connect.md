@@ -13,6 +13,8 @@ Each entry below says whether we tested it on Linux on 2026-12-01 or took it fro
 
 Desktop apps started from a dock or menu often do not see your shell's PATH. If an app cannot find `instinct`, put the full path from `which instinct` in `command`.
 
+Check your setup: `instinct doctor`
+
 ## At a glance
 
 | Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |

@@ -1,0 +1,331 @@
+//! `instinct doctor`: read-only, always exit 0, never prints config contents. Every test runs on a fixture machine
+//! with its own HOME, XDG_DATA_HOME and LOCALAPPDATA.
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const SECRET: &str = "sk-test-SECRET123";
+
+struct Machine {
+    root: PathBuf,
+}
+
+impl Machine {
+    fn new(name: &str) -> Machine {
+        let root = std::env::temp_dir().join(format!("instinct-doctor-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("home")).unwrap();
+        std::fs::create_dir_all(root.join("xdg")).unwrap();
+        std::fs::create_dir_all(root.join("local")).unwrap();
+        Machine { root }
+    }
+    fn home(&self) -> PathBuf {
+        self.root.join("home")
+    }
+    fn put(&self, rel: &str, text: &str) {
+        let p = self.home().join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    fn dir(&self, rel: &str) {
+        std::fs::create_dir_all(self.home().join(rel)).unwrap();
+    }
+    fn cmd(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
+        c.env_remove("INSTINCT_STORE")
+            .env_remove("INSTINCT_METER")
+            .env("HOME", self.home())
+            .env("USERPROFILE", self.home())
+            .env("XDG_DATA_HOME", self.root.join("xdg"))
+            .env("LOCALAPPDATA", self.root.join("local"))
+            .current_dir(&self.root)
+            .args(args);
+        c
+    }
+    fn doctor(&self, args: &[&str]) -> (i32, String, String) {
+        let mut a = vec!["doctor"];
+        a.extend_from_slice(args);
+        let o = self.cmd(&a).output().unwrap();
+        (
+            o.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
+    }
+    fn guard(&self) {
+        let payload = "{\"cwd\":\"/home/dev/app\",\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"rm -rf $DIR/\"}}";
+        let mut c = self.cmd(&["guard"]);
+        c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = c.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+        assert!(child.wait_with_output().unwrap().status.success());
+    }
+    /// Every path under the fixture with its size, to prove a run changed nothing.
+    fn snapshot(&self) -> Vec<(String, u64)> {
+        fn walk(d: &Path, out: &mut Vec<(String, u64)>) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let m = e.metadata().unwrap();
+                out.push((e.path().display().to_string(), if m.is_dir() { 0 } else { m.len() }));
+                if m.is_dir() {
+                    walk(&e.path(), out);
+                }
+            }
+        }
+        let mut v = Vec::new();
+        walk(&self.root, &mut v);
+        v.sort();
+        v
+    }
+}
+
+impl Drop for Machine {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
+}
+
+fn line_with<'a>(text: &'a str, needle: &str) -> &'a str {
+    text.lines().find(|l| l.contains(needle)).unwrap_or_else(|| panic!("no line with {needle:?} in:\n{text}"))
+}
+
+/// Every `"key":` in the JSON text, in order: the schema's shape without its values.
+fn keys(json: &str) -> Vec<String> {
+    let b = json.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'"' {
+            let start = i + 1;
+            let mut j = start;
+            while j < b.len() && b[j] != b'"' {
+                if b[j] == b'\\' {
+                    j += 1;
+                }
+                j += 1;
+            }
+            if b.get(j + 1) == Some(&b':') {
+                out.push(json[start..j].to_string());
+            }
+            i = j;
+        }
+        i += 1;
+    }
+    out
+}
+
+#[test]
+fn an_empty_machine_is_all_absent_with_next_steps_and_exit_0() {
+    let m = Machine::new("empty");
+    let before = m.snapshot();
+    let (code, out, err) = m.doctor(&[]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("does not exist yet"), "{out}");
+    assert!(line_with(&out, "prompt ").contains("never"), "{out}");
+    assert!(line_with(&out, "guard ").contains("never"), "{out}");
+    assert!(out.contains("not found on this machine: Claude Code, Codex CLI, Gemini CLI, Cursor"), "{out}");
+    assert!(out.contains("next steps"), "{out}");
+    assert!(out.contains("instinct starter --apply"), "{out}");
+    assert!(out.contains("npx skills add koscak-labs/instinct --skill instinct"), "{out}");
+    assert_eq!(m.snapshot(), before, "doctor must not create or change any file");
+    let (code, json, _) = m.doctor(&["--json"]);
+    assert_eq!(code, 0);
+    assert!(json.contains("\"found\":false"), "{json}");
+    assert!(!json.contains("\"found\":true"), "{json}");
+    assert!(json.contains("\"exists\":false"), "{json}");
+    assert_eq!(m.snapshot(), before);
+}
+
+#[test]
+fn an_enabled_claude_code_plugin_means_tripwires_on() {
+    let m = Machine::new("plugin");
+    m.put(".claude/settings.json", "{\"enabledPlugins\":{\"instinct@koscak-labs\":true}}");
+    let (code, out, _) = m.doctor(&[]);
+    assert_eq!(code, 0);
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (plugin)"), "{out}");
+    assert!(line_with(&out, "automatic lookup").contains("off"), "{out}");
+    assert!(out.contains("/plugin install instinct-autorecall@koscak-labs"), "{out}");
+    assert!(!out.contains("/plugin install instinct@koscak-labs"), "{out}");
+    let (_, json, _) = m.doctor(&["--json"]);
+    assert!(json.contains("{\"id\":\"tripwires\",\"state\":\"present\",\"via\":\"plugin\"}"), "{json}");
+    assert!(json.contains("{\"id\":\"autorecall\",\"state\":\"absent\",\"via\":null}"), "{json}");
+}
+
+#[test]
+fn claude_code_hooks_and_a_per_project_mcp_server_are_found() {
+    let m = Machine::new("claude-hooks");
+    m.put(
+        ".claude/settings.json",
+        "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"/opt/bin/instinct guard\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"instinct prompt\"}]}]}}",
+    );
+    m.put(".claude.json", "{\"projects\":{\"/work/app\":{\"mcpServers\":{\"instinct\":{\"command\":\"instinct\"}}}}}");
+    let (_, out, _) = m.doctor(&[]);
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (hook)"), "{out}");
+    assert!(line_with(&out, "automatic lookup").contains("on (hook)"), "{out}");
+    assert!(line_with(&out, "MCP server").contains("on (mcp server)"), "{out}");
+}
+
+#[test]
+fn codex_gemini_and_cursor_are_each_detected() {
+    let m = Machine::new("others");
+    m.put(
+        ".codex/hooks.json",
+        "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"instinct guard\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"instinct prompt\"}]}]}}",
+    );
+    m.put(".codex/config.toml", "model = \"x\"\n[mcp_servers.instinct]\ncommand = \"instinct\"\nargs = [\"mcp\"]\n");
+    m.dir(".agents/skills/instinct");
+    m.put(
+        ".gemini/settings.json",
+        "{\"hooks\":{\"BeforeAgent\":[{\"hooks\":[{\"type\":\"command\",\"command\":\"instinct prompt\"}]}]},\"mcpServers\":{\"instinct\":{\"command\":\"instinct\"}}}",
+    );
+    m.put(".cursor/mcp.json", "{\"mcpServers\":{\"instinct\":{\"command\":\"instinct\",\"args\":[\"mcp\"]}}}");
+    let (code, out, _) = m.doctor(&[]);
+    assert_eq!(code, 0);
+    let section = |name: &str| -> String {
+        let at = out.find(name).unwrap_or_else(|| panic!("no {name} in {out}"));
+        out[at..].split("\n\n").next().unwrap().to_string()
+    };
+    let codex = section("Codex CLI (");
+    for l in ["tripwires", "automatic lookup", "MCP server", "skill folder"] {
+        assert!(line_with(&codex, l).contains("on"), "{codex}");
+        assert!(!line_with(&codex, l).contains("off"), "{codex}");
+    }
+    let gemini = section("Gemini CLI (");
+    assert!(line_with(&gemini, "automatic lookup").contains("on (hook)"), "{gemini}");
+    assert!(line_with(&gemini, "MCP server").contains("on (settings.json)"), "{gemini}");
+    let cursor = section("Cursor (");
+    assert!(line_with(&cursor, "MCP server").contains("on (mcp.json)"), "{cursor}");
+    assert!(out.contains("not found on this machine: Claude Code"), "{out}");
+}
+
+#[test]
+fn guard_activity_after_a_real_guard_call_shows_up() {
+    let m = Machine::new("activity");
+    m.guard();
+    let (code, out, _) = m.doctor(&[]);
+    assert_eq!(code, 0);
+    assert!(line_with(&out, "guard ").contains("last ran just now"), "{out}");
+    assert!(line_with(&out, "prompt ").contains("never"), "{out}");
+    assert!(out.contains("lessons;") || out.contains("lesson;"), "{out}");
+    let (_, json, _) = m.doctor(&["--json"]);
+    assert!(json.contains("\"guard\":{\"last_unix\":1"), "{json}");
+    assert!(json.contains("\"prompt\":{\"last_unix\":null,\"seconds_ago\":null}"), "{json}");
+}
+
+#[test]
+fn doctor_on_a_populated_machine_changes_nothing() {
+    let m = Machine::new("readonly");
+    m.guard();
+    m.put(".claude/settings.json", "{\"enabledPlugins\":{\"instinct@koscak-labs\":true}}");
+    let before = m.snapshot();
+    let _ = m.doctor(&[]);
+    let _ = m.doctor(&["--json"]);
+    assert_eq!(m.snapshot(), before);
+}
+
+#[test]
+fn a_secret_in_any_config_never_appears_in_any_output() {
+    let m = Machine::new("secret");
+    let doc = format!(
+        "{{\"apiKey\":\"{SECRET}\",\"env\":{{\"TOKEN\":\"{SECRET}\"}},\"enabledPlugins\":{{\"instinct@koscak-labs\":true}},\"hooks\":{{\"PreToolUse\":[{{\"hooks\":[{{\"type\":\"command\",\"command\":\"instinct guard --key {SECRET}\"}}]}}]}},\"mcpServers\":{{\"instinct\":{{\"env\":{{\"K\":\"{SECRET}\"}}}},\"other\":{{\"env\":{{\"K\":\"{SECRET}\"}}}}}}}}"
+    );
+    m.put(".claude/settings.json", &doc);
+    m.put(".claude.json", &doc);
+    m.put(".codex/hooks.json", &doc);
+    m.put(".codex/config.toml", &format!("key = \"{SECRET}\"\n[mcp_servers.instinct.env]\nK = \"{SECRET}\"\n"));
+    m.put(".gemini/settings.json", &doc);
+    m.put(".cursor/mcp.json", &doc);
+    for args in [&[][..], &["--json"][..]] {
+        let (code, out, err) = m.doctor(args);
+        assert_eq!(code, 0);
+        assert!(!out.contains("SECRET123") && !err.contains("SECRET123"), "secret leaked:\n{out}\n{err}");
+        assert!(out.contains("on"), "the entries should still be found: {out}");
+    }
+    // and the same when the files are broken
+    for f in [".claude/settings.json", ".claude.json", ".codex/hooks.json", ".gemini/settings.json", ".cursor/mcp.json"] {
+        m.put(f, &format!("{{\"apiKey\":\"{SECRET}\",,"));
+    }
+    for args in [&[][..], &["--json"][..]] {
+        let (code, out, err) = m.doctor(args);
+        assert_eq!(code, 0);
+        assert!(!out.contains("SECRET123") && !err.contains("SECRET123"), "secret leaked:\n{out}\n{err}");
+    }
+}
+
+#[test]
+fn malformed_configs_report_unreadable_and_nothing_panics() {
+    let m = Machine::new("malformed");
+    m.put(".claude/settings.json", "{not json");
+    m.put(".claude.json", "[1,2,");
+    m.put(".codex/hooks.json", "");
+    m.put(".gemini/settings.json", "\u{1}garbage");
+    m.put(".cursor/mcp.json", "{\"mcpServers\":");
+    let (code, out, err) = m.doctor(&[]);
+    assert_eq!(code, 0, "{err}");
+    assert!(!err.contains("panicked") && !out.contains("panicked"), "{err}");
+    for l in ["tripwires (instinct guard)", "MCP server"] {
+        assert!(out.lines().any(|x| x.contains(l) && x.contains("unreadable")), "{l}: {out}");
+    }
+    assert!(out.matches("unreadable (could not parse the config file)").count() >= 6, "{out}");
+    let (code, json, _) = m.doctor(&["--json"]);
+    assert_eq!(code, 0);
+    assert!(json.contains("\"state\":\"unreadable\""), "{json}");
+    assert!(!json.contains("\"state\":\"present\""), "{json}");
+}
+
+#[test]
+fn the_json_schema_is_stable() {
+    let m = Machine::new("schema");
+    m.put(".claude/settings.json", "{}");
+    m.put(".codex/config.toml", "");
+    m.put(".gemini/settings.json", "{}");
+    m.put(".cursor/mcp.json", "{}");
+    let (code, json, _) = m.doctor(&["--json"]);
+    assert_eq!(code, 0);
+    assert_eq!(json.trim_end().lines().count(), 1, "one JSON document on one line");
+    let items = |n: usize| (0..n).flat_map(|_| ["id", "state", "via"]).map(String::from).collect::<Vec<_>>();
+    let harness = |n: usize| {
+        let mut v: Vec<String> = ["id", "name", "config_dir", "found", "items"].iter().map(|s| s.to_string()).collect();
+        v.extend(items(n));
+        v
+    };
+    let mut want: Vec<String> = [
+        "schema", "binary", "version", "path", "on_path", "bank", "path", "exists", "lessons", "readable",
+        "folder_writable", "activity", "prompt", "last_unix", "seconds_ago", "guard", "last_unix", "seconds_ago",
+        "harnesses",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    want.extend(harness(3)); // Claude Code: tripwires, autorecall, mcp
+    want.extend(harness(4)); // Codex: tripwires, autorecall, mcp, skill
+    want.extend(harness(2)); // Gemini: autorecall, mcp
+    want.extend(harness(1)); // Cursor: mcp
+    want.push("next_steps".into());
+    assert_eq!(keys(&json), want, "{json}");
+    assert!(json.starts_with("{\"schema\":1,"), "{json}");
+    assert!(json.contains(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION"))));
+    let mut at = 0;
+    for id in ["claude_code", "codex", "gemini_cli", "cursor"] {
+        let p = json[at..].find(&format!("{{\"id\":\"{id}\"")).unwrap_or_else(|| panic!("{id} out of order in {json}"));
+        at += p + 1;
+    }
+}
+
+#[test]
+fn a_store_flag_points_doctor_at_another_bank() {
+    let m = Machine::new("store");
+    let bank = m.root.join("elsewhere").join("my.hxdb");
+    let (code, out, _) = m.doctor(&["--store", bank.to_str().unwrap()]);
+    assert_eq!(code, 0);
+    assert!(out.contains(bank.to_str().unwrap()), "{out}");
+    assert!(!m.root.join("elsewhere").exists(), "doctor must not create the folder");
+}
+
+#[test]
+fn an_unknown_flag_is_a_usage_error_not_a_report() {
+    let m = Machine::new("badflag");
+    let (code, out, err) = m.doctor(&["--frobnicate"]);
+    assert_ne!(code, 0);
+    assert!(out.is_empty());
+    assert!(err.contains("usage: instinct doctor"), "{err}");
+}
