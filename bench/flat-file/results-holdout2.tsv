@@ -1,0 +1,31 @@
+tag	target	query	flat_bytes	k1_returned	k1_bytes	k3_returned	k3_bytes	target_rank_in_k3
+para	L01	Why does the same commit spit out a binary with a different checksum when I compile it again tomorrow?	22957	L09	459	L09,L11,L59	1306	-
+para	L03	On the cheap machines in our pipeline, the final stage keeps getting killed by the OS with no error, just a sudden stop.	22957	L10	502	L10,L03,L34	1522	2
+para	L07	My module passes whenever I compile the whole project together, but the moment I try it by itself it blows up.	22957	L07	512	L07,L19,L11	1416	1
+para	L09	Two packaged zip files made from identical code come out with different fingerprints every time.	22957	L42	437	L42,L20,L06	1450	-
+para	L11	The library version that actually gets compiled doesn't match what the manifest file says, and I can't see why.	22957	L11	457	L11	457	1
+para	L17	When I run my checks in parallel, two of them keep fighting over the same network door and one dies.	22957		0		0	-
+para	L19	Everything goes green when I run each check individually, but a leftover record from earlier checks trips the later ones.	22957		0		0	-
+para	L21	One check only breaks when some other check happened to run before it, as if something is hanging onto state.	22957		0		0	-
+para	L27	A generated-input check failed once and now I can't recreate the exact inputs that caused it.	22957	L27	449	L27,L18	894	1
+para	L31	Our saved download store never gets reused between pipeline runs, so every run starts cold.	22957	L31	425	L31	425	1
+para	L35	Our automation changed what it does this week even though nobody pushed a single change to the project.	22957	L35	459	L35,L37,L16	1345	1
+para	L39	I wait nearly half an hour before learning I forgot to tidy my spacing and style.	22957		0		0	-
+para	L43	A change touching only the readme got merged and none of the automated checks actually ran on it.	22957	L43	489	L43,L52	960	1
+para	L51	My changeset edits the database layout, and I'm not sure how to walk it back or how long it might freeze the table.	22957		0		0	-
+para	L55	My submitted changes sit untouched for a day or more before anyone even opens them.	22957		0		0	-
+para	L63	We released a new version to every customer simultaneously and a broken one hit everyone before anyone noticed.	22957	L63	441	L63,L20,L77	1312	1
+para	L67	New instances get traffic from the traffic router right after launch and users see errors while they are still booting up.	22957	L67	463	L67,L77,L70	1327	1
+para	L71	Staging and production ran different builds even though both point at the same nickname for the artifact.	22957	L68	424	L68,L09,L11	1342	-
+para	L75	The release pipeline reports success yet the homepage visitors see is broken.	22957		0		0	-
+para	L79	The machine's storage space vanished right after a release, and a diagnostic chatter setting seems to have stayed on.	22957	L79	396	L79,L40	849	1
+far	-	How long should I rest bread dough before shaping it for a sourdough loaf?	22957		0		0	-
+far	-	What is a good itinerary for three days in Lisbon on a tight budget?	22957		0		0	-
+far	-	Which houseplants tolerate low light and rare watering?	22957		0		0	-
+far	-	How do I get a stubborn wine stain out of a cotton tablecloth?	22957		0		0	-
+far	-	What's a reasonable warm-up routine before a morning run in winter?	22957		0		0	-
+near	-	How do I set up a keyboard shortcut in my editor for jumping between open tabs?	22957		0		0	-
+near	-	What's the difference between a mutex and a semaphore in Java?	22957		0		0	-
+near	-	How do I make a PDF form field auto-fill from a CSV file?	22957		0		0	-
+near	-	Why does my SVG icon look blurry when it scales up in the browser?	22957		0		0	-
+near	-	How do I write a regex that matches IPv6 addresses?	22957		0		0	-
