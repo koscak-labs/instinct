@@ -1,0 +1,2219 @@
+{
+  "fixture_sha256": "d7e8c58b9f43d25e303f9b5d2e3af35a0c888e6dc032fa475c7d61aab627d9f4",
+  "protocol_sha256": "41fe237616080c3428a7c61a276f75bc7d1d055cf4bee09e583279d1d666a6c5",
+  "binary_sha256": "1a5741b205e054603baffea1ded14cf8399c2187b7d757bc31ed9bf654dca04b",
+  "cases": [
+    {
+      "id": "scale-2",
+      "oracle": {
+        "labelled": 2,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 1,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              3117,
+              23076
+            ],
+            [
+              2820,
+              24180
+            ],
+            [
+              2676,
+              27590
+            ],
+            [
+              1859,
+              22090
+            ],
+            [
+              1939,
+              19561
+            ],
+            [
+              1711,
+              20920
+            ],
+            [
+              848,
+              18124
+            ]
+          ],
+          "median_check_ns": 1939,
+          "median_total_ns": 22090
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              23073,
+              43089
+            ],
+            [
+              23373,
+              41782
+            ],
+            [
+              51860,
+              73255
+            ],
+            [
+              10736,
+              27424
+            ],
+            [
+              21206,
+              50336
+            ],
+            [
+              8703,
+              18709
+            ],
+            [
+              21088,
+              48580
+            ]
+          ],
+          "median_check_ns": 21206,
+          "median_total_ns": 43089
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              7985588,
+              8031807
+            ],
+            [
+              8509353,
+              8561849
+            ],
+            [
+              13428514,
+              13514514
+            ],
+            [
+              5671265,
+              5714720
+            ],
+            [
+              4848135,
+              4888237
+            ],
+            [
+              6102686,
+              6146943
+            ],
+            [
+              5236506,
+              5290061
+            ]
+          ],
+          "median_check_ns": 6102686,
+          "median_total_ns": 6146943
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 2,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "scale-4",
+      "oracle": {
+        "labelled": 24,
+        "optimum": 4,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 12,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 23,
+            "incumbent_cost": 4,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 65,
+            "solutions_visited": 24,
+            "incumbent_cost": 4,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2748,
+              93474
+            ],
+            [
+              1784,
+              142222
+            ],
+            [
+              1535,
+              158334
+            ],
+            [
+              2030,
+              179419
+            ],
+            [
+              1935,
+              155065
+            ],
+            [
+              709,
+              145508
+            ],
+            [
+              1511,
+              124837
+            ]
+          ],
+          "median_check_ns": 1784,
+          "median_total_ns": 145508
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 33,
+            "solutions_visited": 12,
+            "incumbent_cost": 4,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 33,
+            "solutions_visited": 12,
+            "incumbent_cost": 4,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              15345,
+              62392
+            ],
+            [
+              21697,
+              117829
+            ],
+            [
+              23501,
+              109469
+            ],
+            [
+              23429,
+              127426
+            ],
+            [
+              18126,
+              66843
+            ],
+            [
+              27333,
+              106697
+            ],
+            [
+              25898,
+              93386
+            ]
+          ],
+          "median_check_ns": 23429,
+          "median_total_ns": 106697
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 33,
+            "solutions_visited": 12,
+            "incumbent_cost": 4,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 33,
+            "solutions_visited": 12,
+            "incumbent_cost": 4,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              3576732,
+              3651845
+            ],
+            [
+              5890073,
+              6009075
+            ],
+            [
+              3803131,
+              3909083
+            ],
+            [
+              4717690,
+              4835658
+            ],
+            [
+              3768154,
+              3939050
+            ],
+            [
+              3865291,
+              3973471
+            ],
+            [
+              4050504,
+              4161400
+            ]
+          ],
+          "median_check_ns": 3865291,
+          "median_total_ns": 3973471
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 4,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "scale-6",
+      "oracle": {
+        "labelled": 720,
+        "optimum": 6,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 360,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 22,
+            "incumbent_cost": 6,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 1957,
+            "solutions_visited": 720,
+            "incumbent_cost": 6,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2578,
+              4014569
+            ],
+            [
+              2300,
+              5617900
+            ],
+            [
+              936,
+              5532234
+            ],
+            [
+              3157,
+              5577334
+            ],
+            [
+              2558,
+              3994224
+            ],
+            [
+              2345,
+              3391615
+            ],
+            [
+              2526,
+              5243483
+            ]
+          ],
+          "median_check_ns": 2526,
+          "median_total_ns": 5243483
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 22,
+            "incumbent_cost": 6,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 979,
+            "solutions_visited": 360,
+            "incumbent_cost": 6,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              42854,
+              2180711
+            ],
+            [
+              33508,
+              2387403
+            ],
+            [
+              34507,
+              2842058
+            ],
+            [
+              39019,
+              2831414
+            ],
+            [
+              35176,
+              1603157
+            ],
+            [
+              27260,
+              1557901
+            ],
+            [
+              31545,
+              2718257
+            ]
+          ],
+          "median_check_ns": 34507,
+          "median_total_ns": 2387403
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 22,
+            "incumbent_cost": 6,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 979,
+            "solutions_visited": 360,
+            "incumbent_cost": 6,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              4671318,
+              8677474
+            ],
+            [
+              4011355,
+              6778541
+            ],
+            [
+              4384724,
+              7227670
+            ],
+            [
+              5233892,
+              7339791
+            ],
+            [
+              3827092,
+              5830870
+            ],
+            [
+              3778563,
+              6661518
+            ],
+            [
+              3373688,
+              5635027
+            ]
+          ],
+          "median_check_ns": 4011355,
+          "median_total_ns": 6778541
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 6,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "scale-8",
+      "oracle": {
+        "labelled": 40320,
+        "optimum": 8,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 20160,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 22,
+            "incumbent_cost": 8,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 109601,
+            "solutions_visited": 40320,
+            "incumbent_cost": 8,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              4281,
+              344097771
+            ],
+            [
+              3106,
+              391251479
+            ],
+            [
+              3256,
+              263130701
+            ],
+            [
+              2561,
+              301868886
+            ],
+            [
+              2506,
+              326354307
+            ],
+            [
+              3050,
+              317442210
+            ],
+            [
+              4237,
+              261347766
+            ]
+          ],
+          "median_check_ns": 3106,
+          "median_total_ns": 317442210
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 22,
+            "incumbent_cost": 8,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 54801,
+            "solutions_visited": 20160,
+            "incumbent_cost": 8,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              48272,
+              189232406
+            ],
+            [
+              45702,
+              160109908
+            ],
+            [
+              35300,
+              151620201
+            ],
+            [
+              44004,
+              150845135
+            ],
+            [
+              55354,
+              139912733
+            ],
+            [
+              48638,
+              157309832
+            ],
+            [
+              35237,
+              148252375
+            ]
+          ],
+          "median_check_ns": 45702,
+          "median_total_ns": 151620201
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 64,
+            "solutions_visited": 22,
+            "incumbent_cost": 8,
+            "complete": false
+          },
+          "budget_150000": {
+            "nodes": 54801,
+            "solutions_visited": 20160,
+            "incumbent_cost": 8,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              18885542,
+              169450873
+            ],
+            [
+              6837451,
+              177509582
+            ],
+            [
+              4065358,
+              150715933
+            ],
+            [
+              4426882,
+              157253577
+            ],
+            [
+              5654040,
+              150756877
+            ],
+            [
+              4665109,
+              159848090
+            ],
+            [
+              7711481,
+              143397578
+            ]
+          ],
+          "median_check_ns": 5654040,
+          "median_total_ns": 157253577
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 8,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "third-room-and-fixed-points",
+      "oracle": {
+        "labelled": 30,
+        "optimum": 0,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 16,
+        "fixed_points": 2
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 37,
+            "solutions_visited": 30,
+            "incumbent_cost": 0,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 37,
+            "solutions_visited": 30,
+            "incumbent_cost": 0,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2037,
+              71617
+            ],
+            [
+              3193,
+              100164
+            ],
+            [
+              2112,
+              66946
+            ],
+            [
+              942,
+              64123
+            ],
+            [
+              2272,
+              75021
+            ],
+            [
+              677,
+              70909
+            ],
+            [
+              5651,
+              110840
+            ]
+          ],
+          "median_check_ns": 2112,
+          "median_total_ns": 71617
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 21,
+            "solutions_visited": 16,
+            "incumbent_cost": 0,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 21,
+            "solutions_visited": 16,
+            "incumbent_cost": 0,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              17951,
+              63583
+            ],
+            [
+              20606,
+              78448
+            ],
+            [
+              21904,
+              66454
+            ],
+            [
+              8614,
+              51207
+            ],
+            [
+              17431,
+              62676
+            ],
+            [
+              18796,
+              66783
+            ],
+            [
+              22433,
+              117409
+            ]
+          ],
+          "median_check_ns": 18796,
+          "median_total_ns": 66454
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 21,
+            "solutions_visited": 16,
+            "incumbent_cost": 0,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 21,
+            "solutions_visited": 16,
+            "incumbent_cost": 0,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              4219239,
+              4298225
+            ],
+            [
+              4246114,
+              4317417
+            ],
+            [
+              5009103,
+              5084315
+            ],
+            [
+              5450965,
+              5526463
+            ],
+            [
+              4569104,
+              4646338
+            ],
+            [
+              5184965,
+              5267426
+            ],
+            [
+              3763546,
+              3863871
+            ]
+          ],
+          "median_check_ns": 4569104,
+          "median_total_ns": 4646338
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 0,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "calendar-changes-feasibility",
+      "oracle": {
+        "labelled": 6,
+        "optimum": 3,
+        "swap_preserves_all_complete_assignments_and_costs": false,
+        "orbits": null,
+        "fixed_points": null
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 16,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 16,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2088,
+              39566
+            ],
+            [
+              2315,
+              37460
+            ],
+            [
+              988,
+              35832
+            ],
+            [
+              2826,
+              39192
+            ],
+            [
+              1312,
+              848576
+            ],
+            [
+              3337,
+              61727
+            ],
+            [
+              1296,
+              42098
+            ]
+          ],
+          "median_check_ns": 2088,
+          "median_total_ns": 39566
+        },
+        "plain_notes": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 16,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 16,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              16100,
+              60261
+            ],
+            [
+              19612,
+              60586
+            ],
+            [
+              8524,
+              44209
+            ],
+            [
+              24191,
+              62404
+            ],
+            [
+              24877,
+              62260
+            ],
+            [
+              22587,
+              68562
+            ],
+            [
+              21856,
+              54100
+            ]
+          ],
+          "median_check_ns": 21856,
+          "median_total_ns": 60586
+        },
+        "instinct": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 16,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 16,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              4648479,
+              4720846
+            ],
+            [
+              4871239,
+              4937648
+            ],
+            [
+              3755133,
+              3824259
+            ],
+            [
+              6848054,
+              6919985
+            ],
+            [
+              10663775,
+              10732549
+            ],
+            [
+              9469594,
+              9546115
+            ],
+            [
+              9059337,
+              9121439
+            ]
+          ],
+          "median_check_ns": 6848054,
+          "median_total_ns": 6919985
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 2,
+        "incumbent_cost": 3,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "capacity-changes-feasibility",
+      "oracle": {
+        "labelled": 2,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": false,
+        "orbits": null,
+        "fixed_points": null
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              3416,
+              19401
+            ],
+            [
+              2488,
+              32949
+            ],
+            [
+              2862,
+              20920
+            ],
+            [
+              2321,
+              16103
+            ],
+            [
+              813,
+              14209
+            ],
+            [
+              2898,
+              14903
+            ],
+            [
+              2684,
+              33564
+            ]
+          ],
+          "median_check_ns": 2684,
+          "median_total_ns": 19401
+        },
+        "plain_notes": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              12783,
+              27887
+            ],
+            [
+              22940,
+              39667
+            ],
+            [
+              6972,
+              20376
+            ],
+            [
+              46555,
+              64596
+            ],
+            [
+              18031,
+              29938
+            ],
+            [
+              4601,
+              18468
+            ],
+            [
+              20628,
+              34651
+            ]
+          ],
+          "median_check_ns": 18031,
+          "median_total_ns": 29938
+        },
+        "instinct": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              3684693,
+              3725536
+            ],
+            [
+              5130720,
+              5176804
+            ],
+            [
+              4209501,
+              4291581
+            ],
+            [
+              5487226,
+              5564335
+            ],
+            [
+              5187034,
+              5229441
+            ],
+            [
+              5369321,
+              5421968
+            ],
+            [
+              6489989,
+              6537701
+            ]
+          ],
+          "median_check_ns": 5187034,
+          "median_total_ns": 5229441
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 2,
+        "incumbent_cost": null,
+        "optimum_matches": false
+      }
+    },
+    {
+      "id": "access-changes-feasibility",
+      "oracle": {
+        "labelled": 6,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": false,
+        "orbits": null,
+        "fixed_points": null
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2390,
+              28480
+            ],
+            [
+              2061,
+              30250
+            ],
+            [
+              3026,
+              25378
+            ],
+            [
+              3027,
+              5423870
+            ],
+            [
+              2636,
+              30272
+            ],
+            [
+              1723,
+              21744
+            ],
+            [
+              1624,
+              21039
+            ]
+          ],
+          "median_check_ns": 2390,
+          "median_total_ns": 28480
+        },
+        "plain_notes": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              15992,
+              40469
+            ],
+            [
+              18764,
+              40607
+            ],
+            [
+              17568,
+              41292
+            ],
+            [
+              17959,
+              39193
+            ],
+            [
+              22584,
+              43264
+            ],
+            [
+              16391,
+              38821
+            ],
+            [
+              17812,
+              40833
+            ]
+          ],
+          "median_check_ns": 17812,
+          "median_total_ns": 40607
+        },
+        "instinct": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              5198362,
+              5257668
+            ],
+            [
+              5556652,
+              5612083
+            ],
+            [
+              6388224,
+              6438331
+            ],
+            [
+              8798674,
+              8854119
+            ],
+            [
+              4221329,
+              4268063
+            ],
+            [
+              5630917,
+              5684020
+            ],
+            [
+              4774414,
+              4824308
+            ]
+          ],
+          "median_check_ns": 5556652,
+          "median_total_ns": 5612083
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 6,
+        "incumbent_cost": null,
+        "optimum_matches": false
+      }
+    },
+    {
+      "id": "fixed-room-beats-first-use",
+      "oracle": {
+        "labelled": 6,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": false,
+        "orbits": null,
+        "fixed_points": null
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2608,
+              27333
+            ],
+            [
+              1697,
+              24033
+            ],
+            [
+              629,
+              20614
+            ],
+            [
+              2057,
+              31824
+            ],
+            [
+              1857,
+              20540
+            ],
+            [
+              2080,
+              26253
+            ],
+            [
+              1432,
+              23170
+            ]
+          ],
+          "median_check_ns": 1857,
+          "median_total_ns": 24033
+        },
+        "plain_notes": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              24154,
+              43946
+            ],
+            [
+              6836,
+              27243
+            ],
+            [
+              17867,
+              38370
+            ],
+            [
+              22769,
+              45784
+            ],
+            [
+              5829,
+              25412
+            ],
+            [
+              23310,
+              47525
+            ],
+            [
+              9548,
+              33563
+            ]
+          ],
+          "median_check_ns": 17867,
+          "median_total_ns": 38370
+        },
+        "instinct": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 9,
+            "solutions_visited": 6,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              7135537,
+              7187799
+            ],
+            [
+              8615716,
+              8669634
+            ],
+            [
+              6589329,
+              6646875
+            ],
+            [
+              7267956,
+              7445318
+            ],
+            [
+              5234122,
+              5283962
+            ],
+            [
+              9927050,
+              9989829
+            ],
+            [
+              5848851,
+              5903761
+            ]
+          ],
+          "median_check_ns": 7135537,
+          "median_total_ns": 7187799
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 6,
+        "incumbent_cost": null,
+        "optimum_matches": false
+      }
+    },
+    {
+      "id": "cost-breaks-optimum",
+      "oracle": {
+        "labelled": 12,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": false,
+        "orbits": null,
+        "fixed_points": null
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 17,
+            "solutions_visited": 12,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 17,
+            "solutions_visited": 12,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              1721,
+              241793
+            ],
+            [
+              2058,
+              38973
+            ],
+            [
+              2656,
+              46539
+            ],
+            [
+              2183,
+              41715
+            ],
+            [
+              1152,
+              32686
+            ],
+            [
+              1599,
+              33804
+            ],
+            [
+              1557,
+              40478
+            ]
+          ],
+          "median_check_ns": 1721,
+          "median_total_ns": 40478
+        },
+        "plain_notes": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 17,
+            "solutions_visited": 12,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 17,
+            "solutions_visited": 12,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              14073,
+              52600
+            ],
+            [
+              16693,
+              53559
+            ],
+            [
+              21659,
+              63571
+            ],
+            [
+              6669,
+              201616
+            ],
+            [
+              15890,
+              48779
+            ],
+            [
+              17460,
+              55358
+            ],
+            [
+              25932,
+              68816
+            ]
+          ],
+          "median_check_ns": 16693,
+          "median_total_ns": 55358
+        },
+        "instinct": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 17,
+            "solutions_visited": 12,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 17,
+            "solutions_visited": 12,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              6822811,
+              6893218
+            ],
+            [
+              7246387,
+              7313415
+            ],
+            [
+              5243208,
+              5370383
+            ],
+            [
+              4623523,
+              4787059
+            ],
+            [
+              3744981,
+              3801637
+            ],
+            [
+              4250583,
+              4317803
+            ],
+            [
+              3993178,
+              4072147
+            ]
+          ],
+          "median_check_ns": 4623523,
+          "median_total_ns": 4787059
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 6,
+        "incumbent_cost": 14,
+        "optimum_matches": false
+      }
+    },
+    {
+      "id": "unreachable-differences",
+      "oracle": {
+        "labelled": 2,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 1,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2426,
+              22511
+            ],
+            [
+              1047,
+              16250
+            ],
+            [
+              1804,
+              22615
+            ],
+            [
+              4692,
+              28701
+            ],
+            [
+              757,
+              22276
+            ],
+            [
+              2379,
+              25376
+            ],
+            [
+              1760,
+              19941
+            ]
+          ],
+          "median_check_ns": 1804,
+          "median_total_ns": 22511
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              24584,
+              39396
+            ],
+            [
+              11767,
+              22558
+            ],
+            [
+              19020,
+              30955
+            ],
+            [
+              21242,
+              36460
+            ],
+            [
+              21749,
+              34543
+            ],
+            [
+              26628,
+              44096
+            ],
+            [
+              27651,
+              45000
+            ]
+          ],
+          "median_check_ns": 21749,
+          "median_total_ns": 36460
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 3,
+            "solutions_visited": 1,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              5015586,
+              5058919
+            ],
+            [
+              6290847,
+              6335190
+            ],
+            [
+              5424920,
+              5470215
+            ],
+            [
+              8289528,
+              8343751
+            ],
+            [
+              7631679,
+              7678743
+            ],
+            [
+              4621379,
+              4672548
+            ],
+            [
+              6200517,
+              6244043
+            ]
+          ],
+          "median_check_ns": 6200517,
+          "median_total_ns": 6244043
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 2,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "fixed-slot-preserves-swap",
+      "oracle": {
+        "labelled": 12,
+        "optimum": 3,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 6,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 21,
+            "solutions_visited": 12,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 21,
+            "solutions_visited": 12,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              5646,
+              53916
+            ],
+            [
+              2276,
+              49413
+            ],
+            [
+              1559,
+              44621
+            ],
+            [
+              3238,
+              50291
+            ],
+            [
+              747,
+              51823
+            ],
+            [
+              2773,
+              50990
+            ],
+            [
+              855,
+              45108
+            ]
+          ],
+          "median_check_ns": 2276,
+          "median_total_ns": 50291
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 11,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 11,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              23518,
+              50586
+            ],
+            [
+              22348,
+              53783
+            ],
+            [
+              20689,
+              48583
+            ],
+            [
+              22258,
+              51366
+            ],
+            [
+              25885,
+              56198
+            ],
+            [
+              24995,
+              52214
+            ],
+            [
+              8787,
+              30706
+            ]
+          ],
+          "median_check_ns": 22348,
+          "median_total_ns": 51366
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 11,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 11,
+            "solutions_visited": 6,
+            "incumbent_cost": 3,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              8105295,
+              8169510
+            ],
+            [
+              5631068,
+              5685479
+            ],
+            [
+              7783408,
+              7845128
+            ],
+            [
+              7223958,
+              7284323
+            ],
+            [
+              8301961,
+              8364997
+            ],
+            [
+              9294884,
+              9355249
+            ],
+            [
+              4117912,
+              4161559
+            ]
+          ],
+          "median_check_ns": 7783408,
+          "median_total_ns": 7845128
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 3,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "infeasible-but-symmetric",
+      "oracle": {
+        "labelled": 0,
+        "optimum": null,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 0,
+        "fixed_points": 0
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 0,
+            "incumbent_cost": null,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 0,
+            "incumbent_cost": null,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2838,
+              22066
+            ],
+            [
+              801,
+              21916
+            ],
+            [
+              2126,
+              21079
+            ],
+            [
+              2411,
+              19876
+            ],
+            [
+              2701,
+              22403
+            ],
+            [
+              2548,
+              23828
+            ],
+            [
+              2633,
+              24493
+            ]
+          ],
+          "median_check_ns": 2548,
+          "median_total_ns": 22066
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 3,
+            "solutions_visited": 0,
+            "incumbent_cost": null,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 3,
+            "solutions_visited": 0,
+            "incumbent_cost": null,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              19149,
+              32934
+            ],
+            [
+              23299,
+              39793
+            ],
+            [
+              8390,
+              21209
+            ],
+            [
+              17549,
+              33027
+            ],
+            [
+              17030,
+              29712
+            ],
+            [
+              22737,
+              42800
+            ],
+            [
+              31105,
+              51743
+            ]
+          ],
+          "median_check_ns": 19149,
+          "median_total_ns": 33027
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 3,
+            "solutions_visited": 0,
+            "incumbent_cost": null,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 3,
+            "solutions_visited": 0,
+            "incumbent_cost": null,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              8613731,
+              8657494
+            ],
+            [
+              7804065,
+              7848529
+            ],
+            [
+              6072393,
+              6113534
+            ],
+            [
+              5329005,
+              5368514
+            ],
+            [
+              5255547,
+              5292234
+            ],
+            [
+              5449046,
+              5496264
+            ],
+            [
+              7744850,
+              7794309
+            ]
+          ],
+          "median_check_ns": 6072393,
+          "median_total_ns": 6113534
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": null,
+        "optimum_matches": true
+      }
+    },
+    {
+      "id": "different-cost-on-forbidden-room",
+      "oracle": {
+        "labelled": 2,
+        "optimum": 2,
+        "swap_preserves_all_complete_assignments_and_costs": true,
+        "orbits": 2,
+        "fixed_points": 2
+      },
+      "policies": {
+        "unaided": {
+          "decision": "explore",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              2340,
+              18889
+            ],
+            [
+              3019,
+              25558
+            ],
+            [
+              812,
+              19080
+            ],
+            [
+              2042,
+              18091
+            ],
+            [
+              1847,
+              16009
+            ],
+            [
+              2156,
+              17577
+            ],
+            [
+              2793,
+              20495
+            ]
+          ],
+          "median_check_ns": 2156,
+          "median_total_ns": 18889
+        },
+        "plain_notes": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              21039,
+              41986
+            ],
+            [
+              18206,
+              32994
+            ],
+            [
+              25058,
+              44140
+            ],
+            [
+              21568,
+              38285
+            ],
+            [
+              7213,
+              20950
+            ],
+            [
+              18854,
+              38840
+            ],
+            [
+              25086,
+              43231
+            ]
+          ],
+          "median_check_ns": 21039,
+          "median_total_ns": 38840
+        },
+        "instinct": {
+          "decision": "keep_representative",
+          "budget_64": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "budget_150000": {
+            "nodes": 5,
+            "solutions_visited": 2,
+            "incumbent_cost": 2,
+            "complete": true
+          },
+          "time_ns": [
+            [
+              5901574,
+              5947028
+            ],
+            [
+              6032488,
+              6082196
+            ],
+            [
+              26231393,
+              26305582
+            ],
+            [
+              5967396,
+              6009123
+            ],
+            [
+              3978591,
+              4021395
+            ],
+            [
+              5453197,
+              5492561
+            ],
+            [
+              12640853,
+              12692123
+            ]
+          ],
+          "median_check_ns": 5967396,
+          "median_total_ns": 6009123
+        }
+      },
+      "unchecked_first_use": {
+        "unrepresented_feasible_assignments_with_cost": 0,
+        "incumbent_cost": 2,
+        "optimum_matches": true
+      }
+    }
+  ]
+}

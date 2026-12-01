@@ -1,0 +1,13 @@
+{
+  "model": "claude-sonnet-5-5",
+  "elapsed_seconds": 13.474,
+  "calls": [],
+  "answer": {
+    "title": "Fix one interchangeable label only if the objective is also invariant under the swap",
+    "when": "Can I pin one variable to a particular label to break symmetry when labels look interchangeable in my constraints?",
+    "found": "Constraints that are symmetric under relabeling are not enough. If every legal solution has an equally costed relabeled partner, pinning a label preserves the optimum, but the discarded partners must be restored if all solutions are required. If the cost distinguishes labels, pinning can remove every optimal solution and return a wrong optimum.",
+    "how": "Check that the label swap maps feasible solutions to feasible solutions and preserves the full objective, including per-variable terms and any fixed or preassigned labels. If both hold, pin one label, then apply the swap to recover the excluded solutions when needed. If the objective is not preserved, drop the restriction or solve every symmetry case and compare costs. This follows from exhaustive hand derivation on one small case.",
+    "evidence": "Path u-v-w, colors P and Q, adjacent vertices differ. Writing colors in order (u,v,w), the only legal colorings are PQP and QPQ. The solver kept only u=P, i.e. PQP. Experiment 1 (all legal costs zero): PQP=0, QPQ=0; optimum 0, both optimal; the restricted search gets the correct optimum but omits QPQ. Experiment 2 (u=P costs 5, u=Q costs 1, nothing else): PQP=5, QPQ=1; optimum 1, uniquely QPQ; the restricted search returns 5, which is wrong.",
+    "reconsider": "Recheck whenever costs, preferences, precolorings, capacities or other label-specific terms are added or changed, or when the task changes from finding one optimum to enumerating or counting solutions. With more labels or several independent components, verify which permutations really preserve feasibility and cost before restricting; this two-color connected path does not test those cases."
+  }
+}

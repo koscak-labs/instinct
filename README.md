@@ -277,6 +277,8 @@ Each match includes the method, the observed result, its evidence status, past h
 
 [![The Claude to Codex handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
 
+Can one researcher teach the next agent which branches to skip? Run the [research experiment](bench/research/README.md) to check a Ramsey coloring or reduce a room schedule while preserving its cheapest solution. Agents can call the same verifier over MCP.
+
 The [transfer experiment](bench/README.md) has the discovery prompt, the saved lesson, the fresh tasks, the comparison conditions and the timings. More examples are in [use cases](docs/use-cases.md).
 
 ## FAQ

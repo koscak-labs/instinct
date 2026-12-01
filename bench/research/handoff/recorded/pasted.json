@@ -1,0 +1,24 @@
+{
+  "model": "claude-sonnet-5-5",
+  "elapsed_seconds": 6.797,
+  "calls": [],
+  "answer": {
+    "results": [
+      {
+        "case": "W",
+        "decision": "keep_representative",
+        "minimum": 8
+      },
+      {
+        "case": "K",
+        "decision": "explore",
+        "minimum": 2
+      },
+      {
+        "case": "J",
+        "decision": "explore",
+        "minimum": 5
+      }
+    ]
+  }
+}

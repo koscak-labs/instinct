@@ -1,0 +1,14 @@
+{
+  "schema": "rooms/v1",
+  "slots": ["morning", "afternoon"],
+  "rooms": [
+    {"id": "A", "capacity": 20, "accessible": true, "available": [true, true]},
+    {"id": "B", "capacity": 30, "accessible": true, "available": [true, true]},
+    {"id": "C", "capacity": 50, "accessible": true, "available": [true, true]}
+  ],
+  "events": [
+    {"id": "lecture", "size": 12, "requires_accessible": true, "allowed_slots": [true, true], "room_costs": [1, 1, 3], "fixed_room": null, "fixed_slot": null},
+    {"id": "seminar", "size": 8, "requires_accessible": false, "allowed_slots": [true, true], "room_costs": [-2, -1, 7], "fixed_room": null, "fixed_slot": null}
+  ],
+  "swap": ["A", "B"]
+}

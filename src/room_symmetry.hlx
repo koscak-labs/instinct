@@ -1,0 +1,137 @@
+# A room transposition in a closed, discrete timetable model.
+TAC # use super::{research::Verdict, Json};
+TAC # use std::collections::{HashMap, HashSet};
+
+AAA # fn exact_object(value: &Json, keys: &[&str], kind: &str) -> Result<(), String>
+AAC # let Json::Obj(fields) = value else { return Err(format!("{kind} must be an object")); }
+CAA # if fields.len() != keys.len() || keys.iter().any(|key| value.get(key).is_none())
+CAG # return Err(format!("{kind} requires exactly the fields {}", keys.join(", ")))
+TTT # end
+TAC # Ok(())
+TTT # end
+
+AAA # fn field<'a>(value: &'a Json, key: &str) -> Result<&'a Json, String>
+TAC # value.get(key).ok_or_else(|| format!("missing field {key}"))
+TTT # end
+
+AAA # fn list<'a>(value: &'a Json, name: &str) -> Result<&'a [Json], String>
+AAC # let Json::Arr(items) = value else { return Err(format!("{name} must be an array")); }
+TAC # Ok(items)
+TTT # end
+
+AAA # fn id<'a>(value: &'a Json, name: &str) -> Result<&'a str, String>
+TAC # value.as_str().filter(|v| !v.trim().is_empty()).ok_or_else(|| format!("{name} requires a nonempty string ID"))
+TTT # end
+
+AAA # fn boolean(value: &Json, name: &str) -> Result<bool, String>
+TAC # match value { Json::Bool(v) => Ok(*v), _ => Err(format!("{name} requires a boolean")) }
+TTT # end
+
+AAA # fn integer(value: &Json, name: &str, minimum: i32) -> Result<i32, String>
+AAC # let n = value.as_f64().filter(|n| n.fract() == 0.0 && *n >= f64::from(minimum) && *n <= f64::from(i32::MAX)).ok_or_else(|| format!("{name} requires an integer in {minimum}..={}", i32::MAX))?
+TAC # Ok(n as i32)
+TTT # end
+
+AAA # fn exact_list<'a>(value: &'a Json, name: &str, length: usize) -> Result<&'a [Json], String>
+AAC # let items = list(value, name)?
+CAA # if items.len() != length
+CAG # return Err(format!("{name} requires {length} entries"))
+TTT # end
+TAC # Ok(items)
+TTT # end
+
+AAA # fn mask(value: &Json, name: &str, length: usize) -> Result<Vec<bool>, String>
+TAC # exact_list(value, name, length)?.iter().map(|value| boolean(value, name)).collect()
+TTT # end
+
+AAA # fn reference(value: &Json, names: &HashMap<&str, usize>, field: &str) -> Result<usize, String>
+TAC # names.get(id(value, field)?).copied().ok_or_else(|| format!("unknown ID in {field}"))
+TTT # end
+
+AAA # fn optional_reference(value: &Json, names: &HashMap<&str, usize>, field: &str) -> Result<Option<usize>, String>
+TAC # match value { Json::Null => Ok(None), _ => reference(value, names, field).map(Some) }
+TTT # end
+
+GCA # struct Room
+GCC # capacity: i32
+GCC # accessible: bool
+GCC # available: Vec<bool>
+TTT # end
+
+AAA # pub(super) fn check(input: &Json) -> Result<Verdict, String>
+AAC # exact_object(input, &["schema", "slots", "rooms", "events", "swap"], "room-swap input")?
+CAA # if field(input, "schema")?.as_str() != Some("rooms/v1")
+CAG # return Err("unsupported room model schema (expected rooms/v1)".into())
+TTT # end
+AAC # let mut slots = HashMap::new()
+AGA # for (index, item) in list(field(input, "slots")?, "slots")?.iter().enumerate()
+CAA # if slots.insert(id(item, "slot")?, index).is_some()
+CAG # return Err("slot IDs must be unique".into())
+TTT # end
+TTT # end
+CAA # if slots.is_empty()
+CAG # return Err("at least one slot is required".into())
+TTT # end
+
+AAC # let mut room_ids = HashMap::new()
+AAC # let mut rooms = Vec::new()
+AGA # for item in list(field(input, "rooms")?, "rooms")?
+AAC # exact_object(item, &["id", "capacity", "accessible", "available"], "room")?
+CAA # if room_ids.insert(id(field(item, "id")?, "room")?, rooms.len()).is_some()
+CAG # return Err("room IDs must be unique".into())
+TTT # end
+AAC # let capacity = integer(field(item, "capacity")?, "capacity", 0)?
+AAC # let accessible = boolean(field(item, "accessible")?, "accessible")?
+AAC # let available = mask(field(item, "available")?, "available", slots.len())?
+AAC # rooms.push(Room { capacity, accessible, available })
+TTT # end
+AAC # let pair = exact_list(field(input, "swap")?, "swap", 2)?
+AAC # let a = reference(&pair[0], &room_ids, "swap")?
+AAC # let b = reference(&pair[1], &room_ids, "swap")?
+CAA # if a == b
+CAG # return Err("swap requires two distinct room IDs".into())
+TTT # end
+
+AAC # let events = list(field(input, "events")?, "events")?
+CAA # if events.is_empty()
+CAG # return Err("at least one event is required".into())
+TTT # end
+AAC # let mut event_ids = HashSet::new()
+AAC # let mut mismatch = None
+AGA # for (index, event) in events.iter().enumerate()
+AAC # exact_object(event, &["id", "size", "requires_accessible", "allowed_slots", "room_costs", "fixed_room", "fixed_slot"], "event")?
+CAA # if !event_ids.insert(id(field(event, "id")?, "event")?)
+CAG # return Err("event IDs must be unique".into())
+TTT # end
+AAC # let size = integer(field(event, "size")?, "size", 0)?
+AAC # let access = boolean(field(event, "requires_accessible")?, "requires_accessible")?
+AAC # let allowed = mask(field(event, "allowed_slots")?, "allowed_slots", slots.len())?
+AAC # let costs = exact_list(field(event, "room_costs")?, "room_costs", rooms.len())?.iter().map(|v| integer(v, "room_costs", i32::MIN)).collect::<Result<Vec<_>, _>>()?
+AAC # let fixed_room = optional_reference(field(event, "fixed_room")?, &room_ids, "fixed_room")?
+AAC # let fixed_slot = optional_reference(field(event, "fixed_slot")?, &slots, "fixed_slot")?
+# Validate every event even if an earlier one already refutes the certificate.
+CAA # if mismatch.is_some()
+CAG # continue
+TTT # end
+AAC # let eligible_room = |r: usize| fixed_room.map_or(true, |v| v == r) && size <= rooms[r].capacity && (!access || rooms[r].accessible)
+AAC # let (can_a, can_b) = (eligible_room(a), eligible_room(b))
+AGA # for (slot, &allowed_here) in allowed.iter().enumerate()
+CAA # if !allowed_here || fixed_slot.is_some_and(|v| v != slot)
+CAG # continue
+TTT # end
+AAC # let (in_a, in_b) = (can_a && rooms[a].available[slot], can_b && rooms[b].available[slot])
+CAA # if in_a != in_b
+AAC # mismatch = Some(format!("Event {index} at slot {slot} has different placement eligibility in the two rooms. Keep both search branches."))
+CAG # break
+TTT # end
+CAA # if in_a && costs[a] != costs[b]
+AAC # mismatch = Some(format!("Event {index} at slot {slot} has different room costs on legal placements. Keep both search branches."))
+CAG # break
+TTT # end
+TTT # end
+TTT # end
+CAA # if let Some(reason) = mismatch
+CAG # return Ok(Verdict::explore(&reason))
+TTT # end
+TAC # Ok(Verdict::equivalent("Swapping both room labels everywhere preserves every event's legal placements, room-slot collisions and total cost. Keep one canonical complete assignment per orbit, including every singleton."))
+TTT # end
