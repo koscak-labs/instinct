@@ -1,5 +1,7 @@
 # Where Helix runs inside Instinct
 
+Helix is Koščák Labs' own language, compiled to plain Rust. "Helix DB" below means its storage layer: the `.hxdb` format and its runtime. It is not related to the HelixDB graph database.
+
 A method that solved yesterday’s problem may belong to another project or depend on a condition that has since changed. Part of Instinct’s decision policy is authored in Helix and compiled to Rust. For example, these three lines withdraw a time-limited experience after it expires:
 
 ```text

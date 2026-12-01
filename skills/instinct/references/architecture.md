@@ -23,7 +23,7 @@ Pass the same absolute store path and project to each trusted host. The project 
 
 ## What the database keeps
 
-**Use a native Helix DB file ending in `.hxdb` for a new bank.** The Helix compiler’s `GGGGT` database primitive writes each observation or correction as a verified record. Its key contains the byte offset in the file. The value contains the original event. Instinct checks the keys, record boundaries and native FNV checksums in order before rebuilding a lesson and its confidence. A damaged withdrawal could otherwise resurrect an obsolete method.
+**Use a native Helix DB file ending in `.hxdb` for a new bank.** (Helix DB is the storage layer of the Helix language. It is not related to the HelixDB graph database.) The Helix compiler’s `GGGGT` database primitive writes each observation or correction as a verified record. Its key contains the byte offset in the file. The value contains the original event. Instinct checks the keys, record boundaries and native FNV checksums in order before rebuilding a lesson and its confidence. A damaged withdrawal could otherwise resurrect an obsolete method.
 
 | File | Role |
 | --- | --- |
