@@ -240,7 +240,8 @@ fn transcript(s: &PathBuf, sid: &str, with_tool: bool) -> PathBuf {
 fn stop_with(sid: &str, transcript: &PathBuf) -> String {
     format!(
         "{{\"session_id\":\"{sid}\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"transcript_path\":\"{}\"}}",
-        transcript.display()
+        // A Windows path is full of backslashes, which JSON must escape.
+        transcript.display().to_string().replace(String::from(92 as char).as_str(), "\\\\")
     )
 }
 
