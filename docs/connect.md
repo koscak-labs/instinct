@@ -246,6 +246,28 @@ droid mcp add instinct "instinct mcp" --env INSTINCT_STORE=/home/you/.local/shar
 
 Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`, but not yet inside a live session. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
 
+## Team memory
+
+A team can share lessons through the repo it already shares. The project bank is a plain JSONL file at `<repo>/.instinct/lessons.jsonl`; the hooks and the MCP server read it in addition to your own bank, yours first.
+
+```sh
+instinct team init                      # creates .instinct/ with the union-merge rule and an empty bank
+git add .instinct && git commit -m "Share lessons through the repo"
+instinct bank --team --title '...' --when '...' --found '...' --how '...' --evidence '...'
+git add .instinct && git commit && git push
+```
+
+A teammate pulls and their agents get the lesson on the next prompt or tool call. `instinct hit ID` and `instinct miss ID` on a lesson that lives in the project bank are written there, each with its own `team:` outcome key, so everyone's evidence adds up in one place. A hit on a lesson from your own bank stays in your bank.
+
+How it holds up under git:
+
+- `.instinct/.gitattributes` sets `lessons.jsonl merge=union`, so a merge keeps both sides' lines and does not conflict. Union merge may interleave them, so a hit can sit above its lesson; the reader sorts the lines (lessons first, then events by time) and ignores file order.
+- A line that arrives twice (the same history merged again, a copy-paste) counts once.
+- A line that cannot be read, such as a leftover conflict marker, is skipped with one note on stderr. A hook does not fail because of it.
+- The native `bank.hxdb` journal keys every row by its byte offset, so two clones cannot merge it. That is why the project bank is JSONL. `.instinct/.gitignore` keeps the write lock and the local index snapshot (`*.lock`, `*.idx`) out of git. Lessons banked with `--team` carry no embedding vector.
+
+The bank is found by walking up from the working folder (the `cwd` in a hook payload, else the process folder) to the nearest `.instinct/lessons.jsonl`, stopping at the git root, and never counting your home folder. `INSTINCT_TEAM=0` turns it off for reading and for `--team` writes. `instinct doctor` prints a `team` line with the file and its lesson count when it finds one. Anyone who can read the repo can read the lessons, so keep secrets out of them.
+
 ## Any agent with a shell: the instructions file
 
 If your agent can run commands, it can use Instinct with no MCP and no plugin. Paste this into `AGENTS.md` (Codex, Amp, Crush and others read it), `CLAUDE.md`, `GEMINI.md`, `QWEN.md`, `.github/copilot-instructions.md`, or Aider's `CONVENTIONS.md` loaded with `aider --read CONVENTIONS.md`:

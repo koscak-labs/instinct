@@ -39,6 +39,7 @@ mod recall_index;
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
 mod snapshot;
+mod team;
 use journal::append;
 
 const DEFAULT_MODEL: &str = "nomic-embed-text";
@@ -714,6 +715,20 @@ fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
     Ok(all)
 }
 
+/// Every lesson a read-only command shows: the user's bank, then the project bank's (`.instinct/lessons.jsonl`
+/// above the cwd) when one exists. Each is folded on its own; an id in both stays the user's.
+fn load_view(path: &PathBuf) -> Result<Vec<Discovery>, String> {
+    let mut all = load(path)?;
+    if let Some(shared) = team::find(path) {
+        let have: HashSet<String> = all.iter().map(|d| d.id.clone()).collect();
+        match team::load_indexed(&shared) {
+            Ok(more) => all.extend(more.into_iter().filter(|d| !have.contains(&d.id))),
+            Err(e) => eprintln!("instinct: project bank {} not used ({e})", shared.display()),
+        }
+    }
+    Ok(all)
+}
+
 /// Fold the append-only event log: discovery lines create entries, hit/miss lines count against them.
 /// This is the cold load without the snapshot write, for commands that append straight after reading.
 fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
@@ -726,6 +741,11 @@ fn fold_bank(path: &PathBuf, mut observe: impl FnMut(&str, u64, bool)) -> Result
 
 fn fold_bank_verified(path: &PathBuf, observe: impl FnMut(&str, u64, bool, u8)) -> Result<Vec<Discovery>, String> {
     let text = journal::read(path)?;
+    fold_text(&text, &path.display().to_string(), observe)
+}
+
+/// The fold itself, over journal text. `label` names the source in a row error.
+fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) -> Result<Vec<Discovery>, String> {
     let mut out: Vec<Discovery> = Vec::new();
     let mut superseded = HashMap::new();
     let mut retired = HashSet::new();
@@ -738,7 +758,7 @@ fn fold_bank_verified(path: &PathBuf, observe: impl FnMut(&str, u64, bool, u8)) 
         .enumerate()
         .filter(|(_, l)| !l.trim().is_empty())
     {
-        let v = parse_json(line).map_err(|e| format!("{}:{}: {e}", path.display(), n + 1))?;
+        let v = parse_json(line).map_err(|e| format!("{label}:{}: {e}", n + 1))?;
         let s = |k: &str| v.get(k).and_then(Json::as_str).unwrap_or("").to_string();
         match v.get("kind").and_then(Json::as_str) {
             // 0.2.1-dedupe (2026-11-03): a block of 12 discovery rows was written twice. With a plain push the
@@ -1142,6 +1162,17 @@ fn bank_scope_note(meta: &eligibility::Meta) -> String {
     )
 }
 
+/// `bank --team`: the project bank above the cwd, which `instinct team init` creates.
+fn team_bank_path(user: &PathBuf) -> Result<PathBuf, String> {
+    if !team::enabled() {
+        return Err("INSTINCT_TEAM=0 turns the project bank off".into());
+    }
+    let bank = team::find(user).ok_or("no project bank above this folder; run `instinct team init` in the repo first")?;
+    team::ensure_ignore(&bank);
+    team::WRITING_TEAM.store(true, std::sync::atomic::Ordering::Relaxed);
+    Ok(bank)
+}
+
 fn op_bank(path: &PathBuf, b: BankIn) -> Result<String, String> {
     op_bank_as(path, b, "banked")
 }
@@ -1161,7 +1192,9 @@ fn op_bank_in(path: &PathBuf, b: BankIn, source: &str, context: &eligibility::Sc
     }
     let id = d0.id.clone();
     let _lock = journal::identity_lock(path)?;
-    if let Some(existing) = load_plain(path)?.iter().find(|d| d.id == id) {
+    let team_write = team::WRITING_TEAM.load(std::sync::atomic::Ordering::Relaxed);
+    let on_file = if team_write { team::load(path)? } else { load_plain(path)? };
+    if let Some(existing) = on_file.iter().find(|d| d.id == id) {
         if scope_identity(&existing.meta) != scope_identity(&d0.meta) {
             return Err(
                 "bank identity collision across applicability scopes; nothing written".into(),
@@ -1173,7 +1206,7 @@ fn op_bank_in(path: &PathBuf, b: BankIn, source: &str, context: &eligibility::Sc
         ));
     }
     let scope_note = bank_scope_note(&d0.meta);
-    let embedding = embed("search_document: ", &d0.text()).unwrap_or_default();
+    let embedding = if team_write { Vec::new() } else { embed("search_document: ", &d0.text()).unwrap_or_default() };
     // Embeddings are optional and off by default, so only mention them when they were asked for and failed.
     let note = if embedding.is_empty() && std::env::var_os("INSTINCT_OLLAMA").is_some() {
         " (embedding failed: word recall only for this entry)"
@@ -1507,11 +1540,32 @@ fn score_discoveries(query: &str, discoveries: &[Discovery]) -> Vec<f32> {
     bm25(query, &discoveries.iter().map(Discovery::lex_text).collect::<Vec<_>>())
 }
 
+/// The user's bank answers first; the project bank (`.instinct/lessons.jsonl` above the cwd) is a second layer,
+/// ranked on its own index and appended after. A project bank that fails never stops the lookup.
 fn recall_methods(
     path: &PathBuf,
     q: &str,
     k: usize,
     scope: &eligibility::Scope,
+) -> Result<Vec<Discovery>, String> {
+    let mut picked = recall_layer(path, q, k, scope, false)?;
+    if let Some(shared) = team::find(path) {
+        if let Ok(more) = recall_layer(&shared, q, k, scope, true) {
+            let have: HashSet<String> = picked.iter().map(|d| d.id.clone()).collect();
+            picked.extend(more.into_iter().filter(|d| !have.contains(&d.id)));
+            picked.truncate(k);
+        }
+    }
+    Ok(picked)
+}
+
+/// One bank, ranked: `shared` says it is a project bank (rows normalized for git merges before the fold).
+fn recall_layer(
+    path: &PathBuf,
+    q: &str,
+    k: usize,
+    scope: &eligibility::Scope,
+    shared: bool,
 ) -> Result<Vec<Discovery>, String> {
     // A verified snapshot of this exact bank answers without reading, verifying or tokenizing it again.
     #[cfg(not(target_arch = "wasm32"))]
@@ -1530,19 +1584,40 @@ fn recall_methods(
         }
         return picked;
     }
-    let all = load_scoped(path, scope, now_secs())?;
+    let all = if shared { team::scoped(path, scope, now_secs()) } else { load_user_scoped(path, scope, now_secs())? };
     rank_methods(path, q, k, scope, &all, |action| score_discoveries(action, &all))
 }
 
+fn load_user_scoped(path: &PathBuf, scope: &eligibility::Scope, now: u64) -> Result<Vec<Discovery>, String> {
+    Ok(load(path)?
+        .into_iter()
+        .filter(|d| eligibility::scope_check(&d.meta, scope, now).is_ok())
+        .collect())
+}
+
+/// `load_scoped` for the guard's `cmd:` match: the project bank is read only when its file mentions a `cmd:` tag,
+/// so a Bash guard call over thousands of shared lessons does not decode them just to find none.
+fn load_scoped_for_cmd(path: &PathBuf, scope: &eligibility::Scope, now: u64) -> Result<Vec<Discovery>, String> {
+    let mut all = load_user_scoped(path, scope, now)?;
+    if let Some(shared) = team::find(path).filter(|t| team::mentions(t, "cmd:")) {
+        let have: HashSet<String> = all.iter().map(|d| d.id.clone()).collect();
+        all.extend(team::scoped(&shared, scope, now).into_iter().filter(|d| !have.contains(&d.id)));
+    }
+    Ok(all)
+}
+
+/// Every lesson that fits the scope: the user's bank, then the project bank's.
 fn load_scoped(
     path: &PathBuf,
     scope: &eligibility::Scope,
     now: u64,
 ) -> Result<Vec<Discovery>, String> {
-    Ok(load(path)?
-        .into_iter()
-        .filter(|d| eligibility::scope_check(&d.meta, scope, now).is_ok())
-        .collect())
+    let mut all = load_user_scoped(path, scope, now)?;
+    if let Some(shared) = team::find(path) {
+        let have: HashSet<String> = all.iter().map(|d| d.id.clone()).collect();
+        all.extend(team::scoped(&shared, scope, now).into_iter().filter(|d| !have.contains(&d.id)));
+    }
+    Ok(all)
 }
 
 fn rank_methods(
@@ -1980,6 +2055,14 @@ fn decision_packet(methods: &[Discovery]) -> Json {
     ])
 }
 
+/// A checked hit is user-bank only: a team lesson keeps its evidence in the project bank, which has no check attachments.
+fn refuse_team_check(path: &PathBuf, id: &str) -> Result<(), String> {
+    if team::find(path).is_some_and(|t| team::has_lesson(&t, id)) {
+        return Err("checked feedback does not support team lessons yet; nothing recorded (use plain `hit`)".into());
+    }
+    Ok(())
+}
+
 fn op_mark(
     path: &PathBuf,
     kind: &str,
@@ -1987,12 +2070,19 @@ fn op_mark(
     note: &str,
     outcome_id: &str,
 ) -> Result<String, String> {
+    // A lesson that lives in the project bank takes its evidence there, so the whole team counts it.
+    let shared = team::find(path).filter(|t| team::has_lesson(t, id));
+    let path = shared.as_ref().unwrap_or(path);
     let _lock = journal::identity_lock(path)?;
-    let entry = load_plain(path)?
-        .into_iter()
-        .find(|d| d.id == id)
-        .ok_or_else(|| format!("no discovery with id {id}"))?;
-    let key = outcome_id.trim();
+    let entry = match &shared {
+        Some(t) => team::load(t),
+        None => load_plain(path),
+    }?
+    .into_iter()
+    .find(|d| d.id == id)
+    .ok_or_else(|| format!("no discovery with id {id}"))?;
+    let generated = if shared.is_some() && outcome_id.trim().is_empty() { team::event_key() } else { String::new() };
+    let key = if generated.is_empty() { outcome_id.trim() } else { generated.as_str() };
     if let Some(&paid_off) = entry.outcomes.get(key) {
         if paid_off.is_none() {
             return Err("conflicting reports for this outcome; nothing recorded".into());
@@ -2040,7 +2130,7 @@ fn op_review(
 fn op_instincts(path: &PathBuf, min_hits: u32) -> Result<String, String> {
     let scope = eligibility::env_scope();
     let quiet = quiet_ids(path);
-    let mut all: Vec<Discovery> = load(path)?
+    let mut all: Vec<Discovery> = load_view(path)?
         .into_iter()
         .filter(|d| {
             eligibility::promoted(d.hits, d.misses, min_hits)
@@ -2091,7 +2181,7 @@ fn op_reembed(path: &PathBuf) -> Result<String, String> {
 }
 
 fn op_stats(path: &PathBuf, a: &Args) -> Result<String, String> {
-    let all = load(path)?;
+    let all = load_view(path)?;
     let inst = all
         .iter()
         .filter(|d| eligibility::promoted(d.hits, d.misses, 2))
@@ -2364,6 +2454,7 @@ fn mcp_call(
                     if args.is_some_and(|a| a.get("root").is_some()) { return Err("request cannot override server root grant".into()); }
                     let root = std::env::var("INSTINCT_CHECK_ROOT").unwrap_or_default();
                     let trusted = args.and_then(|a| a.get("trusted_staging")) == Some(&Json::Bool(true));
+                    refuse_team_check(path, &s("id"))?;
                     return check::feedback::hit(path, &s("id"), &s("note"), &s("outcome_id"), &root, trusted).map(|r| (r, vec![]));
                 }
             }
@@ -2540,6 +2631,9 @@ everyday
   starter [--apply] [--json] [--store PATH]
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
+  team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
+                           `bank --team` writes there, hits and misses on those lessons follow;
+                           INSTINCT_TEAM=0 turns the project bank off
   demo [SITUATION]         a short tour in a temporary bank
   skill [--guide]          print the agent skill
 
@@ -2603,6 +2697,16 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "import" {
         return audit::run_import(&argv[1..]);
+    }
+    if cmd == "team" {
+        return match argv.get(1).map(String::as_str) {
+            Some("init") if argv.len() == 2 => {
+                let here = std::env::current_dir().map_err(|e| format!("no working folder: {e}"))?;
+                println!("{}", team::init(&here)?);
+                Ok(())
+            }
+            _ => Err("usage: instinct team init".into()),
+        };
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);
@@ -2673,7 +2777,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             return Ok(());
         }
         "bank" => op_bank(
-            &path,
+            &if a.flag("team") { team_bank_path(&path)? } else { path.clone() },
             BankIn {
                 title: a.text("title", &mut stdin_used)?,
                 when: a.text("when", &mut stdin_used)?,
@@ -2709,6 +2813,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             let event = parse_json(&input)?;
             let query = event.get("prompt").and_then(Json::as_str).unwrap_or("");
             let cwd = event.get("cwd").and_then(Json::as_str);
+            team::set_cwd(cwd);
             let scope = eligibility::prompt_scope(a.opt("project"), cwd);
             let sid = event
                 .get("session_id")
@@ -2759,6 +2864,7 @@ fn run(argv: &[String]) -> Result<(), String> {
                 }
             }
             if a.pos.len() != 1 { return Err("checked feedback requires exactly one lesson ID".into()); }
+            refuse_team_check(&path, a.pos.first().ok_or("hit ID required")?)?;
             check::feedback::hit(&path, a.pos.first().ok_or("hit ID required")?, a.opt("note").unwrap_or(""), a.opt("outcome-id").unwrap_or(""), a.opt("root").unwrap_or(""), a.flag("trusted-staging"))?
         },
         "hit" | "miss" => op_mark(
