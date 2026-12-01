@@ -228,3 +228,69 @@ fn show_fails_on_an_unknown_id_and_on_no_id() {
     assert_eq!(code, 2);
     assert!(err.contains("usage: show"), "{err}");
 }
+
+fn fixture(name: &str) -> String {
+    format!("{}/tests/fixtures/transcripts/{name}", env!("CARGO_MANIFEST_DIR"))
+}
+
+#[test]
+fn mined_lessons_stay_out_of_the_index_until_a_hit_unlocks_them() {
+    let dir = std::env::temp_dir().join(format!("instinct-index-{}-mined", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let s = dir.join("bank.jsonl");
+    let (code, out, err) = run(&s, &[("INSTINCT_STARTER", "0")], &["mine", &fixture("claude-correction.jsonl"), "--apply"], "");
+    assert_eq!(code, 0, "{out}{err}");
+    let env = [("INSTINCT_INDEX", "1"), ("INSTINCT_STARTER", "0")];
+    let (_, first, _) = run(&s, &env, &["prompt"], &prompt("m1", UNRELATED));
+    assert!(!first.contains(HEADER), "an unconfirmed mined lesson was indexed: {first}");
+    let id = std::fs::read_to_string(&s).unwrap().split("\"id\":\"").nth(1).and_then(|t| t.split('"').next()).unwrap().to_owned();
+    let (code, _, err) = run(&s, &env, &["hit", &id], "");
+    assert_eq!(code, 0, "{err}");
+    let (_, second, _) = run(&s, &env, &["prompt"], &prompt("m2", UNRELATED));
+    assert!(second.starts_with(HEADER) && second.contains(&id), "{second}");
+}
+
+#[test]
+fn project_bank_lessons_are_indexed_and_can_be_shown() {
+    let dir = std::env::temp_dir().join(format!("instinct-index-{}-team", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let store = dir.join("home").join("bank.jsonl");
+    std::fs::create_dir_all(store.parent().unwrap()).unwrap();
+    let at = |args: &[&str], stdin: &str| -> (i32, String, String) {
+        let mut child = Command::new(bin())
+            .current_dir(&repo)
+            .args(args)
+            .env("INSTINCT_STORE", &store)
+            .env("HOME", dir.join("home"))
+            .env("INSTINCT_STARTER", "0")
+            .env("INSTINCT_INDEX", "1")
+            .env_remove("INSTINCT_TEAM")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _ = child.stdin.take().unwrap().write_all(stdin.as_bytes());
+        let out = child.wait_with_output().unwrap();
+        (out.status.code().unwrap(), String::from_utf8(out.stdout).unwrap(), String::from_utf8(out.stderr).unwrap())
+    };
+    let init = Command::new("git").current_dir(&repo).args(["init", "-q"]).output().unwrap();
+    assert!(init.status.success());
+    let (code, out, err) = at(&["team", "init"], "");
+    assert_eq!(code, 0, "{out}{err}");
+    let (code, out, err) = at(&["bank", "--team", "--title", "Drain the queue first", "--when", "migrating while the queue drains", "--found", "f", "--how", "pause the workers", "--evidence", "seen"], "");
+    assert_eq!(code, 0, "{out}{err}");
+    let team_id = out.split_whitespace().nth(1).unwrap().to_owned();
+    let event = format!("{{\"session_id\":\"t1\",\"cwd\":\"{}\",\"prompt\":\"{UNRELATED}\"}}", repo.display());
+    let (code, block, err) = at(&["prompt"], &event);
+    assert_eq!(code, 0, "{err}");
+    assert!(block.starts_with(HEADER), "{block}");
+    assert!(block.contains(&format!("{team_id} | Drain the queue first | migrating while the queue drains")), "{block}");
+    let (code, shown, err) = at(&["show", &team_id], "");
+    assert_eq!(code, 0, "{err}");
+    assert!(shown.contains("HOW: pause the workers"), "{shown}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

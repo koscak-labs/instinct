@@ -4,6 +4,18 @@
 Tasks, scoring key and analysis plan were committed and hashed before the first run (commit `9469865`).
 Everything below is recomputed from the raw receipts by `regrade.mjs`.
 
+## In short
+
+- **CLAUDE.md was more accurate than Instinct.** With all 80 lessons in `CLAUDE.md`, 82.2% of positive runs were right.
+  Instinct got 65.6% in the first benchmark and 60.0% when re-run on the later main binary (C2), and Instinct with the lesson index
+  got 71.1% (arm D, [README-D.md](README-D.md)). The empty arm got 54.4%. At 80 lessons, putting everything in the file beat retrieval.
+- **Instinct used fewer tokens.** Mean input tokens per task: CLAUDE.md 26,840; Instinct 19,731 (26.5% fewer) and 19,701 on C2 (26.6% fewer);
+  Instinct with the index 22,059 (17.8% fewer). So the saving is 18 to 27%, and it came with lower accuracy, not at equal accuracy.
+- **The fetch-on-demand path was not exercised.** The frozen prompt tells the agent not to explore, and no run in any arm made a tool call,
+  so `instinct show` was never executed. Arm D measured an index in context, not an index plus fetching the lesson on demand.
+- No accuracy difference involving Instinct or the index is statistically established at 30 tasks (the only significant one is CLAUDE.md
+  over empty, p = 0.0215). The headline below gives the paired tests and intervals.
+
 ## Headline (what the data supports, and no more)
 
 **On this benchmark Instinct did not beat pasting all 80 lessons into CLAUDE.md on accuracy. CLAUDE.md was ahead.**

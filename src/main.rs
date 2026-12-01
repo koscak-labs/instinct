@@ -1899,10 +1899,24 @@ fn render_index(all: &[Discovery], budget: usize) -> String {
     build(widths[widths.len() - 1]).0
 }
 
-/// The index of the lessons this scope may see: in scope, not quiet.
+/// The index of the lessons recall may deliver in this scope: the user's bank plus the project (team) bank,
+/// in scope, not quiet, and past the same eligibility gate recall applies. A lesson mined or distilled that no
+/// hit has confirmed stays out until a match proves it, exactly as in recall; one you banked yourself is
+/// listed, as recall lets it through on a strong trigger.
 fn index_block(path: &PathBuf, scope: &eligibility::Scope) -> Result<String, String> {
-    let mut all = load_scoped(path, scope, now_secs())?;
-    all.retain(|d| !eligibility::quiet(d.hits, d.misses));
+    let quiet = quiet_ids(path);
+    let now = now_secs();
+    let mut all = load_scoped(path, scope, now)?;
+    all.retain(|d| {
+        if eligibility::quiet(d.hits, d.misses) {
+            return false;
+        }
+        match eligibility::eligible(&d.meta, scope, now, None, d.hits, quiet.contains(&d.id)) {
+            Ok(()) => true,
+            Err("candidate_match_unproven") => d.meta.source == "banked",
+            Err(_) => false,
+        }
+    });
     Ok(render_index(&all, INDEX_BUDGET))
 }
 
@@ -1911,7 +1925,8 @@ fn op_show(path: &PathBuf, ids: &[String]) -> Result<String, String> {
     if ids.is_empty() {
         return Err("usage: show ID [ID...]".into());
     }
-    let all = load(path)?;
+    // The user's bank and the project (team) bank, so every id the index lists can be shown.
+    let all = load_view(path)?;
     let mut out = Vec::new();
     for raw in ids {
         let id = raw.trim().trim_matches(|c| c == '[' || c == ']');
