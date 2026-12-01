@@ -20,7 +20,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Instinct $GITHUB_REF_NAME" --generate-notes
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Instinct $GITHUB_REF_NAME" --generate-notes --latest=false
+          # Not "Latest" yet: install.sh reads the latest release and refuses one without SHA256SUMS.
+          # The checksums job marks it Latest once every binary and SHA256SUMS are uploaded.
   build:
     needs: create
     runs-on: ${{ matrix.os }}
@@ -102,6 +104,8 @@ jobs:
           rm -f assets/SHA256SUMS
           (cd assets && sha256sum * > SHA256SUMS && cat SHA256SUMS)
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" assets/SHA256SUMS --clobber
+          # Every platform built and the checksums are up, so installers can now resolve this release.
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --latest
   publish-crate:
     # Runs only after every platform built and tested. Needs the CARGO_REGISTRY_TOKEN repo secret; without it the
     # job says so and skips, so a tag still produces the binaries. A version already on crates.io is skipped.
