@@ -27,6 +27,22 @@ function fixture(t) {
   return { dir, native, legacy, options, discovery, run, decide };
 }
 
+test('bank round-trips option-like field values through the CLI', t => {
+  const {native, run} = fixture(t);
+  const lesson = ['bank', '--title', 'CSS import', '--when', 'Importing a stylesheet'];
+  const snippet = '--line: color-mix(in srgb, var(--a), var(--b)) /* rule=a=b */';
+  run(native, ...lesson, '--found=' + snippet, '--how=--project', '--evidence', 'Observed in the stylesheet');
+
+  const row = JSON.parse(run(native, 'export').trim());
+  assert.equal(row.found, snippet);
+  assert.equal(row.how, '--project');
+  assert.throws(() => run(native, ...lesson, '--found', '--how', 'Inspect the sheet', '--evidence', 'Observed'),
+    /--found is required/);
+  assert.throws(() => run(native, ...lesson, '--found=', '--how', 'Inspect the sheet', '--evidence', 'Observed'),
+    /--found is required/);
+  assert.deepEqual(JSON.parse(run(native, 'export').trim()), row);
+});
+
 test('native migration preserves history, refuses replacement and rejects torn input', t => {
   const {dir, native, legacy, discovery, run, decide} = fixture(t);
   const events = [discovery, {kind:'hit', id:'old', outcome_id:'check-1'}, {kind:'miss', id:'old'},

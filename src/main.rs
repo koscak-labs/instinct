@@ -809,6 +809,11 @@ impl Args {
         let mut i = 0;
         while i < argv.len() {
             if let Some(k) = argv[i].strip_prefix("--") {
+                if let Some((key, value)) = k.split_once('=') {
+                    kv.push((key.to_string(), value.to_string()));
+                    i += 1;
+                    continue;
+                }
                 // 0.3.0-whenkey: a `--switch` directly followed by another `--key` (or nothing) is a bare
                 // switch and consumes no value — before this, `--fold --threshold 0.95` ate `--threshold`
                 // and `--fold --apply` lost `--apply`. A value of "-" (stdin) is still a value.

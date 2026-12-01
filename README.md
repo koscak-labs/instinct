@@ -94,6 +94,8 @@ instinct recall --q 'Prepare dinner' --k 1
 
 The first query returns the method; the unrelated query prints nothing. This toy example adapts an actual banked discovery about a misleading proxy for agent performance. Its evidence values are synthetic. Independent reuse can earn a hit; `instinct instincts` shows methods with at least two hits and a smoothed payoff of at least 0.6. Use the same store path across sessions. For lasting use, choose a file in a private directory such as `~/.local/share/instinct/bank.hxdb`. Point trusted harnesses at the same bank to share experience. Give different people separate private banks.
 
+When a field starts with two dashes, attach the value with an equals sign, for example `--found='--line: color-mix(...)'`. An import script can use `"--found=$value"` to keep the value intact.
+
 ## Give an agent the skill
 
 Copy `skills/instinct` into a project's `.agents/skills/` for Codex or `.claude/skills/` for Claude Code. Start a fresh session with the installed binary on PATH and the intended store configured. The skill can call the CLI directly. To expose the same operations through MCP instead:
