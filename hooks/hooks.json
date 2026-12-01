@@ -1,0 +1,17 @@
+{
+  "description": "Instinct tripwires: before a shell command runs, warn when a saved lesson fits it. Advisory only; it never blocks or rewrites the command.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|shell|run_shell_command|exec_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "instinct guard",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

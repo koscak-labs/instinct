@@ -11,18 +11,6 @@
           }
         ]
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash|shell|run_shell_command|exec_command",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "instinct guard",
-            "timeout": 5
-          }
-        ]
-      }
     ]
   }
 }
