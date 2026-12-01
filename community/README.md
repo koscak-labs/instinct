@@ -1,8 +1,22 @@
 # Community instincts
 
-What did you learn the hard way that another agent could recognize in time? Share the first move, the evidence that it worked, and the condition that would make it wrong.
+[![Community instincts by Koščák Labs](../docs/assets/readme/community.jpg)](https://github.com/koscak-labs/instinct/pull/16)
 
-The starter pack contains three examples derived from published Instinct trials. Each one credits its source and starts with zero personal outcomes. Creating the pack makes a separate local Helix DB file. Your own bank stays private.
+**What did your agent learn the hard way that the next one could recognize in time?** Share the decision it faced, the move that worked, and the moment it should change course. A contributed lesson gives another agent a first move to test. Its confidence grows from outcomes it can verify for itself.
+
+[Try the bank](#try-the-bank) · [Check the benchmark](#reproduce-the-retrieval-check) · [Contribute a lesson](#contribute-a-lesson)
+
+## Inside the starter bank
+
+| When you see this | First move | Reconsider when |
+| --- | --- | --- |
+| A typo in approved copy | Make the requested repair and compare the rest against the approved text. | The editor asks for a rewrite. |
+| Two guests share a name on a badge roster | Match each change to a stable attendee ID. | The event reassigns those IDs. |
+| An editor repeats a previously approved change | Check the scope of the editor’s continuing instruction. | The approval has changed or been withdrawn. |
+
+Each example links to a published trial and starts with zero personal outcomes. The pack creates a separate local Helix DB file. [Read the entries and evidence](lessons.json)
+
+## Try the bank
 
 From a checkout containing the community feature, build the CLI and run these commands.
 
@@ -25,7 +39,7 @@ The check runs 12 hand-written cues, including five that should return nothing. 
 
 ## Contribute a lesson
 
-You can [propose an instinct with an example](https://github.com/koscak-labs/instinct/issues/new?template=community-instinct.yml) in plain language. To submit the change yourself, follow the steps below.
+You can [propose an instinct in plain language](https://github.com/koscak-labs/instinct/issues/new?title=Community%20instinct%20%E2%80%94%20&body=%23%23%20Situation%0AWhat%20decision%20did%20the%20agent%20face%3F%0A%0A%23%23%20First%20move%20and%20outcome%0AWhat%20worked%2C%20and%20how%20did%20you%20check%3F%20Include%20a%20public%20example%20and%20credit%20its%20author.%0A%0A%23%23%20Exception%0AWhat%20change%20would%20make%20this%20move%20wrong%3F%0A%0A%23%23%20Near%20miss%0AWhen%20should%20the%20bank%20stay%20silent%3F). To submit the change yourself, follow the steps below.
 
 Add one entry to [lessons.json](lessons.json) and open a pull request. Give it a unique `public-` ID and add matching and nonmatching cues to the benchmark. Credit the contributor, link to public evidence, and describe the observation in terms another person can check. Include a cue that should recall the lesson, a nearby situation that should change the action, and an unrelated cue that should return nothing. Explain what you would measure on a fresh task. Use public or synthetic inputs that you have permission to publish.
 

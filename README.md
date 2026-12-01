@@ -35,7 +35,7 @@ Created by Filip Koščák (@philphauler) at Koščák Labs.
 
 Two attendees share a name on a badge list. A prompt might tell your agent to be careful. A banked instinct gives it a first move someone has checked on a real task. Match the update on a stable attendee ID, then verify the final sheet. If the ID can change, reconsider. Retrieval finds the lesson. Its evidence and exception help the agent decide whether to use it.
 
-Try the optional starter bank from this checkout, or bring a lesson of your own. The examples live in a separate file and start with zero personal successes. [Try the community bank](community/README.md) · [Share an instinct](https://github.com/koscak-labs/instinct/issues/new?template=community-instinct.yml)
+Try the optional starter bank from this checkout, or bring a lesson of your own. The examples live in a separate file and start with zero personal successes. [Try the community bank](community/README.md) · [Share an instinct](https://github.com/koscak-labs/instinct/issues/new?title=Community%20instinct%20%E2%80%94%20&body=%23%23%20Situation%0AWhat%20decision%20did%20the%20agent%20face%3F%0A%0A%23%23%20First%20move%20and%20outcome%0AWhat%20worked%2C%20and%20how%20did%20you%20check%3F%20Include%20a%20public%20example%20and%20credit%20its%20author.%0A%0A%23%23%20Exception%0AWhat%20change%20would%20make%20this%20move%20wrong%3F%0A%0A%23%23%20Near%20miss%0AWhen%20should%20the%20bank%20stay%20silent%3F)
 
 ## Does it change what agents do?
 
