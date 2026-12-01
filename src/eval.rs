@@ -20,6 +20,8 @@ struct Row {
     misses_all: u32,
     deliveries: u32,
     anchors: HashSet<String>,
+    /// Sorted `cmd:` matchers. Lessons with different matchers guard different commands, never duplicates.
+    cmds: Vec<String>,
 }
 
 impl Row {
@@ -141,6 +143,7 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
                 misses_all: d.misses,
                 deliveries: per.get(d.id.as_str()).copied().unwrap_or(0),
                 anchors: anchors(&d.when),
+                cmds: super::starter::cmd_specs(d),
             }
         })
         .collect();
@@ -165,9 +168,20 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
         Vec::new()
     };
     never.sort_by(|a, b| a.banked.cmp(&b.banked).then(a.id.cmp(&b.id)));
+    // Lessons inside the one-day grace are left out of "never fired"; say so instead of claiming nothing is missing.
+    let fresh = if tracked {
+        live.iter().filter(|r| r.deliveries == 0 && r.outcomes_w() == 0 && now.saturating_sub(r.banked) < GRACE).count()
+    } else {
+        0
+    };
     let mut dups: Vec<(&Row, &Row, usize, &str)> = Vec::new();
     for (i, x) in live.iter().enumerate() {
         for y in &live[i + 1..] {
+            // Command lessons (`cmd:` tags) fire on their own commands, so a merge or quarantine of one would
+            // silence a warning the other never gave. Only identical matcher sets can be duplicates.
+            if x.cmds != y.cmds {
+                continue;
+            }
             let shared = x.anchors.intersection(&y.anchors).count();
             if trust::near_duplicate(shared, x.anchors.len().min(y.anchors.len())) {
                 let (second, why) = trust::duplicate_keep(x.hits_all, y.hits_all, x.deliveries, y.deliveries);
@@ -342,10 +356,18 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     o.push_str(&format!("\nNever fired ({})\n", never.len()));
     if !tracked {
         o.push_str("  Cannot tell yet, there are no recorded deliveries.\n");
-    } else if never.is_empty() {
+    } else if never.is_empty() && fresh == 0 {
         o.push_str("  Every banked lesson was delivered or judged in this window.\n");
     } else {
-        o.push_str("  Banked, never delivered. Reword `when` (the words a future question will use) or add `--tags`.\n");
+        if !never.is_empty() {
+            o.push_str("  Banked, never delivered. Reword `when` (the words a future question will use) or add `--tags`.\n");
+        }
+        if fresh > 0 {
+            o.push_str(&format!(
+                "  {} banked in the last day; they show here once they are a day old.\n",
+                plural(fresh, "lesson was", "lessons were")
+            ));
+        }
     }
     for r in &never {
         o.push_str(&format!(

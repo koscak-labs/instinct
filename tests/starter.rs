@@ -354,6 +354,58 @@ fn lesson_lines_in_pack() -> usize {
     pack.matches("\"id\":\"").count()
 }
 
+fn guard_in_session(store: &PathBuf, command: &str, session: &str) -> String {
+    let payload = format!(
+        "{{\"session_id\":\"{session}\",\"cwd\":\"/home/dev/app\",\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{{\"command\":\"{}\"}}}}",
+        esc(command)
+    );
+    let mut child = Command::new(bin())
+        .arg("guard")
+        .env("INSTINCT_STORE", store)
+        .env("HOME", store.parent().unwrap())
+        .env_remove("XDG_DATA_HOME")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+}
+
+#[test]
+fn eval_never_proposes_merging_command_lessons() {
+    let s = applied("evaldups");
+    let (code, out) = instinct(&s, &["eval"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("Near-duplicates (0)"), "{out}");
+    assert!(!out.contains("quarantined"), "{out}");
+    for c in ["psql -c \"TRUNCATE TABLE users\"", "psql -c \"UPDATE users SET active = false\""] {
+        assert!(!guard(&s, c).is_empty(), "{c} must still warn");
+    }
+}
+
+#[test]
+fn eval_says_when_the_one_day_grace_hides_fresh_lessons() {
+    let s = applied("evalgrace");
+    let n = lesson_lines(&s);
+    assert!(!guard_in_session(&s, "rm -rf /", "s1").is_empty());
+    assert!(!guard_in_session(&s, "sudo rm -rf /var/lib/docker", "s1").is_empty());
+    let (_, out) = instinct(&s, &["eval"]);
+    assert!(!out.contains("Every banked lesson was delivered or judged"), "{out}");
+    let want = format!("{} lessons were banked in the last day; they show here once they are a day old.", n - 2);
+    assert!(out.contains(&want), "missing: {want}\n{out}");
+}
+
+#[test]
+fn the_header_counts_before_applying() {
+    let s = store("header");
+    let n = lesson_lines_in_pack();
+    let (_, first) = instinct(&s, &["starter", "--apply"]);
+    assert!(first.contains(&format!("{n} lessons, {n} not in your bank yet, 0 already there")), "{first}");
+    let (_, second) = instinct(&s, &["starter", "--apply"]);
+    assert!(second.contains(&format!("{n} lessons, 0 not in your bank yet, {n} already there")), "{second}");
+}
+
 #[test]
 fn warnings_do_not_show_the_internal_cmd_matchers() {
     let s = applied("render");

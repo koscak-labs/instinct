@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Fixed
+- `instinct eval` no longer lists two lessons as near-duplicates when either has a `cmd:` command matcher, unless both have the same matchers. After `instinct starter --apply` it had proposed quarantining TRUNCATE as a duplicate of DROP TABLE, which would have silenced that warning. It also says when lessons banked in the last day are left out of "Never fired" instead of claiming every lesson was delivered, and `instinct starter --apply` prints its "not in your bank yet" count before applying.
 - The README quickstart works again. A synonym group held both `test` and `suite`, so "test suite" counted as one shared word and the two-word trigger refused the lesson. The trigger now counts distinct words, not tokens: one synonym never stands in for two words, and two words from one group still count as two. The bench and both holdouts are unchanged. `tests/readme_quickstart.rs` now runs the README quickstart exactly as printed.
 - Plainer first-run messages. `bank` says a new lesson starts at strength 0.50 and applies in every project unless scoped, and it no longer mentions embeddings when they are off. `audit` with no memory file in the folder says how to name one.
 
