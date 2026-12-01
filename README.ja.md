@@ -12,7 +12,7 @@
 
 # Instinct
 
-**エージェントやハーネスのためのローカルな記憶。うまくいったやり方を残し、使っているすべてのエージェントで共有します。**
+**空の変数への `rm -rf` や `git push --force` の前にエージェントに警告し、CLAUDE.md 全体ではなく、その場に合うレッスンを 1 つだけ渡します。うまくいったやり方を残すローカルな記憶を、使っているすべてのエージェントで共有します。**
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -24,7 +24,7 @@
 cargo install --locked instinct-cli
 ```
 
-次に Claude Code でプラグインを追加すると、すべてのプロンプトとツール呼び出しの前に、保存したレッスン（lesson）が確認されるようになります。
+次に Claude Code でプラグインを追加します。最初のコマンドから危険なシェルコマンドの前に警告し、保存したレッスン（lesson）を MCP で提供します。
 
 ```text
 /plugin marketplace add koscak-labs/instinct

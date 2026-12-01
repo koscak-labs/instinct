@@ -12,7 +12,7 @@
 
 # Instinct
 
-**Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
+**Instinct warns your agent before `rm -rf` on an empty variable or `git push --force`, and hands it the one lesson that fits instead of your whole CLAUDE.md. One local memory of what worked, shared by every agent you use.**
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -24,7 +24,7 @@
 cargo install --locked instinct-cli
 ```
 
-Then, in Claude Code, add the plugin so every prompt and tool call checks your lessons:
+Then, in Claude Code, add the plugin. It warns before risky shell commands from the first one, and serves your lessons over MCP:
 
 ```text
 /plugin marketplace add koscak-labs/instinct
