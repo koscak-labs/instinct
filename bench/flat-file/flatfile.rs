@@ -182,6 +182,38 @@ fn main() {
     let by_id: HashMap<String, String> = ids.iter().map(|(k, v)| (v.clone(), k.clone())).collect();
     let n_lessons = lessons.len();
 
+    // Blind-set mode: `FLATFILE_HOLDOUT=path` banks the lessons, asks every `para|Lxx|q` and `none|-|q` line
+    // for one result, prints per-line detail and the score `correct_first - 2 * wrong_injected`, then exits.
+    if let Ok(path) = env::var("FLATFILE_HOLDOUT") {
+        let src = fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+        let set = parse_queries(&src);
+        let (mut correct, mut wrong, mut none_inj, mut n_para, mut n_none) = (0, 0, 0, 0, 0);
+        for q in &set {
+            let out = eng.run(&["recall".into(), format!("--q={}", q.text), "--k=1".into()]);
+            let got: Vec<String> = ids_of(&out).iter().map(|i| by_id.get(i).cloned().unwrap_or(i.clone())).collect();
+            let first = got.first().cloned().unwrap_or_else(|| "-".into());
+            if q.tag == "para" {
+                n_para += 1;
+                if first == q.target {
+                    correct += 1;
+                } else if !got.is_empty() {
+                    wrong += 1;
+                }
+            } else {
+                n_none += 1;
+                none_inj += got.len();
+                wrong += got.len();
+            }
+            println!("{}\t{}\t{}\t{}", q.tag, q.target, first, q.text);
+        }
+        println!(
+            "para={n_para} none={n_none} correct_first={correct} wrong_injected={wrong} (of which none_injected={none_inj}) score={}",
+            correct as i64 - 2 * wrong as i64
+        );
+        let _ = fs::remove_dir_all(&dir);
+        return;
+    }
+
     // Arm A: one flat file.
     let flat = render_flat(&lessons);
     fs::write(here.join("flat-memory.md"), &flat).unwrap();
