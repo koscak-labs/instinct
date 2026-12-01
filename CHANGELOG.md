@@ -5,6 +5,10 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Fixed
+- The README quickstart works again. A synonym group held both `test` and `suite`, so "test suite" counted as one shared word and the two-word trigger refused the lesson. The trigger now counts distinct words, not tokens: one synonym never stands in for two words, and two words from one group still count as two. The bench and both holdouts are unchanged. `tests/readme_quickstart.rs` now runs the README quickstart exactly as printed.
+- Plainer first-run messages. `bank` says a new lesson starts at strength 0.50 and applies in every project unless scoped, and it no longer mentions embeddings when they are off. `audit` with no memory file in the folder says how to name one.
+
+### Fixed
 - `instinct prompt` never exits 2 any more. As a UserPromptSubmit hook, exit 2 tells Claude Code to block and erase the prompt, so a missing store, a bad payload or a damaged bank now leaves a note on stderr and exits 0.
 - `instinct guard` reads its payload before any early return, so a harness never writes into a closed pipe.
 - `instinct stats` no longer counts tripwire checks as keeping the whole bank out of a prompt, and what tripwires add is subtracted from the savings.

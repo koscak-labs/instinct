@@ -93,7 +93,7 @@ fn audit_with_no_file_finds_the_memory_files_here() {
     let work = dir("audit");
     let (code, _, err) = out(&mut cmd(&work, &["audit"]));
     assert_eq!(code, 2);
-    assert!(err.contains("none of CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules"), "{err}");
+    assert!(err.contains("looked for CLAUDE.md, AGENTS.md, GEMINI.md, .cursorrules"), "{err}");
     std::fs::write(work.join("AGENTS.md"), "# Rules\n- Always run the tests before pushing.\n- Never edit generated files.\n").unwrap();
     std::fs::create_dir_all(work.join(".github")).unwrap();
     std::fs::write(work.join(".github/copilot-instructions.md"), "# Style\n- Use tabs.\n").unwrap();
