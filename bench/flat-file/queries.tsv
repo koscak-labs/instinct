@@ -1,0 +1,60 @@
+exact|L03|The linker is killed with signal 9 on our small runner
+exact|L06|The image build reinstalls every dependency on each commit
+exact|L16|A date test passes locally but fails on CI in the evening
+exact|L17|Integration tests fail with address already in use
+exact|L31|Our CI cache never hits
+exact|L38|The version script prints 0.0.0 on CI after a shallow clone
+exact|L54|A bug-fix pull request has no test
+exact|L67|The load balancer sends traffic to a pod that is still warming up
+exact|L74|A service restart drops open connections
+exact|L77|Users still see the old JavaScript after a deploy
+infl|L01|Our release builds resolved a dependency differently, how do we pin it?
+infl|L19|My test passes alone but fails when running together with others
+infl|L41|Stuck jobs block runners for hours, what timeout should I set?
+infl|L43|Documentation-only changes merged without any test running because a required job was skipped
+infl|L46|Pull requests exceeding 400 changed lines, how should I split them?
+infl|L49|Catch blocks log a message and carry on, is that fine?
+infl|L51|Diffs including database schema migrations, what do I check in review?
+infl|L63|We rolled out new service versions to everyone at once, how should exposure be staged?
+infl|L64|Releases adding a column that new code reads, what goes first?
+infl|L71|Deploys pulling an unexpected container image because of the latest tag
+para|L02|Our air-gapped machine stalls for ages trying to download packages before compiling
+para|L09|Two binaries from identical source have different hashes, why?
+para|L12|Android compile jobs eat all the memory on a shared agent and crawl
+para|L18|One spec in fifty goes red because it does not wait long enough for async work
+para|L22|Exponential backoff unit tests take minutes to complete
+para|L27|A fuzz-style check failed once and nobody can replay it
+para|L33|A merge request is stuck waiting for a status that never arrives after we renamed a job
+para|L35|Our automation behaved differently overnight though nobody touched the repository
+para|L37|Pushing twice quickly starts duplicate full pipelines and wastes minutes
+para|L42|The automated updater floods us with a dozen merge requests every week
+para|L47|Bisecting is painful because history just says things like fix bug
+para|L53|Someone wants me to remove a helper that nothing seems to invoke, is that safe?
+para|L57|Printing the whole incoming request in a log line might expose credentials
+para|L59|Blame lost the file history after I moved it and changed it together
+para|L66|What should the release note say in case we must revert the new version quickly?
+para|L69|Switching a hostname to new servers, how do I stop clients hitting the old address?
+para|L72|Replacing a leaked API credential without breaking running instances
+para|L75|The pipeline is all green yet the landing page returns an error
+para|L78|About to rewrite millions of production rows, how do I stay safe?
+para|L80|Containers keep getting killed for using too much RAM after shipping
+far|-|Prepare dinner for six guests
+far|-|Write a birthday toast for my sister
+far|-|Plan a three-day trip to Lisbon
+far|-|Suggest a good name for a puppy
+far|-|Summarize the plot of Hamlet
+far|-|How do I repot a fiddle leaf fig?
+far|-|Suggest a stretching routine for sore shoulders
+far|-|Translate good morning into Japanese
+far|-|Draft a polite email declining a wedding invitation
+far|-|Explain how ocean tides work
+far|-|Recommend a jazz album for studying
+far|-|Convert 350 Fahrenheit to Celsius
+near|-|Design a color palette for the marketing landing page
+near|-|Explain the difference between a mutex and a semaphore
+near|-|Write a SQL query for the top ten customers by revenue
+near|-|List the common sorting algorithms and their complexity
+near|-|Choose between REST and GraphQL for a mobile app
+near|-|Explain what a closure is in JavaScript
+near|-|Draft a job description for a senior frontend engineer
+near|-|Suggest a naming scheme for our internal services

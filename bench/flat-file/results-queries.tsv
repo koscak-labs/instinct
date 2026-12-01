@@ -1,0 +1,61 @@
+tag	target	query	flat_bytes	k1_returned	k1_bytes	k3_returned	k3_bytes	target_rank_in_k3
+exact	L03	The linker is killed with signal 9 on our small runner	22957	L03	538	L03	538	1
+exact	L06	The image build reinstalls every dependency on each commit	22957	L06	543	L06,L42,L20	1346	1
+exact	L16	A date test passes locally but fails on CI in the evening	22957	L16	438	L16,L10,L21	1329	1
+exact	L17	Integration tests fail with address already in use	22957	L17	400	L17,L24,L28	1137	1
+exact	L31	Our CI cache never hits	22957	L31	396	L31	396	1
+exact	L38	The version script prints 0.0.0 on CI after a shallow clone	22957	L38	381	L38	381	1
+exact	L54	A bug-fix pull request has no test	22957	L54	393	L54,L62,L46	1252	1
+exact	L67	The load balancer sends traffic to a pod that is still warming up	22957	L67	421	L67	421	1
+exact	L74	A service restart drops open connections	22957	L74	385	L74	385	1
+exact	L77	Users still see the old JavaScript after a deploy	22957	L77	413	L77	413	1
+infl	L01	Our release builds resolved a dependency differently, how do we pin it?	22957		0		0	-
+infl	L19	My test passes alone but fails when running together with others	22957	L19	409	L19,L16,L21	1273	1
+infl	L41	Stuck jobs block runners for hours, what timeout should I set?	22957	L41	405	L41	405	1
+infl	L43	Documentation-only changes merged without any test running because a required job was skipped	22957	L43	455	L43,L21,L23	1259	1
+infl	L46	Pull requests exceeding 400 changed lines, how should I split them?	22957	L46	452	L46,L42,L55	1247	1
+infl	L49	Catch blocks log a message and carry on, is that fine?	22957	L49	421	L49	421	1
+infl	L51	Diffs including database schema migrations, what do I check in review?	22957	L51	446	L51	446	1
+infl	L63	We rolled out new service versions to everyone at once, how should exposure be staged?	22957	L63	417	L63	417	1
+infl	L64	Releases adding a column that new code reads, what goes first?	22957	L64	439	L64	439	1
+infl	L71	Deploys pulling an unexpected container image because of the latest tag	22957	L71	362	L71,L06	906	1
+para	L02	Our air-gapped machine stalls for ages trying to download packages before compiling	22957		0		0	-
+para	L09	Two binaries from identical source have different hashes, why?	22957	L09	432	L09	432	1
+para	L12	Android compile jobs eat all the memory on a shared agent and crawl	22957	L12	460	L12	460	1
+para	L18	One spec in fifty goes red because it does not wait long enough for async work	22957		0		0	-
+para	L22	Exponential backoff unit tests take minutes to complete	22957	L22	407	L22,L28	779	1
+para	L27	A fuzz-style check failed once and nobody can replay it	22957	L27	413	L27	413	1
+para	L33	A merge request is stuck waiting for a status that never arrives after we renamed a job	22957	L33	465	L33	465	1
+para	L35	Our automation behaved differently overnight though nobody touched the repository	22957	L35	429	L35	429	1
+para	L37	Pushing twice quickly starts duplicate full pipelines and wastes minutes	22957		0		0	-
+para	L42	The automated updater floods us with a dozen merge requests every week	22957	L42	404	L42,L15	882	1
+para	L47	Bisecting is painful because history just says things like fix bug	22957		0		0	-
+para	L53	Someone wants me to remove a helper that nothing seems to invoke, is that safe?	22957	L53	413	L53	413	1
+para	L57	Printing the whole incoming request in a log line might expose credentials	22957	L57	390	L57	390	1
+para	L59	Blame lost the file history after I moved it and changed it together	22957		0		0	-
+para	L66	What should the release note say in case we must revert the new version quickly?	22957		0		0	-
+para	L69	Switching a hostname to new servers, how do I stop clients hitting the old address?	22957	L69	363	L69	363	1
+para	L72	Replacing a leaked API credential without breaking running instances	22957	L72	423	L72,L43	879	1
+para	L75	The pipeline is all green yet the landing page returns an error	22957	L75	403	L75	403	1
+para	L78	About to rewrite millions of production rows, how do I stay safe?	22957	L78	423	L78	423	1
+para	L80	Containers keep getting killed for using too much RAM after shipping	22957		0		0	-
+far	-	Prepare dinner for six guests	22957		0		0	-
+far	-	Write a birthday toast for my sister	22957		0		0	-
+far	-	Plan a three-day trip to Lisbon	22957		0		0	-
+far	-	Suggest a good name for a puppy	22957		0		0	-
+far	-	Summarize the plot of Hamlet	22957		0		0	-
+far	-	How do I repot a fiddle leaf fig?	22957		0		0	-
+far	-	Suggest a stretching routine for sore shoulders	22957		0		0	-
+far	-	Translate good morning into Japanese	22957		0		0	-
+far	-	Draft a polite email declining a wedding invitation	22957		0		0	-
+far	-	Explain how ocean tides work	22957		0		0	-
+far	-	Recommend a jazz album for studying	22957		0		0	-
+far	-	Convert 350 Fahrenheit to Celsius	22957		0		0	-
+near	-	Design a color palette for the marketing landing page	22957	L75	403	L75	403	-
+near	-	Explain the difference between a mutex and a semaphore	22957		0		0	-
+near	-	Write a SQL query for the top ten customers by revenue	22957		0		0	-
+near	-	List the common sorting algorithms and their complexity	22957		0		0	-
+near	-	Choose between REST and GraphQL for a mobile app	22957		0		0	-
+near	-	Explain what a closure is in JavaScript	22957		0		0	-
+near	-	Draft a job description for a senior frontend engineer	22957		0		0	-
+near	-	Suggest a naming scheme for our internal services	22957		0		0	-
