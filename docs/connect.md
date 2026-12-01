@@ -16,11 +16,11 @@ Desktop apps started from a dock or menu often do not see your shell's PATH. If 
 | Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |
 | --- | --- | --- | --- | --- |
 | Claude Code | plugin or `claude mcp add` | `.claude/skills/` | `UserPromptSubmit` hook | tested here |
-| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` in `hooks.json` | MCP tested here |
+| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` in `hooks.json` (not tested) | MCP tested here |
 | OpenCode | `opencode.json` | `.opencode/skills/`, `.agents/skills/` | plugins only | tested here |
-| GitHub Copilot CLI | `~/.copilot/mcp-config.json` | `.github/skills/`, `.agents/skills/` | `userPromptSubmitted` hook | config tested here |
-| VS Code with Copilot | `.vscode/mcp.json` | `.github/skills/`, `.agents/skills/` | | from docs |
-| Cursor | `.cursor/mcp.json` | via `npx skills` | `beforeSubmitPrompt` hook | from docs |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json` | `.github/skills/`, `.agents/skills/` | | config tested here |
+| VS Code with Copilot | `.mcp.json` or `.vscode/mcp.json` | `.github/skills/`, `.agents/skills/` | | from docs |
+| Cursor | `.cursor/mcp.json` | via `npx skills` | | from docs |
 | Gemini CLI | `~/.gemini/settings.json` | `.gemini/skills/`, `.agents/skills/` | `BeforeAgent` hook | from docs |
 | Qwen Code | `~/.qwen/settings.json` | `.qwen/skills/` | `UserPromptSubmit` hook | from docs |
 | Cline | MCP settings file | via `npx skills` | | from docs |
@@ -119,11 +119,11 @@ Tested here: `copilot mcp list` shows the server (Copilot CLI 1.0.40). In `~/.co
 }
 ```
 
-Skills go in `.github/skills/`, `.agents/skills/` or `~/.copilot/skills/`. Its `userPromptSubmitted` hook sends `prompt` and `cwd`, which `instinct prompt` reads. We have not yet checked that Copilot passes the hook's output to the model.
+Skills go in `.github/skills/`, `.agents/skills/` or `~/.copilot/skills/`. Copilot's `userPromptSubmitted` hook sends `prompt` and `cwd`, but GitHub's docs say the hook's output is ignored, so it cannot add a lesson to the prompt. Use the skill or the MCP server instead.
 
 ## VS Code with GitHub Copilot
 
-From the [VS Code docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration). In `.vscode/mcp.json`, note the `servers` key:
+From the [VS Code docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration), not tested here. VS Code also reads a portable `.mcp.json` at the workspace root, which uses the `mcpServers` snippet below. Newer versions prefer that file. In `.vscode/mcp.json`, note the `servers` key:
 
 ```json
 {
@@ -140,7 +140,7 @@ From the [VS Code docs](https://code.visualstudio.com/docs/agents/reference/mcp-
 
 ## Agents that use `mcpServers`
 
-These agents take the same JSON. Only the file differs.
+From each agent's docs, not tested here. These agents take the same JSON, and only the file differs.
 
 ```json
 {
@@ -163,11 +163,13 @@ These agents take the same JSON. Only the file differs.
 | Roo Code | `.roo/mcp.json` in the project |
 | JetBrains Junie | `.junie/mcp/mcp.json` in the project, or `~/.junie/mcp/mcp.json` |
 | Kiro | `.kiro/settings/mcp.json` in the project, or `~/.kiro/settings/mcp.json` |
-| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows), `~/.config/Claude/claude_desktop_config.json` (Linux) |
+| Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows) |
 
-Gemini CLI can also look up a lesson on every prompt with a `BeforeAgent` hook, and Qwen Code with `UserPromptSubmit`. Both send `prompt` and `cwd`, and `instinct prompt` accepts that input as is. We have not yet checked how each one passes the output to the model.
+Gemini CLI can also look up a lesson on every prompt with a `BeforeAgent` hook, and Qwen Code with `UserPromptSubmit`. Both send `prompt` and `cwd`. We piped Gemini's input format into `instinct prompt` and got the lesson back, but we have not yet checked how either agent passes the hook's output to the model.
 
 ## Other formats
+
+From each agent's docs, not tested here.
 
 **Zed**, in `settings.json`:
 
@@ -229,7 +231,7 @@ If your agent can run commands, it can use Instinct with no MCP and no plugin. P
 ```markdown
 ## Lessons from earlier sessions (Instinct)
 
-Before a decision that is hard to undo or that you got wrong before, run:
+Before a decision that is hard to undo, or a step that has failed in this repo before, run:
 `instinct recall --q "<the situation in a few plain words>" --k 3`
 Read what comes back. If nothing comes back, carry on.
 
