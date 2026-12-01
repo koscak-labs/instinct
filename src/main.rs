@@ -2639,7 +2639,29 @@ fn run(argv: &[String]) -> Result<(), String> {
                 .get("session_id")
                 .and_then(Json::as_str)
                 .and_then(session::clean);
-            recall_once_per_session(&path, "prompt", query, &scope, sid.as_deref())?.0
+            // First run: a bank that does not exist yet gets the starter tripwires before this call is answered.
+            let explicit = a.opt("store").is_some() || std::env::var_os("INSTINCT_STORE").is_some_and(|v| !v.is_empty());
+            let seeded = starter::seed_first_run(&path, explicit);
+            let text = recall_once_per_session(&path, "prompt", query, &scope, sid.as_deref())?.0;
+            match seeded {
+                None => text,
+                Some(n) => {
+                    // The seeding call only: Claude Code JSON carries the notice for the user as `systemMessage`
+                    // and the lesson as context; `--format text` prints the notice as one plain line first.
+                    let notice = starter::first_run_notice(n);
+                    if a.opt("format") == Some("text") {
+                        if text.trim().is_empty() { notice } else { format!("{notice}\n{text}") }
+                    } else if text.trim().is_empty() {
+                        format!("{{\"systemMessage\":\"{}\"}}", escape_json(&notice))
+                    } else {
+                        format!(
+                            "{{\"systemMessage\":\"{}\",\"hookSpecificOutput\":{{\"hookEventName\":\"UserPromptSubmit\",\"additionalContext\":\"{}\"}}}}",
+                            escape_json(&notice),
+                            escape_json(&text)
+                        )
+                    }
+                }
+            }
         }
         "outcomes" => outcomes::run(&path, &a)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,

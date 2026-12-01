@@ -94,6 +94,21 @@ pub fn render(lesson: &str, format: &Format) -> String {
     }
 }
 
+/// Adds the one-time first-run notice to a hook reply. Claude Code JSON gets a top-level `systemMessage`
+/// (shown to the user, not the model); the plain-text format gets the sentence as one line.
+pub fn with_notice(out: String, format: &Format, notice: &str) -> String {
+    match format {
+        Format::Json if out.is_empty() => format!("{{\"systemMessage\":\"{}\"}}", escape_json(notice)),
+        Format::Json => match out.strip_prefix('{') {
+            Some(rest) => format!("{{\"systemMessage\":\"{}\",{rest}", escape_json(notice)),
+            None => out,
+        },
+        Format::Text if out.is_empty() => notice.to_string(),
+        Format::Text => format!("{notice}\n{out}"),
+        Format::Silent => out,
+    }
+}
+
 /// Never returns an error: every failure is silence with exit 0.
 pub fn run(a: &Args) {
     // Drain the payload before anything can return early, so the harness never writes into a closed pipe.
@@ -108,6 +123,9 @@ pub fn run(a: &Args) {
         Some("json") => event.format = Format::Json,
         _ => {}
     }
+    // First run: a bank that does not exist yet gets the starter tripwires before this call is answered.
+    let explicit = a.opt("store").is_some() || std::env::var_os("INSTINCT_STORE").is_some_and(|v| !v.is_empty());
+    let seeded = super::starter::seed_first_run(&path, explicit);
     if event.format == Format::Silent {
         return;
     }
@@ -141,6 +159,18 @@ pub fn run(a: &Args) {
         if let (Some(s), false) = (sid, out.is_empty()) {
             session::record_delivered(&path, s, &ids, session::Source::Guard);
         }
+        // What the USER sees (the model reads additionalContext, which is left exactly as rendered): in the JSON
+        // format one top-level `systemMessage`, accepted by Claude Code and documented for Codex PreToolUse
+        // (https://learn.chatgpt.com/docs/hooks). The text format only ever gets the first-run line.
+        let mut said: Vec<String> = Vec::new();
+        if let (Format::Json, false, Some(d)) = (&event.format, out.is_empty(), methods.first()) {
+            let title = d.title.split_whitespace().collect::<Vec<_>>().join(" ");
+            said.push(format!("Instinct tripwire: {title} (advisory, nothing was blocked)"));
+        }
+        if let Some(n) = seeded {
+            said.push(super::starter::first_run_notice(n));
+        }
+        let out = if said.is_empty() { out } else { with_notice(out, &event.format, &said.join("\n")) };
         if !out.is_empty() {
             println!("{out}");
         }

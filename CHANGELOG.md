@@ -2,6 +2,11 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Added
+- Fresh installs get the starter tripwires on first run: when `instinct prompt` or `instinct guard` finds no bank file yet, it banks the same 36 lessons as `instinct starter --apply` (source `community`) before answering, so the first `rm -rf "$BUILD_DIR"/*` after install already warns. The seeding call tells the user once through a `systemMessage`; `INSTINCT_STARTER=0` (or `off`, `false`) skips it and creates no file. Other commands and existing banks are never seeded. A fired `instinct guard` tripwire in the JSON format now also carries a one-line top-level `systemMessage` (`Instinct tripwire: <title> (advisory, nothing was blocked)`) so the user sees it; `additionalContext` is unchanged.
+
 ## 0.3.0 - 2026-12-01
 
 ### Added
