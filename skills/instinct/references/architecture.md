@@ -64,3 +64,17 @@ When reporting the same outcome again after a retry, reuse its key, for example 
 ## Obsidian and sharing
 
 A Markdown note can carry a method into another chat or an Obsidian vault. Trusted agents on one machine can share the native bank directly. Automatic vault synchronization and cross-device replication would need their own access, conflict and withdrawal rules.
+
+## Standing instructions and idle rehearsal
+
+A bank owner can attach an explicit continuing instruction to a directly banked lesson in a named project. Preserve the actual instruction and a reference the operator can inspect. The reference is operator-supplied. Instinct does not authenticate the speaker or open the reference. Anyone with write access to the bank is inside its trust boundary.
+
+```sh
+instinct default "$id" --project studio --instruction "Use the approved headline for routine updates." --source-ref "editor-note-17"
+instinct dream --project studio --q "Routine pricing headline update" --changed "Pricing headline update with a new headline from the editor"
+instinct default "$id" --project studio --clear
+```
+
+CLI decisions expose the instruction and reference separately from the observed method. The prompt hook and MCP recall show both. An older bank has no standing instructions until its owner records one. Quarantining a lesson clears its instruction.
+
+The two rehearsal cases read the same scoped journal snapshot and run through the normal recall policy. A host can compare each case’s decision in its idle or sleep job. Both cases may recall the same lesson. The agent still has to interpret the changed brief. The command records zero hits, misses or deliveries and never banks its own hypothetical result. Optional query embeddings use the host's configured endpoint just as during ordinary recall.

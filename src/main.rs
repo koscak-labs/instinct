@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
+mod rehearsal;
+use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
 #[allow(dead_code)]
@@ -499,6 +501,7 @@ struct Discovery {
     hits: u32,
     misses: u32,
     outcomes: HashMap<String, bool>,
+    standing: Option<StandingInstruction>,
     meta: eligibility::Meta,
 }
 
@@ -676,6 +679,7 @@ fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
                     hits: 0,
                     misses: 0,
                     outcomes: HashMap::new(),
+                    standing: None,
                     meta: meta_from(&v),
                 };
                 if let Some(&i) = idx.get(&d.id) {
@@ -713,17 +717,63 @@ fn load(path: &PathBuf) -> Result<Vec<Discovery>, String> {
             }
             Some("review") => {
                 if let Some(&i) = idx.get(&s("id")) {
-                    apply_meta(&mut out[i].meta, &v);
+                    let d = &mut out[i];
+                    let previous = d.meta.clone();
+                    apply_meta(&mut d.meta, &v);
+                    if d.meta.state == "quarantined"
+                        || d.meta.evidence_status == "contradicted"
+                        || d.meta.source != "banked"
+                        || scope_identity(&d.meta) != scope_identity(&previous)
+                    {
+                        out[i].standing = None;
+                    }
+                }
+            }
+            Some("standing_instruction") => {
+                if let Some(&i) = idx.get(&s("id")) {
+                    let d = &mut out[i];
+                    let text = s("instruction");
+                    let reference = s("source_ref");
+                    if d.meta.source == "banked"
+                        && !d.meta.project.is_empty()
+                        && d.meta.project == s("scope_project")
+                        && d.meta.persona == s("scope_persona")
+                        && d.meta.state != "quarantined"
+                        && d.meta.evidence_status != "contradicted"
+                    {
+                        d.standing = match s("action").as_str() {
+                            "clear" => None,
+                            "set" if !text.trim().is_empty() && !reference.trim().is_empty() => {
+                                Some(StandingInstruction { text, reference })
+                            }
+                            _ => {
+                                return Err(format!(
+                                    "invalid standing instruction at row {}",
+                                    n + 1
+                                ))
+                            }
+                        };
+                    }
                 }
             }
             // A near-duplicate merged into a canonical lesson (consolidate): its hits/misses move to `by`, it leaves recall.
-            Some("supersede") => superseded.push((s("id"), s("by"))),
+            Some("supersede") => {
+                if let Some(&i) = idx.get(&s("id")) {
+                    out[i].standing = None;
+                }
+                superseded.push((s("id"), s("by")));
+            }
             Some("unsupersede") => {
                 let id = s("id");
                 superseded.retain(|(m, _)| *m != id);
             }
             // Curated out from its wiki page (lapis-instinct-pages `curation: retire`): history stays, it leaves recall.
-            Some("retire") => retired.push(s("id")),
+            Some("retire") => {
+                if let Some(&i) = idx.get(&s("id")) {
+                    out[i].standing = None;
+                }
+                retired.push(s("id"));
+            }
             Some("unretire") => {
                 let id = s("id");
                 retired.retain(|m| *m != id);
@@ -968,6 +1018,7 @@ fn bank_discovery(b: BankIn, context: &eligibility::Scope) -> Result<Discovery, 
         hits: 0,
         misses: 0,
         outcomes: HashMap::new(),
+        standing: None,
         meta,
     })
 }
@@ -1376,8 +1427,18 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
     let text = methods
         .iter()
         .map(|d| {
+            let standing = d
+                .standing
+                .as_ref()
+                .map(|instruction| {
+                    format!(
+                        "\n  STANDING INSTRUCTION ({}): {}",
+                        instruction.reference, instruction.text
+                    )
+                })
+                .unwrap_or_default();
             format!(
-                "{}\n  VALIDITY: {}{}",
+                "{}\n  VALIDITY: {}{}{standing}",
                 render(d),
                 if eligibility::unverified(&d.meta) {
                     "source claim not independently verified"
@@ -1406,6 +1467,10 @@ fn decision_context(
         return Err("decide requires a situation via --q".into());
     }
     let methods = recall_methods(path, situation, 2, scope)?;
+    Ok(json_out(&decision_packet(&methods)))
+}
+
+fn decision_packet(methods: &[Discovery]) -> Json {
     let experiences = methods
         .iter()
         .map(|d| {
@@ -1413,6 +1478,15 @@ fn decision_context(
                 ("id".into(), Json::Str(d.id.clone())),
                 ("when".into(), Json::Str(d.when.clone())),
                 ("method".into(), Json::Str(d.how.clone())),
+                (
+                    "standing_instruction".into(),
+                    d.standing.as_ref().map_or(Json::Null, |v| {
+                        Json::Obj(vec![
+                            ("text".into(), Json::Str(v.text.clone())),
+                            ("source_ref".into(), Json::Str(v.reference.clone())),
+                        ])
+                    }),
+                ),
                 ("observed".into(), Json::Str(d.found.clone())),
                 ("evidence".into(), Json::Str(d.evidence.clone())),
                 (
@@ -1439,10 +1513,10 @@ fn decision_context(
             ])
         })
         .collect();
-    Ok(json_out(&Json::Obj(vec![
+    Json::Obj(vec![
         ("version".into(), Json::Num(1.0)),
         ("experiences".into(), Json::Arr(experiences)),
-    ])))
+    ])
 }
 
 fn op_mark(
@@ -1490,6 +1564,7 @@ fn op_review(
     {
         return Err("review requires state quarantined|candidate, reason and source-ref; does not grant verified status".into());
     }
+    let _lock = journal::identity_lock(path)?;
     if !load(path)?.iter().any(|d| d.id == id) {
         return Err("unknown active lesson".into());
     }
@@ -1855,7 +1930,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
 
 // ---------------------------------------------------------------- main
 
-const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] | decide --q SITUATION | recall --q Q [--k 5] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
+const USAGE: &str = "usage: migrate --store OLD.jsonl --to NEW.hxdb | export --store BANK | demo [SITUATION] | bank --title T --when W --found F --how H --evidence E [--tags a,b] [--project P] [--persona P] [--applicability-harness H] [--applicability-version V] | default ID --project PROJECT (--instruction TEXT --source-ref REF | --clear) | dream --q USUAL --changed EXCEPTION | decide --q SITUATION | recall --q Q [--k 5] | hit|miss ID [--note N] [--outcome-id K] | instincts [--min-hits 2] | stats | reembed [--when] | retract hit|miss ID | review ID --state quarantined --reason WHY --source-ref REF | unsupersede ID | prompt [--project PROJECT] | mcp";
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
@@ -1922,6 +1997,13 @@ fn run(argv: &[String]) -> Result<(), String> {
                 applicability_harness: a.text("applicability-harness", &mut stdin_used)?,
                 applicability_version: a.text("applicability-version", &mut stdin_used)?,
             },
+        )?,
+        "default" => rehearsal::set_default(&path, &a)?,
+        "dream" => rehearsal::dream(
+            &path,
+            &a.text("q", &mut stdin_used)?,
+            &a.text("changed", &mut stdin_used)?,
+            &eligibility::env_scope(),
         )?,
         "decide" => decision_context(
             &path,

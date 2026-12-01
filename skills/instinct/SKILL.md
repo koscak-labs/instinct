@@ -33,7 +33,7 @@ Bank a discovery when the agent itself finds a reusable method: a discriminating
 - **reconsider** — an observable exception that would make a different first move better, if known;
 - **title** — a short name for the discovery.
 
-When an observed convention is the default, bank what to do on an ordinary repeat and the specific change that would make it wrong. Keep speculative exceptions out of the lesson. When the user asks for the usual approach, apply the established default unless the current evidence triggers its exception.
+One accepted draft tells you what worked on that occasion. When the user explicitly sets a continuing default, preserve their wording, source reference and project. A recalled `standing_instruction` lets you act on an ordinary repeat within that scope. A newer brief takes precedence. If the user withdraws the default and the replacement matters, request the missing detail. A hit records an outcome and grants no additional authority.
 
 When a user accepts a specific format after correcting a draft, preserve the smallest approved example and the change that made it work. Keep the convention scoped to that user and task.
 
@@ -51,4 +51,6 @@ When experience narrows the boundary, quarantine the obsolete version with `inst
 
 A harness can place this skill in its system instructions and supply relevant experiences before a model call. The agent can also invoke the CLI or MCP tools on demand. If the host has its own persistence, use the same situation, method, evidence, boundary and feedback fields there. Without persistence, use lessons in the current conversation. When a user wants to switch tools, hand them a short note with the cue, first move, observed outcome and exception. Ask the receiving agent to check the new situation against it.
 
-For connected setup, storage choices, backups or how the Helix policy changes confidence, see [the bank and Helix guide](references/architecture.md).
+During idle review, a host can use `instinct dream` to rehearse an ordinary case beside a changed brief. Inspect the first move you would take in each. Record feedback only after a real application.
+
+For recording a default, replaying two cases, connected setup, storage choices or backups, see [the bank and Helix guide](references/architecture.md).
