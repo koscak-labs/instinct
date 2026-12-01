@@ -1,0 +1,7 @@
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T13:30:00Z","message":{"role":"user","content":"the database migration is stuck on a lock"}}
+{"type":"assistant","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T13:30:05Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t11","name":"Bash","input":{"command":"ls -la"}}]}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T13:30:06Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t11","content":"ok","is_error":false}]},"toolUseResult":"x"}
+{"type":"assistant","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T13:30:07Z","message":{"role":"assistant","content":[{"type":"text","text":"Looking at the project layout first."}]}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T13:40:00Z","message":{"role":"user","content":"ok now run the tests"}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T13:50:00Z","message":{"role":"user","content":"thanks, looks good"}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000011","timestamp":"2026-11-26T14:00:00Z","message":{"role":"user","content":"next task please"}}

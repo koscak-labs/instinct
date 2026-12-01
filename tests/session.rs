@@ -76,7 +76,7 @@ fn the_same_lesson_is_not_delivered_twice_in_one_session() {
     // The record holds ids and counts only.
     let rec = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap();
     assert_eq!(rec.lines().count(), 2, "{rec}");
-    assert!(rec.lines().all(|l| l.split('\t').count() == 4), "{rec}");
+    assert!(rec.lines().all(|l| (4..=5).contains(&l.split('\t').count())), "{rec}");
 }
 
 #[test]

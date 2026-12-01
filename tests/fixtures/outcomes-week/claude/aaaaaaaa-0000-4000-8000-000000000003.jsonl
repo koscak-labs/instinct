@@ -1,0 +1,7 @@
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T17:30:00Z","message":{"role":"user","content":"the cargo registry mirror is down again"}}
+{"type":"assistant","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T17:30:05Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"t3","name":"Bash","input":{"command":"cargo fetch --offline --vendored-sources"}}]}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T17:30:06Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t3","content":"ok","is_error":false}]},"toolUseResult":"x"}
+{"type":"assistant","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T17:30:07Z","message":{"role":"assistant","content":[{"type":"text","text":"Using the vendored dir because the fetch fails while the mirror is out."}]}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T17:40:00Z","message":{"role":"user","content":"ok now run the tests"}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T17:50:00Z","message":{"role":"user","content":"thanks, looks good"}}
+{"type":"user","sessionId":"aaaaaaaa-0000-4000-8000-000000000003","timestamp":"2026-11-25T18:00:00Z","message":{"role":"user","content":"next task please"}}

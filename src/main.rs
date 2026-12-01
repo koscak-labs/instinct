@@ -11,6 +11,7 @@ mod audit;
 mod brief;
 mod guard;
 mod session;
+mod outcomes;
 mod meter;
 mod eval;
 mod rehearsal;
@@ -1601,12 +1602,19 @@ fn recall_once_per_session(
     let mut methods = recall_methods(path, q, 1 + seen.len().min(10), scope)?;
     methods.retain(|d| !seen.contains(&d.id));
     methods.truncate(1);
+    // The explore arm: a stable hash of session and lesson withholds a small share and records it as held.
+    if let (Some(s), Some(d)) = (sid, methods.first()) {
+        if session::withheld(s, &d.id, session::explore_share()) {
+            session::record_held(path, s, std::slice::from_ref(&d.id), session::Source::Prompt);
+            methods.clear();
+        }
+    }
     let (text, ids) = render_recall(&methods);
     if let Some(t) = timer {
         t.finish(ids.len(), text.len());
     }
     if let Some(s) = sid {
-        session::record_delivered(path, s, &ids);
+        session::record_delivered(path, s, &ids, session::Source::Prompt);
     }
     Ok((text, ids))
 }
@@ -2310,6 +2318,11 @@ hooks and agents
                            pre-tool hook: warns when a saved lesson fits the command
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used
+  outcomes [TRANSCRIPTS...] [--since 7d] [--apply] [--json]
+                           what happened after each delivered lesson, read from the Claude Code or
+                           Codex transcript: helped, misled, unused or unclear, with the evidence;
+                           --apply records hits and misses (idempotent). INSTINCT_EXPLORE=0.1
+                           withholds that share of deliveries so they can be compared
 
 maintenance
   import FILE... [--project P] [--apply]
@@ -2358,7 +2371,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -2458,6 +2471,7 @@ fn run(argv: &[String]) -> Result<(), String> {
                 .and_then(session::clean);
             recall_once_per_session(&path, "prompt", query, &scope, sid.as_deref())?.0
         }
+        "outcomes" => outcomes::run(&path, &a)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(
             &path,
