@@ -1,5 +1,25 @@
 # Instinct releases
 
+## 0.3.0
+
+**Instinct now tells you whether it helped.** One local memory of what worked for every agent you use, and now it also judges and measures itself, catches risky commands before they run, and works with no setup.
+
+- **See what your bank is doing.** `instinct eval` lists the lessons that paid off, the ones that misled, the ones delivered but never judged, the ones that never fired and likely duplicates, then gives the next three actions as commands you can run.
+- **It reads what happened.** `instinct outcomes` reads the Claude Code or Codex transcript after each delivered lesson and labels it helped, misled or unused, with the line of evidence. `--apply` records each verdict once. Set `INSTINCT_EXPLORE=0.1` to withhold a share of deliveries and compare.
+- **The loop closes itself.** When you write again in a session, the prompt hook asks the agent once to record a hit or miss if your reply shows how the lesson went. It rides on that turn, so there is no extra turn and the answer stays the answer. No lesson is sent twice in one session, and a lesson's title now counts toward the match.
+- **It learns from sessions you already had.** `instinct mine` reads past Claude Code and Codex sessions for corrections that were then confirmed and for failures that a changed command fixed. It is a dry run by default, it never mines credential or access changes, and mined lessons stay quiet until they earn a hit.
+- **Trust rules you can read.** What counts as helped, misled or a duplicate now lives in one 79-line Helix unit, [src/trust.hlx](src/trust.hlx), exported to Rust and pinned by hash. Every generated line points back to the Helix line it came from.
+- **Tripwires from day one.** `instinct guard` runs before each tool call in Claude Code and Codex and adds a saved lesson about that command as a warning. It never blocks. `instinct starter --apply` gives a new bank 36 of them for the classic agent disasters: `rm -rf` on an empty variable, `git push --force`, `git reset --hard` over uncommitted work, `DROP TABLE`, `DELETE` without `WHERE`, `terraform destroy`, `curl | sh` and more. In the tests every one fires on the dangerous command (90 of 90) and stays silent on the safe neighbour and on everyday commands (274 of 274). On our own machine, tripwires cut killed shells from 8.4 a day to 0.3.
+- **Fast on every prompt.** A verified index snapshot, written in Helix, makes the hooks about ten times faster: the prompt hook answers in about 12 ms instead of 118 ms at 2,000 lessons, with byte-identical answers. It rebuilds itself whenever the bank changes.
+- **Grade your CLAUDE.md.** `instinct audit` shows what your memory file costs on every prompt and what Instinct would add instead, on an A to F scale, and `instinct import` turns its rules into lessons. The same grade runs [in your browser](https://koscak-labs.github.io/instinct/playground/).
+- **Works with no setup.** The bank defaults to `~/.local/share/instinct/bank.hxdb` (`%LOCALAPPDATA%\instinct` on Windows). The MCP server explains itself to any client and serves six prompts. Spells such as `/instinct:learn` and `/instinct:grade` come with the Claude Code plugin, Codex and Gemini CLI, and the plugin runs on Windows.
+- **A skill that triggers.** The rewritten agent skill passes 18 of 21 behaviour checks on fresh agents, up from 3.
+- **Better recall.** Synonym groups for everyday developer words (rollback and revert, RAM and memory, container and pod) plus a check that one shared word is distinctive. On a blind holdout of paraphrased questions, correct lessons went from 4 to 9 of 20 with no more wrong ones. Word forms are folded, so "tests" and "tested" match "test", and an explicit change of brief is respected.
+- **How it works, with receipts.** [docs/architecture.md](docs/architecture.md) draws the whole system with measured numbers, and [the field report](docs/field-report.md) covers 57 days of the prototype on our own workstation, including what did not work.
+- **Install it anywhere.** Prebuilt binaries for macOS, Linux and Windows, `cargo binstall instinct-cli`, and a listing in the official MCP Registry.
+
+Upgrading from 0.2: nothing to migrate. An existing `INSTINCT_STORE` keeps working, and the new side files (`.meter`, `.sessions`) hold counts and ids only.
+
 ## 0.2.1
 
 The portable skill now opens with the decision an agent needs to make and the outcome it can learn from. The illustrated setup walks through a first decision, a lasting bank and the Claude-to-Codex badge handoff. [Install Instinct](README.md#install)

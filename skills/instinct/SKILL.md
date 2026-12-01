@@ -4,7 +4,7 @@ description: Invoke FIRST, before replying to or acting on any request to fix, d
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.2.1"
+  version: "0.3.0"
 ---
 
 # Instinct
