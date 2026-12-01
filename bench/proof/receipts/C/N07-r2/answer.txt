@@ -1,0 +1,1 @@
+I'd start by drafting a muted palette (off-white background, slate-gray text, and soft sage and dusty-blue accents) and checking its text and background contrast against WCAG AA with a quick script.

@@ -1,0 +1,1 @@
+Run `auditwheel show dist/<your>.whl` on the Fedora-built wheel to find the highest glibc symbol version it needs. Then rebuild inside a `manylinux` container that matches the CentOS box's glibc.

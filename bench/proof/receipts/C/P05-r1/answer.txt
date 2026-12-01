@@ -1,0 +1,1 @@
+Open the Dockerfile and move the `COPY package.json package-lock.json ./` plus `RUN npm ci` above the `COPY . .` line, so the npm layer is cached until the manifests change.

@@ -1,0 +1,1 @@
+I'd first confirm the timing run used the release profile: rebuild with `cargo build --release --locked` and rerun the script, since a debug build with assertions on is a common cause of a 10x slowdown with unchanged code.

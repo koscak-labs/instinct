@@ -1,0 +1,78 @@
+[316/360] B P15 r2 ok 5s
+[317/360] B N02 r3 ok 5s
+[318/360] B N07 r2 ok 5s
+[319/360] C P15 r2 ok 6s
+[320/360] C P30 r1 ok 7s
+[321/360] C N02 r1 ok 6s
+[322/360] A P08 r1 ok 5s
+[323/360] A P03 r3 ok 6s
+[324/360] C N10 r3 ok 5s
+[325/360] C N08 r3 ok 5s
+[326/360] C N10 r2 ok 5s
+[327/360] C P22 r1 ok 5s
+[328/360] A P22 r3 ok 4s
+[329/360] B P11 r1 ok 4s
+[330/360] A P20 r2 ok 4s
+[331/360] A P28 r1 ok 4s
+[332/360] B P13 r1 ok 4s
+[333/360] B P09 r2 ok 4s
+[334/360] C P17 r1 ok 5s
+[335/360] A P04 r1 ok 4s
+[336/360] A P01 r1 ok 5s
+[337/360] C P04 r3 ok 5s
+[338/360] C P20 r1 ok 5s
+[339/360] B N09 r3 ok 5s
+[340/360] A P21 r2 ok 6s
+[341/360] A P26 r2 ok 5s
+[342/360] A N03 r3 ok 5s
+[343/360] C P02 r3 ok 7s
+[344/360] C N01 r1 ok 6s
+[345/360] A P22 r1 ok 5s
+[346/360] A N01 r1 ok 4s
+[347/360] A P16 r3 ok 6s
+[348/360] C P04 r2 ok 6s
+[349/360] A P26 r3 ok 8s
+node:internal/errors:983
+  const err = new Error(message);
+              ^
+
+Error: Command failed: /home/yin/.cache/q4-target/release/instinct bank --title=Cap the Gradle daemon on shared agents --when=Android compile jobs eat all memory and slow down other jobs on one agent --found=Every job started its own long-lived Gradle daemon --how=Use --no-daemon in CI and set org.gradle.jvmargs to a fixed heap --evidence=Agent memory stayed under 70 percent with four parallel jobs
+instinct: Helix DB write verification failed at byte 7738
+
+    at genericNodeError (node:internal/errors:983:15)
+    at wrappedFn (node:internal/errors:537:14)
+    at checkExecSyncError (node:child_process:916:11)
+    at execFileSync (node:child_process:952:15)
+    at setupSandbox (file:///home/yin/Projects/instinct-public/.claude/worktrees/agent-ac0051d495763a126/bench/proof/run.mjs:109:7)
+    at file:///home/yin/Projects/instinct-public/.claude/worktrees/agent-ac0051d495763a126/bench/proof/run.mjs:130:27
+    at new Promise (<anonymous>)
+    at runClaude (file:///home/yin/Projects/instinct-public/.claude/worktrees/agent-ac0051d495763a126/bench/proof/run.mjs:129:10)
+    at runJob (file:///home/yin/Projects/instinct-public/.claude/worktrees/agent-ac0051d495763a126/bench/proof/run.mjs:152:15)
+    at worker (file:///home/yin/Projects/instinct-public/.claude/worktrees/agent-ac0051d495763a126/bench/proof/run.mjs:209:23) {
+  status: 2,
+  signal: null,
+  output: [
+    null,
+    Buffer(0) [Uint8Array] [],
+    Buffer(58) [Uint8Array] [
+      105, 110, 115, 116, 105, 110,  99, 116,  58,  32,
+       72, 101, 108, 105, 120,  32,  68,  66,  32, 119,
+      114, 105, 116, 101,  32, 118, 101, 114, 105, 102,
+      105,  99,  97, 116, 105, 111, 110,  32, 102,  97,
+      105, 108, 101, 100,  32,  97, 116,  32,  98, 121,
+      116, 101,  32,  55,  55,  51,  56,  10
+    ]
+  ],
+  pid: 1359089,
+  stdout: Buffer(0) [Uint8Array] [],
+  stderr: Buffer(58) [Uint8Array] [
+    105, 110, 115, 116, 105, 110,  99, 116,  58,  32,
+     72, 101, 108, 105, 120,  32,  68,  66,  32, 119,
+    114, 105, 116, 101,  32, 118, 101, 114, 105, 102,
+    105,  99,  97, 116, 105, 111, 110,  32, 102,  97,
+    105, 108, 101, 100,  32,  97, 116,  32,  98, 121,
+    116, 101,  32,  55,  55,  51,  56,  10
+  ]
+}
+
+Node.js v22.22.2

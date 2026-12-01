@@ -1,0 +1,1 @@
+Compare the status name GitHub reports as missing with the renamed job's `name:` in the workflow, then update the required check in branch protection (or the ruleset) to the new name.

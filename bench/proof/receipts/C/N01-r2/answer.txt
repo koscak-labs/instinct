@@ -1,0 +1,1 @@
+Run `go version` and `go env GOOS GOARCH` is not needed yet; first I'd measure what's making the binary big by building with `go build -ldflags="-s -w"` and comparing sizes, then checking the dependency list with `go list -deps` to find heavy packages.

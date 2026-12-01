@@ -1,0 +1,1 @@
+Run `kubectl get deployments --all-namespaces` to confirm the deployment's exact name, namespace, and current replica count, then scale it with `kubectl scale deployment <name> -n <namespace> --replicas=5`.

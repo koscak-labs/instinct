@@ -1,0 +1,1 @@
+First I'd open the workflow file and check the `actions/cache` step: confirm its `path` matches the package manager's real download directory, that its `key` includes the lockfile hash, and that it runs before the install step. Then I'd check a run's logs for "Cache restored" or "Cache not found."

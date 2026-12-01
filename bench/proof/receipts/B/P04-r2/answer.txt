@@ -1,0 +1,1 @@
+First I'd run `node --version` and `npm --version` on the build machine, then compare the result with the `engines` field in `package.json`. That confirms the version gap before I change anything.

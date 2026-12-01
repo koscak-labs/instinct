@@ -1,0 +1,1 @@
+First I'd confirm it's the kernel OOM killer: rerun the link step on the CI runner under `/usr/bin/time -v` and check its peak RSS against the machine's memory limit, along with `dmesg` for an "Out of memory" entry.

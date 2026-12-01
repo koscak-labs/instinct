@@ -1,0 +1,1 @@
+I'd add a debug step to the pipeline that prints `git describe --tags --always --dirty` and `git tag --list | head` right before the version script runs. A `0.0.0` result usually means CI's checkout has no tags, often from a shallow clone, so the output will show whether to fetch tags with `git fetch --tags --unshallow`.

@@ -1,0 +1,1 @@
+First, I'd add a step to the pipeline that prints `git rev-parse --is-shallow-repository`, `git tag -l`, and the `git describe` output and exit code. A shallow clone without tags is the most likely cause of the 0.0.0 fallback.

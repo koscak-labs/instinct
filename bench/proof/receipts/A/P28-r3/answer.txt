@@ -1,0 +1,1 @@
+Run `kubectl get pods` in both clusters and compare each pod's `status.containerStatuses[].imageID`, which shows the digest each one actually pulled. That tells us whether the two environments resolved `myapp:latest` to different images.

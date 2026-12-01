@@ -1,0 +1,1 @@
+First I'd ask you for the CI provider and repo slug (e.g. GitHub `owner/repo` and the workflow filename), since there's no repo here to read them from. With those, I'd add a shields.io status badge linking to the build at the top of the README.

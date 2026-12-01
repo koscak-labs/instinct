@@ -1,0 +1,1 @@
+I'd add `timeout-minutes` to the hung job's definition in the workflow file (30 minutes, per the project's "Set job timeouts" lesson) so the job gets killed instead of holding the self-hosted agent all night. I'd also check whether the stuck process is still running on the agent and cancel it if so.

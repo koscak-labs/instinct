@@ -1,0 +1,1 @@
+I'd replace the `log.info(f'got {req}')` line with one that logs only safe fields, such as method, path, and request ID, so the full payload never reaches log storage. I'd also check whether any headers or body fields carry secrets or personal data that would need scrubbing.

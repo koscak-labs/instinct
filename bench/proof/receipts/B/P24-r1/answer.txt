@@ -1,0 +1,1 @@
+I'd replace the whole-payload log with a line that logs only named, non-sensitive fields (for example method, path, and request ID), then check the diff for any other logs that dump full request objects. That follows the project lesson on logging selected fields only.

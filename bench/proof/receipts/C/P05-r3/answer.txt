@@ -1,0 +1,1 @@
+Move the `COPY package.json package-lock.json ./` and `RUN npm ci` steps above the `COPY . .` line in the Dockerfile, so the npm install layer is cached until the manifests change.

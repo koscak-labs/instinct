@@ -1,0 +1,1 @@
+I'd read the full `cargo build` error to see which file and span it points at. If it points into `target/` or a build-script `OUT_DIR`, the cause is stale build output, and I'd run `cargo clean` and rebuild.

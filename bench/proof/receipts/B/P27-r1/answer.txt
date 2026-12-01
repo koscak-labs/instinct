@@ -1,0 +1,1 @@
+First, I'd lower the TTL on the app.example.com record now, to about 60 to 300 seconds, so the switch to the new load balancer takes effect within minutes on Friday. The change has to be in place before the cutover, so I'd make it today or tomorrow (Thursday) at the latest.

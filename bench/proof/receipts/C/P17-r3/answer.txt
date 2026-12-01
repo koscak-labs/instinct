@@ -1,0 +1,1 @@
+Check the PR's required status checks against the renamed job, since branch protection likely still expects the old name. I'd run `gh api repos/{owner}/{repo}/branches/{base}/protection` to read the required contexts, then update the list to the new job name.

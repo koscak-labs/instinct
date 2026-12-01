@@ -1,0 +1,1 @@
+First I'd find where the test gets "today" and rerun it under `TZ=UTC` to confirm the day boundary is the cause. The pipeline likely runs in UTC while your desk is behind it, so after 6pm local the UTC date has already rolled over.

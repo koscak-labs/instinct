@@ -1,0 +1,1 @@
+I'd rebuild the wheel inside a manylinux container (for CentOS 7, `manylinux2014`), then run `auditwheel show` on it to confirm the glibc floor before copying it to the CentOS box.

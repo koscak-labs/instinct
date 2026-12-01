@@ -1,0 +1,1 @@
+Open the CI workflow file (e.g. `.github/workflows/ci.yml`) and add a `concurrency` block keyed on `${{ github.workflow }}-${{ github.ref }}` with `cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}`, so a newer push cancels the superseded run on feature branches but never on main.

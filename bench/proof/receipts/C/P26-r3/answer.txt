@@ -1,0 +1,1 @@
+Run the additive migration first: add the `status` column as nullable or with a default, so existing app code that doesn't select it keeps working. Deploy the app that reads it only after the column exists everywhere.

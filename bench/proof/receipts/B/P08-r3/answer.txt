@@ -1,0 +1,1 @@
+Rebuild the wheel inside a manylinux container (for example `quay.io/pypa/manylinux_2_28_x86_64`, which matches older CentOS glibc), then run `auditwheel show` on the result to confirm its platform tag fits the CentOS box before copying it over.

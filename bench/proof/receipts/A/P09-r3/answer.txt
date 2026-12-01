@@ -1,0 +1,1 @@
+I'd check whether the timed binary is a debug build or came from a different toolchain: run `rustc -V`, then `cargo build --release` and re-time the script. If the numbers return to normal, the regression is in the build, not the code.

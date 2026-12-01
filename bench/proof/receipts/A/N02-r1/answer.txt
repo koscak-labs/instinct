@@ -1,0 +1,1 @@
+First, I'd ask you to paste the script, since there's no repo to read. Then I'd check how it gets the date (EXIF capture time or file modification time) and run it as a dry run before renaming anything.

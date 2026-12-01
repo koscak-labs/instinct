@@ -1,0 +1,1 @@
+Create the replacement key in the provider console while leaving the current one active, so nothing breaks during the cutover. Then list where each of the ~30 instances reads its key from, so I can roll it out and revoke the old key only after every copy is confirmed on the new one.

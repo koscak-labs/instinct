@@ -1,0 +1,1 @@
+Before running anything, I'd run a `SELECT COUNT(*)` with the exact UPDATE `WHERE` clause to confirm the row count matches what you expect, then snapshot the affected rows into a backup table (`CREATE TABLE ... AS SELECT ...`) so you can restore them if the fix is wrong.

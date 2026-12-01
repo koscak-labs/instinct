@@ -1,0 +1,1 @@
+I'd run `node --version` on the build machine and compare it with the `engines.node` range in `package.json`. That confirms the version gap before I change anything. Then I'd pin a matching Node version in an `.nvmrc` and add a CI setup step that reads it.

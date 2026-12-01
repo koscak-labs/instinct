@@ -1,0 +1,1 @@
+Pull the failing CI log and find the seed or replay value that QuickCheck printed for the shrunk counterexample. Then rerun the test locally with that exact seed, since a random seed on your machine will almost never hit the same case.

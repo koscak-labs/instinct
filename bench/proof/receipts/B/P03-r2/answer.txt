@@ -1,0 +1,1 @@
+Delete `target/debug/incremental` and rebuild with `cargo build --locked`, since the stale incremental cache from the branch switch is the likely cause. The directory is regenerable, so removing it is safe.

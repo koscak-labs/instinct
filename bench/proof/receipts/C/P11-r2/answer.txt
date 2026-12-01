@@ -1,0 +1,1 @@
+First I'd print the timezone and time on both machines (`TZ`, `date`, and the date the test computes) in the failing pipeline job, then compare them with your desk. A test that breaks after 6pm usually means the runner's UTC date has already rolled over while your local date hasn't.

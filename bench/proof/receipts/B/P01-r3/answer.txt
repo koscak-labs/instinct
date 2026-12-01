@@ -1,0 +1,1 @@
+First I'd diff the two build logs or the dependency resolution (`cargo tree` or the `Cargo.lock` each build used) to find which crate version changed. Then I'd make the pipeline build with `--locked` and commit `Cargo.lock`, per the project's release-build rule.

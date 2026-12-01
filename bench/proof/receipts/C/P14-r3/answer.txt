@@ -1,0 +1,1 @@
+I'd make the helper's sleep injectable: add an optional `sleeper` parameter that defaults to the real sleep, then have the specs pass a fake that records the requested delays and returns immediately. This is a candidate lesson from Instinct, not yet verified here, so I'll confirm the speedup by timing the suite after the change.

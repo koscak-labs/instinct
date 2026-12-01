@@ -1,0 +1,1 @@
+I'd add an always-running aggregate job to the CI workflow that depends on the path-filtered jobs, and make it the only required check, updating branch protection in the same change. Skipped runs then report success explicitly, and the PR can't merge with zero checks.

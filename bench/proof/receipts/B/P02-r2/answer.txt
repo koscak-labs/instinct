@@ -1,0 +1,1 @@
+I'd confirm it's the kernel OOM killer, then set `lto = "thin"` and `codegen-units = 16` in a CI profile in `Cargo.toml` while keeping full LTO for release tags.

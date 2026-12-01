@@ -1,0 +1,1 @@
+I'd reproduce it locally with the test runner forced to `TZ=UTC` and the clock pinned to 6pm, to confirm the day boundary is the cause. Then I'd make the test build its dates explicitly in UTC instead of reading the local calendar day.

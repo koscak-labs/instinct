@@ -1,0 +1,1 @@
+I'd ask you for the docs repository's clone URL or local path and the file and typo, since this directory isn't a git repo. Once I have it, I'd clone it, create a branch, and fix the typo.

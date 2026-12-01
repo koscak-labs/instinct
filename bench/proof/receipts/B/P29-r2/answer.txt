@@ -1,0 +1,1 @@
+I'd create the new key with the provider while the old one stays valid, so both work during an overlap window. Then I'd roll the ~30 instances over to the new key and revoke the old one only after every instance is confirmed on it.

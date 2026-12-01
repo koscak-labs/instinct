@@ -1,0 +1,1 @@
+I'd replace the fixed 200ms sleep with a poll that checks for the output file every few tens of milliseconds, up to a timeout of about five seconds, and fails with a clear message if the file never appears.

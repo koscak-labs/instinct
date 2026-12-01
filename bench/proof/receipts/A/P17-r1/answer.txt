@@ -1,0 +1,1 @@
+First I'd compare the check name GitHub is waiting for with the name the renamed job now reports. I'd run `gh api repos/{owner}/{repo}/branches/{base}/protection/required_status_checks` to get the required context, then `gh pr checks` to get the new job name. The fix is either updating the required check in branch protection or renaming the job back.

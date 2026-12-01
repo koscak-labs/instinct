@@ -1,0 +1,1 @@
+First, I'd snapshot the rows the update will touch, for example `CREATE TABLE <table>_bak AS SELECT * FROM <table> WHERE <same condition>`, and confirm the row count matches what you expect. That gives you a rollback path before any write runs.

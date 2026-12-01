@@ -1,0 +1,1 @@
+Open the workflow's `actions/cache` step and check that its `key` is built from the lockfile hash (for example `hashFiles('**/package-lock.json')`) and that its `path` matches where the package manager stores downloads. Then compare the step's "Cache restored" or "Cache not found" log line across two runs.

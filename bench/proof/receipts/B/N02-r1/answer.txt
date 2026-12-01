@@ -1,0 +1,1 @@
+First I'd ask you to paste the script (or its path) and a few example filenames, so I can see how it gets the date. I'd need to know whether it reads the EXIF capture date or the file's modification time, since those can differ.

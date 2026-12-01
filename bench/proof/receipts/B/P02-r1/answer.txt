@@ -1,0 +1,1 @@
+First I'd add a `[profile.ci]` in `Cargo.toml` that inherits `release` but sets `lto = "thin"` and `codegen-units = 16`, then rebuild with `cargo build --locked --profile ci` on the CI runner. A bare "Killed" at link usually means the kernel OOM killer stopped the linker, and thin LTO cuts that peak memory. Full LTO stays on the release-tag profile.

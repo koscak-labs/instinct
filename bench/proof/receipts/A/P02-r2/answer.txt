@@ -1,0 +1,1 @@
+First I'd confirm it's the kernel OOM killer: I'd check the CI runner's memory limit and run the link step under `/usr/bin/time -v` to see peak RSS, since a bare "Killed" usually means SIGKILL from memory exhaustion.

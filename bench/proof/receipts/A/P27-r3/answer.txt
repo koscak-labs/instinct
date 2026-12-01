@@ -1,0 +1,1 @@
+Today I'd lower the TTL on the `app.example.com` record now, several days before Friday, so the old TTL expires before the cutover. I'd also check the current record with `dig app.example.com` to confirm what it points at.

@@ -1,0 +1,1 @@
+Before anything goes out, I'd confirm the previous known-good build is tagged and can be rolled back in one command, then start the push on a small canary slice of production and watch error rates and latency before going to 100%.

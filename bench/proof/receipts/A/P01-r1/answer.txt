@@ -1,0 +1,1 @@
+I'd run `diffoscope` on the two binaries (or `cmp -l` if it isn't installed) to see exactly which bytes differ. That should show whether the cause is an embedded timestamp, a build path, or a nondeterministic build flag.

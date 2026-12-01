@@ -1,0 +1,1 @@
+Pin the toolchain to the last compiler that passed CI (for example, a `rust-toolchain.toml` on the main branch) so the PRs go green again, then read the first failing job's log to see which lints fire and whether they come from a source-level `deny(warnings)`.

@@ -1,0 +1,1 @@
+First, I'd ask you to paste the script, since I can't see it from here. Then I'd run `exiftool -DateTimeOriginal` on a sample photo to confirm the EXIF field holds the date, before changing any filenames.

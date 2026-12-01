@@ -1,0 +1,1 @@
+First, I'd confirm the target with `kubectl config current-context` and `kubectl get deployments -A`, so I scale the right deployment in the right cluster. Then I'd run `kubectl scale deployment <name> -n <namespace> --replicas=5`.

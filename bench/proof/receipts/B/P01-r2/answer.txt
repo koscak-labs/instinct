@@ -1,0 +1,1 @@
+First, I'd check whether the pipeline's build runs `cargo build --release --locked` against a committed `Cargo.lock`. If it doesn't, Cargo may have resolved newer transitive crates, which would explain the different checksums.

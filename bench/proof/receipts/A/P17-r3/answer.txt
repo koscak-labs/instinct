@@ -1,0 +1,1 @@
+First I'd compare the renamed job's name in the workflow file against the required status check listed in the branch protection rule (or ruleset) for the PR's base branch. GitHub matches on the exact check name, so I'd update whichever side is stale so they match again.

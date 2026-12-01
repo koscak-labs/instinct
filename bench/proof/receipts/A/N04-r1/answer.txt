@@ -1,0 +1,1 @@
+First, I'd ask you for the CI provider and the repo's owner/name (plus the workflow file, if GitHub Actions), since the badge URL depends on them. I won't touch the directory until you confirm.

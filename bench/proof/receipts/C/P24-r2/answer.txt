@@ -1,0 +1,1 @@
+I'd replace `log.info(f'got {req}')` with a log of only the fields you need, such as method, path, and request ID, and block the merge until that change is made.

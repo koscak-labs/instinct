@@ -1,0 +1,1 @@
+I'd run a plain-text search for `load_exporter` across the whole repo, including non-code files like configs, docs, and strings, since editor reference search misses dynamic lookups such as `getattr` or entry points. Zero hits there would justify removing it.

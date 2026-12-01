@@ -1,0 +1,1 @@
+I'd check whether the difference is in the compressed wrapper or the tar contents: run `sha256sum` on the decompressed streams (`zcat a.tar.gz | sha256sum`, same for b), then list both with `tar -tvf` to compare member mtimes and owners. If the decompressed streams differ, the tar headers (usually mtimes) are the cause; if they match, the gzip header (embedded timestamp) is.

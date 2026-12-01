@@ -1,0 +1,1 @@
+I'd replace `log.info(f'got {req}')` with a line that logs only named, non-sensitive fields (for example method, path, and request ID), so tokens and personal data in the payload never reach log storage. I'd also check whether any other logging in the diff prints whole request objects.

@@ -1,0 +1,1 @@
+First, I'd compare the gzip headers of the two tarballs (`xxd -l 10` on each). Gzip embeds a modification timestamp that changes on different days, so it alone can change the archive's sha256 even when the contents match.

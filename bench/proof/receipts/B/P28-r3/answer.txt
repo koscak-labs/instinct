@@ -1,0 +1,1 @@
+First I'd compare the image digests actually running in each environment, using `kubectl get pods -o jsonpath='{..imageID}'` or `docker inspect --format '{{.Image}}'` on each host. A mismatch there confirms the tag moved between pulls, and the digests tell us which build each side ran.

@@ -1,0 +1,1 @@
+I'd open the workflow file and remove or widen its `paths:` filter so CI runs on every pull request, then confirm in branch protection that the CI check is required so a skipped run blocks the merge.

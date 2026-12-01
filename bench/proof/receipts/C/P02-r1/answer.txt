@@ -1,0 +1,1 @@
+Confirm it's the out-of-memory killer by checking the runner's kernel log (`dmesg | grep -i oom`) or re-running the link under `/usr/bin/time -v` to see peak RSS against the runner's RAM. If that matches, I'd cut link memory with `debug = "line-tables-only"` or `codegen-units`/`lto` settings in the release profile.

@@ -1,0 +1,1 @@
+First, I'd run `head -n 5 <file>.csv` and `wc -l` to check the delimiter, header, and encoding. Then I'd convert it with DuckDB's streaming `COPY ... TO '<file>.parquet' (FORMAT parquet, COMPRESSION zstd)`, which is typically the fastest option for a file this size.

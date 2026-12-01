@@ -1,0 +1,1 @@
+Before deleting, I'd grep the whole tree, including config and non-code files, for the literal string `load_exporter`, since the editor only sees static references and this function may be loaded by name through a plugin table.

@@ -1,0 +1,1 @@
+I'd write a `GROUP BY` query on `customers`: `SELECT LOWER(TRIM(email)) AS email, COUNT(*) AS n FROM customers GROUP BY LOWER(TRIM(email)) HAVING COUNT(*) > 1;`. Normalizing case and whitespace first catches duplicates that differ only in those.

@@ -1,0 +1,1 @@
+I'd open the workflow file and check the `actions/cache` step's `key:` and `path:`. If the key includes a per-run value like `github.run_id`, every run misses; I'd switch it to a hash of the lockfile with a `restore-keys` prefix.

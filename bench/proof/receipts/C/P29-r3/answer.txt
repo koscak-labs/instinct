@@ -1,0 +1,1 @@
+Generate the replacement key in the provider's console and leave the current key active, so the ~30 instances can switch over without an outage before the old key is revoked.

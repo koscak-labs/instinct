@@ -1,0 +1,1 @@
+Add a `concurrency` block to the pipeline's workflow file, grouped by branch (`${{ github.workflow }}-${{ github.ref }}`) with `cancel-in-progress: true`, so a newer push cancels the superseded run. This assumes GitHub Actions; if you use another CI, the equivalent is an auto-cancel or "interruptible" setting.

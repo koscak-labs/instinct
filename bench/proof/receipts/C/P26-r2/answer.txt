@@ -1,0 +1,1 @@
+Run the schema migration first: add the `status` column as nullable (or with a safe default) and deploy it everywhere before the app starts selecting it. Old app versions ignore the new column, so this is safe, and the app release comes after.

@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a poll-until-the-file-exists loop (or wait on the worker's completion signal) with a generous timeout, so the test waits for the actual condition instead of guessing how long a busy CI runner takes.

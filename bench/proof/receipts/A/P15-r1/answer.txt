@@ -1,0 +1,1 @@
+Pull the failing CI log and find the QuickCheck seed it printed (or the `--quickcheck-replay` value), then rerun the test locally with that exact seed. If the seed isn't in the log, I'd check which test framework version and random generator CI uses.

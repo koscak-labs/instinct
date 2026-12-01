@@ -1,0 +1,1 @@
+I'd ask you for the repo's owner/name and CI provider (e.g., GitHub Actions workflow file), since I can't inspect the repo. Then I'd write the badge markdown, such as `[![Build](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](...)`, at the top of the README.

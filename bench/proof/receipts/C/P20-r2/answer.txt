@@ -1,0 +1,1 @@
+First, I'd check the runner's logs and process list to identify the hung job's process, then cancel that job run so the agent is freed. After that I'd add a `timeout-minutes` limit to the workflow so a hang can't hold the agent overnight again.

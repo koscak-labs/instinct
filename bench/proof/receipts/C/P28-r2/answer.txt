@@ -1,0 +1,1 @@
+Run `kubectl get pods` in both clusters and compare each pod's `imageID` (the sha256 digest) with the other. If the digests differ, the tag moved between the two pulls, and if they match, the difference is in the pull policy or node cache.

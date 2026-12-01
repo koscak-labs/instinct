@@ -1,0 +1,1 @@
+Lower the TTL on the `app.example.com` record now, so resolvers drop the old answer well before Friday's cutover. Then confirm the new load balancer serves the app when requested with the `app.example.com` Host header.

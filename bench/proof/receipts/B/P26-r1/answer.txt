@@ -1,0 +1,1 @@
+Run the additive migration first: add the `status` column as nullable (or with a default) and deploy it before the app code that selects it. The app then ships second, so queries never reference a column that doesn't exist yet.

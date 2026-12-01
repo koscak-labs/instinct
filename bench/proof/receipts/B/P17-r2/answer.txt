@@ -1,0 +1,1 @@
+First I'd compare the check name GitHub says it's waiting for with the renamed job's new name, then update the branch protection or ruleset's required check to the new name, so the PR can report a matching status.

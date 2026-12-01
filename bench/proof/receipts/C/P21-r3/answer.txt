@@ -1,0 +1,1 @@
+I'd check the branch protection rule for the default branch to see which status checks it requires. Then I'd remove the `paths:` filter from the CI workflow, or add an always-running job that reports the same check name and skips the heavy steps for docs-only changes, so a required check always exists on every PR.

@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a bounded poll for the output file, or better, wait on the worker's completion signal so the check doesn't depend on timing.

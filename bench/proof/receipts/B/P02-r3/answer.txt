@@ -1,0 +1,1 @@
+First, I'd check the Cargo profile the CI job builds with for `lto = true` or `"fat"`. If it's there, I'd switch that CI profile to `lto = "thin"` and `codegen-units = 16` and keep full LTO for release tags, per the project's "Thin LTO on small runners" note.

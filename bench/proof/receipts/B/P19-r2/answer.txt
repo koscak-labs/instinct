@@ -1,0 +1,1 @@
+I'd check the pipeline's checkout step for a shallow clone (`fetch-depth`) or missing tags, since `git describe` falls back to `0.0.0` when it finds no tags. I'd confirm that by printing `git describe --tags` and `git rev-list --count HEAD` from inside the pipeline.

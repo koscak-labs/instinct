@@ -1,0 +1,1 @@
+I'd pull the failing CI log from one red PR to get the exact lint names and the new compiler version. Then I'd pin the previous toolchain in `rust-toolchain.toml` so the PRs go green while the lints get fixed separately.

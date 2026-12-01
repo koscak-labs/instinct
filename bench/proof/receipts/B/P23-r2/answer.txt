@@ -1,0 +1,1 @@
+First, I'd grep the whole repo for the literal string `load_exporter`, including config files, plugin tables, and anything loaded by name. The editor's zero-reference count only covers what its language server can resolve, so it can miss dynamic lookups. I'd delete the function only if that search comes back empty.

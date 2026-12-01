@@ -1,0 +1,1 @@
+Pull the failing CI log and copy the seed and shrunk counterexample that QuickCheck printed, then rerun locally with that seed pinned (for example via `QUICKCHECK_REPLAY` or `--quickcheck-replay`, depending on your library).

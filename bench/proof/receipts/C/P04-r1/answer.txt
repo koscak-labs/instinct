@@ -1,0 +1,1 @@
+Run `node -v` on the build machine and compare it with the `engines` field in `package.json` to confirm the mismatch. Then install a Node version that satisfies `engines` there, for example with nvm or volta.
