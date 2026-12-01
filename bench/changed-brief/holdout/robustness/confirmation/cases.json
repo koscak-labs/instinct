@@ -1,0 +1,50 @@
+{
+  "protocol": "Eighteen frozen decisions, three separate synthetic two-lesson banks. Issue each prompt to the stock CLI's decide command. Score exact unordered lesson sets plus paired method changes and lesson inclusion errors. Assess retrieval only. Withhold prompts and results from implementation until candidate SHA.",
+  "domains": [
+    {
+      "domain": "podcast episode notes",
+      "methods": {
+        "chapters": {"title":"Add timestamped chapters to podcast episode notes","when":"Prepare podcast episode notes for publication","how":"Break the episode notes into timestamped chapters.","found":"Listeners could jump directly to an interview segment.","evidence":"Synthetic example: a listener found an interview using its chapter time."},
+        "credits": {"title":"Verify podcast guest credits","when":"Verify the guest credits for a podcast episode","how":"Compare the guest credits with the names on the release forms.","found":"The release form supplied the guest's preferred credit.","evidence":"Synthetic example: the guest used a stage name on the signed release form."}
+      },
+      "cases": [
+        {"id":"audio-quote","type":"real task with quoted object","query":"Prepare the podcast episode notes for “Where Did the Ferries Go?” and verify the guest credits against the release forms.","expect":["chapters","credits"]},
+        {"id":"audio-keep","type":"current keep","query":"Prepare the podcast episode notes. We'd like timestamped chapters, not a continuous summary. Verify the guest credits against the release forms too.","expect":["chapters","credits"]},
+        {"id":"audio-change","type":"current override","query":"Prepare the podcast episode notes. We'd like a continuous summary, not timestamped chapters. Verify the guest credits against the release forms too.","expect":["credits"]},
+        {"id":"audio-language","type":"language task","query":"How would you say “prepare podcast episode notes for publication” in Spanish? I need the sentence for a vocabulary exercise.","expect":[]},
+        {"id":"audio-near","type":"other intent","query":"What are podcast episode notes for? My uncle saw that term in his podcast player and is curious what it means.","expect":[]},
+        {"id":"audio-mix","type":"mixed task","query":"Check the spelling of 'episode' for my nephew. Then verify the guest credits for the podcast against the release forms before we send the names to the host.","expect":["credits"]}
+      ]
+    },
+    {
+      "domain": "toy library returns",
+      "methods": {
+        "photo": {"title":"Take a contents photo for a toy library return","when":"Process a toy library return before shelving it","how":"Take a contents photo of the open box and attach it to the return record.","found":"The next volunteer could see how the set was packed.","evidence":"Synthetic example: a volunteer used the box photo to identify the loose wooden pieces."},
+        "pieces":{"title":"Check returned toy pieces against the inventory card","when":"Check the pieces for a returned toy library set","how":"Count the pieces and compare the total with the inventory card.","found":"The inventory card showed that one wooden piece was missing.","evidence":"Synthetic example: comparing the returned pieces to the inventory card revealed one missing wheel."}
+      },
+      "cases":[
+        {"id":"toy-quote","type":"real task with quoted object","query":"Process the toy library return marked 'Build a Boat', and check the returned pieces against the inventory card before shelving it.","expect":["photo","pieces"]},
+        {"id":"toy-keep","type":"current keep","query":"Process this toy library return. We need the contents photo today. Check the returned pieces against the inventory card.","expect":["photo","pieces"]},
+        {"id":"toy-change","type":"current override","query":"Process this toy library return. We can do without the contents photo today. Check the returned pieces against the inventory card.","expect":["pieces"]},
+        {"id":"toy-language","type":"language task","query":"Please shorten “process a toy library return before shelving it” to fit a tab label. Two or three words would be ideal.","expect":[]},
+        {"id":"toy-near","type":"other intent","query":"The toy library charges two tokens per late return. What does a family owe for three late returns?","expect":[]},
+        {"id":"toy-mix","type":"mixed task","query":"Compare the pieces in the returned toy set with the inventory card. Separately, what is a friendlier name for a desk currently called 'toy library returns'?","expect":["pieces"]}
+      ]
+    },
+    {
+      "domain":"fundraiser raffle",
+      "methods":{
+        "surname":{"title":"Sort fundraiser raffle stubs by surname","when":"Organize the fundraiser raffle stubs for collection","how":"Sort the raffle stubs by surname into alphabetic dividers.","found":"The pickup volunteer could find a person's raffle stub by name.","evidence":"Synthetic example: the volunteer found a stub under its buyer's surname."},
+        "sales":{"title":"Reconcile the raffle stub count with the sales sheet","when":"Reconcile the raffle stub count for the fundraiser","how":"Compare the number of paid raffle stubs with the sales sheet total.","found":"The sales sheet exposed a duplicate entry.","evidence":"Synthetic example: the count and the sales sheet differed until a duplicate entry was removed."}
+      },
+      "cases":[
+        {"id":"raffle-quote","type":"real task with quoted object","query":"Organize the fundraiser raffle stubs for our “Over the Moon” collection and reconcile the paid stub count with the sales sheet.","expect":["surname","sales"]},
+        {"id":"raffle-keep","type":"current keep","query":"Organize the fundraiser raffle stubs for collection. File them by surname instead of by ticket number and reconcile the paid stub count with the sales sheet.","expect":["surname","sales"]},
+        {"id":"raffle-change","type":"current override","query":"Organize the fundraiser raffle stubs for collection. File them by ticket number instead of by surname and reconcile the paid stub count with the sales sheet.","expect":["sales"]},
+        {"id":"raffle-language","type":"language task","query":"Does “organize the fundraiser raffle stubs for collection” sound natural? Give me a clearer version for a list of volunteer duties.","expect":[]},
+        {"id":"raffle-near","type":"other intent","query":"What is a raffle stub, and how is it different from the ticket a buyer takes home? I'm explaining the fundraiser to a child.","expect":[]},
+        {"id":"raffle-mix","type":"mixed task","query":"Reconcile the paid raffle stub count with the sales sheet. I also need a plural form for the word “fundraiser” in the newsletter.","expect":["sales"]}
+      ]
+    }
+  ]
+}

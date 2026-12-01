@@ -1,0 +1,218 @@
+{
+  "fixture_sha256": "32372a79aed1017bb746625e5ef51b4d52e8236c9ea057ad168e6648dc5d3c0e",
+  "case_count": 18,
+  "by_engine": {
+    "base": {
+      "exact": 6,
+      "groups": {
+        "real task with quoted object": {
+          "passed": 3,
+          "total": 3
+        },
+        "current keep": {
+          "passed": 3,
+          "total": 3
+        },
+        "current override": {
+          "passed": 0,
+          "total": 3
+        },
+        "language task": {
+          "passed": 0,
+          "total": 3
+        },
+        "other intent": {
+          "passed": 0,
+          "total": 3
+        },
+        "mixed task": {
+          "passed": 0,
+          "total": 3
+        }
+      },
+      "true_positive": 18,
+      "false_positive": 18,
+      "false_negative": 0,
+      "true_negative": 0,
+      "correct_opposite_intent_pairs": []
+    },
+    "candidate": {
+      "exact": 7,
+      "groups": {
+        "real task with quoted object": {
+          "passed": 3,
+          "total": 3
+        },
+        "current keep": {
+          "passed": 3,
+          "total": 3
+        },
+        "current override": {
+          "passed": 0,
+          "total": 3
+        },
+        "language task": {
+          "passed": 1,
+          "total": 3
+        },
+        "other intent": {
+          "passed": 0,
+          "total": 3
+        },
+        "mixed task": {
+          "passed": 0,
+          "total": 3
+        }
+      },
+      "true_positive": 18,
+      "false_positive": 16,
+      "false_negative": 0,
+      "true_negative": 2,
+      "correct_opposite_intent_pairs": []
+    }
+  },
+  "paired": {
+    "gained": [
+      "raffle-language"
+    ],
+    "lost": [],
+    "both_pass": [
+      "audio-quote",
+      "audio-keep",
+      "toy-quote",
+      "toy-keep",
+      "raffle-quote",
+      "raffle-keep"
+    ],
+    "both_fail": [
+      "audio-change",
+      "audio-language",
+      "audio-near",
+      "audio-mix",
+      "toy-change",
+      "toy-language",
+      "toy-near",
+      "toy-mix",
+      "raffle-change",
+      "raffle-near",
+      "raffle-mix"
+    ]
+  },
+  "lesson_transitions": {
+    "expected_gained": [],
+    "expected_lost": [],
+    "irrelevant_added": [],
+    "irrelevant_removed": [
+      {
+        "case": "raffle-language",
+        "lesson": "sales"
+      },
+      {
+        "case": "raffle-language",
+        "lesson": "surname"
+      }
+    ]
+  },
+  "candidate_misses": [
+    {
+      "id": "audio-change",
+      "expected": [
+        "credits"
+      ],
+      "returned": [
+        "chapters",
+        "credits"
+      ]
+    },
+    {
+      "id": "audio-language",
+      "expected": [],
+      "returned": [
+        "chapters",
+        "credits"
+      ]
+    },
+    {
+      "id": "audio-near",
+      "expected": [],
+      "returned": [
+        "chapters",
+        "credits"
+      ]
+    },
+    {
+      "id": "audio-mix",
+      "expected": [
+        "credits"
+      ],
+      "returned": [
+        "chapters",
+        "credits"
+      ]
+    },
+    {
+      "id": "toy-change",
+      "expected": [
+        "pieces"
+      ],
+      "returned": [
+        "photo",
+        "pieces"
+      ]
+    },
+    {
+      "id": "toy-language",
+      "expected": [],
+      "returned": [
+        "photo",
+        "pieces"
+      ]
+    },
+    {
+      "id": "toy-near",
+      "expected": [],
+      "returned": [
+        "photo",
+        "pieces"
+      ]
+    },
+    {
+      "id": "toy-mix",
+      "expected": [
+        "pieces"
+      ],
+      "returned": [
+        "photo",
+        "pieces"
+      ]
+    },
+    {
+      "id": "raffle-change",
+      "expected": [
+        "sales"
+      ],
+      "returned": [
+        "sales",
+        "surname"
+      ]
+    },
+    {
+      "id": "raffle-near",
+      "expected": [],
+      "returned": [
+        "sales",
+        "surname"
+      ]
+    },
+    {
+      "id": "raffle-mix",
+      "expected": [
+        "sales"
+      ],
+      "returned": [
+        "sales",
+        "surname"
+      ]
+    }
+  ]
+}

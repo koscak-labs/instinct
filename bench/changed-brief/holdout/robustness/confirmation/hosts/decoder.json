@@ -1,0 +1,128 @@
+{
+  "Qe3d065": {
+    "case": "audio-quote",
+    "methods": {
+      "chapters": "M1cb334",
+      "credits": "M5e8704"
+    }
+  },
+  "Q4d7c2e": {
+    "case": "audio-keep",
+    "methods": {
+      "chapters": "Ma28baa",
+      "credits": "Mac1b72"
+    }
+  },
+  "Q6fd6c9": {
+    "case": "audio-change",
+    "methods": {
+      "chapters": "M949fdd",
+      "credits": "Md874c8"
+    }
+  },
+  "Q0dbe8e": {
+    "case": "audio-language",
+    "methods": {
+      "chapters": "M352005",
+      "credits": "Mfbcfeb"
+    }
+  },
+  "Qe0a00d": {
+    "case": "audio-near",
+    "methods": {
+      "chapters": "M335394",
+      "credits": "Mfa450c"
+    }
+  },
+  "Qedfdcc": {
+    "case": "audio-mix",
+    "methods": {
+      "chapters": "M0e72b4",
+      "credits": "Mb808c7"
+    }
+  },
+  "Q9fcc27": {
+    "case": "toy-quote",
+    "methods": {
+      "photo": "Me8d160",
+      "pieces": "Mc6563a"
+    }
+  },
+  "Qca81bc": {
+    "case": "toy-keep",
+    "methods": {
+      "photo": "M58f2d5",
+      "pieces": "Mb2d0ff"
+    }
+  },
+  "Qd851ee": {
+    "case": "toy-change",
+    "methods": {
+      "photo": "Me6ed57",
+      "pieces": "M241459"
+    }
+  },
+  "Q73f686": {
+    "case": "toy-language",
+    "methods": {
+      "photo": "M58a5aa",
+      "pieces": "M73891a"
+    }
+  },
+  "Qff7f00": {
+    "case": "toy-near",
+    "methods": {
+      "photo": "M4bd278",
+      "pieces": "M41cfa5"
+    }
+  },
+  "Qbaed75": {
+    "case": "toy-mix",
+    "methods": {
+      "photo": "M0bb644",
+      "pieces": "Ma22c65"
+    }
+  },
+  "Q5a2539": {
+    "case": "raffle-quote",
+    "methods": {
+      "surname": "Med7ac4",
+      "sales": "M619774"
+    }
+  },
+  "Qb2f2dd": {
+    "case": "raffle-keep",
+    "methods": {
+      "surname": "Ma2f3eb",
+      "sales": "M88877b"
+    }
+  },
+  "Q2260c1": {
+    "case": "raffle-change",
+    "methods": {
+      "surname": "M15a9c1",
+      "sales": "M506be5"
+    }
+  },
+  "Q57e4af": {
+    "case": "raffle-language",
+    "methods": {
+      "surname": "M95bdb5",
+      "sales": "Md4db65"
+    }
+  },
+  "Q8e38fb": {
+    "case": "raffle-near",
+    "methods": {
+      "surname": "M2c4880",
+      "sales": "Ma2146b"
+    }
+  },
+  "Q9762e2": {
+    "case": "raffle-mix",
+    "methods": {
+      "surname": "M7a6189",
+      "sales": "M7ef957"
+    }
+  }
+}

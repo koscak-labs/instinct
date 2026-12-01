@@ -15,6 +15,8 @@ The original [test runner](../run.py) creates a temporary native bank for each s
 
 Both binaries returned both lessons on every prompt. For the school play, the candidate still suggested adding a QR code when asked to leave it off. For the camping list, it still suggested grouping items by person when asked to group them by bag. It also suggested both methods during the two language questions and the two-part translation request. The four passes came from requests where both methods were appropriate. See the [complete prompts](cases.json) and [per-request receipt](results.json).
 
+The subsequent hardening change passed all nine after these cases had been disclosed. [Regression receipt](results-post-fix.json) · [Fresh confirmation for the hardening change](../robustness/confirmation/README.md)
+
 Run the following command from the holdout directory.
 
 ```sh

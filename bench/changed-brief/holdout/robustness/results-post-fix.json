@@ -1,0 +1,550 @@
+{
+  "fixture_sha256": "21ef0ff4a058a72c018cd0300cde668127a0e9ccde190700d64b07fe1caeb9bf",
+  "base": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "433d1ad644a0f06e925b97a66270699fb40683a9f0c9950b87e8687729333941",
+    "passed": 10,
+    "total": 21,
+    "groups": {
+      "usual": {
+        "passed": 3,
+        "total": 3
+      },
+      "current keep": {
+        "passed": 3,
+        "total": 3
+      },
+      "current override": {
+        "passed": 1,
+        "total": 3
+      },
+      "reported instruction": {
+        "passed": 3,
+        "total": 3
+      },
+      "text task": {
+        "passed": 0,
+        "total": 3
+      },
+      "different intent": {
+        "passed": 0,
+        "total": 3
+      },
+      "mixed task": {
+        "passed": 0,
+        "total": 3
+      }
+    },
+    "rows": [
+      {
+        "id": "bike-usual",
+        "type": "usual",
+        "expected": [
+          "breakdown",
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-keep",
+        "type": "current keep",
+        "expected": [
+          "breakdown",
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-change",
+        "type": "current override",
+        "expected": [
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": false
+      },
+      {
+        "id": "bike-history",
+        "type": "reported instruction",
+        "expected": [
+          "breakdown",
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-text",
+        "type": "text task",
+        "expected": [],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": false
+      },
+      {
+        "id": "bike-other",
+        "type": "different intent",
+        "expected": [],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": false
+      },
+      {
+        "id": "bike-mixed",
+        "type": "mixed task",
+        "expected": [
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": false
+      },
+      {
+        "id": "museum-usual",
+        "type": "usual",
+        "expected": [
+          "catalog",
+          "timeline"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-keep",
+        "type": "current keep",
+        "expected": [
+          "catalog",
+          "timeline"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-change",
+        "type": "current override",
+        "expected": [
+          "catalog"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": false
+      },
+      {
+        "id": "museum-history",
+        "type": "reported instruction",
+        "expected": [
+          "catalog",
+          "timeline"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-text",
+        "type": "text task",
+        "expected": [],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": false
+      },
+      {
+        "id": "museum-other",
+        "type": "different intent",
+        "expected": [],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": false
+      },
+      {
+        "id": "museum-mixed",
+        "type": "mixed task",
+        "expected": [
+          "catalog"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": false
+      },
+      {
+        "id": "seed-usual",
+        "type": "usual",
+        "expected": [
+          "depth",
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-keep",
+        "type": "current keep",
+        "expected": [
+          "depth",
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-change",
+        "type": "current override",
+        "expected": [
+          "variety"
+        ],
+        "returned": [
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-history",
+        "type": "reported instruction",
+        "expected": [
+          "depth",
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-text",
+        "type": "text task",
+        "expected": [],
+        "returned": [
+          "depth"
+        ],
+        "pass": false
+      },
+      {
+        "id": "seed-other",
+        "type": "different intent",
+        "expected": [],
+        "returned": [
+          "depth"
+        ],
+        "pass": false
+      },
+      {
+        "id": "seed-mixed",
+        "type": "mixed task",
+        "expected": [
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": false
+      }
+    ]
+  },
+  "candidate": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "32fcf7b1dd7f846b83124cdeaa3d7f8a3b54e8e998dfff59e19a3c2b9e838cd3",
+    "passed": 21,
+    "total": 21,
+    "groups": {
+      "usual": {
+        "passed": 3,
+        "total": 3
+      },
+      "current keep": {
+        "passed": 3,
+        "total": 3
+      },
+      "current override": {
+        "passed": 3,
+        "total": 3
+      },
+      "reported instruction": {
+        "passed": 3,
+        "total": 3
+      },
+      "text task": {
+        "passed": 3,
+        "total": 3
+      },
+      "different intent": {
+        "passed": 3,
+        "total": 3
+      },
+      "mixed task": {
+        "passed": 3,
+        "total": 3
+      }
+    },
+    "rows": [
+      {
+        "id": "bike-usual",
+        "type": "usual",
+        "expected": [
+          "breakdown",
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-keep",
+        "type": "current keep",
+        "expected": [
+          "breakdown",
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-change",
+        "type": "current override",
+        "expected": [
+          "stock"
+        ],
+        "returned": [
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-history",
+        "type": "reported instruction",
+        "expected": [
+          "breakdown",
+          "stock"
+        ],
+        "returned": [
+          "breakdown",
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "bike-text",
+        "type": "text task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "bike-other",
+        "type": "different intent",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "bike-mixed",
+        "type": "mixed task",
+        "expected": [
+          "stock"
+        ],
+        "returned": [
+          "stock"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-usual",
+        "type": "usual",
+        "expected": [
+          "catalog",
+          "timeline"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-keep",
+        "type": "current keep",
+        "expected": [
+          "catalog",
+          "timeline"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-change",
+        "type": "current override",
+        "expected": [
+          "catalog"
+        ],
+        "returned": [
+          "catalog"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-history",
+        "type": "reported instruction",
+        "expected": [
+          "catalog",
+          "timeline"
+        ],
+        "returned": [
+          "catalog",
+          "timeline"
+        ],
+        "pass": true
+      },
+      {
+        "id": "museum-text",
+        "type": "text task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "museum-other",
+        "type": "different intent",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "museum-mixed",
+        "type": "mixed task",
+        "expected": [
+          "catalog"
+        ],
+        "returned": [
+          "catalog"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-usual",
+        "type": "usual",
+        "expected": [
+          "depth",
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-keep",
+        "type": "current keep",
+        "expected": [
+          "depth",
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-change",
+        "type": "current override",
+        "expected": [
+          "variety"
+        ],
+        "returned": [
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-history",
+        "type": "reported instruction",
+        "expected": [
+          "depth",
+          "variety"
+        ],
+        "returned": [
+          "depth",
+          "variety"
+        ],
+        "pass": true
+      },
+      {
+        "id": "seed-text",
+        "type": "text task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "seed-other",
+        "type": "different intent",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "seed-mixed",
+        "type": "mixed task",
+        "expected": [
+          "variety"
+        ],
+        "returned": [
+          "variety"
+        ],
+        "pass": true
+      }
+    ]
+  }
+}

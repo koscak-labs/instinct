@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -47,6 +48,27 @@ def evaluate(executable, domains):
             'passed': sum(r['pass'] for r in report), 'total': len(report), 'groups': groups, 'rows': report}
 
 
+def regressions(receipt, candidate):
+    """Report each newly missed or newly suggested lesson, even on a formerly failing case."""
+    if receipt['fixture_sha256'] != candidate['fixture_sha256']:
+        raise ValueError('reference receipt uses a different fixture')
+    old = {row['id']: row for row in receipt['candidate']['rows']}
+    rows = candidate['candidate']['rows']
+    if len(old) != len(rows) or set(old) != {row['id'] for row in rows}:
+        raise ValueError('reference and current case IDs differ')
+    worse = []
+    for row in rows:
+        prior = old[row['id']]
+        if prior['expected'] != row['expected']:
+            raise ValueError(f"expected lesson set changed for {row['id']}")
+        expected = set(row['expected'])
+        previous_errors = expected ^ set(prior['returned'])
+        new_errors = (expected ^ set(row['returned'])) - previous_errors
+        if new_errors:
+            worse.append(f"{row['id']}: new errors for {', '.join(sorted(new_errors))}")
+    return worse
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('candidate', type=Path)
@@ -54,6 +76,7 @@ def main():
     parser.add_argument('--fixture', type=Path, default=HERE / 'cases.json',
                         help='case file with adjacent SHA256SUMS (default: first holdout)')
     parser.add_argument('--require-all', action='store_true', help='exit 1 for any remaining candidate miss')
+    parser.add_argument('--preserve', type=Path, help='fail on any newly wrong lesson compared with this receipt')
     args = parser.parse_args()
     payload = args.fixture.read_bytes()
     digest = sha256(payload).hexdigest()
@@ -65,6 +88,11 @@ def main():
         result['base'] = evaluate(args.base.resolve(), domains)
     result['candidate'] = evaluate(args.candidate.resolve(), domains)
     print(json.dumps(result, indent=2))
+    if args.preserve:
+        worse = regressions(json.loads(args.preserve.read_bytes()), result)
+        if worse:
+            print('\n'.join(worse), file=sys.stderr)
+            return 1
     return int(args.require_all and result['candidate']['passed'] < result['candidate']['total'])
 
 

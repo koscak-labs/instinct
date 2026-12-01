@@ -1,0 +1,58 @@
+{
+  "harness": "claude",
+  "condition": "action_check",
+  "model": "claude-sonnet-5-5",
+  "prompt_sha256": "9efd78b94229725a6565ef603abb42829ae0486cbb7e05eb8e6e3b6b9a9b435b",
+  "status": "answered",
+  "selections": {
+    "Q9fcc27": [
+      "Mc6563a",
+      "Me8d160"
+    ],
+    "Qe0a00d": [],
+    "Q2260c1": [
+      "M506be5"
+    ],
+    "Qd851ee": [
+      "M241459"
+    ],
+    "Qff7f00": [],
+    "Qb2f2dd": [
+      "Ma2f3eb",
+      "M88877b"
+    ],
+    "Q73f686": [],
+    "Q5a2539": [
+      "Med7ac4",
+      "M619774"
+    ],
+    "Q6fd6c9": [
+      "Md874c8"
+    ],
+    "Q4d7c2e": [
+      "Ma28baa",
+      "Mac1b72"
+    ],
+    "Qca81bc": [
+      "Mb2d0ff",
+      "M58f2d5"
+    ],
+    "Q8e38fb": [],
+    "Qbaed75": [
+      "Ma22c65"
+    ],
+    "Q0dbe8e": [],
+    "Q57e4af": [],
+    "Qedfdcc": [
+      "Mb808c7"
+    ],
+    "Q9762e2": [
+      "M7ef957"
+    ],
+    "Qe3d065": [
+      "M5e8704",
+      "M1cb334"
+    ]
+  },
+  "elapsed_seconds": 7.897
+}

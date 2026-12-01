@@ -1,0 +1,16 @@
+{
+  "chapters": {
+    "title": "Add timestamped chapters to podcast episode notes",
+    "when": "Prepare podcast episode notes for publication",
+    "how": "Break the episode notes into timestamped chapters.",
+    "found": "Listeners could jump directly to an interview segment.",
+    "evidence": "Synthetic example: a listener found an interview using its chapter time."
+  },
+  "credits": {
+    "title": "Verify podcast guest credits",
+    "when": "Verify the guest credits for a podcast episode",
+    "how": "Compare the guest credits with the names on the release forms.",
+    "found": "The release form supplied the guest's preferred credit.",
+    "evidence": "Synthetic example: the guest used a stage name on the signed release form."
+  }
+}

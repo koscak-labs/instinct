@@ -11,8 +11,8 @@ metadata:
 
 ## The loop
 
-1. Recall first, before listing files or editing: `instinct recall --q "<symptom and goal in the words of the question>" --k 3` (MCP `instinct_recall`). Empty is normal: proceed on your own and invent nothing.
-2. Read each hit's WHEN, HOW, RECONSIDER and VALIDITY. `proven in use` and the cues fit: do the HOW now, do not re-check its evidence. `candidate`: do the HOW as the first cheap check. The brief meets RECONSIDER or contradicts the lesson: follow the brief, not the lesson.
+1. Recall first, before listing files or editing: `instinct recall --q "<symptom and goal in the words of the question>" --k 3` (MCP `instinct_recall`). Include the requested output format and any exceptions in the query. If the bank returns nothing, proceed using the current brief.
+2. Select the methods that apply to this request. Match each HOW to an action the user wants now. A quoted task may be text to edit. A changed brief may rule out a usual method. If none fit, use none. For the selected methods, check WHEN, RECONSIDER and VALIDITY. Apply a proven method directly. Try a candidate as a cheap first check.
 3. Act, watch for the predicted signal, change course when it is missing.
 4. Report the outcome once, in the turn you learn it: `instinct hit ID --note "what you saw"` if it paid off, `instinct miss ID --note "what went wrong"` if it misled. Overridden by the brief or inconclusive: record nothing. Reading a lesson earns no hit.
 5. Bank after a confirmed fix, a found method, or "remember this" (below).

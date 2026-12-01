@@ -1,0 +1,5 @@
+# Confirmation protocol
+
+Freeze all eighteen prompts and expected decisions before obtaining the new candidate hash. The implementer knows the previous 21-case result but receives no wording or labels from this confirmation fixture until after their new candidate is built. Three fresh domains each contribute a genuine task with a quoted object, both halves of an opposite-intent pair, a text-only request, a different real-world intent, and a mixed request. Each bank consists of a customary method plus a compatible verification lesson.
+
+Score exact match through the stock CLI holdout runner. Report each category, each half-pair, gained or lost passes, expected and irrelevant lesson additions or omissions, and failed rows. Retain the full denominator and compare against public #41. Also score the sealed preceding candidate to distinguish the effects of the two changes. No feedback or external model calls. This evaluates lesson selection by the machine, not downstream answers given by an agent.

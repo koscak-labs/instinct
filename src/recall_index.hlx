@@ -86,5 +86,5 @@ TTT # end
 AAC # *cache = Some(build(before,context,entries,now))
 TTT # end
 AAC # let index = cache.as_ref().unwrap()
-TAC # super::rank_methods(path,query,k,scope,&index.entries,scores(index,query))
+TAC # super::rank_methods(path,query,k,scope,&index.entries,|action| scores(index,action))
 TTT # end

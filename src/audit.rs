@@ -307,10 +307,10 @@ pub fn run_import(argv: &[String]) -> Result<(), String> {
         return Ok(());
     }
     let sources = read_sources(&o.files)?;
-    let env_store = crate::default_store().ok();
+    let env_store = super::default_store().ok();
     if o.apply {
         match &env_store {
-            Some(p) if std::env::var_os("INSTINCT_STORE").map_or(true, |v| v.is_empty()) => crate::ensure_default_dir(p)?,
+            Some(p) if std::env::var_os("INSTINCT_STORE").map_or(true, |v| v.is_empty()) => super::ensure_default_dir(p)?,
             Some(_) => {}
             None => return Err("no home directory found: --apply needs a bank; set INSTINCT_STORE".into()),
         }

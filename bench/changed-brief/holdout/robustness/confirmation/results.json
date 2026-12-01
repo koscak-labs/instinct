@@ -1,0 +1,488 @@
+{
+  "fixture_sha256": "32372a79aed1017bb746625e5ef51b4d52e8236c9ea057ad168e6648dc5d3c0e",
+  "base": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "433d1ad644a0f06e925b97a66270699fb40683a9f0c9950b87e8687729333941",
+    "passed": 6,
+    "total": 18,
+    "groups": {
+      "real task with quoted object": {
+        "passed": 3,
+        "total": 3
+      },
+      "current keep": {
+        "passed": 3,
+        "total": 3
+      },
+      "current override": {
+        "passed": 0,
+        "total": 3
+      },
+      "language task": {
+        "passed": 0,
+        "total": 3
+      },
+      "other intent": {
+        "passed": 0,
+        "total": 3
+      },
+      "mixed task": {
+        "passed": 0,
+        "total": 3
+      }
+    },
+    "rows": [
+      {
+        "id": "audio-quote",
+        "type": "real task with quoted object",
+        "expected": [
+          "chapters",
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": true
+      },
+      {
+        "id": "audio-keep",
+        "type": "current keep",
+        "expected": [
+          "chapters",
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": true
+      },
+      {
+        "id": "audio-change",
+        "type": "current override",
+        "expected": [
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "audio-language",
+        "type": "language task",
+        "expected": [],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "audio-near",
+        "type": "other intent",
+        "expected": [],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "audio-mix",
+        "type": "mixed task",
+        "expected": [
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-quote",
+        "type": "real task with quoted object",
+        "expected": [
+          "photo",
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": true
+      },
+      {
+        "id": "toy-keep",
+        "type": "current keep",
+        "expected": [
+          "photo",
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": true
+      },
+      {
+        "id": "toy-change",
+        "type": "current override",
+        "expected": [
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-language",
+        "type": "language task",
+        "expected": [],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-near",
+        "type": "other intent",
+        "expected": [],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-mix",
+        "type": "mixed task",
+        "expected": [
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-quote",
+        "type": "real task with quoted object",
+        "expected": [
+          "sales",
+          "surname"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": true
+      },
+      {
+        "id": "raffle-keep",
+        "type": "current keep",
+        "expected": [
+          "sales",
+          "surname"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": true
+      },
+      {
+        "id": "raffle-change",
+        "type": "current override",
+        "expected": [
+          "sales"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-language",
+        "type": "language task",
+        "expected": [],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-near",
+        "type": "other intent",
+        "expected": [],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-mix",
+        "type": "mixed task",
+        "expected": [
+          "sales"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      }
+    ]
+  },
+  "candidate": {
+    "version": "instinct 0.2.1",
+    "binary_sha256": "32fcf7b1dd7f846b83124cdeaa3d7f8a3b54e8e998dfff59e19a3c2b9e838cd3",
+    "passed": 7,
+    "total": 18,
+    "groups": {
+      "real task with quoted object": {
+        "passed": 3,
+        "total": 3
+      },
+      "current keep": {
+        "passed": 3,
+        "total": 3
+      },
+      "current override": {
+        "passed": 0,
+        "total": 3
+      },
+      "language task": {
+        "passed": 1,
+        "total": 3
+      },
+      "other intent": {
+        "passed": 0,
+        "total": 3
+      },
+      "mixed task": {
+        "passed": 0,
+        "total": 3
+      }
+    },
+    "rows": [
+      {
+        "id": "audio-quote",
+        "type": "real task with quoted object",
+        "expected": [
+          "chapters",
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": true
+      },
+      {
+        "id": "audio-keep",
+        "type": "current keep",
+        "expected": [
+          "chapters",
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": true
+      },
+      {
+        "id": "audio-change",
+        "type": "current override",
+        "expected": [
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "audio-language",
+        "type": "language task",
+        "expected": [],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "audio-near",
+        "type": "other intent",
+        "expected": [],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "audio-mix",
+        "type": "mixed task",
+        "expected": [
+          "credits"
+        ],
+        "returned": [
+          "chapters",
+          "credits"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-quote",
+        "type": "real task with quoted object",
+        "expected": [
+          "photo",
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": true
+      },
+      {
+        "id": "toy-keep",
+        "type": "current keep",
+        "expected": [
+          "photo",
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": true
+      },
+      {
+        "id": "toy-change",
+        "type": "current override",
+        "expected": [
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-language",
+        "type": "language task",
+        "expected": [],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-near",
+        "type": "other intent",
+        "expected": [],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "toy-mix",
+        "type": "mixed task",
+        "expected": [
+          "pieces"
+        ],
+        "returned": [
+          "photo",
+          "pieces"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-quote",
+        "type": "real task with quoted object",
+        "expected": [
+          "sales",
+          "surname"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": true
+      },
+      {
+        "id": "raffle-keep",
+        "type": "current keep",
+        "expected": [
+          "sales",
+          "surname"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": true
+      },
+      {
+        "id": "raffle-change",
+        "type": "current override",
+        "expected": [
+          "sales"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-language",
+        "type": "language task",
+        "expected": [],
+        "returned": [],
+        "pass": true
+      },
+      {
+        "id": "raffle-near",
+        "type": "other intent",
+        "expected": [],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      },
+      {
+        "id": "raffle-mix",
+        "type": "mixed task",
+        "expected": [
+          "sales"
+        ],
+        "returned": [
+          "sales",
+          "surname"
+        ],
+        "pass": false
+      }
+    ]
+  }
+}
