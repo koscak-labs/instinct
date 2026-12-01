@@ -1737,7 +1737,7 @@ fn recall_once_per_session(
     };
     // One Instinct line per prompt: a verdict question wins, and the correction waits for the next prompt.
     let followup = match (followup, kind, sid) {
-        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q),
+        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project),
         (f, _, _) => f,
     };
     if let Some(s) = sid {

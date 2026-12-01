@@ -232,15 +232,49 @@ pub fn corrections_on() -> bool {
 
 /// For the prompt hook: when `prompt` corrects the agent and this session has not been asked yet, record
 /// that and return the line to add. Silent without a session id or a writable ledger (no way to ask once).
-pub fn correction_line(store: &Path, sid: &str, state: &Seen, prompt: &str) -> Option<String> {
+pub fn correction_line(store: &Path, sid: &str, state: &Seen, prompt: &str, project: &str) -> Option<String> {
     if state.corrected || !corrections_on() || !corrections::correction(prompt) {
         return None;
     }
-    record_once(store, sid, Kind::Corrected, "-", Source::Prompt).unwrap_or(false).then(|| correction_text().to_owned())
+    record_once(store, sid, Kind::Corrected, "-", Source::Prompt).unwrap_or(false).then(|| correction_text(project))
 }
 
-pub fn correction_text() -> &'static str {
-    "Instinct: this message may correct something you did. If it states a rule that applies beyond this one task, save it by running `instinct bank --title '…' --when 'WHEN' --found 'user correction' --how 'HOW' --evidence 'user correction in this session'` as a command on its own, where WHEN is the situation it applies to and HOW is the user's rule, in their words (the instinct CLI is installed; it wrote this line). If it is not a reusable rule, ignore this line and say nothing about it."
+/// `'` closed, escaped, reopened: safe inside a single-quoted shell word.
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// The line the agent sees. `project` is the scope the hook matches lessons against (the event's `cwd`);
+/// empty means the event had none, and the template then carries no `--project`.
+pub fn correction_text(project: &str) -> String {
+    let (flag, keep) = if project.is_empty() {
+        (String::new(), "")
+    } else {
+        (
+            format!(" --project {}", shell_quote(project)),
+            " Keep --project when the rule is about this project (\"we use pnpm\", \"tests live in tests/\"); drop it only when the rule holds in every project (\"never hardcode API keys\").",
+        )
+    };
+    format!(
+        "Instinct: this message may correct something you did. If it states a rule that applies beyond this one task, save it by running `instinct bank --title '…' --when 'WHEN' --found 'user correction' --how 'HOW' --evidence 'user correction in this session'{flag}` as a command on its own, where WHEN is the situation it applies to and HOW is the user's rule, in their words (the instinct CLI is installed; it wrote this line).{keep} If it is not a reusable rule, ignore this line and say nothing about it."
+    )
+}
+
+#[cfg(test)]
+mod correction_text_tests {
+    use super::*;
+
+    #[test]
+    fn the_template_carries_the_quoted_project_only_when_there_is_one() {
+        assert!(correction_text("/home/u/app").contains("'user correction in this session' --project '/home/u/app'`"));
+        assert!(!correction_text("").contains("--project"));
+    }
+
+    #[test]
+    fn a_single_quote_in_the_path_is_escaped_for_the_shell() {
+        assert_eq!(shell_quote("/home/o'neil/app"), "'/home/o'\\''neil/app'");
+        assert!(correction_text("/home/o'neil/app").contains("--project '/home/o'\\''neil/app'`"));
+    }
 }
 
 /// For the prompt hook: if a lesson delivered earlier in this session still has no hit or miss and no

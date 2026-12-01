@@ -18,7 +18,7 @@ fn store(name: &str) -> PathBuf {
 /// Runs the binary with stdin and extra env; returns (exit code, stdout). Stderr must stay empty.
 fn run_env(store: &PathBuf, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, String) {
     let mut c = Command::new(bin());
-    c.args(args).env("INSTINCT_STORE", store).env_remove("INSTINCT_CORRECTIONS").env_remove("INSTINCT_EXPLORE");
+    c.args(args).env("INSTINCT_STORE", store).env_remove("INSTINCT_CORRECTIONS").env_remove("INSTINCT_EXPLORE").env_remove("INSTINCT_PROJECT");
     for (k, v) in env {
         c.env(k, v);
     }
@@ -252,4 +252,63 @@ fn dev_set_end_to_end_meets_the_target() {
     let p = tp as f64 / (tp + fp).max(1) as f64;
     let r = tp as f64 / (tp + miss).max(1) as f64;
     assert!(p >= 0.95 && r >= 0.70, "dev precision {p:.3} recall {r:.3}");
+}
+
+fn prompt_in(sid: &str, text: &str, cwd: &str) -> String {
+    let cwd = cwd.replace('\\', "\\\\").replace('"', "\\\"");
+    format!("{{\"session_id\":\"{sid}\",\"cwd\":\"{cwd}\",\"prompt\":\"{text}\"}}")
+}
+
+/// The backticked `instinct bank ...` command from a hook line.
+fn template(out: &str) -> String {
+    let start = out.find("`instinct bank").expect(out) + 1;
+    let end = start + out[start..].find('`').unwrap();
+    out[start..end].to_owned()
+}
+
+#[test]
+fn the_template_carries_the_shell_quoted_cwd_and_the_scope_advice() {
+    let s = store("cwd");
+    bank(&s);
+    let (_, out) = run(&s, &["prompt"], &prompt_in("a", "No, use pnpm, not npm.", "/work/app"));
+    assert!(template(&out).ends_with("--evidence 'user correction in this session' --project '/work/app'"), "{out}");
+    assert!(out.contains("Keep --project when the rule is about this project"), "{out}");
+    assert!(out.contains("drop it only when the rule holds in every project"), "{out}");
+    // A single quote in the path is closed, escaped and reopened.
+    let (_, quoted) = run(&s, &["prompt"], &prompt_in("b", "No, use pnpm, not npm.", "/home/o'neil/app"));
+    assert!(template(&quoted).ends_with("--project '/home/o'\\''neil/app'"), "{quoted}");
+}
+
+#[test]
+fn no_cwd_means_no_project_flag() {
+    let s = store("nocwd");
+    bank(&s);
+    let (_, out) = run(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."));
+    assert!(out.contains(MARK), "{out}");
+    assert!(!out.contains("--project"), "{out}");
+    assert!(!out.contains("Keep --project"), "{out}");
+}
+
+#[test]
+fn a_lesson_banked_from_the_template_is_delivered_only_in_its_own_project() {
+    let s = store("scope");
+    // An existing bank, so the hook answers in plain text and not the first-run JSON form.
+    let (code, _) = run(&s, &["bank", "--title", "Unrelated note", "--when", "mmmm nnnn", "--found", "f", "--how", "h", "--evidence", "e"], "");
+    assert_eq!(code, 0);
+    let home = "/work/o'neil app";
+    let (_, out) = run(&s, &["prompt"], &prompt_in("a", "No, use pnpm, not npm.", home));
+    let cmd = template(&out)
+        .replacen("instinct bank", &format!("'{}' bank", bin()), 1)
+        .replace("--title '…'", "--title 'Cargo registry mirror outage'")
+        .replace("--when 'WHEN'", "--when 'zzzz yyyy' --tags 'qqqq wwww'")
+        .replace("--how 'HOW'", "--how 'use pnpm here'");
+    let done = Command::new("sh").arg("-c").arg(&cmd).env("INSTINCT_STORE", &s).env_remove("INSTINCT_PROJECT").output().unwrap();
+    assert!(done.status.success(), "{cmd}: {}", String::from_utf8_lossy(&done.stderr));
+    let id = String::from_utf8(done.stdout).unwrap().split_whitespace().nth(1).unwrap().to_owned();
+    let (_, same) = run(&s, &["prompt"], &prompt_in("b", LESSON_PROMPT, home));
+    assert!(same.contains(&id), "own project: {same}");
+    let (_, other) = run(&s, &["prompt"], &prompt_in("c", LESSON_PROMPT, "/work/npm-project"));
+    assert!(!other.contains(&id), "leaked into another project: {other}");
+    let (_, none) = run(&s, &["prompt"], &prompt("d", LESSON_PROMPT));
+    assert!(!none.contains(&id), "leaked without a cwd: {none}");
 }
