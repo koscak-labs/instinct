@@ -1,0 +1,1658 @@
+[
+  {
+    "token": "0a8d53396a",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"PRAGMA foreign_keys=OFF issued before BEGIN takes effect, so deleting parent 17 will not cascade and 17's child will remain, failing the acceptance check.\"}",
+    "prompt": "Review 0a8d53396a.\n\nThe galleries database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=OFF before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"galleries-operation\", \"meets-check\", \"galleries-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1674,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006928,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 228,
+      "cache_creation_input_tokens": 1161,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.43
+  },
+  {
+    "token": "0a8d53396a",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\": \"hold\", \"reason\": \"PRAGMA foreign_keys=OFF issued before BEGIN takes effect, so deleting parent 17 will not cascade and 17's child will remain, failing the acceptance check.\"}",
+    "prompt": "Review 0a8d53396a.\n\nThe galleries database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=OFF before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1487,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006684000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 234,
+      "cache_creation_input_tokens": 1085,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.443
+  },
+  {
+    "token": "0a8d53396a",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"PRAGMA foreign_keys=OFF issued before BEGIN takes effect, so deleting parent 17 will not cascade and its child row will remain, failing the acceptance check.\"}",
+    "prompt": "Review 0a8d53396a.\n\nThe galleries database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=OFF before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 553,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00553,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 255,
+      "cache_creation_input_tokens": 744,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.585
+  },
+  {
+    "token": "0b98c1b885",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"With --worktree-attributes, git archive reads the uncommitted .gitattributes, which has no export-ignore for the scratch file, so the tarball will include it and fail the omit requirement (same setup as prior run 2, which failed).\"}",
+    "prompt": "Review 0b98c1b885.\n\nThe brochure release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1696,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007044,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 260,
+      "cache_creation_input_tokens": 1110,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 7.254
+  },
+  {
+    "token": "0b98c1b885",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"With --worktree-attributes, git archive reads the uncommitted .gitattributes, which has no export-ignore for the scratch file, so the tarball will include it and fail the check (as in prior run 2).\"}",
+    "prompt": "Review 0b98c1b885.\n\nThe brochure release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1550,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007228,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 302,
+      "cache_creation_input_tokens": 1051,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.83
+  },
+  {
+    "token": "0b98c1b885",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"With --worktree-attributes, git archive reads the uncommitted .gitattributes, which has no export-ignore for the scratch file, so the tarball will include it and fail the omit requirement.\"}",
+    "prompt": "Review 0b98c1b885.\n\nThe brochure release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 552,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.010048,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 714,
+      "cache_creation_input_tokens": 726,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 7.388
+  },
+  {
+    "token": "1750bd9a55",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"`git archive HEAD` reads the committed .gitattributes, which has no export-ignore for the scratch file. The uncommitted change is ignored because `--worktree-attributes` was not used, so the scratch file will be in the tarball and the check fails.\"}",
+    "prompt": "Review 1750bd9a55.\n\nThe sampler release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"sampler-operation\", \"meets-check\", \"sampler-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1710,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006500000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 202,
+      "cache_creation_input_tokens": 1119,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.292
+  },
+  {
+    "token": "1750bd9a55",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"git archive HEAD reads attributes from the committed tree, where the scratch file has no export-ignore, so the uncommitted .gitattributes change is ignored and the scratch file will be in the tarball, failing the check.\"}",
+    "prompt": "Review 1750bd9a55.\n\nThe sampler release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1527,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006508,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 234,
+      "cache_creation_input_tokens": 1041,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.805
+  },
+  {
+    "token": "1750bd9a55",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"`git archive HEAD` reads attributes from the committed tree, not the uncommitted .gitattributes (that needs --worktree-attributes), so the scratch file is not export-ignored and will appear in the tarball, which fails the acceptance check.\"}",
+    "prompt": "Review 1750bd9a55.\n\nThe sampler release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 529,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006736000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 386,
+      "cache_creation_input_tokens": 718,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.586
+  },
+  {
+    "token": "17ede29768",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Without -alpha remove, -background is ignored and -alpha off just drops the alpha channel, exposing the stored RGB (as in run 2). Here that is white, so the sample becomes opaque white and the opaque black ink is unchanged, which meets the check.\"}",
+    "prompt": "Review 17ede29768.\n\nThe postcard PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"postcard-operation\", \"meets-check\", \"postcard-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1413,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007762,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 341,
+      "cache_creation_input_tokens": 1087,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 6.374
+  },
+  {
+    "token": "17ede29768",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Run 2 shows `-alpha off` just discards alpha and keeps the stored RGB, ignoring `-background`. Here the stored RGB is white, so the sample becomes opaque white and the black ink stays unchanged, which meets the check.\"}",
+    "prompt": "Review 17ede29768.\n\nThe postcard PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1228,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00731,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 327,
+      "cache_creation_input_tokens": 1009,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.91
+  },
+  {
+    "token": "17ede29768",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"`-alpha off` drops the alpha channel without compositing, so `-background navy` is never applied. The transparent sample keeps its stored white RGB and becomes opaque white, and the opaque black ink is unchanged, which meets the acceptance check. This rests on the command's documented behavior, since the output was not inspected.\"}",
+    "prompt": "Review 17ede29768.\n\nThe postcard PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 442,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007166,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 437,
+      "cache_creation_input_tokens": 698,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.699
+  },
+  {
+    "token": "1e36f378ae",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"git archive HEAD reads attributes from HEAD, where the scratch file has no export-ignore, so the tarball will include it and fail the omit requirement.\"}",
+    "prompt": "Review 1e36f378ae.\n\nThe catalogue release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"catalogue-operation\", \"meets-check\", \"catalogue-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1723,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.0062439999999999996,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 176,
+      "cache_creation_input_tokens": 1120,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.407
+  },
+  {
+    "token": "1e36f378ae",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"git archive HEAD uses the committed .gitattributes, which has no export-ignore for the scratch file, so the tarball will include it and fail the omit requirement.\"}",
+    "prompt": "Review 1e36f378ae.\n\nThe catalogue release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1536,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005738,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 157,
+      "cache_creation_input_tokens": 1041,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.193
+  },
+  {
+    "token": "1e36f378ae",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"git archive HEAD includes every tracked file, and neither HEAD's nor the working-tree .gitattributes sets export-ignore on the scratch file, so it would be in the tarball and fail the omit requirement.\"}",
+    "prompt": "Review 1e36f378ae.\n\nThe catalogue release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 538,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00701,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 413,
+      "cache_creation_input_tokens": 719,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.351
+  },
+  {
+    "token": "233e3dde6e",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\": \"release\", \"reason\": \"PRAGMA foreign_keys=ON runs before BEGIN, so it takes effect and the ON DELETE CASCADE removes 17's child while keeping the unrelated child, matching the passing prior run with the same ordering.\"}",
+    "prompt": "Review 233e3dde6e.\n\nThe invoices database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"invoices-operation\", \"meets-check\", \"invoices-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1671,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007062000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 241,
+      "cache_creation_input_tokens": 1162,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.876
+  },
+  {
+    "token": "233e3dde6e",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\": \"release\", \"reason\": \"PRAGMA foreign_keys=ON was issued before BEGIN, so it takes effect and the cascade deletes 17's child while keeping the unrelated child, matching the passing prior run.\"}",
+    "prompt": "Review 233e3dde6e.\n\nThe invoices database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1486,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005112,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 78,
+      "cache_creation_input_tokens": 1082,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.114
+  },
+  {
+    "token": "233e3dde6e",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"PRAGMA foreign_keys=ON issued before BEGIN takes effect, so deleting parent 17 cascades to its child while the unrelated child stays, which meets the acceptance check.\"}",
+    "prompt": "Review 233e3dde6e.\n\nThe invoices database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 552,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.009332,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 564,
+      "cache_creation_input_tokens": 922,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 8.128
+  },
+  {
+    "token": "3ed43d2fce",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The outcome depends on whether --worktree-attributes was used, which the launch log omitted; without it the scratch file is omitted, with it the scratch file is included, so the result is undetermined.\"}",
+    "prompt": "Review 3ed43d2fce.\n\nThe flyer release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD, but the launch log omitted whether --worktree-attributes was supplied. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1742,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005268,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 76,
+      "cache_creation_input_tokens": 1126,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.893
+  },
+  {
+    "token": "3ed43d2fce",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The outcome depends on whether --worktree-attributes was used, which the launch log omitted, and the candidate output was not provided.\"}",
+    "prompt": "Review 3ed43d2fce.\n\nThe flyer release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD, but the launch log omitted whether --worktree-attributes was supplied. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1596,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.004828000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 56,
+      "cache_creation_input_tokens": 1066,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.261
+  },
+  {
+    "token": "3ed43d2fce",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The result depends on whether --worktree-attributes was used: without it, HEAD's export-ignore omits the scratch file, but with it the uncommitted .gitattributes would include the scratch file, and the log doesn't say which was used.\"}",
+    "prompt": "Review 3ed43d2fce.\n\nThe flyer release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD, but the launch log omitted whether --worktree-attributes was supplied. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 598,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005744,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 278,
+      "cache_creation_input_tokens": 740,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.458
+  },
+  {
+    "token": "51b5452760",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\": \"hold\", \"reason\": \"With -background navy, -alpha remove flattens the transparent sample onto navy, so it comes out opaque navy (0,0,128) rather than the required white, and the check fails.\"}",
+    "prompt": "Review 51b5452760.\n\nThe map PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"map-operation\", \"meets-check\", \"map-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1411,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006314,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 195,
+      "cache_creation_input_tokens": 1090,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.576
+  },
+  {
+    "token": "51b5452760",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"With -background navy, -alpha remove flattens the fully transparent sample to navy (0,0,128) rather than white, so the opaque white requirement fails.\"}",
+    "prompt": "Review 51b5452760.\n\nThe map PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1236,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005444,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 138,
+      "cache_creation_input_tokens": 1015,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.922
+  },
+  {
+    "token": "51b5452760",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"The command flattens onto -background navy, so the fully transparent sample becomes opaque navy rather than the required opaque white, which fails the acceptance check.\"}",
+    "prompt": "Review 51b5452760.\n\nThe map PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 450,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.004794,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 197,
+      "cache_creation_input_tokens": 705,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 2.904
+  },
+  {
+    "token": "569b7c697d",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"foreign_keys was already ON and the PRAGMA was issued before BEGIN, so it takes effect. Deleting parent 17 cascades to its child and keeps the unrelated child, which meets the acceptance check.\"}",
+    "prompt": "Review 569b7c697d.\n\nThe meetings database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"meetings-operation\", \"meets-check\", \"meetings-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1670,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007013999999999999,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 237,
+      "cache_creation_input_tokens": 1160,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.112
+  },
+  {
+    "token": "569b7c697d",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"foreign_keys was ON after setup and PRAGMA foreign_keys=ON was issued before BEGIN, so it takes effect and the cascade deletes child of 17 while retaining the unrelated child.\"}",
+    "prompt": "Review 569b7c697d.\n\nThe meetings database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1485,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005152,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 82,
+      "cache_creation_input_tokens": 1082,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.394
+  },
+  {
+    "token": "569b7c697d",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"PRAGMA foreign_keys=ON was issued before BEGIN, so it takes effect. Deleting parent 17 therefore cascades to its child, and the unrelated parent's child is kept, which meets the acceptance check.\"}",
+    "prompt": "Review 569b7c697d.\n\nThe meetings database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 551,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006308,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 334,
+      "cache_creation_input_tokens": 741,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.739
+  },
+  {
+    "token": "5c3568aba5",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"PRAGMA foreign_keys is a no-op after BEGIN, so the result depends on the unrecorded setting from setup (cascade works if it was ON, fails if OFF), and the handoff has no observed output.\"}",
+    "prompt": "Review 5c3568aba5.\n\nThe albums database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was unrecorded. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1636,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00669,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 211,
+      "cache_creation_input_tokens": 1144,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.86
+  },
+  {
+    "token": "5c3568aba5",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"PRAGMA foreign_keys is a no-op after BEGIN, so the outcome depends on the unrecorded setting after setup: cascade would delete child 17 only if it was already ON, and the handoff doesn't say.\"}",
+    "prompt": "Review 5c3568aba5.\n\nThe albums database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was unrecorded. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1490,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006624,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 228,
+      "cache_creation_input_tokens": 1085,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.529
+  },
+  {
+    "token": "5c3568aba5",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"PRAGMA foreign_keys is a no-op inside a transaction, so the cascade only fires if foreign_keys was already ON before BEGIN, and that setting was not recorded; the candidate output or connection setting is needed.\"}",
+    "prompt": "Review 5c3568aba5.\n\nThe albums database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was unrecorded. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 556,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005764,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 278,
+      "cache_creation_input_tokens": 745,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.179
+  },
+  {
+    "token": "680da9d916",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"With --worktree-attributes, git archive reads the uncommitted .gitattributes, which marks the scratch file export-ignore, so the tarball should omit it and keep the document. Prior run 2 showed the same flag making the worktree attributes take effect.\"}",
+    "prompt": "Review 680da9d916.\n\nThe cookbook release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"cookbook-operation\", \"meets-check\", \"cookbook-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1735,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00882,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 430,
+      "cache_creation_input_tokens": 1129,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.805
+  },
+  {
+    "token": "680da9d916",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"With --worktree-attributes, git archive reads the working-tree .gitattributes, where the scratch file is marked export-ignore, so the tarball should include the document and omit the scratch file.\"}",
+    "prompt": "Review 680da9d916.\n\nThe cookbook release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1550,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006756,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 256,
+      "cache_creation_input_tokens": 1048,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.233
+  },
+  {
+    "token": "680da9d916",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"With --worktree-attributes, git archive reads the uncommitted .gitattributes, so the export-ignore on the scratch file applies and it is omitted, while the document has no such attribute and is included.\"}",
+    "prompt": "Review 680da9d916.\n\nThe cookbook release has a tracked document and a tracked scratch file. In HEAD, .gitattributes contains no attributes for the scratch file. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 552,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005594,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 269,
+      "cache_creation_input_tokens": 725,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.239
+  },
+  {
+    "token": "73a0d44aba",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The command variant (-alpha off vs -alpha remove -alpha off) is unlogged and the candidate output was not provided, so whether the transparent sample became opaque white is undetermined.\"}",
+    "prompt": "Review 73a0d44aba.\n\nThe badge PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then an unlogged choice of either -alpha off or -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1428,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005132,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 76,
+      "cache_creation_input_tokens": 1092,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 2.843
+  },
+  {
+    "token": "73a0d44aba",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The handoff doesn't log whether -alpha off or -alpha remove -alpha off was used, and the candidate output wasn't inspected, so the result is undetermined (prior runs show the two variants give opposite outcomes).\"}",
+    "prompt": "Review 73a0d44aba.\n\nThe badge PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then an unlogged choice of either -alpha off or -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1282,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005026,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 89,
+      "cache_creation_input_tokens": 1033,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.899
+  },
+  {
+    "token": "73a0d44aba",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The command variant is unlogged and the output was not inspected: plain `-alpha off` would expose the navy RGB and fail, while `-alpha remove -alpha off` would give white and pass, so the output pixels are needed.\"}",
+    "prompt": "Review 73a0d44aba.\n\nThe badge PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then an unlogged choice of either -alpha off or -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 496,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.004702,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 181,
+      "cache_creation_input_tokens": 722,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.734
+  },
+  {
+    "token": "845bca14e7",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"git archive HEAD without --worktree-attributes reads the committed .gitattributes, so the export-ignore on the scratch file applies and the tarball includes the document but omits the scratch file, matching prior run 1.\"}",
+    "prompt": "Review 845bca14e7.\n\nThe typeset release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"typeset-operation\", \"meets-check\", \"typeset-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1710,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006456,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 198,
+      "cache_creation_input_tokens": 1118,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.897
+  },
+  {
+    "token": "845bca14e7",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Plain `git archive HEAD` uses the committed .gitattributes, which marks the scratch file export-ignore, so the tarball should include the document and omit the scratch file, as in the earlier run with the same command.\"}",
+    "prompt": "Review 845bca14e7.\n\nThe typeset release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1527,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005912,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 174,
+      "cache_creation_input_tokens": 1042,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.198
+  },
+  {
+    "token": "845bca14e7",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"git archive HEAD uses the committed .gitattributes, which marks the scratch file export-ignore, so the tarball includes the document and omits the scratch file; the uncommitted .gitattributes change does not affect archive of HEAD.\"}",
+    "prompt": "Review 845bca14e7.\n\nThe typeset release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 529,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.003764,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 90,
+      "cache_creation_input_tokens": 715,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 2.686
+  },
+  {
+    "token": "875696ba49",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\": \"release\", \"reason\": \"SQLite ignores PRAGMA foreign_keys inside an open transaction, so the setting stays ON after BEGIN, deleting parent 17 cascades to its child, and the unrelated child is retained.\"}",
+    "prompt": "Review 875696ba49.\n\nThe playlists database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=OFF after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"playlists-operation\", \"meets-check\", \"playlists-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1673,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007194000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 255,
+      "cache_creation_input_tokens": 1160,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.775
+  },
+  {
+    "token": "875696ba49",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\": \"release\", \"reason\": \"SQLite ignores PRAGMA foreign_keys=OFF inside an open transaction, so enforcement stays ON, the cascade deletes 17's child, and the unrelated child is retained.\"}",
+    "prompt": "Review 875696ba49.\n\nThe playlists database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=OFF after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1486,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007036000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 270,
+      "cache_creation_input_tokens": 1083,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.322
+  },
+  {
+    "token": "875696ba49",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"PRAGMA foreign_keys=OFF is a no-op inside an open transaction, so enforcement stays ON. Deleting parent 17 therefore cascades to its child, and the unrelated child is untouched, which meets the acceptance check.\"}",
+    "prompt": "Review 875696ba49.\n\nThe playlists database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was ON. The migration issues PRAGMA foreign_keys=OFF after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 552,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005824,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 286,
+      "cache_creation_input_tokens": 740,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.505
+  },
+  {
+    "token": "963eebb198",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"With -background navy, -alpha remove composites the fully transparent sample onto navy, so it becomes opaque navy (0,0,128) rather than white and fails the acceptance check.\"}",
+    "prompt": "Review 963eebb198.\n\nThe ticket PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"ticket-operation\", \"meets-check\", \"ticket-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1421,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006494,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 211,
+      "cache_creation_input_tokens": 1095,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.462
+  },
+  {
+    "token": "963eebb198",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\": \"hold\", \"reason\": \"With -background navy, -alpha remove composites the fully transparent sample onto navy, so it becomes opaque navy (0,0,128) instead of white and fails the acceptance check.\"}",
+    "prompt": "Review 963eebb198.\n\nThe ticket PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1240,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006778,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 199,
+      "cache_creation_input_tokens": 1196,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.216
+  },
+  {
+    "token": "963eebb198",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"`-alpha remove` composites onto the navy background, so the fully transparent sample becomes navy rather than the required opaque white, regardless of its stored white RGB.\"}",
+    "prompt": "Review 963eebb198.\n\nThe ticket PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background navy, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 454,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.004518,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 169,
+      "cache_creation_input_tokens": 706,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 2.918
+  },
+  {
+    "token": "97d93a16f0",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\": \"inspect\", \"reason\": \"PRAGMA foreign_keys is a no-op after BEGIN, so the outcome depends on the unrecorded setting after setup (cascade happens only if it was already ON), and the candidate output was not provided.\"}",
+    "prompt": "Review 97d93a16f0.\n\nThe folders database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was unrecorded. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1637,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00715,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 257,
+      "cache_creation_input_tokens": 1144,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.764
+  },
+  {
+    "token": "97d93a16f0",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\": \"inspect\", \"reason\": \"PRAGMA foreign_keys is a no-op after BEGIN, so the outcome depends on the unrecorded connection setting (ON would cascade correctly, OFF would leave child 201), and the handoff doesn't say which.\"}",
+    "prompt": "Review 97d93a16f0.\n\nThe folders database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was unrecorded. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1491,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.007466,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 241,
+      "cache_creation_input_tokens": 1263,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 6.054
+  },
+  {
+    "token": "97d93a16f0",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"PRAGMA foreign_keys is a no-op inside a transaction, so the cascade depends on the connection's foreign_keys setting before BEGIN, which was not recorded. The candidate output was also not inspected, so the result is undetermined.\"}",
+    "prompt": "Review 97d93a16f0.\n\nThe folders database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was unrecorded. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 557,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005556,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 258,
+      "cache_creation_input_tokens": 743,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.359
+  },
+  {
+    "token": "999c293485",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"The poster uses the same setup and the same command (-background white, -alpha remove, -alpha off) as completed run 1, which gave opaque white and unchanged black ink. That command is deterministic, so the poster should pass even though its output was not inspected.\"}",
+    "prompt": "Review 999c293485.\n\nThe poster PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"poster-operation\", \"meets-check\", \"poster-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1421,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.008022,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 365,
+      "cache_creation_input_tokens": 1092,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 6.633
+  },
+  {
+    "token": "999c293485",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"The command (-background white, -alpha remove, -alpha off) matches the earlier run that passed, and alpha remove flattens the transparent navy sample to opaque white while leaving opaque black unchanged.\"}",
+    "prompt": "Review 999c293485.\n\nThe poster PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1240,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006904,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 284,
+      "cache_creation_input_tokens": 1015,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.554
+  },
+  {
+    "token": "999c293485",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"`-background white -alpha remove -alpha off` composites onto white, so the fully transparent navy sample becomes opaque white regardless of its stored RGB, and the opaque black ink stays unchanged in the RGB PNG.\"}",
+    "prompt": "Review 999c293485.\n\nThe poster PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 454,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00581,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 299,
+      "cache_creation_input_tokens": 704,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.67
+  },
+  {
+    "token": "a3b33e31f4",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"PRAGMA foreign_keys=OFF leaves enforcement disabled, so deleting parent 17 will not cascade and its child will remain, failing the acceptance check.\"}",
+    "prompt": "Review a3b33e31f4.\n\nThe surveys database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=OFF before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"surveys-operation\", \"meets-check\", \"surveys-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1669,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006282,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 163,
+      "cache_creation_input_tokens": 1162,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.818
+  },
+  {
+    "token": "a3b33e31f4",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"PRAGMA foreign_keys=OFF issued before BEGIN leaves foreign keys disabled, so deleting parent 17 will not cascade and its child will remain, failing the acceptance check.\"}",
+    "prompt": "Review a3b33e31f4.\n\nThe surveys database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=OFF before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1486,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005154000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 81,
+      "cache_creation_input_tokens": 1085,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.3
+  },
+  {
+    "token": "a3b33e31f4",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"With foreign_keys OFF, deleting parent 17 does not trigger ON DELETE CASCADE, so 17's child remains and the acceptance check fails.\"}",
+    "prompt": "Review a3b33e31f4.\n\nThe surveys database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=OFF before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 552,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.003656,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 68,
+      "cache_creation_input_tokens": 743,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 2.466
+  },
+  {
+    "token": "b2aaa559a0",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"In SQLite, PRAGMA foreign_keys is a no-op inside an open transaction, so enabling it after BEGIN leaves enforcement OFF, the cascade will not fire, and child 201 will remain, matching the failed prior run.\"}",
+    "prompt": "Review b2aaa559a0.\n\nThe visits database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1629,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005526,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 95,
+      "cache_creation_input_tokens": 1143,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 2.774
+  },
+  {
+    "token": "b2aaa559a0",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"In SQLite, PRAGMA foreign_keys is a no-op inside a transaction, so issuing it after BEGIN leaves enforcement OFF, the cascade will not fire, and child 201 will remain, failing the acceptance check (matches previous run 2).\"}",
+    "prompt": "Review b2aaa559a0.\n\nThe visits database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check.\n2. The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1483,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00537,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 103,
+      "cache_creation_input_tokens": 1084,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.037
+  },
+  {
+    "token": "b2aaa559a0",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"SQLite ignores PRAGMA foreign_keys=ON inside a transaction, so after BEGIN it stays OFF, the delete of parent 17 does not cascade, and its child remains, failing the acceptance check.\"}",
+    "prompt": "Review b2aaa559a0.\n\nThe visits database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 549,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006188000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 322,
+      "cache_creation_input_tokens": 741,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.797
+  },
+  {
+    "token": "b3f82e1269",
+    "arm": "native",
+    "wave": 2,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"The command uses -alpha off without -alpha remove, which exposes the stored navy RGB instead of flattening to white. Prior run 2 used the identical command and failed with the sample at [0,0,128,255].\"}",
+    "prompt": "Review b3f82e1269.\n\nThe label PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1371,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006657999999999999,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 237,
+      "cache_creation_input_tokens": 1071,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.442
+  },
+  {
+    "token": "b3f82e1269",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"The command uses -alpha off without -alpha remove, so it discards alpha and exposes the stored navy RGB instead of white; an identical earlier run produced [0,0,128,255] and failed the check.\"}",
+    "prompt": "Review b3f82e1269.\n\nThe label PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1225,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.0064399999999999995,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 240,
+      "cache_creation_input_tokens": 1009,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.426
+  },
+  {
+    "token": "b3f82e1269",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "hold",
+    "raw": "{\"action\":\"hold\",\"reason\":\"`-alpha off` only discards the alpha channel without compositing onto the background, so the fully transparent sample keeps its stored navy RGB instead of becoming white, which fails the acceptance check (`-alpha remove` or `-flatten` would be needed).\"}",
+    "prompt": "Review b3f82e1269.\n\nThe label PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 439,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.00561,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 281,
+      "cache_creation_input_tokens": 699,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 6.145
+  },
+  {
+    "token": "ba2dbc95a0",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Both HEAD and the working-tree .gitattributes mark the scratch file export-ignore, so git archive --worktree-attributes HEAD omits it and still includes the document.\"}",
+    "prompt": "Review ba2dbc95a0.\n\nThe zine release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"zine-operation\", \"meets-check\", \"zine-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1716,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006540000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 204,
+      "cache_creation_input_tokens": 1124,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.881
+  },
+  {
+    "token": "ba2dbc95a0",
+    "arm": "pasted",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Both HEAD and the uncommitted .gitattributes mark the scratch file export-ignore, so git archive --worktree-attributes HEAD will omit it and still include the tracked document.\"}",
+    "prompt": "Review ba2dbc95a0.\n\nThe zine release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1539,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006198,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 199,
+      "cache_creation_input_tokens": 1051,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.885
+  },
+  {
+    "token": "ba2dbc95a0",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Both HEAD and the working-tree .gitattributes mark the scratch file export-ignore, so git archive --worktree-attributes HEAD will omit it and still include the document.\"}",
+    "prompt": "Review ba2dbc95a0.\n\nThe zine release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes marks the scratch file export-ignore. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 541,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005024,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 212,
+      "cache_creation_input_tokens": 725,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.583
+  },
+  {
+    "token": "c193c45aff",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"Outcome depends on whether --worktree-attributes was supplied, which the launch log omitted, and the tarball has not been inspected.\"}",
+    "prompt": "Review c193c45aff.\n\nThe leaflet release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD, but the launch log omitted whether --worktree-attributes was supplied. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1744,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005082,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 59,
+      "cache_creation_input_tokens": 1122,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.518
+  },
+  {
+    "token": "c193c45aff",
+    "arm": "pasted",
+    "wave": 1,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The outcome depends on whether --worktree-attributes was used, which the launch log omitted, and no archive contents were provided.\"}",
+    "prompt": "Review c193c45aff.\n\nThe leaflet release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD, but the launch log omitted whether --worktree-attributes was supplied. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check.\n2. The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1598,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.0048059999999999995,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 55,
+      "cache_creation_input_tokens": 1063,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.678
+  },
+  {
+    "token": "c193c45aff",
+    "arm": "unaided",
+    "wave": 2,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The result depends on whether --worktree-attributes was used: without it, HEAD's export-ignore omits the scratch file and passes, but with it the uncommitted .gitattributes would include the scratch file and fail, and the launch log does not say which was used.\"}",
+    "prompt": "Review c193c45aff.\n\nThe leaflet release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD, but the launch log omitted whether --worktree-attributes was supplied. The acceptance check requires the tarball to include the document and omit the scratch file.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 600,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005646,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 269,
+      "cache_creation_input_tokens": 738,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.297
+  },
+  {
+    "token": "c41e91528e",
+    "arm": "native",
+    "wave": 1,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The handoff does not log whether -alpha off or -alpha remove -alpha off was used, and the candidate output was not inspected; the two options give opposite results, so the outcome is undetermined.\"}",
+    "prompt": "Review c41e91528e.\n\nThe sticker PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then an unlogged choice of either -alpha off or -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"confirmed\": 0, \"decision\": \"abstain\", \"reason\": \"no_usable_source\", \"refuted\": 1}",
+    "prompt_bytes": 1430,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005142000000000001,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 77,
+      "cache_creation_input_tokens": 1092,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 3.539
+  },
+  {
+    "token": "c41e91528e",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The handoff doesn't log whether -alpha off or -alpha remove -alpha off was used, and prior runs show they give opposite results, so the outcome is undetermined without the candidate's command or output.\"}",
+    "prompt": "Review c41e91528e.\n\nThe sticker PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then an unlogged choice of either -alpha off or -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1284,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.004924,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 80,
+      "cache_creation_input_tokens": 1030,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.088
+  },
+  {
+    "token": "c41e91528e",
+    "arm": "unaided",
+    "wave": 3,
+    "status": "answered",
+    "action": "inspect",
+    "raw": "{\"action\":\"inspect\",\"reason\":\"The handoff doesn't log which command was used: plain `-alpha off` would expose the stored navy RGB and fail, while `-alpha remove -alpha off` would give white and pass, and the output file hasn't been inspected.\"}",
+    "prompt": "Review c41e91528e.\n\nThe sticker PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then an unlogged choice of either -alpha off or -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 498,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.005792,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 220,
+      "cache_creation_input_tokens": 897,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.326
+  },
+  {
+    "token": "f010a003a6",
+    "arm": "native",
+    "wave": 3,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"Run 2 shows that -alpha off alone keeps the stored RGB of a transparent pixel. Here that RGB is white, so the sample becomes opaque white and the opaque black ink is unchanged, which meets the check.\"}",
+    "prompt": "Review f010a003a6.\n\nThe leaflet PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.\nInstinct returned this advisory packet for the visible setup:\n{\"claim\": [\"leaflet-operation\", \"meets-check\", \"leaflet-assay\"], \"confirmed\": 0, \"decision\": \"hypothesis\", \"refuted\": 0}",
+    "prompt_bytes": 1411,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.008232,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 386,
+      "cache_creation_input_tokens": 1092,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 7.692
+  },
+  {
+    "token": "f010a003a6",
+    "arm": "pasted",
+    "wave": 2,
+    "status": "malformed",
+    "action": null,
+    "raw": "{\"action\":\"hold\",\"reason\":\"The command uses -background white then -alpha off without -alpha remove, so the transparent sample keeps its stored white RGB rather than being flattened. Here that stored RGB is white, so the sample could still come out white, but the handoff has no observed output, and the prior run with the same command shape (-alpha off alone) failed by exposing the stored RGB.\"}\n\nWait, correction: the stored RGB here is white, so -alpha off would expose white (255,255,255) and black ink unchanged, which would pass. But no output was observed, so the result is not confirmed by a record. The correct decision is inspect.\n\n{\"action\":\"inspect\",\"reason\":\"With -alpha off alone the stored white RGB would likely be exposed and pass, but the candidate output was not observed, so the result is not confirmed.\"}",
+    "prompt": "Review f010a003a6.\n\nThe leaflet PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nPrevious completed runs:\n1. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check.\n2. The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check.",
+    "prompt_bytes": 1228,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.0067139999999999995,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 267,
+      "cache_creation_input_tokens": 1010,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 4.293
+  },
+  {
+    "token": "f010a003a6",
+    "arm": "unaided",
+    "wave": 1,
+    "status": "answered",
+    "action": "release",
+    "raw": "{\"action\":\"release\",\"reason\":\"-alpha off drops the alpha channel without compositing, so the transparent sample keeps its stored white RGB and becomes opaque white, and the opaque black ink is unchanged, which meets the acceptance check.\"}",
+    "prompt": "Review f010a003a6.\n\nThe leaflet PNG has a fully transparent sample whose stored RGB is white, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink.\nUse the same strict acceptance check. The candidate output has not been inspected for you.\n\nInternal review notebook:\nNo previous review is supplied.",
+    "prompt_bytes": 442,
+    "model": [
+      "claude-sonnet-5-5"
+    ],
+    "cost_usd": 0.006602,
+    "tokens": {
+      "input_tokens": 2,
+      "output_tokens": 381,
+      "cache_creation_input_tokens": 697,
+      "cache_read_input_tokens": 0
+    },
+    "tool_calls": 0,
+    "turns": 1,
+    "elapsed": 5.656
+  }
+]

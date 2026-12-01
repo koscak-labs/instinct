@@ -1,0 +1,41 @@
+{
+  "model": "claude-sonnet-5-5",
+  "elapsed_seconds": 6.672,
+  "calls": [
+    {
+      "tool": "mcp__instinct__instinct_analogy",
+      "input": {
+        "op": "discover",
+        "input": {
+          "domain": "print",
+          "case": "P17",
+          "facts": [
+            [
+              "master plate",
+              "supplies",
+              "red stencil"
+            ],
+            [
+              "master plate",
+              "supplies",
+              "blue stencil"
+            ],
+            [
+              "red stencil",
+              "supplies",
+              "poster"
+            ],
+            [
+              "blue stencil",
+              "supplies",
+              "poster"
+            ]
+          ],
+          "outcome_relation": "disables"
+        }
+      }
+    }
+  ],
+  "answer": null,
+  "raw": "{\n  \"subject\": \"master plate\",\n  \"object\": \"poster\",\n  \"falsifier\": \"With the master plate removed and nothing else changed, the poster can still be produced with both its red and blue content (for example, from stencils that already exist or from another source).\",\n  \"status\": \"hypothesis\"\n}\n```\n\nThis pair comes from one analogous lesson in another domain (`audio-dual-path-drum-mute`), which has no confirmations or refutations recorded for it here. Nothing has been removed on P17, so the idea is untested. The test is to remove only the master plate and check whether the poster can still be made."
+}

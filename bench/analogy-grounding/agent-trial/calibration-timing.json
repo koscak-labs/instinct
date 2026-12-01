@@ -1,0 +1,17 @@
+{
+  "catalog": {
+    "learn": 3.027,
+    "negative_query": 3.066,
+    "negative_observed": 2.296
+  },
+  "packaging": {
+    "learn": 2.176,
+    "negative_query": 2.531,
+    "negative_observed": 2.239
+  },
+  "imaging": {
+    "learn": 2.651,
+    "negative_query": 3.135,
+    "negative_observed": 3.269
+  }
+}

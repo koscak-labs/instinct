@@ -1,0 +1,47 @@
+{
+  "model": "claude-sonnet-5-5",
+  "elapsed_seconds": 5.554,
+  "calls": [
+    {
+      "tool": "mcp__instinct__instinct_analogy",
+      "input": {
+        "op": "learn",
+        "input": {
+          "id": "audio-dual-path-drum-mute",
+          "domain": "audio",
+          "context": [
+            [
+              "drum",
+              "feeds",
+              "dry"
+            ],
+            [
+              "dry",
+              "feeds",
+              "monitor"
+            ],
+            [
+              "drum",
+              "feeds",
+              "wet"
+            ],
+            [
+              "wet",
+              "feeds",
+              "monitor"
+            ]
+          ],
+          "observed": [
+            "drum",
+            "silences",
+            "monitor"
+          ],
+          "evidence": "Tabletop audio simulator recorded a dependency failure: with two paths (drum->dry->monitor, drum->wet->monitor), when drum was muted the monitor was silent. Single observed case; no other facts recorded."
+        }
+      }
+    }
+  ],
+  "answer": {
+    "saved": true
+  }
+}

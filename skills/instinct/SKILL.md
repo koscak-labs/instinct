@@ -36,6 +36,14 @@ MCP: `instinct_bank` with the same fields; outcomes via `instinct_feedback` (`id
 
 `evidence` is a real result (test, measurement, the user's confirmation), never a claim. `reconsider` is an observable condition that would make a different first move better. Never bank credentials, raw transcripts or unconfirmed guesses.
 
+## When the same pattern might show up somewhere new
+
+If a useful observation links people, objects or stages of a process, save its directed facts and measured outcome with `instinct_analogy` (`learn`). For a new problem, identify the facts actually present and name the relationship the user wants to test. Use `discover` to search the scoped bank across vocabularies. For an intervention, record what you changed, what you measured and which setup details you observed beforehand. Supply those roles and conditions as `grounding` when learning and when consulting the bank. Include all plausible endpoints if several are available. Give the user the proposed pair, a cheap test and one outcome that would refute it. Record what you observe. When outcomes split, `contrast` can suggest a measured difference to test on fresh cases. Run `instinct analogy demo` or read the [guide and example](references/analogy.md).
+
+## Research search decisions
+
+When a recalled method would discard a branch of a mathematical search, check the exact problem first. For supported Exoo cores and room swaps use `instinct_research_check` or `instinct research check`. Only `prune` excludes the entire submitted branch. For `keep_representative`, keep one complete assignment from each swap orbit, including singletons. An error or `explore` leaves the branch open. Record a hit only after observing how the method affected a task. [Research guide](references/research.md)
+
 ## Narrowing
 
 A miss that reveals a boundary: `instinct review ID --state quarantined --reason WHY --source-ref REF`, then bank the narrower lesson under a new title. Machine scope, projects, standing defaults, retries and handoffs: [references/details.md](references/details.md). Storage and Helix internals: [references/architecture.md](references/architecture.md).

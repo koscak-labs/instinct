@@ -1,0 +1,169 @@
+[
+  {
+    "case": "c01",
+    "true": [
+      [
+        "acorn",
+        "earns",
+        "lantern"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c02",
+    "true": [
+      [
+        "harp",
+        "stereo_capture",
+        "reel"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c02",
+    "true": [
+      [
+        "harp",
+        "stereo_capture",
+        "reel"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c03",
+    "true": [
+      [
+        "harp",
+        "stereo_capture",
+        "reel"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c04",
+    "true": [],
+    "unresolved": []
+  },
+  {
+    "case": "c05",
+    "true": [
+      [
+        "harp",
+        "stereo_capture",
+        "reel"
+      ],
+      [
+        "harp",
+        "stereo_capture",
+        "cassette"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c06",
+    "true": [
+      [
+        "harp",
+        "stereo_capture",
+        "reel"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c07",
+    "true": [
+      [
+        "quay",
+        "reaches_before_noon",
+        "museum"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c08",
+    "true": [],
+    "unresolved": []
+  },
+  {
+    "case": "c09",
+    "true": [
+      [
+        "market",
+        "reaches_before_noon",
+        "museum"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c10",
+    "true": [
+      [
+        "vignette",
+        "ready_to_publish",
+        "folio"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c11",
+    "true": [],
+    "unresolved": []
+  },
+  {
+    "case": "c12",
+    "true": [
+      [
+        "pencil",
+        "fills_order",
+        "dispatch"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c13",
+    "true": [],
+    "unresolved": []
+  },
+  {
+    "case": "c14",
+    "true": [
+      [
+        "etching",
+        "publicly_findable",
+        "catalogue"
+      ]
+    ],
+    "unresolved": []
+  },
+  {
+    "case": "c15",
+    "true": [],
+    "unresolved": []
+  },
+  {
+    "case": "c16",
+    "true": [],
+    "unresolved": [
+      [
+        "etching",
+        "publicly_findable",
+        "catalogue"
+      ]
+    ]
+  },
+  {
+    "case": "c17",
+    "true": [],
+    "unresolved": []
+  }
+]

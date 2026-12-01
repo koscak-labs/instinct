@@ -23,6 +23,25 @@ jobs:
         env:
           RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked --offline --target x86_64-unknown-linux-gnu --bin instinct
+      - name: Replay research decisions, handoff and exhaustive scheduling controls
+        run: |
+          cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
+          (cd bench/research/handoff && sha256sum --check protocol.sha256)
+          python3 -B bench/research/verify.py "$cli"
+          python3 -B bench/research/rooms/verify.py "$cli"
+          python3 -B bench/research/benchmark/run.py "$cli" --out "$RUNNER_TEMP/room-search-results.json"
+      - name: Check cross-domain predictions, counterexamples and held-out conditions
+        run: |
+          cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
+          "$cli" analogy demo
+          (cd bench/analogy-handoff && sha256sum --check protocol.sha256)
+          (cd bench/analogy-contrast && sha256sum --check protocol.sha256)
+          python3 -B bench/analogy-handoff/replay.py "$cli"
+          python3 -B bench/analogy/run.py --binary "$cli" --out "$RUNNER_TEMP/analogy-results.json"
+          python3 -B bench/analogy-contrast/verify.py "$cli" --out "$RUNNER_TEMP/contrast.json"
+          cmp bench/analogy-contrast/results.json "$RUNNER_TEMP/contrast.json"
+          python3 -B bench/analogy-grounding/verify.py "$cli" --out "$RUNNER_TEMP/grounding.json"
+          python3 -B bench/analogy-grounding/representation.py --binary "$cli" --out "$RUNNER_TEMP/representation.json"
       - name: Exercise native Helix DB migration, recovery and resident recall
         run: INSTINCT_TEST_BIN="$PWD/target/x86_64-unknown-linux-gnu/release/instinct" node --test tests/helix-db.test.mjs
       - name: Compile the browser engine from the same source

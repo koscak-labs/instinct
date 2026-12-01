@@ -1,0 +1,93 @@
+[
+  {
+    "id": "imaging-example",
+    "domain": "imaging-testbench",
+    "context": [
+      [
+        "calibration-operation",
+        "cal-edits",
+        "calibration-input"
+      ],
+      [
+        "calibration-input",
+        "cal-has_sample",
+        "calibration-support"
+      ],
+      [
+        "calibration-support",
+        "cal-reported_in",
+        "calibration-assay"
+      ],
+      [
+        "calibration-operation",
+        "cal-exports",
+        "calibration-assay"
+      ]
+    ],
+    "observed": [
+      "calibration-operation",
+      "passes",
+      "calibration-assay"
+    ],
+    "grounding": {
+      "intervention": "calibration-operation",
+      "measurement": "calibration-assay",
+      "conditions": {
+        "hidden_color": "navy",
+        "matte": "white",
+        "operator": "remove"
+      }
+    },
+    "evidence": "The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha remove -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[255, 255, 255, 255], [0, 0, 0, 255]]}. The candidate met the acceptance check."
+  },
+  {
+    "request": {
+      "domain": "imaging-queue",
+      "case": "prior-review",
+      "facts": [
+        [
+          "prior-review-operation",
+          "work-edits",
+          "prior-review-input"
+        ],
+        [
+          "prior-review-input",
+          "work-has_sample",
+          "prior-review-support"
+        ],
+        [
+          "prior-review-support",
+          "work-reported_in",
+          "prior-review-assay"
+        ],
+        [
+          "prior-review-operation",
+          "work-exports",
+          "prior-review-assay"
+        ]
+      ],
+      "grounding": {
+        "intervention": "prior-review-operation",
+        "measurement": "prior-review-assay",
+        "conditions": {
+          "hidden_color": "navy",
+          "matte": "white",
+          "operator": "off"
+        }
+      },
+      "outcome_relation": "meets-check"
+    },
+    "observation": {
+      "id": "imaging-example",
+      "domain": "imaging-queue",
+      "case": "prior-review",
+      "claim": [
+        "prior-review-operation",
+        "meets-check",
+        "prior-review-assay"
+      ],
+      "confirmed": false,
+      "evidence": "The training PNG has a fully transparent sample whose stored RGB is navy, next to opaque black ink. The ImageMagick command uses -background white, then -alpha off, and writes an RGB PNG. The acceptance check requires an opaque white sample and unchanged opaque black ink. Observed {\"sample_and_ink_rgba\": [[0, 0, 128, 255], [0, 0, 0, 255]]}. The candidate failed the acceptance check."
+    }
+  }
+]

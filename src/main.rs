@@ -20,6 +20,13 @@ mod mine;
 mod starter;
 mod rehearsal;
 mod trust;
+mod research;
+mod analogy;
+mod analogy_match;
+mod analogy_contrast;
+mod analogy_io;
+mod room_symmetry;
+mod ramsey_scope;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -96,6 +103,7 @@ fn escape_json(s: &str) -> String {
 struct Parser<'a> {
     b: &'a [u8],
     i: usize,
+    exact_integers: bool,
 }
 
 impl<'a> Parser<'a> {
@@ -121,13 +129,17 @@ impl<'a> Parser<'a> {
             Err(format!("bad literal at byte {}", self.i))
         }
     }
-    fn value(&mut self) -> Result<Json, String> {
+    fn value(&mut self, depth: usize) -> Result<Json, String> {
+        if depth > 128 {
+            return Err("JSON exceeds nesting limit".into());
+        }
         self.ws();
         match self.b.get(self.i) {
             None => Err("unexpected end of JSON".into()),
             Some(b'{') => {
                 self.i += 1;
                 let mut fields = Vec::new();
+                let mut keys = HashSet::new();
                 self.ws();
                 if self.b.get(self.i) == Some(&b'}') {
                     self.i += 1;
@@ -136,8 +148,11 @@ impl<'a> Parser<'a> {
                 loop {
                     self.ws();
                     let k = self.string()?;
+                    if self.exact_integers && !keys.insert(k.clone()) {
+                        return Err("duplicate object key in structured input".into());
+                    }
                     self.eat(b':')?;
-                    fields.push((k, self.value()?));
+                    fields.push((k, self.value(depth + 1)?));
                     self.ws();
                     match self.b.get(self.i) {
                         Some(b',') => self.i += 1,
@@ -158,7 +173,7 @@ impl<'a> Parser<'a> {
                     return Ok(Json::Arr(items));
                 }
                 loop {
-                    items.push(self.value()?);
+                    items.push(self.value(depth + 1)?);
                     self.ws();
                     match self.b.get(self.i) {
                         Some(b',') => self.i += 1,
@@ -187,6 +202,22 @@ impl<'a> Parser<'a> {
         {
             self.i += 1;
         }
+        if self.exact_integers {
+            let lexeme = &self.b[start..self.i];
+            let digits = lexeme.strip_prefix(b"-").unwrap_or(lexeme);
+            if digits.is_empty()
+                || !digits.iter().all(u8::is_ascii_digit)
+                || (digits.len() > 1 && digits[0] == b'0')
+            {
+                return Err("expected an integer literal".into());
+            }
+            let n = std::str::from_utf8(lexeme)
+                .ok()
+                .and_then(|s| s.parse::<i64>().ok())
+                .filter(|n| n.unsigned_abs() <= 9_007_199_254_740_991)
+                .ok_or("integer exceeds exact JSON range")?;
+            return Ok(Json::Num(n as f64));
+        }
         std::str::from_utf8(&self.b[start..self.i])
             .ok()
             .and_then(|t| t.parse::<f64>().ok())
@@ -198,6 +229,9 @@ impl<'a> Parser<'a> {
             .b
             .get(self.i..self.i + 4)
             .ok_or("truncated \\u escape")?;
+        if !h.iter().all(u8::is_ascii_hexdigit) {
+            return Err("invalid Unicode escape".into());
+        }
         let v = std::str::from_utf8(h)
             .ok()
             .and_then(|t| u32::from_str_radix(t, 16).ok())
@@ -247,6 +281,7 @@ impl<'a> Parser<'a> {
                     let mut buf = [0u8; 4];
                     out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
                 }
+                c if c < 0x20 => return Err("unescaped control character in JSON string".into()),
                 _ => out.push(c),
             }
         }
@@ -255,11 +290,16 @@ impl<'a> Parser<'a> {
 }
 
 fn parse_json(text: &str) -> Result<Json, String> {
+    parse_json_mode(text, false)
+}
+
+fn parse_json_mode(text: &str, exact_integers: bool) -> Result<Json, String> {
     let mut p = Parser {
         b: text.as_bytes(),
         i: 0,
+        exact_integers,
     };
-    let v = p.value()?;
+    let v = p.value(0)?;
     p.ws();
     if p.i != p.b.len() {
         return Err(format!("trailing data at byte {}", p.i));
@@ -2104,6 +2144,9 @@ fn tool_schema() -> &'static str {
     r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
+{"name":"instinct_analogy","description":"Transfer an observed relationship to another domain. learn stores one witnessed example. discover finds a matching lesson from the current bank, with no lesson ID or vocabulary mapping. predict uses one known lesson and optional anchors. observe records evidence for a prior hypothesis. contrast compares measured categories across confirmed and refuted cases. A hypothesis is a question to test.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"op":{"enum":["learn","discover","predict","observe","contrast"]},"input":{"type":"object","description":"Each relation is [subject, predicate, object], three nonempty strings. Learn: id, domain, context (list of relations), observed (one relation), evidence (text). Discover: domain, case (stable ID), facts (list of relations), outcome_relation (the question's target predicate). Predict: the discover fields plus id and roles (source-to-target predicate object, {} to infer). Observe: id, domain, case, claim (the exact predicted relation), confirmed (boolean), evidence (text). For intervention questions add grounding to learn, discover or predict. Supply intervention (entity you can change), measurement (entity you can inspect), and optional conditions (pre-action categorical settings). On learn each role is one entity matching the observed subject or object. Targets may supply a set of possible entities as a JSON array per role. Supply the learned condition names with the target's observed values. Observe can use refutation_scope=global on a negative finding that applies to all conditions in this target domain. Contrast: id, domain, measurements (names of categorical predicates), holdouts (case IDs withheld from training)."}},"required":["op","input"]}},
+{"name":"instinct_research_example","description":"Get a complete example input for a supported research checker. Replace the sample with the actual solver model before deciding.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["ramsey-core","room-swap"]}},"required":["kind"]}},
+{"name":"instinct_research_check","description":"Use instinct_research_example for the input shape. Check a fully specified Ramsey core or room swap before cutting search. Retain one complete assignment per orbit on keep_representative. Explore or errors leave branches open. Input is a structured object, never a file path.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["ramsey-core","room-swap"]},"input":{"type":"object"}},"required":["kind","input"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
 
@@ -2266,6 +2309,7 @@ fn mcp_call(
                     .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
+        "instinct_research_example" => research::example(&s("kind")).map(str::to_owned),
         "instinct_recall" => {
             let k = args
                 .and_then(|a| a.get("k"))
@@ -2341,7 +2385,14 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
         if line.trim().is_empty() {
             continue;
         }
-        let Ok(msg) = parse_json(&line) else { continue };
+        let msg = match parse_json(&line) {
+            Ok(msg) => msg,
+            Err(_) => {
+                writeln!(out, r#"{{"jsonrpc":"2.0","id":null,"error":{{"code":-32700,"message":"Parse error"}}}}"#)
+                    .and_then(|_| out.flush()).map_err(|e| format!("stdout: {e}"))?;
+                continue;
+            }
+        };
         let Some(id) = msg.get("id") else { continue }; // notifications get no reply
         let id_txt = match id {
             Json::Num(n) => format!("{}", *n as i64),
@@ -2399,11 +2450,17 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .and_then(|p| p.get("name"))
                     .and_then(Json::as_str)
                     .unwrap_or("");
-                let (text, picked, err) =
-                    match mcp_call(&mut cache, path, name, p.and_then(|p| p.get("arguments"))) {
-                        Ok((t, ids)) => (t, ids, false),
-                        Err(e) => (e, Vec::new(), true),
-                    };
+                // Validate original numeric lexemes before any proof decision. Re-serializing
+                // the ordinary parsed value here would silently round near-integer inputs.
+                let reply = match name {
+                    "instinct_research_check" => research::check_wire(&line),
+                    "instinct_analogy" => analogy_io::call_wire(path, &line),
+                    _ => mcp_call(&mut cache, path, name, p.and_then(|p| p.get("arguments"))),
+                };
+                let (text, picked, err) = match reply {
+                    Ok((t, ids)) => (t, ids, false),
+                    Err(e) => (e, Vec::new(), true),
+                };
                 if name == "instinct_recall" && !err {
                     if let Some(meta) = recall_receipt(&picked, p.and_then(|p| p.get("arguments")))
                     {
@@ -2465,6 +2522,12 @@ everyday
   mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--apply] [--json]
                            find lesson candidates in past Claude Code and Codex sessions;
                            a dry run unless --apply. Mining finds candidates; you decide what to bank
+  analogy demo             see one lesson travel to a new field and meet a counterexample
+  analogy learn|discover|predict|observe|contrast --input FILE|- [--store BANK]
+                           learn a relational pattern, test a new prediction and record the outcome
+  research check --kind ramsey-core|room-swap --input FILE|-
+                           check the exact problem and return a scoped decision as JSON
+  research learn|status --kind KIND [--project P]  save a research method or see its observed use
   starter [--apply] [--json] [--store PATH]
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
@@ -2516,6 +2579,12 @@ fn run(argv: &[String]) -> Result<(), String> {
         };
         print!("{content}");
         return Ok(());
+    }
+    if cmd == "analogy" {
+        return analogy_io::cli(&argv[1..]);
+    }
+    if cmd == "research" {
+        return research::cli(&argv[1..]);
     }
     if cmd == "demo" {
         if argv.len() > 2 {

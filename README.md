@@ -306,6 +306,10 @@ Each match includes the method, the observed result, its evidence status, past h
 
 [![The Claude to Codex handoff produced four correct badges, including two guests named Jules.](docs/assets/readme/handoff.jpg)](https://koscak.ai/instinct/replay/#proof)
 
+A concert ran late because the van delayed soundcheck. Could a missing photo hold up a magazine in the same way? `instinct analogy demo` runs that example against a temporary bank and shows how a stock photo changes the next prediction. A separate [fresh-agent trial](bench/analogy-handoff/) used ordinary prose from an audio experiment to propose a print-shop test. You can try it with your own examples in any domain you can describe using directed relationships. [Cross-domain guide](skills/instinct/references/analogy.md) · [Predictions and counterexamples across five fields](bench/analogy/)
+
+Can one researcher teach the next agent which branches to skip? Run the [research experiment](bench/research/README.md) to check a Ramsey coloring or reduce a room schedule while preserving its cheapest solution. Agents can call the same verifier over MCP.
+
 The [transfer experiment](bench/README.md) has the discovery prompt, the saved lesson, the fresh tasks, the comparison conditions and the timings. More examples are in [use cases](docs/use-cases.md).
 
 ## FAQ

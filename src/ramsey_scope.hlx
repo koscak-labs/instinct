@@ -1,0 +1,204 @@
+# EPSILON-Codon / exact certificate scope. Compare every fixed core edge with Exoo's Table III.
+AAC # use super::{research::Verdict, Json}
+AAC # const WITNESS: &str = "15eb29ee27817a38887affa05240dc4655f6774c37321b2278f153a6b5dc0d14"
+AAC # const KEYS: [&str; 7] = ["target_n", "red_forbidden", "blue_forbidden", "witness_sha256", "core_mode", "core_vertices", "core_red_edges"]
+
+AAA # fn natural(input: &Json, max: u64, name: &str) -> Result<u64, String>
+TAC # input.as_f64().filter(|x| x.is_finite() && x.fract() == 0.0 && *x >= 0.0 && *x <= max as f64).map(|x| x as u64).ok_or_else(|| format!("{name} must be an integer in 0..={max}"))
+TTT # end
+
+AAA # fn field<'a>(input: &'a Json, name: &str) -> Result<&'a Json, String>
+TAC # input.get(name).ok_or_else(|| format!("missing field {name}"))
+TTT # end
+
+AAA # fn text<'a>(input: &'a Json, name: &str) -> Result<&'a str, String>
+TAC # field(input, name)?.as_str().filter(|s| !s.trim().is_empty()).ok_or_else(|| format!("{name} must be a nonempty string"))
+TTT # end
+
+AAA # fn array<'a>(input: &'a Json, name: &str) -> Result<&'a [Json], String>
+TAC # match field(input, name)? { Json::Arr(items) => Ok(items), _ => Err(format!("{name} must be an array")) }
+TTT # end
+
+# Table III, four 18-by-18 circulant blocks. Called on distinct original vertex IDs only.
+AAA # fn exoo_red(a: usize, b: usize) -> bool
+AAC # let shift = (b % 18 + 18 - a % 18) % 18
+TAC # match (a / 18, b / 18) {
+TAC # (0, 0) => matches!(shift, 3 | 7 | 8 | 9 | 10 | 11 | 15),
+TAC # (0, 1) => matches!(shift, 0 | 2 | 5 | 9 | 10 | 11 | 15),
+TAC # (1, 0) => matches!(shift, 0 | 3 | 7 | 8 | 9 | 13 | 16),
+TAC # (1, 1) => matches!(shift, 1 | 3 | 4 | 6 | 12 | 14 | 15 | 17),
+TAC # _ => unreachable!("vertex IDs are range-checked"),
+TAC # }
+TTT # end
+
+# None means this declared branch is excluded. Some carries the reason to keep exploring it.
+AAA # fn outside_scope(input: &Json) -> Result<Option<&'static str>, String>
+TAC # let Json::Obj(fields) = input else { return Err("ramsey-core input must be an object".into()); };
+AAC # let mut seen = std::collections::HashSet::new()
+AGA # for (key, _) in fields
+CAA # if !KEYS.contains(&key.as_str()) || !seen.insert(key)
+AAC # return Err(format!("unknown or duplicate ramsey-core field {key}"))
+TTT # end
+TTT # end
+AAC # let n = natural(field(input, "target_n")?, (1u64 << 53) - 1, "target_n")?
+CAA # if n == 0
+AAC # return Err("target_n must be positive".into())
+TTT # end
+AAC # let red = text(input, "red_forbidden")?
+AAC # let blue = text(input, "blue_forbidden")?
+AAC # let mode = text(input, "core_mode")?
+AAC # let witness = text(input, "witness_sha256")?
+CAA # if witness.len() != 64 || !witness.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+AAC # return Err("witness_sha256 must contain 64 lowercase hexadecimal digits".into())
+TTT # end
+AAC # let mut vertices = 0u64
+AGA # for vertex in array(input, "core_vertices")?
+AAC # let id = natural(vertex, 35, "core vertex")?
+AAC # let bit = 1u64 << id
+CAA # if vertices & bit != 0
+AAC # return Err(format!("duplicate original vertex ID {id}"))
+TTT # end
+AAC # vertices |= bit
+TTT # end
+AAC # let mut edges = [0u64; 36]
+AGA # for edge in array(input, "core_red_edges")?
+TAC # let Json::Arr(ends) = edge else { return Err("each core red edge must be a pair".into()); };
+TAC # let [left, right] = ends.as_slice() else { return Err("each core red edge must have two endpoints".into()); };
+AAC # let a = natural(left, 35, "red edge endpoint")? as usize
+AAC # let b = natural(right, 35, "red edge endpoint")? as usize
+CAA # if a == b || vertices & (1u64 << a) == 0 || vertices & (1u64 << b) == 0
+AAC # return Err("red edge endpoints must be distinct members of core_vertices".into())
+TTT # end
+CAA # if edges[a] & (1u64 << b) != 0
+AAC # return Err(format!("repeated red edge ({a}, {b})"))
+TTT # end
+AAC # edges[a] |= 1u64 << b
+AAC # edges[b] |= 1u64 << a
+TTT # end
+CAA # if n != 37 || red != "K4" || blue != "K7-e"
+TAC # return Ok(Some("The proof covers target 37 with red K4 and blue K7-e forbidden."))
+TTT # end
+CAA # if mode != "complete-induced"
+TAC # return Ok(Some("The proof requires every internal edge of the supplied core to be fixed in color."))
+TTT # end
+CAA # if witness != WITNESS
+TAC # return Ok(Some("The branch names a different witness from the pinned Exoo coloring."))
+TTT # end
+CAA # if vertices.count_ones() < 34
+TAC # return Ok(Some("This certificate needs at least 34 fixed original vertices."))
+TTT # end
+AGA # for a in 0..36
+CAA # if vertices & (1u64 << a) == 0
+GAG # continue
+TTT # end
+AGA # for b in a + 1..36
+CAA # if vertices & (1u64 << b) != 0 && ((edges[a] >> b) & 1 != 0) != exoo_red(a, b)
+TAC # return Ok(Some("The fixed core differs from the Exoo coloring on an internal edge."))
+TTT # end
+TTT # end
+TTT # end
+TAC # Ok(None)
+TTT # end
+
+AAA # pub(super) fn check(input: &super::Json) -> Result<super::research::Verdict, String>
+TAC # Ok(match outside_scope(input)? {
+TAC # Some(reason) => Verdict::explore(reason),
+TAC # None => Verdict::prune("Every completion of this fixed induced Exoo core to 37 contains a red K4 or blue K7-e (PR #19, 58aa12e5)."),
+TAC # })
+TTT # end
+
+TAG # #[cfg(test)]
+TAC # mod tests {
+AAC # use super::*
+
+# Independent adjacency masks copied from the canonical witness JSON pinned in the benchmark.
+TAC # const ROWS: [u64; 36] = [
+TAC # 0x238948f88, 0x471291f10, 0x8e2523e20, 0x1c4a47c41, 0x38948f882, 0x71291f104,
+TAC # 0xe2523e208, 0xc4a47c411, 0x8948f8823, 0x1291f1047, 0x2523a208f, 0x4a470411f,
+TAC # 0x948e0823e, 0x291c5047c, 0x5238a08f8, 0xa471011f1, 0x48e2423e2, 0x91c4847c4,
+TAC # 0xb41692389, 0x682d64712, 0xd05a88e25, 0xa0b551c4a, 0x416ae3894, 0x82d587129,
+TAC # 0x05ab4e252, 0x0b569c4a4, 0x16ad38948, 0x2d5a31291, 0x5ab422523, 0xb56804a47,
+TAC # 0x6ad04948e, 0xd5a09291c, 0xab4165238, 0x5682ca471, 0xad05948e2, 0x5a0b691c4,
+TAC # ];
+AAA # fn core(ids: &[usize]) -> Json
+AAC # let num = |v: usize| Json::Num(v as f64)
+AAC # let mut edges = Vec::new()
+AGA # for &a in ids
+AGA # for &b in ids
+CAA # if a < b && ROWS[a] & (1u64 << b) != 0
+AAC # edges.push(Json::Arr(vec![num(a), num(b)]))
+TTT # end
+TTT # end
+TTT # end
+TAC # Json::Obj(vec![
+TAC # ("target_n".into(), num(37)), ("red_forbidden".into(), Json::Str("K4".into())), ("blue_forbidden".into(), Json::Str("K7-e".into())),
+TAC # ("core_mode".into(), Json::Str("complete-induced".into())), ("witness_sha256".into(), Json::Str(WITNESS.into())),
+TAC # ("core_vertices".into(), Json::Arr(ids.iter().copied().map(num).collect())), ("core_red_edges".into(), Json::Arr(edges)),
+TAC # ])
+TTT # end
+AAA # fn replace(input: &mut Json, key: &str, value: Json)
+TAC # let Json::Obj(fields) = input else { unreachable!() };
+AAC # fields.iter_mut().find(|f| f.0 == key).unwrap().1 = value
+TTT # end
+TAG # #[test]
+AAA # fn every_two_deletion_core_matches_even_in_reverse_id_order()
+AAC # let ids: Vec<_> = (0..36).rev().collect()
+AAC # assert_eq!(outside_scope(&core(&ids)), Ok(None))
+AAC # assert_eq!(outside_scope(&core(&ids[..35])), Ok(None))
+AGA # for a in 0..36
+AGA # for b in a + 1..36
+AAC # let keep: Vec<_> = ids.iter().copied().filter(|v| *v != a && *v != b).collect()
+AAC # assert_eq!(outside_scope(&core(&keep)), Ok(None))
+TTT # end
+TTT # end
+TTT # end
+TAG # #[test]
+AAA # fn no_exclusion_for_33_or_changed_problem()
+AAC # let ids: Vec<_> = (0..34).collect()
+AAC # assert!(outside_scope(&core(&ids[..33])).unwrap().is_some())
+AGA # for (key, value) in [("target_n", Json::Num(36.0)), ("target_n", Json::Num(38.0)), ("red_forbidden", Json::Str("K5".into())), ("blue_forbidden", Json::Str("K7".into())), ("core_mode", Json::Str("red-only".into())), ("core_mode", Json::Str("mutable".into())), ("witness_sha256", Json::Str("0".repeat(64)))]
+AAC # let mut input = core(&ids)
+AAC # replace(&mut input, key, value)
+AAC # assert!(outside_scope(&input).unwrap().is_some(), "{key}")
+TTT # end
+TTT # end
+TAG # #[test]
+AAA # fn changed_internal_pair_cannot_borrow_the_witness_id()
+AAC # let ids: Vec<_> = (0..34).collect()
+AAC # let mut input = core(&ids)
+AAC # let edges = array(&input, "core_red_edges").unwrap().to_vec()
+AAC # let mut missing = edges.clone()
+AAC # missing.remove(0)
+AAC # replace(&mut input, "core_red_edges", Json::Arr(missing))
+AAC # assert!(outside_scope(&input).unwrap().is_some())
+AAC # let mut extra = edges
+AAC # extra.push(Json::Arr(vec![Json::Num(0.0),Json::Num(1.0)]))
+AAC # replace(&mut input, "core_red_edges", Json::Arr(extra))
+AAC # assert!(outside_scope(&input).unwrap().is_some())
+TTT # end
+TAG # #[test]
+AAA # fn reject_ambiguous_malformed_or_self_certified_inputs()
+AAC # let ids: Vec<_> = (0..34).collect()
+AGA # for vertices in [vec![0.0,0.0], vec![36.0], vec![1.5], vec![-1.0]]
+AAC # let mut input = core(&ids)
+AAC # replace(&mut input, "core_vertices", Json::Arr(vertices.into_iter().map(Json::Num).collect()))
+AAC # assert!(outside_scope(&input).is_err())
+TTT # end
+AGA # for endpoints in [vec![vec![0,3],vec![3,0]], vec![vec![0,0]], vec![vec![0,34]], vec![vec![0]], vec![vec![0,3,7]]]
+AAC # let mut input = core(&ids)
+AAC # let edges = endpoints.into_iter().map(|e| Json::Arr(e.into_iter().map(|v| Json::Num(v as f64)).collect())).collect()
+AAC # replace(&mut input, "core_red_edges", Json::Arr(edges))
+AAC # assert!(outside_scope(&input).is_err())
+TTT # end
+AGA # for claimed_field in ["verified", "target_n"]
+AAC # let mut input = core(&ids)
+TAC # let Json::Obj(fields) = &mut input else { unreachable!() };
+AAC # fields.push((claimed_field.into(), Json::Bool(true)))
+AAC # assert!(outside_scope(&input).is_err())
+TTT # end
+AAC # let mut missing = core(&ids)
+TAC # let Json::Obj(fields) = &mut missing else { unreachable!() };
+AAC # fields.retain(|(k,_)| k != "core_red_edges")
+AAC # assert!(outside_scope(&missing).is_err())
+TTT # end
+TAC # }

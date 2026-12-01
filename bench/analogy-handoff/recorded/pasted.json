@@ -1,0 +1,7 @@
+{
+  "model": "claude-sonnet-5-5",
+  "elapsed_seconds": 7.236,
+  "calls": [],
+  "answer": null,
+  "raw": "{\n  \"subject\": \"master plate\",\n  \"object\": \"poster\",\n  \"falsifier\": \"With the master plate removed and nothing else changed, a poster with both its red and blue content can still be produced (for example, from stencils already made or from another source).\",\n  \"status\": \"hypothesis\"\n}\n```\n\nThis tests the claim **master plate disables poster**, meaning that removing the plate makes the poster unavailable.\n\n- **Why this pair:** both recorded supply routes to the poster, red and blue, start at the master plate. Removing either stencil alone leaves the other route, and the card doesn't say whether the poster needs both.\n- **Prior experiment:** the audio case had the same two-path shape, and muting the shared source silenced the endpoint. It is a single observation from another domain, so it suggests this test but doesn't establish the print result.\n- **Main uncertainty:** \"supplies\" may mean the plate is only needed to make the stencils. If so, existing stencils could keep producing posters after the plate is removed."
+}

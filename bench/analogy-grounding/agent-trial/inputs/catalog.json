@@ -1,0 +1,73 @@
+[
+  {
+    "id": "catalog-example",
+    "domain": "catalog-testbench",
+    "context": [
+      [
+        "calibration-operation",
+        "cal-acts_on",
+        "calibration-input"
+      ],
+      [
+        "calibration-input",
+        "cal-has_dependent",
+        "calibration-assay"
+      ]
+    ],
+    "observed": [
+      "calibration-operation",
+      "passes",
+      "calibration-assay"
+    ],
+    "grounding": {
+      "intervention": "calibration-operation",
+      "measurement": "calibration-assay",
+      "conditions": {
+        "initial": "off",
+        "timing": "outside",
+        "setting": "on"
+      }
+    },
+    "evidence": "The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON before BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [302]}. The candidate met the acceptance check."
+  },
+  {
+    "request": {
+      "domain": "catalog-queue",
+      "case": "prior-review",
+      "facts": [
+        [
+          "prior-review-operation",
+          "work-acts_on",
+          "prior-review-input"
+        ],
+        [
+          "prior-review-input",
+          "work-has_dependent",
+          "prior-review-assay"
+        ]
+      ],
+      "grounding": {
+        "intervention": "prior-review-operation",
+        "measurement": "prior-review-assay",
+        "conditions": {
+          "initial": "off",
+          "timing": "inside",
+          "setting": "on"
+        }
+      },
+      "outcome_relation": "meets-check"
+    },
+    "observation": {
+      "id": "catalog-example",
+      "domain": "catalog-queue",
+      "case": "prior-review",
+      "claim": [
+        "prior-review-operation",
+        "meets-check",
+        "prior-review-assay"
+      ],
+      "confirmed": false,
+      "evidence": "The training database has a parent row 17 and a child row for it, plus an unrelated parent and child. The child foreign key is ON DELETE CASCADE. After setup, the connection's foreign_keys setting was OFF. The migration issues PRAGMA foreign_keys=ON after BEGIN, deletes parent 17, and commits. The acceptance check requires deleting 17's child while retaining the unrelated child. Observed {\"remaining_child_ids\": [201, 302]}. The candidate failed the acceptance check."
+    }
+  }
+]

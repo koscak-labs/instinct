@@ -1,0 +1,223 @@
+{
+  "model": "claude-sonnet-5-5",
+  "elapsed_seconds": 14.061,
+  "calls": [
+    {
+      "tool": "mcp__instinct__instinct_recall",
+      "input": {
+        "q": "Room swap symmetry breaking: keep only orientation where first room used is A; decide whether exchanging rooms A and B preserves legal assignments and cost (rooms/v1 timetables), minimum cost; JSON output"
+      }
+    },
+    {
+      "tool": "mcp__instinct__instinct_research_check",
+      "input": {
+        "kind": "room-swap",
+        "input": {
+          "schema": "rooms/v1",
+          "slots": [
+            "s"
+          ],
+          "rooms": [
+            {
+              "id": "A",
+              "capacity": 32,
+              "accessible": true,
+              "available": [
+                true
+              ]
+            },
+            {
+              "id": "B",
+              "capacity": 32,
+              "accessible": true,
+              "available": [
+                true
+              ]
+            }
+          ],
+          "events": [
+            {
+              "id": "e1",
+              "size": 12,
+              "requires_accessible": false,
+              "allowed_slots": [
+                true
+              ],
+              "room_costs": [
+                6,
+                6
+              ],
+              "fixed_room": null,
+              "fixed_slot": null
+            },
+            {
+              "id": "e2",
+              "size": 12,
+              "requires_accessible": false,
+              "allowed_slots": [
+                true
+              ],
+              "room_costs": [
+                2,
+                2
+              ],
+              "fixed_room": null,
+              "fixed_slot": null
+            }
+          ],
+          "swap": [
+            "A",
+            "B"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "mcp__instinct__instinct_research_check",
+      "input": {
+        "kind": "room-swap",
+        "input": {
+          "schema": "rooms/v1",
+          "slots": [
+            "s"
+          ],
+          "rooms": [
+            {
+              "id": "A",
+              "capacity": 32,
+              "accessible": true,
+              "available": [
+                true
+              ]
+            },
+            {
+              "id": "B",
+              "capacity": 32,
+              "accessible": true,
+              "available": [
+                true
+              ]
+            }
+          ],
+          "events": [
+            {
+              "id": "e1",
+              "size": 12,
+              "requires_accessible": false,
+              "allowed_slots": [
+                true
+              ],
+              "room_costs": [
+                14,
+                1
+              ],
+              "fixed_room": null,
+              "fixed_slot": null
+            },
+            {
+              "id": "e2",
+              "size": 12,
+              "requires_accessible": false,
+              "allowed_slots": [
+                true
+              ],
+              "room_costs": [
+                1,
+                3
+              ],
+              "fixed_room": null,
+              "fixed_slot": null
+            }
+          ],
+          "swap": [
+            "A",
+            "B"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "mcp__instinct__instinct_research_check",
+      "input": {
+        "kind": "room-swap",
+        "input": {
+          "schema": "rooms/v1",
+          "slots": [
+            "s"
+          ],
+          "rooms": [
+            {
+              "id": "A",
+              "capacity": 32,
+              "accessible": true,
+              "available": [
+                true
+              ]
+            },
+            {
+              "id": "B",
+              "capacity": 32,
+              "accessible": true,
+              "available": [
+                true
+              ]
+            }
+          ],
+          "events": [
+            {
+              "id": "e1",
+              "size": 12,
+              "requires_accessible": false,
+              "allowed_slots": [
+                true
+              ],
+              "room_costs": [
+                2,
+                2
+              ],
+              "fixed_room": "B",
+              "fixed_slot": null
+            },
+            {
+              "id": "e2",
+              "size": 12,
+              "requires_accessible": false,
+              "allowed_slots": [
+                true
+              ],
+              "room_costs": [
+                3,
+                3
+              ],
+              "fixed_room": null,
+              "fixed_slot": null
+            }
+          ],
+          "swap": [
+            "A",
+            "B"
+          ]
+        }
+      }
+    }
+  ],
+  "answer": {
+    "results": [
+      {
+        "case": "W",
+        "decision": "keep_representative",
+        "minimum": 8
+      },
+      {
+        "case": "K",
+        "decision": "explore",
+        "minimum": 2
+      },
+      {
+        "case": "J",
+        "decision": "explore",
+        "minimum": 5
+      }
+    ]
+  }
+}

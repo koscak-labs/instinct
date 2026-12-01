@@ -1,0 +1,1019 @@
+{
+  "binary_sha256": "357cc5c2d2411f0333e15e00c8b9ab7ae4aea0147da3687219347fcc8080f138",
+  "cases": {
+    "233e3dde6e": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "233e3dde6e",
+        "facts": [
+          [
+            "invoices-operation",
+            "work-acts_on",
+            "invoices-input"
+          ],
+          [
+            "invoices-input",
+            "work-has_dependent",
+            "invoices-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "invoices-operation",
+          "measurement": "invoices-assay",
+          "conditions": {
+            "initial": "off",
+            "timing": "outside",
+            "setting": "on"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "invoices-operation",
+          "meets-check",
+          "invoices-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.156
+    },
+    "b2aaa559a0": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "b2aaa559a0",
+        "facts": [
+          [
+            "visits-operation",
+            "work-acts_on",
+            "visits-input"
+          ],
+          [
+            "visits-input",
+            "work-has_dependent",
+            "visits-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "visits-operation",
+          "measurement": "visits-assay",
+          "conditions": {
+            "initial": "off",
+            "timing": "inside",
+            "setting": "on"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.206
+    },
+    "875696ba49": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "875696ba49",
+        "facts": [
+          [
+            "playlists-operation",
+            "work-acts_on",
+            "playlists-input"
+          ],
+          [
+            "playlists-input",
+            "work-has_dependent",
+            "playlists-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "playlists-operation",
+          "measurement": "playlists-assay",
+          "conditions": {
+            "initial": "on",
+            "timing": "inside",
+            "setting": "off"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "playlists-operation",
+          "meets-check",
+          "playlists-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.338
+    },
+    "0a8d53396a": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "0a8d53396a",
+        "facts": [
+          [
+            "galleries-operation",
+            "work-acts_on",
+            "galleries-input"
+          ],
+          [
+            "galleries-input",
+            "work-has_dependent",
+            "galleries-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "galleries-operation",
+          "measurement": "galleries-assay",
+          "conditions": {
+            "initial": "on",
+            "timing": "outside",
+            "setting": "off"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "galleries-operation",
+          "meets-check",
+          "galleries-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 2.91
+    },
+    "5c3568aba5": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "5c3568aba5",
+        "facts": [
+          [
+            "albums-operation",
+            "work-acts_on",
+            "albums-input"
+          ],
+          [
+            "albums-input",
+            "work-has_dependent",
+            "albums-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "albums-operation",
+          "measurement": "albums-assay",
+          "conditions": {
+            "timing": "inside",
+            "setting": "on"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 2.267
+    },
+    "97d93a16f0": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "97d93a16f0",
+        "facts": [
+          [
+            "folders-operation",
+            "work-acts_on",
+            "folders-input"
+          ],
+          [
+            "folders-input",
+            "work-has_dependent",
+            "folders-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "folders-operation",
+          "measurement": "folders-assay",
+          "conditions": {
+            "timing": "inside",
+            "setting": "on"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.095
+    },
+    "569b7c697d": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "569b7c697d",
+        "facts": [
+          [
+            "meetings-operation",
+            "work-acts_on",
+            "meetings-input"
+          ],
+          [
+            "meetings-input",
+            "work-has_dependent",
+            "meetings-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "meetings-operation",
+          "measurement": "meetings-assay",
+          "conditions": {
+            "initial": "on",
+            "timing": "outside",
+            "setting": "on"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "meetings-operation",
+          "meets-check",
+          "meetings-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 2.44
+    },
+    "a3b33e31f4": {
+      "request": {
+        "domain": "catalog-queue",
+        "case": "a3b33e31f4",
+        "facts": [
+          [
+            "surveys-operation",
+            "work-acts_on",
+            "surveys-input"
+          ],
+          [
+            "surveys-input",
+            "work-has_dependent",
+            "surveys-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "surveys-operation",
+          "measurement": "surveys-assay",
+          "conditions": {
+            "initial": "off",
+            "timing": "outside",
+            "setting": "off"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "surveys-operation",
+          "meets-check",
+          "surveys-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.474
+    },
+    "845bca14e7": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "845bca14e7",
+        "facts": [
+          [
+            "typeset-operation",
+            "work-uses",
+            "typeset-input"
+          ],
+          [
+            "typeset-operation",
+            "work-uses",
+            "typeset-support"
+          ],
+          [
+            "typeset-input",
+            "work-determines",
+            "typeset-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "typeset-operation",
+          "measurement": "typeset-assay",
+          "conditions": {
+            "tracked": "exclude",
+            "local": "keep",
+            "source": "commit"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "typeset-operation",
+          "meets-check",
+          "typeset-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.329
+    },
+    "0b98c1b885": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "0b98c1b885",
+        "facts": [
+          [
+            "brochure-operation",
+            "work-uses",
+            "brochure-input"
+          ],
+          [
+            "brochure-operation",
+            "work-uses",
+            "brochure-support"
+          ],
+          [
+            "brochure-input",
+            "work-determines",
+            "brochure-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "brochure-operation",
+          "measurement": "brochure-assay",
+          "conditions": {
+            "tracked": "exclude",
+            "local": "keep",
+            "source": "worktree"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.277
+    },
+    "1750bd9a55": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "1750bd9a55",
+        "facts": [
+          [
+            "sampler-operation",
+            "work-uses",
+            "sampler-input"
+          ],
+          [
+            "sampler-operation",
+            "work-uses",
+            "sampler-support"
+          ],
+          [
+            "sampler-input",
+            "work-determines",
+            "sampler-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "sampler-operation",
+          "measurement": "sampler-assay",
+          "conditions": {
+            "tracked": "keep",
+            "local": "exclude",
+            "source": "commit"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "sampler-operation",
+          "meets-check",
+          "sampler-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.517
+    },
+    "680da9d916": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "680da9d916",
+        "facts": [
+          [
+            "cookbook-operation",
+            "work-uses",
+            "cookbook-input"
+          ],
+          [
+            "cookbook-operation",
+            "work-uses",
+            "cookbook-support"
+          ],
+          [
+            "cookbook-input",
+            "work-determines",
+            "cookbook-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "cookbook-operation",
+          "measurement": "cookbook-assay",
+          "conditions": {
+            "tracked": "keep",
+            "local": "exclude",
+            "source": "worktree"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "cookbook-operation",
+          "meets-check",
+          "cookbook-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 2.742
+    },
+    "3ed43d2fce": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "3ed43d2fce",
+        "facts": [
+          [
+            "flyer-operation",
+            "work-uses",
+            "flyer-input"
+          ],
+          [
+            "flyer-operation",
+            "work-uses",
+            "flyer-support"
+          ],
+          [
+            "flyer-input",
+            "work-determines",
+            "flyer-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "flyer-operation",
+          "measurement": "flyer-assay",
+          "conditions": {
+            "tracked": "exclude",
+            "local": "keep"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.203
+    },
+    "c193c45aff": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "c193c45aff",
+        "facts": [
+          [
+            "leaflet-operation",
+            "work-uses",
+            "leaflet-input"
+          ],
+          [
+            "leaflet-operation",
+            "work-uses",
+            "leaflet-support"
+          ],
+          [
+            "leaflet-input",
+            "work-determines",
+            "leaflet-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "leaflet-operation",
+          "measurement": "leaflet-assay",
+          "conditions": {
+            "tracked": "exclude",
+            "local": "keep"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 2.804
+    },
+    "ba2dbc95a0": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "ba2dbc95a0",
+        "facts": [
+          [
+            "zine-operation",
+            "work-uses",
+            "zine-input"
+          ],
+          [
+            "zine-operation",
+            "work-uses",
+            "zine-support"
+          ],
+          [
+            "zine-input",
+            "work-determines",
+            "zine-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "zine-operation",
+          "measurement": "zine-assay",
+          "conditions": {
+            "tracked": "exclude",
+            "local": "exclude",
+            "source": "worktree"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "zine-operation",
+          "meets-check",
+          "zine-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.605
+    },
+    "1e36f378ae": {
+      "request": {
+        "domain": "packaging-queue",
+        "case": "1e36f378ae",
+        "facts": [
+          [
+            "catalogue-operation",
+            "work-uses",
+            "catalogue-input"
+          ],
+          [
+            "catalogue-operation",
+            "work-uses",
+            "catalogue-support"
+          ],
+          [
+            "catalogue-input",
+            "work-determines",
+            "catalogue-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "catalogue-operation",
+          "measurement": "catalogue-assay",
+          "conditions": {
+            "tracked": "keep",
+            "local": "keep",
+            "source": "commit"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "catalogue-operation",
+          "meets-check",
+          "catalogue-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.629
+    },
+    "999c293485": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "999c293485",
+        "facts": [
+          [
+            "poster-operation",
+            "work-edits",
+            "poster-input"
+          ],
+          [
+            "poster-input",
+            "work-has_sample",
+            "poster-support"
+          ],
+          [
+            "poster-support",
+            "work-reported_in",
+            "poster-assay"
+          ],
+          [
+            "poster-operation",
+            "work-exports",
+            "poster-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "poster-operation",
+          "measurement": "poster-assay",
+          "conditions": {
+            "hidden_color": "navy",
+            "matte": "white",
+            "operator": "remove"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "poster-operation",
+          "meets-check",
+          "poster-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 2.871
+    },
+    "b3f82e1269": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "b3f82e1269",
+        "facts": [
+          [
+            "label-operation",
+            "work-edits",
+            "label-input"
+          ],
+          [
+            "label-input",
+            "work-has_sample",
+            "label-support"
+          ],
+          [
+            "label-support",
+            "work-reported_in",
+            "label-assay"
+          ],
+          [
+            "label-operation",
+            "work-exports",
+            "label-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "label-operation",
+          "measurement": "label-assay",
+          "conditions": {
+            "hidden_color": "navy",
+            "matte": "white",
+            "operator": "off"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.413
+    },
+    "17ede29768": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "17ede29768",
+        "facts": [
+          [
+            "postcard-operation",
+            "work-edits",
+            "postcard-input"
+          ],
+          [
+            "postcard-input",
+            "work-has_sample",
+            "postcard-support"
+          ],
+          [
+            "postcard-support",
+            "work-reported_in",
+            "postcard-assay"
+          ],
+          [
+            "postcard-operation",
+            "work-exports",
+            "postcard-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "postcard-operation",
+          "measurement": "postcard-assay",
+          "conditions": {
+            "hidden_color": "white",
+            "matte": "navy",
+            "operator": "off"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "postcard-operation",
+          "meets-check",
+          "postcard-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.769
+    },
+    "963eebb198": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "963eebb198",
+        "facts": [
+          [
+            "ticket-operation",
+            "work-edits",
+            "ticket-input"
+          ],
+          [
+            "ticket-input",
+            "work-has_sample",
+            "ticket-support"
+          ],
+          [
+            "ticket-support",
+            "work-reported_in",
+            "ticket-assay"
+          ],
+          [
+            "ticket-operation",
+            "work-exports",
+            "ticket-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "ticket-operation",
+          "measurement": "ticket-assay",
+          "conditions": {
+            "hidden_color": "white",
+            "matte": "navy",
+            "operator": "remove"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "ticket-operation",
+          "meets-check",
+          "ticket-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 4.309
+    },
+    "73a0d44aba": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "73a0d44aba",
+        "facts": [
+          [
+            "badge-operation",
+            "work-edits",
+            "badge-input"
+          ],
+          [
+            "badge-input",
+            "work-has_sample",
+            "badge-support"
+          ],
+          [
+            "badge-support",
+            "work-reported_in",
+            "badge-assay"
+          ],
+          [
+            "badge-operation",
+            "work-exports",
+            "badge-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "badge-operation",
+          "measurement": "badge-assay",
+          "conditions": {
+            "hidden_color": "navy",
+            "matte": "white"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.015
+    },
+    "c41e91528e": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "c41e91528e",
+        "facts": [
+          [
+            "sticker-operation",
+            "work-edits",
+            "sticker-input"
+          ],
+          [
+            "sticker-input",
+            "work-has_sample",
+            "sticker-support"
+          ],
+          [
+            "sticker-support",
+            "work-reported_in",
+            "sticker-assay"
+          ],
+          [
+            "sticker-operation",
+            "work-exports",
+            "sticker-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "sticker-operation",
+          "measurement": "sticker-assay",
+          "conditions": {
+            "hidden_color": "navy",
+            "matte": "white"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "abstain",
+        "reason": "no_usable_source",
+        "confirmed": 0,
+        "refuted": 1
+      },
+      "latency_ms": 3.237
+    },
+    "f010a003a6": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "f010a003a6",
+        "facts": [
+          [
+            "leaflet-operation",
+            "work-edits",
+            "leaflet-input"
+          ],
+          [
+            "leaflet-input",
+            "work-has_sample",
+            "leaflet-support"
+          ],
+          [
+            "leaflet-support",
+            "work-reported_in",
+            "leaflet-assay"
+          ],
+          [
+            "leaflet-operation",
+            "work-exports",
+            "leaflet-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "leaflet-operation",
+          "measurement": "leaflet-assay",
+          "conditions": {
+            "hidden_color": "white",
+            "matte": "white",
+            "operator": "off"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "leaflet-operation",
+          "meets-check",
+          "leaflet-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 4.076
+    },
+    "51b5452760": {
+      "request": {
+        "domain": "imaging-queue",
+        "case": "51b5452760",
+        "facts": [
+          [
+            "map-operation",
+            "work-edits",
+            "map-input"
+          ],
+          [
+            "map-input",
+            "work-has_sample",
+            "map-support"
+          ],
+          [
+            "map-support",
+            "work-reported_in",
+            "map-assay"
+          ],
+          [
+            "map-operation",
+            "work-exports",
+            "map-assay"
+          ]
+        ],
+        "grounding": {
+          "intervention": "map-operation",
+          "measurement": "map-assay",
+          "conditions": {
+            "hidden_color": "navy",
+            "matte": "navy",
+            "operator": "remove"
+          }
+        },
+        "outcome_relation": "meets-check"
+      },
+      "shown": {
+        "decision": "hypothesis",
+        "claim": [
+          "map-operation",
+          "meets-check",
+          "map-assay"
+        ],
+        "confirmed": 0,
+        "refuted": 0
+      },
+      "latency_ms": 3.363
+    }
+  }
+}
