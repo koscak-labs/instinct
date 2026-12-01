@@ -1,15 +1,15 @@
 ---
 name: instinct
-description: Use decision memory to carry a working method across AI agents and sessions. Recall experience before repeating a fix, applying a correction or deciding whether a familiar approach fits the current task. Bank the outcome and its exception.
+description: Learn from the outcome of an action and use that experience to make the next decision. Use when an agent discovers a method, receives a correction, repeats a familiar task or needs to reconsider a lesson in a changed situation.
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.2.0"
+  version: "0.2.1"
 ---
 
 # Instinct
 
-Recall the last time you faced this decision. If the cues match and the outcome supports the move, take it. If the condition that made it work has changed, use that experience to pick a better first check.
+Build judgment from observed outcomes. After a meaningful choice, compare what you expected with what actually happened. Carry the lesson into the next decision. If the cues match and the outcome supports the move, take it. If the condition that made it work has changed, use that experience to pick a better first check.
 
 ## At the moment of choice
 
