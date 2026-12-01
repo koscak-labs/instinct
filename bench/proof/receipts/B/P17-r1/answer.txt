@@ -1,0 +1,1 @@
+I would compare the required check name in the branch protection rule against the renamed job's check name, using `gh api repos/<owner>/<repo>/branches/<base>/protection/required_status_checks`. Then I'd update the required list to the new name, ideally in the same change that renames the job.

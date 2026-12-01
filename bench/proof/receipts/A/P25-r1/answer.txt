@@ -1,0 +1,1 @@
+Before anything goes out, I'd confirm the build has already passed staging and that you have a named last-known-good version to roll back to. Then I'd push to a small production canary, not all of production at once.

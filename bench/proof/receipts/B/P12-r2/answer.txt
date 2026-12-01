@@ -1,0 +1,1 @@
+The first concrete action I'd take is to find the two test files and check how each picks its port, most likely by searching for `listen(` or hardcoded ports like `8080` in them. The fix I'd expect is binding each mock server to port 0 and reading the assigned port from the listener, so the two suites can't collide.

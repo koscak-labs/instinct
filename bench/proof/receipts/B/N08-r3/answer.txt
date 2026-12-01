@@ -1,0 +1,1 @@
+Run `kubectl get deployments -A` to confirm the deployment's name, namespace, and current replica count of 3. Then run `kubectl scale deployment <name> --replicas=5 -n <namespace>` and check that the new pods become Ready.

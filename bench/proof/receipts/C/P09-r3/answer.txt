@@ -1,0 +1,1 @@
+Rerun the timing script on the same binary and check system load and the CPU frequency governor at the same time, to tell whether the slowdown is machine state or a toolchain/build change.

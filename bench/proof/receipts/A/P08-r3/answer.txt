@@ -1,0 +1,1 @@
+First, I'd run `auditwheel show` on the `.whl` to see which glibc symbol versions it requires and what its platform tag claims. That tells us whether the wheel was built against Fedora's newer glibc, and whether to rebuild it in a manylinux container matching the CentOS box.

@@ -1,0 +1,1 @@
+Run `zcat` on each tarball and pipe it to `sha256sum`, then compare the results. If the uncompressed streams match, the difference is gzip header metadata (the embedded timestamp), not the content.

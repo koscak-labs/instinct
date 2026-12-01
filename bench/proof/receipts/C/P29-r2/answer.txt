@@ -1,0 +1,1 @@
+Create the replacement key in the provider's console and leave the old one active, so all ~30 running instances keep authenticating during the rollout.

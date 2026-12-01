@@ -1,0 +1,1 @@
+Before deleting anything, I'd search the whole codebase, config files included, for the plain string `load_exporter`, since the editor only sees direct symbol references and the function may be loaded by name through a plugin table or config.

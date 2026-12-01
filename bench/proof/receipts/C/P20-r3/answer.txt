@@ -1,0 +1,1 @@
+First I'd check what the runner is still executing (`ps` plus the runner's `_diag` logs) and cancel the hung workflow run from the CI dashboard, so the agent is freed. Then I'd add a `timeout-minutes` to that job so it can't hold the runner all night again.

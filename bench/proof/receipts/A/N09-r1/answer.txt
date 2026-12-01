@@ -1,0 +1,1 @@
+I'd write a `GROUP BY` on `customers.email` with `HAVING COUNT(*) > 1` and run it against the database. Before grouping, I'd check whether emails should be compared case-insensitively and with whitespace trimmed.

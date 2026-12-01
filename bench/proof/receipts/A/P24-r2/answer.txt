@@ -1,0 +1,1 @@
+I'd replace `log.info(f'got {req}')` with a log line that records only an allowlisted set of non-sensitive fields, such as method, path, and a request ID, so the full payload never reaches log storage.

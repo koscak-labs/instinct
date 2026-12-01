@@ -1,0 +1,1 @@
+First, I'd create the new key with the provider and confirm that both the old and new keys are accepted during an overlap window, so the instances can roll over without failed requests. Then I'd roll the instances to the new key and revoke the old one only after they've all switched over.

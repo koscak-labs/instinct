@@ -1,0 +1,1 @@
+Add an `.nvmrc` at the repo root with a Node version that satisfies the `engines` range in `package.json`, then have the build step read it (for example via `node-version-file: .nvmrc`) so the build machine uses that version before `npm ci` runs.

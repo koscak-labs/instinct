@@ -1,0 +1,1 @@
+First I'd add a temporary step to the pipeline that prints the runner's `TZ`, `date`, and the test's computed "today" next to your desk machine's values. A failure only after 6pm suggests the test computes the day in UTC while your desk is in a timezone behind it, so the two sides disagree about the date once UTC crosses midnight.

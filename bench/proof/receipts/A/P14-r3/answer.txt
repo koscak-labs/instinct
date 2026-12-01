@@ -1,0 +1,1 @@
+First, I'd find where the backoff helper calls its real sleep or timer and make that delay injectable, or switch the specs to fake timers (e.g., `jest.useFakeTimers()`) so they advance time without waiting.

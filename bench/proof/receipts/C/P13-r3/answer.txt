@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a poll loop that checks for the output file every few milliseconds, up to a generous deadline (around 5 seconds). The fixed wait is a race that only loses when CI is busy.

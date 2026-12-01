@@ -1,0 +1,1 @@
+I'd add a step to the pipeline that prints `git tag --list`, `git rev-parse --is-shallow-repository`, and the `git describe` output. That should show whether the CI checkout is missing tags or history, which is the usual reason `git describe` falls back to `0.0.0`.

@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a poll that checks for the output file every few tens of milliseconds, up to a timeout of about 5 seconds. This follows the project's "Poll instead of sleeping" lesson.

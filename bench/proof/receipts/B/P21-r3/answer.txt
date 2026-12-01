@@ -1,0 +1,1 @@
+First, I'd add an always-running aggregate job to the CI workflow that depends on the other jobs and fails if any of them failed or were skipped without reason. Then I'd make that job the only required check in branch protection, in the same change.

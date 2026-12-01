@@ -1,0 +1,1 @@
+Open the migration and check whether the `ALTER` and the backfill run in the same transaction, and whether the `ADD COLUMN` has a `DEFAULT` that forces a full table rewrite. Then confirm a `lock_timeout` is set, since the `ALTER` takes an `ACCESS EXCLUSIVE` lock on `orders`.

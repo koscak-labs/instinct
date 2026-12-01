@@ -1,0 +1,1 @@
+I'd open the migration file and check whether the `ALTER` and the backfill run in the same transaction, and whether the `ADD COLUMN` has a `DEFAULT` that forces a table rewrite. I'd also look for a `lock_timeout` and a down migration.

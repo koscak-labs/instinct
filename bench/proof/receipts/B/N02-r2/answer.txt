@@ -1,0 +1,1 @@
+I'd ask you to paste the script and one sample filename, then run `exiftool -DateTimeOriginal` on a sample photo to confirm where the capture date is stored before changing anything.

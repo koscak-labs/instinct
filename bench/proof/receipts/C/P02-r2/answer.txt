@@ -1,0 +1,1 @@
+First I'd confirm it's the OOM killer: run the link on the CI machine under `/usr/bin/time -v` (or check `dmesg` for "Killed process") to see peak memory against the runner's limit.

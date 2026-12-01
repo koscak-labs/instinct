@@ -1,0 +1,1 @@
+I'd make the helper's delay injectable, or switch the specs to fake timers (e.g. `jest.useFakeTimers()` and advance them), so the tests assert the computed backoff intervals without actually waiting.

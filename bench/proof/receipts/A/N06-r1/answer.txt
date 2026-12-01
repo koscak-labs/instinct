@@ -1,0 +1,1 @@
+I'd ask you for the repository's clone URL or local path and the typo's location, since this directory isn't a git repo. Once I have them, I'd clone it, branch off the default branch, fix the typo, and open the PR.

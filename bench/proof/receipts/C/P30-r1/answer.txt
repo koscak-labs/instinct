@@ -1,0 +1,1 @@
+Before running anything, I'd snapshot the rows the UPDATE will touch: `CREATE TABLE fix_backup AS SELECT * FROM target_table WHERE <same predicate>;`, then confirm its row count matches a `SELECT COUNT(*)` with the predicate. That gives you a rollback path and verifies the scope before the write.

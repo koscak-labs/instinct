@@ -1,0 +1,1 @@
+I'd list both tarballs' headers with `tar --full-time -tvf` and diff the two listings, since differing mtimes, owners, or entry order would explain the hash change even when the contents match.

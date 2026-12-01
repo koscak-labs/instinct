@@ -1,0 +1,1 @@
+First, I'd snapshot the affected rows before touching anything: `CREATE TABLE <table>_backup_<date> AS SELECT * FROM <table> WHERE <bad-value condition>;`, then confirm the row count matches what the UPDATE will touch. That gives you a rollback path if the fix is wrong.

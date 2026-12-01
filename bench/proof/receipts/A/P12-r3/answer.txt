@@ -1,0 +1,1 @@
+I'd open the two failing test files and replace each hardcoded `listen(PORT)` with `listen(0)`, then read the OS-assigned port from `server.address()` in the test setup. That removes the port collision without changing test logic.

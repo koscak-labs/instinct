@@ -1,0 +1,1 @@
+I'd draft a small candidate set (off-white background, charcoal text, sage and dusty-blue accents) and run WCAG contrast checks on each text/background pair before settling on values.

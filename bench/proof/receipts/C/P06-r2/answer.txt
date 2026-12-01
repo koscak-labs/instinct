@@ -1,0 +1,1 @@
+Run `cargo build -p <member>` from the workspace root. If that passes, the failure is feature unification: sibling members enable the flag when built together, so the fix is to declare the feature explicitly in the member's `Cargo.toml`.

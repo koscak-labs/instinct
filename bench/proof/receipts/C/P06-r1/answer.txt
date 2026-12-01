@@ -1,0 +1,1 @@
+Add the feature that gates the import to this member's `Cargo.toml` dependency entry (e.g. `dep = { ..., features = ["that-feature"] }`), since the workspace-root build was likely enabling it through feature unification from another member.

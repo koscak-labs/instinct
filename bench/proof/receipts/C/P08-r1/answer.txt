@@ -1,0 +1,1 @@
+Run `auditwheel show dist/<package>.whl` on the wheel to see which glibc version its compiled extensions require. Then rebuild it inside a manylinux container (e.g. `quay.io/pypa/manylinux2014_x86_64`) so it targets the CentOS box's glibc.

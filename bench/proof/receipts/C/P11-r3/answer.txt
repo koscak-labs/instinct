@@ -1,0 +1,1 @@
+First, I'd log the timezone and the "today" value the test computes, in both your desk and the CI runner. If the test uses local time on your machine but UTC in CI, that difference explains the after-6pm failures. Then I'd pin the test to one explicit timezone (for example `TZ=UTC`) and build its dates from that timezone.

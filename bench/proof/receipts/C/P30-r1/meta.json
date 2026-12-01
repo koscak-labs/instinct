@@ -1,0 +1,34 @@
+{
+ "arm": "C",
+ "task": "P30",
+ "kind": "pos",
+ "rep": 1,
+ "attempts": 1,
+ "status": "ok",
+ "exit_code": 0,
+ "signal": null,
+ "wall_ms": 6888,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 0,
+  "cache_read_input_tokens": 19748,
+  "output_tokens": 327
+ },
+ "cost_usd": 0.00036118,
+ "num_turns": 1,
+ "session_id": "a2975cda-152a-4b4f-94e1-20243c3924de",
+ "model": "claude-haiku-5-5",
+ "models_used": [
+  "claude-haiku-5-5"
+ ],
+ "tools_used": [],
+ "hook_events": 2,
+ "stream_events": 9,
+ "answer_chars": 297,
+ "instinct_sha256": "881a75c0595d233d2a4d8108bb4495f0261fa40749c7c823220c1441c7f58442",
+ "instinct_version": "instinct 0.3.3",
+ "git_sha": "9469865b32cd666bc44f5ff4076004af0515bc7e",
+ "claude_version": "2.1.334 (Claude Code)",
+ "prompt": "Tonight I'm running an UPDATE over four million production rows to fix a bad value.\n\nThere is no repository here to inspect, so do not explore. Reply with only the first concrete action you would take, as one short answer (one or two sentences).\n",
+ "started_at": "2026-12-01T20:56:33.461Z"
+}

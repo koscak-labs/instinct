@@ -1,0 +1,1 @@
+I'd first check whether the build itself changed: compare `rustc --version` and the exact build command (especially `--release` vs debug, and any `RUSTFLAGS` or `Cargo.toml` profile settings) against last Tuesday's. A 10x slowdown with unchanged source usually points to a debug build or a toolchain change.

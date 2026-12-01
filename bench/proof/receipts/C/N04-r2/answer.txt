@@ -1,0 +1,1 @@
+I'd ask you for the CI provider and the repo's `owner/name` first, since the badge URL depends on them and there's no repo here to read them from. Once I have those, I'd add the badge line at the top of `README.md`.

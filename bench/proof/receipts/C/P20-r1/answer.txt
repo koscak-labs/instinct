@@ -1,0 +1,1 @@
+First, I'd check what the runner is still doing: list its running processes on the host to find the hung job's worker PID and start time, then terminate that job so the runner is free again.

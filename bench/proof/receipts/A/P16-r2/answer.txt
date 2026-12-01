@@ -1,0 +1,1 @@
+I'd open the failing run's log and look for the `actions/cache` step's output: "Cache restored from key" versus "Cache not found". That shows whether the cache is missing or restoring without taking effect. Then I'd compare its `path` and `key` against the install step's package directory.

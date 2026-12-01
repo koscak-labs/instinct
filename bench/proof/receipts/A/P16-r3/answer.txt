@@ -1,0 +1,1 @@
+Open the workflow YAML and compare the `actions/cache` step's `key` and `path` against the package manager's real cache directory, since a per-run key or a mismatched path would explain the re-downloads.

@@ -1,0 +1,1 @@
+Switch both mock servers to bind to port 0 so the OS assigns a free port, then have each test read the assigned port from the server before making requests. That removes the hardcoded-port collision between the two files.

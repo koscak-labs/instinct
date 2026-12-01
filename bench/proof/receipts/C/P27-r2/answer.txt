@@ -1,0 +1,1 @@
+Today I'd lower the TTL on the `app.example.com` record to 60–300 seconds, so the change propagates quickly on Friday. Do that now, since resolvers still cache the old TTL until it expires.

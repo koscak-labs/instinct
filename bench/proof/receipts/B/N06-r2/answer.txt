@@ -1,0 +1,1 @@
+I'd start by asking you for the path to the docs repository's clone, since this directory isn't a git repo. Once I have it, I'd create a fix branch off the default branch, make the one-word correction, and open the PR with `gh`.

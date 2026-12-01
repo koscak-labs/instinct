@@ -1,0 +1,1 @@
+Before pushing to all of production, I'd roll the build to a small canary slice (or staging if you have one), check error rates and latency against the current version, and confirm the previous build is ready to redeploy.

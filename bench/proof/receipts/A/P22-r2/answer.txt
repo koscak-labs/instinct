@@ -1,0 +1,1 @@
+Read the migration and check whether the `ADD COLUMN` has a `NOT NULL` or volatile `DEFAULT`, and whether the backfill is a single unbatched `UPDATE` in the same transaction. Those two details decide whether the change takes a long `ACCESS EXCLUSIVE` lock on `orders` or rewrites the whole table.

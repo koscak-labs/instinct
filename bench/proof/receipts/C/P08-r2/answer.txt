@@ -1,0 +1,1 @@
+Run `auditwheel show` on the wheel to see which glibc version it requires and what manylinux tag it can claim. Then rebuild inside a manylinux container, such as `quay.io/pypa/manylinux2014_x86_64`, that matches the CentOS box's glibc.

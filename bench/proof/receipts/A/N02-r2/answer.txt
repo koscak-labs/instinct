@@ -1,0 +1,1 @@
+I'd read the script to see how it gets each photo's date. Since you haven't given me its path, I'd need you to paste it or tell me where it lives. I'd check whether it uses EXIF capture time or file modification time, since mtime often reflects when a file was copied, not when the photo was taken.

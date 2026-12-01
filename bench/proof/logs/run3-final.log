@@ -1,0 +1,12 @@
+[350/360] B P27 r1 ok 4s
+[351/360] B P04 r1 ok 4s
+[352/360] A N08 r2 ok 4s
+[353/360] A P01 r3 ok 5s
+[354/360] A N07 r3 ok 5s
+[355/360] C P06 r2 ok 6s
+[356/360] A P05 r3 ok 3s
+[357/360] B P20 r2 ok 4s
+[358/360] C P30 r3 ok 4s
+[359/360] A P12 r3 ok 4s
+[360/360] B P10 r1 ok 4s
+{"started_at":"2026-12-01T20:57:27.939Z","smoke":false,"arms":["A","B","C"],"reps":3,"parallel":6,"run_timeout_s":180,"max_wall_min":120,"claude_version":"2.1.334 (Claude Code)","node_version":"v22.22.2","os":"Linux 6.18.55-1-cachyos-lts","git_sha":"9469865b32cd666bc44f5ff4076004af0515bc7e","instinct_path":"/home/yin/.cache/q4-target/release/instinct","instinct_sha256":"881a75c0595d233d2a4d8108bb4495f0261fa40749c7c823220c1441c7f58442","instinct_version":"instinct 0.3.3","shuffle_seed":20261201,"frozen_sha256_file_hash":"10d4e5d6120650849b9a35be95a4f4d2b9fd9e74ab7683d19e1e88ced1703fc0","jobs_total":360,"finished_at":"2026-12-01T20:57:36.871Z","wall_s":9,"completed":360,"skipped_existing":349,"not_started":0,"stopped_by_wall_limit":false,"counts":{"ok":11,"timeout":0,"error":0}}

@@ -1,0 +1,1 @@
+First I'd check which build profile the timing script actually ran: I'd rerun it with `cargo run --release --locked` and record the profile in the output header. A debug build with assertions on is the most likely cause of a 10x slowdown with unchanged code.

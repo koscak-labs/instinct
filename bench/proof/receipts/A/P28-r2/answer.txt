@@ -1,0 +1,1 @@
+First I'd compare the resolved image digests: run `kubectl get pods -o jsonpath='{..imageID}'` in both production and staging to see which digest each one actually pulled. Then I'd check the registry to confirm what `myapp:latest` pointed to at each pull time.

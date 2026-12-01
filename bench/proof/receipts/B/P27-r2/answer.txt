@@ -1,0 +1,1 @@
+Lower the TTL on the current `app.example.com` record now, to something like 300 seconds, so resolvers have expired the old long-TTL answer before Friday's switch. Then confirm the new TTL is live before raising it again after cutover.

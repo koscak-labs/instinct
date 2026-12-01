@@ -1,0 +1,1 @@
+I'd change the backoff helper to take an injectable sleep function (defaulting to the real one), then have the specs pass a fake that records the requested delays instead of waiting.

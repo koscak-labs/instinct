@@ -1,0 +1,1 @@
+First I'd run `auditwheel show dist/<your>.whl` on the laptop to see which manylinux tag the wheel was tagged with and which glibc symbols its compiled code needs. Then I'd compare that against the CentOS box's `ldd --version`.

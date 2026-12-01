@@ -1,0 +1,1 @@
+I would draft two short analogies, a mutex as a single bathroom key that only its holder can return and a semaphore as a parking lot with N spaces that anyone can fill or free, and check that each one explains who may release the resource.

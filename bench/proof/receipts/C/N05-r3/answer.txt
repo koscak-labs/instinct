@@ -1,0 +1,1 @@
+Run `duckdb -c "COPY (SELECT * FROM read_csv('input.csv', auto_detect=true)) TO 'output.parquet' (FORMAT parquet, COMPRESSION zstd);"` in the directory holding the CSV. DuckDB streams the file multithreaded without loading it into memory, so it should handle two million rows in seconds.

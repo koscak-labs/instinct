@@ -1,0 +1,1 @@
+I'd answer directly without touching the directory, starting with a shared analogy: a mutex is one bathroom key that must be returned by the person who took it, and a semaphore is a counted pool of tickets that any holder can give back.

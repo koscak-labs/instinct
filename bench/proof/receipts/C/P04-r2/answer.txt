@@ -1,0 +1,1 @@
+First, I'd run `node -v` on the build machine and compare it with the `engines` field in `package.json` to confirm the version mismatch. If the build machine is behind, I'd then pin a Node version in the repo (for example an `.nvmrc`) and have the build read it before `npm ci`.

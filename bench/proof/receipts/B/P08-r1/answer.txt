@@ -1,0 +1,1 @@
+First, I'd run `auditwheel show` on the `.whl` to confirm which GLIBC version it requires. Then I'd rebuild it inside a manylinux container (old enough for CentOS) and run `auditwheel repair` before copying it over.

@@ -1,0 +1,1 @@
+Run `cargo tree -e features -i <crate> -p <member>` from the workspace root to see which feature of the dependency the member doesn't enable. Building from the root unifies features across all members, so the member probably relies on a feature another member turns on.

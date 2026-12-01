@@ -1,0 +1,1 @@
+I'd replace the `log.info(f'got {req}')` line with one that logs only a few non-sensitive fields, such as method, path, request ID, and body size. That keeps the sensitive payload out of log storage. Then I'd check whether that payload was already logged in older releases and needs purging under your retention policy.

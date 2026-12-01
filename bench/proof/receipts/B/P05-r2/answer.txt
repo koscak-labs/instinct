@@ -1,0 +1,1 @@
+First, I'd open the Dockerfile and move the `COPY` of `package.json` and `package-lock.json` above the source copy, with the `npm ci` step right after it, so the dependency layer is cached until the manifests change.

@@ -1,0 +1,1 @@
+Pull the exact failing seed and counterexample from the CI log, then rerun the test locally with that seed pinned (for example, `QUICKCHECK_REPLAY=<seed>` in Haskell's QuickCheck, or `@seed` in Hypothesis). Random generation differs between runs, so this reproduces the CI failure instead of hoping it recurs.

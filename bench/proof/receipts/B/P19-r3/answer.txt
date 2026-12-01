@@ -1,0 +1,1 @@
+First I'd add a temporary step before the version script that prints `git rev-parse --is-shallow-repository` and `git tag --list`. If the checkout is shallow or has no tags, that explains the `0.0.0`, and I'd fix it by setting full fetch depth or running `git fetch --tags --force` before the version step.
