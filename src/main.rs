@@ -23,6 +23,7 @@ mod mine;
 mod starter;
 mod rehearsal;
 mod trust;
+mod tripwire;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
