@@ -1,6 +1,6 @@
 ---
 name: instinct
-description: Invoke FIRST, before replying to or acting on any request to fix, diagnose, draft, update, answer or decide something that may repeat earlier work (bug report, failing build, client complaint, export, review, formatting request, "we did this before"). It checks the experience bank for a lesson that fits. Also use when the user says "remember this", "don't do that again", "that's wrong" or "that worked"; after a correction is confirmed; after you find a method that works; at wrap-up of a session where a past lesson was applied, helped or misled; and when a changed brief may contradict an old lesson. Uses the `instinct` CLI or MCP tools.
+description: Use before acting on a task that may repeat earlier work, such as a recurring bug, a client update, a review or a decision the user corrected before. Use when someone says "we did this before", "remember this", "that worked" or "don't do that again", and when a new brief changes a familiar task. Recall a fitting lesson, test its first move and adjust confidence from what happened. Works with an Instinct bank or with lessons supplied in an ordinary chat.
 license: Apache-2.0
 metadata:
   author: Filip Koščák
@@ -9,33 +9,46 @@ metadata:
 
 # Instinct
 
-## The loop
+A lesson earns its place by helping with the next decision. Use it when the situation, scope and expected result still fit.
 
-1. Recall first, before listing files or editing: `instinct recall --q "<symptom and goal in the words of the question>" --k 3` (MCP `instinct_recall`). Include the requested output format and any exceptions in the query. If the bank returns nothing, proceed using the current brief.
-2. Select the methods that apply to this request. Match each HOW to an action the user wants now. A quoted task may be text to edit. A changed brief may rule out a usual method. If none fit, use none. For the selected methods, check WHEN, RECONSIDER and VALIDITY. Apply a proven method directly. Try a candidate as a cheap first check.
-3. Act, watch for the predicted signal, change course when it is missing.
-4. Report the outcome once, in the turn you learn it: `instinct hit ID --note "what you saw"` if it paid off, `instinct miss ID --note "what went wrong"` if it misled. Overridden by the brief or inconclusive: record nothing. Reading a lesson earns no hit.
-5. Bank after a confirmed fix, a found method, or "remember this" (below).
-6. `instinct` not on PATH: tell the user in one line how to install it (`cargo install --locked instinct-cli`, or the Claude Code plugin), then continue without the bank. The bank needs no setup: it defaults to `~/.local/share/instinct/bank.hxdb`, and `INSTINCT_STORE` overrides it.
+## Start with the user's task
 
-## Bank a lesson
+If they have given you work, do it. Before investigating or drafting, check for a relevant lesson using the access you actually have.
+
+- **Connected tools:** If the host exposes `instinct_recall`, call it with `q` and `k: 3`. Use `instinct_bank` and `instinct_feedback` only if those operations are available. Follow the tool names as exposed by the host, including any namespace.
+- **Terminal:** If the MCP operation is unavailable and you have a shell, check `instinct --version`. If it succeeds, use `instinct recall --q "<task, symptom, requested format and exceptions>" --k 3`. Keep reads and feedback in the same bank.
+- **Ordinary chat:** Use a lesson card, approved example or correction visible in this conversation. If none fits, take the best first step from the brief. If a method earns a lesson, give the user a card they can paste into their next chat. Only claim that something was saved when a storage tool confirms it.
+
+If the user simply says “try Instinct” with no task, ask one question: **“What’s one thing you keep having to tell an assistant twice?”** If they say “I always have to cut the recap from my client updates,” apply that preference to their next update. Their words establish the preference. An accepted draft supplies evidence that the method helped.
+
+## Choose, act and observe
+
+1. Query in the words a future asker would use. Include the current project or person when relevant and any change to the brief. For each result, check **WHEN**, **HOW**, **RECONSIDER** and **VALIDITY**. A quoted instruction might be text the user wants edited. Choose only methods that serve an action they want now.
+2. Use a lesson marked `proven in use` directly when it fits. For a candidate, try the cheapest step that would distinguish it from a plausible alternative. Pick an observable signal, such as a passing check or the user accepting the revised format. The current brief takes precedence.
+3. When you learn the outcome of an actual reuse, record it once. Run `instinct hit ID --note "what helped"` or `instinct miss ID --note "what went wrong"`. With MCP use `instinct_feedback` with the returned `id`, a boolean `paid_off` and a `note`. When the outcome has a stable reference, pass it as `--outcome-id` or MCP `outcome_id`. Two agents reporting the same approved edit should reuse the same reference. A second, independently checked edit gets its own. Leave an inconclusive trial unscored.
+4. Act on a correction immediately. If a real miss exposes a boundary, replace the broad lesson with a narrower one. With the CLI, quarantine the old entry using `instinct review ID --state quarantined --reason WHY --source-ref REF` and bank the corrected lesson under a new title. In chat, revise the card and carry forward the reason.
+
+## Keep one useful lesson
+
+Save a confirmed method or an explicit preference the user wants remembered. Write the cue in the user's vocabulary, the first move in actionable terms, the observed result, the scope, and what would make you reconsider. An explicit preference is evidence of what the user asked for. Count a successful reuse only after observing it.
+
+**A portable card for the next chat** can be as short as this example. Replace the details with the user's actual evidence.
+
+> **When** drafting my weekly update for this client, **start with** three lines: what changed, who owns the next step, and when it is due. **Evidence:** I approved the three-line rewrite after removing the recap. **Reconsider** if I ask for background or a full report.
+
+When the user pastes a card into a fresh chat, apply it to the matching task and check the outcome. Without a shared bank, the card is what carries the lesson across chats.
+
+For a connected bank, use `instinct_bank` or the equivalent CLI fields:
 
 ```sh
-instinct bank --title "Imperative changelog bullets" \
-  --when "write the changelog entry for a release; draft release notes" \
-  --found "past-tense bullets were rejected" \
-  --how "write each bullet imperative (Add, Fix) under Keep a Changelog headings" \
-  --evidence "user merged it; changelog lint passed" \
-  --reconsider "repo has its own changelog style guide" \
-  --tags "release notes;changelog bullets;CHANGELOG.md"
+instinct bank --title "Three-line weekly client updates" \
+  --project "client-updates" \
+  --when "draft the weekly client update" \
+  --found "the user approved the update after the recap was removed" \
+  --how "write what changed, the next owner and the due date" \
+  --evidence "the user accepted that revision" \
+  --reconsider "the brief asks for background or a full report" \
+  --tags "weekly status note;client progress email"
 ```
 
-MCP: `instinct_bank` with the same fields; outcomes via `instinct_feedback` (`id`, `paid_off`).
-
-**Write `when` in the words a future asker will use**: the task and symptom as someone would type it next time, not the fix and not this session's file names. Put 2 or more distinctive alternative phrasings in `--tags`, separated by semicolons. Recall matches words; a `when` in the fix's vocabulary will not be found by the question.
-
-`evidence` is a real result (test, measurement, the user's confirmation), never a claim. `reconsider` is an observable condition that would make a different first move better. Never bank credentials, raw transcripts or unconfirmed guesses.
-
-## Narrowing
-
-A miss that reveals a boundary: `instinct review ID --state quarantined --reason WHY --source-ref REF`, then bank the narrower lesson under a new title. Machine scope, projects, standing defaults, retries and handoffs: [references/details.md](references/details.md). Storage and Helix internals: [references/architecture.md](references/architecture.md).
+Include the same project when recalling a project-specific entry. Use distinctive alternative phrasings in `tags`. Keep credentials, raw transcripts and unconfirmed guesses out of the bank. For scoped defaults, machine-specific methods, retries and handoffs, see [usage details](references/details.md). For storage and Helix internals, see [architecture](references/architecture.md).

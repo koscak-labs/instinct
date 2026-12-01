@@ -3,7 +3,7 @@
 //! withheld by the explore arm (`INSTINCT_EXPLORE`), `R` = the settle reminder was shown. The optional last
 //! field says which hook acted: `p` prompt, `g` guard. Counts and ids only, never text. Lines older than
 //! 35 days are pruned on write.
-//! Every function is best effort: a missing, unwritable or garbled file reads as "nothing recorded".
+//! If the ledger is unwritable, matching advice remains available and feedback reminders stay silent.
 use super::*;
 
 /// 35 days, so `instinct eval --since 30d` and `instinct outcomes` can see which lessons were delivered.
@@ -93,7 +93,10 @@ pub fn records(store: &Path) -> Vec<Record> {
 
 pub fn seen(store: &Path, sid: &str) -> Seen {
     let mut out = Seen::default();
-    for r in records(store).into_iter().filter(|r| r.session == sid) {
+    let text = fs::read_to_string(file(store)).unwrap_or_default();
+    let now = now_secs();
+    for r in text.lines().filter(|line| line.split('\t').nth(1) == Some(sid)).filter_map(parse_line)
+        .filter(|r| now.saturating_sub(r.ts) < KEEP_SECS) {
         match r.kind {
             Kind::Delivered if !out.delivered.iter().any(|(i, _)| *i == r.lesson) => {
                 out.delivered.push((r.lesson, r.ts))
@@ -106,58 +109,117 @@ pub fn seen(store: &Path, sid: &str) -> Seen {
     out
 }
 
-/// Lessons the hooks must not offer again in this session: already delivered, or already withheld.
-pub fn delivered_ids(store: &Path, sid: &str) -> Vec<String> {
-    let s = seen(store, sid);
-    s.delivered.into_iter().map(|(i, _)| i).chain(s.held).collect()
+impl Seen {
+    /// Both delivered and withheld lessons are excluded from the next lookup.
+    pub fn lesson_ids(&self) -> Vec<String> {
+        self.delivered.iter().map(|(id, _)| id).chain(&self.held).cloned().collect()
+    }
 }
 
-fn append(store: &Path, sid: &str, kind: &str, ids: &[String], source: Option<Source>) {
+fn live(line: &str, now: u64) -> bool {
+    line.split_once('\t')
+        .and_then(|(ts, _)| ts.parse::<u64>().ok())
+        .is_some_and(|ts| now.saturating_sub(ts) < KEEP_SECS)
+}
+
+/// Reserve one hook action. The sidecar lock stays on the same inode when prune replaces the ledger.
+/// Ranking, transcript parsing and reading the outcome journal happen outside this critical section.
+fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) -> std::io::Result<bool> {
     let path = file(store);
+    let _lock = journal::identity_lock(&path).map_err(std::io::Error::other)?;
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e),
+    };
     let now = now_secs();
-    prune(&path, now);
+    let mut needs_prune = false;
+    let mut has_delivery = false;
+    for line in text.lines() {
+        if !live(line, now) {
+            needs_prune = true;
+            continue;
+        }
+        if line.split('\t').nth(1) != Some(sid) {
+            continue;
+        }
+        let Some(r) = parse_line(line) else { continue };
+        has_delivery |= r.kind == Kind::Delivered;
+        let taken = match kind {
+            Kind::Reminded => r.kind == Kind::Reminded,
+            Kind::Delivered | Kind::Held => r.kind != Kind::Reminded && r.lesson == id,
+        };
+        if taken {
+            return Ok(false);
+        }
+    }
+    if kind == Kind::Reminded && !has_delivery {
+        return Ok(false);
+    }
+    let code = match kind {
+        Kind::Delivered => "D",
+        Kind::Held => "H",
+        Kind::Reminded => "R",
+    };
     let tag = match source {
-        Some(Source::Prompt) => "\tp",
-        Some(Source::Guard) => "\tg",
-        _ => "",
+        Source::Prompt => "\tp",
+        Source::Guard => "\tg",
+        Source::Unknown => "",
     };
-    let mut body = String::new();
-    for id in ids {
-        body.push_str(&format!("{now}\t{sid}\t{kind}\t{id}{tag}\n"));
-    }
-    #[cfg(unix)]
-    let opened = {
-        use std::os::unix::fs::OpenOptionsExt;
-        std::fs::OpenOptions::new().create(true).append(true).mode(0o600).open(&path)
-    };
-    #[cfg(not(unix))]
-    let opened = std::fs::OpenOptions::new().create(true).append(true).open(&path);
-    if let Ok(mut f) = opened {
-        let _ = f.write_all(body.as_bytes());
-    }
+    let line = format!("{now}\t{sid}\t{code}\t{id}{tag}\n");
+    persist(&path, &text, line, now, needs_prune)?;
+    Ok(true)
 }
 
-pub fn record_delivered(store: &Path, sid: &str, ids: &[String], source: Source) {
-    if !ids.is_empty() {
-        append(store, sid, "D", ids, Some(source));
+fn persist(path: &Path, text: &str, line: String, now: u64, needs_prune: bool) -> std::io::Result<()> {
+    if needs_prune {
+        let mut kept = String::new();
+        for row in text.lines().filter(|row| live(row, now)) {
+            kept.push_str(row);
+            kept.push('\n');
+        }
+        kept.push_str(&line);
+        let tmp = path.with_extension("sessions.tmp");
+        // This name is reserved by the lock. Discard leftovers from interrupted prunes before creating it.
+        let _ = fs::remove_file(&tmp);
+        let written = journal::private_options().write(true).create_new(true).open(&tmp)
+            .and_then(|mut f| f.write_all(kept.as_bytes()))
+            .and_then(|_| fs::rename(&tmp, path));
+        if written.is_ok() {
+            return Ok(());
+        }
+        let _ = fs::remove_file(&tmp);
+        // A read-only directory can still hold a writable ledger. Append under the same lock and retry
+        // compaction on a later write; old rows are already ignored when reading a session.
     }
+    let row = if !text.is_empty() && !text.ends_with('\n') { format!("\n{line}") } else { line };
+    let mut out = journal::private_options().append(true).create(true).open(path)?;
+    if let Err(e) = out.write_all(row.as_bytes()) {
+        // A quota can stop a short write after its ID but before its newline. Such a partial row
+        // must not look like a delivered lesson to the next reader.
+        let _ = out.set_len(text.len() as u64);
+        return Err(e);
+    }
+    Ok(())
 }
 
-/// The explore arm kept this lesson out of the session; recorded as `arm=hold` so `instinct outcomes` can compare.
-pub fn record_held(store: &Path, sid: &str, ids: &[String], source: Source) {
-    if !ids.is_empty() {
-        append(store, sid, "H", ids, Some(source));
-    }
+/// A hold competes for the same (session, lesson) as a delivery, across both hooks.
+pub fn claim_lesson(store: &Path, sid: &str, id: &str, source: Source) -> bool {
+    let held = withheld(sid, id, explore_share());
+    let kind = if held { Kind::Held } else { Kind::Delivered };
+    let reserved = record_once(store, sid, kind, id, source);
+    // An I/O error cannot revoke a useful warning. Dedup against any readable history, but never
+    // manufacture a hold, a reminder, or an experiment record when the ledger cannot be written.
+    !held && reserved.unwrap_or_else(|_| !seen(store, sid).lesson_ids().iter().any(|old| old == id))
 }
 
-pub fn record_reminded(store: &Path, sid: &str) {
-    append(store, sid, "R", &["-".to_owned()], None);
+fn claim_reminder(store: &Path, sid: &str) -> bool {
+    record_once(store, sid, Kind::Reminded, "-", Source::Unknown).unwrap_or(false)
 }
 
 /// For the prompt hook: if a lesson delivered earlier in this session still has no hit or miss and no
 /// reminder has been shown, record the reminder and return the line to add to this prompt's context.
-pub fn followup(store: &Path, sid: &str) -> Option<String> {
-    let state = seen(store, sid);
+pub fn followup(store: &Path, sid: &str, state: &Seen) -> Option<String> {
     if state.reminded || state.delivered.is_empty() {
         return None;
     }
@@ -165,8 +227,7 @@ pub fn followup(store: &Path, sid: &str) -> Option<String> {
     if owed.is_empty() {
         return None;
     }
-    record_reminded(store, sid);
-    Some(followup_text(&owed))
+    claim_reminder(store, sid).then(|| followup_text(&owed))
 }
 
 pub fn followup_text(ids: &[String]) -> String {
@@ -216,25 +277,6 @@ pub fn explore_draw(sid: &str, lesson: &str) -> f64 {
 /// True when the explore arm withholds `lesson` in session `sid`. Stable: it depends on nothing else.
 pub fn withheld(sid: &str, lesson: &str, share: f64) -> bool {
     share > 0.0 && explore_draw(sid, lesson) < share
-}
-
-/// Rewrites the file without lines older than the keep window, only when there is something to drop.
-fn prune(path: &Path, now: u64) {
-    let Ok(text) = std::fs::read_to_string(path) else { return };
-    let live = |l: &str| {
-        l.split('\t')
-            .next()
-            .and_then(|t| t.parse::<u64>().ok())
-            .is_some_and(|t| now.saturating_sub(t) < KEEP_SECS)
-    };
-    if text.lines().all(live) {
-        return;
-    }
-    let kept: String = text.lines().filter(|l| live(l)).map(|l| format!("{l}\n")).collect();
-    let tmp = path.with_extension("sessions.tmp");
-    if std::fs::write(&tmp, kept).is_ok() {
-        let _ = std::fs::rename(&tmp, path);
-    }
 }
 
 /// Ids among `delivered` that have no hit or miss line in the journal at or after their delivery time.
@@ -347,8 +389,9 @@ pub fn settle(a: &Args) {
         Some("text") => Format::Text,
         _ => Format::Claude,
     };
-    record_reminded(&store, &sid);
-    println!("{}", render(&reminder(&owed), &format));
+    if claim_reminder(&store, &sid) {
+        println!("{}", render(&reminder(&owed), &format));
+    }
 }
 
 #[cfg(test)]
@@ -399,17 +442,19 @@ mod explore_tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let store = dir.join("bank.hxdb");
-        let text = "100\ta\tD\tin-1\tp\n110\ta\tH\tin-2\tp\n120\tb\tD\tin-1\n130\tb\tR\t-\nbroken line\n140\tc\tD\tin-3\tg\n";
+        let c = now_secs();
+        let (a, b) = (c - 40, c - 20);
+        let text = format!("{a}\ta\tD\tin-1\tp\n{a}\ta\tH\tin-2\tp\n{b}\tb\tD\tin-1\n{b}\tb\tR\t-\nbroken line\n{c}\tc\tD\tin-3\tg\n");
         std::fs::write(file(&store), text).unwrap();
         assert_eq!(records(&store).len(), 5, "garbled lines are skipped");
         assert_eq!(
             deliveries(&store),
-            vec![(100, "a".into(), "in-1".into()), (120, "b".into(), "in-1".into()), (140, "c".into(), "in-3".into())]
+            vec![(a, "a".into(), "in-1".into()), (b, "b".into(), "in-1".into()), (c, "c".into(), "in-3".into())]
         );
-        let a = seen(&store, "a");
-        assert_eq!(a.delivered, vec![("in-1".to_string(), 100)]);
-        assert_eq!(a.held, vec!["in-2".to_string()]);
-        assert_eq!(delivered_ids(&store, "a"), vec!["in-1".to_string(), "in-2".to_string()]);
+        let state = seen(&store, "a");
+        assert_eq!(state.delivered, vec![("in-1".to_string(), a)]);
+        assert_eq!(state.held, vec!["in-2".to_string()]);
+        assert_eq!(state.lesson_ids(), vec!["in-1".to_string(), "in-2".to_string()]);
         assert!(seen(&store, "b").reminded);
     }
 }

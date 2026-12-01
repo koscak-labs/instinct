@@ -304,3 +304,179 @@ fn no_question_once_the_lesson_has_a_verdict() {
     let (_, next) = run(Some(&s), &["prompt"], &prompt("j", "next question"));
     assert!(!next.contains("earlier in this session"), "{next}");
 }
+
+/// Start independent hook processes before giving any of them their input.
+fn race(s: &PathBuf, jobs: Vec<(&str, String)>, shares: &[&str]) -> Vec<String> {
+    let children: Vec<_> = jobs.into_iter().zip(shares.iter().cycle()).map(|((hook, input), share)| {
+        let child = Command::new(bin()).args([hook, "--format", "text"])
+            .env("INSTINCT_STORE", s).env("INSTINCT_EXPLORE", share)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        (child, input)
+    }).collect();
+    let mut running = Vec::new();
+    for (mut child, input) in children {
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        running.push(child);
+    }
+    running.into_iter().map(|child| {
+        let out = child.wait_with_output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap()
+    }).collect()
+}
+
+const WRITERS: usize = 12;
+
+/// A real retained history makes it likely that reads overlap, even on a small CI host.
+fn history(s: &PathBuf, expired: bool) -> (PathBuf, String) {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let retained: String = (0..3000).map(|i| format!("{now}\tprior-{i}\tD\tin-prior\n")).collect();
+    let path = PathBuf::from(format!("{}.sessions", s.display()));
+    let old = if expired { "1000\texpired\tD\tin-expired\n" } else { "" };
+    std::fs::write(&path, format!("{old}{retained}")).unwrap();
+    (path, retained)
+}
+
+fn mixed_hooks() -> Vec<(&'static str, String)> {
+    (0..WRITERS).map(|i| {
+        if i % 2 == 0 { ("prompt", prompt("shared", PROMPT)) }
+        else { ("guard", guard("shared", "cargo registry mirror outage")) }
+    }).collect()
+}
+
+#[test]
+fn concurrent_prompt_and_guard_deliver_once() {
+    let s = store("race-delivery");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    let (path, _) = history(&s, false);
+    let answers = race(&s, mixed_hooks(), &["0"]);
+    let records = std::fs::read_to_string(path).unwrap();
+    let emitted = answers.iter().filter(|v| v.contains(TITLE)).count();
+    let saved = records.lines().filter(|r| r.contains("\tshared\tD\t")).count();
+    assert_eq!((emitted, saved), (1, 1));
+}
+
+#[test]
+fn concurrent_prompt_and_guard_hold_once() {
+    let s = store("race-hold");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    let (path, _) = history(&s, false);
+    assert!(race(&s, mixed_hooks(), &["1"]).iter().all(|v| v.trim().is_empty()));
+    let records = std::fs::read_to_string(path).unwrap();
+    assert_eq!(records.lines().filter(|r| r.contains("\tshared\tH\t")).count(), 1);
+    assert!(!records.contains("\tshared\tD\t"));
+}
+
+#[test]
+fn competing_hold_and_delivery_commit_one_experiment_arm() {
+    let s = store("race-mixed");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    let (path, _) = history(&s, false);
+    let answers = race(&s, mixed_hooks(), &["0", "1"]);
+    let records = std::fs::read_to_string(path).unwrap();
+    let deliveries = records.lines().filter(|r| r.contains("\tshared\tD\t")).count();
+    let holds = records.lines().filter(|r| r.contains("\tshared\tH\t")).count();
+    assert_eq!(deliveries + holds, 1);
+    assert_eq!(answers.iter().filter(|out| out.contains(TITLE)).count(), deliveries);
+}
+
+#[test]
+fn concurrent_settle_and_prompt_emit_one_reminder() {
+    let s = store("race-reminder");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    let (path, _) = history(&s, false);
+    assert!(race(&s, vec![("guard", guard("shared", "cargo registry mirror outage"))], &["0"])[0].contains(TITLE));
+    let jobs = (0..WRITERS).map(|i| if i % 2 == 0 {
+        ("settle", stop("shared"))
+    } else {
+        ("prompt", prompt("shared", "thanks for your help"))
+    }).collect();
+    let answers = race(&s, jobs, &["0"]);
+    let records = std::fs::read_to_string(path).unwrap();
+    let emitted = answers.iter().filter(|v| v.contains("instinct hit")).count();
+    let saved = records.lines().filter(|r| r.contains("\tshared\tR\t")).count();
+    assert_eq!((emitted, saved), (1, 1));
+}
+
+#[test]
+fn concurrent_prune_retains_every_unexpired_delivery() {
+    let s = store("race-prune");
+    let (id, _) = bank(&s, TITLE, Some("qqqq wwww"));
+    let (path, retained) = history(&s, true);
+    let jobs = (0..WRITERS).map(|i| ("guard", guard(&format!("writer-{i}"), "cargo registry mirror outage"))).collect();
+    assert!(race(&s, jobs, &["0"]).iter().all(|v| v.contains(TITLE)));
+    let records = std::fs::read_to_string(&path).unwrap();
+    assert!(records.starts_with(&retained), "a retained record was lost or corrupted during prune");
+    let mut actual: Vec<_> = records[retained.len()..].lines().map(|line| line.split_once('\t').unwrap().1.to_string()).collect();
+    let mut expected: Vec<_> = (0..WRITERS).map(|i| format!("writer-{i}\tD\t{id}\tg")).collect();
+    actual.sort();
+    expected.sort();
+    assert_eq!(actual, expected);
+    #[cfg(unix)] {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(std::fs::metadata(path).unwrap().permissions().mode() & 0o077, 0);
+    }
+}
+
+#[test]
+fn unavailable_lock_preserves_matching_advice_but_never_invents_experiment_or_reminder_records() {
+    let s = store("race-unwritable");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    let lock = PathBuf::from(format!("{}.sessions.lock", s.display()));
+    let ledger = PathBuf::from(format!("{}.sessions", s.display()));
+    std::fs::create_dir(&lock).unwrap();
+    let hooks = || vec![("prompt", prompt("p", PROMPT)), ("guard", guard("g", PROMPT))];
+    assert!(race(&s, hooks(), &["0"]).iter().all(|out| out.contains(TITLE)));
+    assert!(race(&s, hooks(), &["1"]).iter().all(|out| out.trim().is_empty()));
+    assert!(!ledger.exists());
+    std::fs::remove_dir(&lock).unwrap();
+    assert!(race(&s, hooks(), &["0"]).iter().all(|out| out.contains(TITLE)));
+    let recorded = std::fs::read_to_string(&ledger).unwrap();
+    std::fs::remove_file(&lock).unwrap();
+    std::fs::create_dir(&lock).unwrap();
+    // Existing delivery still excludes a repeat. Failed reminder reservations stay silent.
+    assert!(race(&s, hooks(), &["0"]).iter().all(|out| out.trim().is_empty()));
+    assert!(race(&s, vec![("settle", stop("p"))], &["0"])[0].trim().is_empty());
+    assert_eq!(std::fs::read_to_string(&ledger).unwrap(), recorded);
+    std::fs::remove_dir(&lock).unwrap();
+    assert!(race(&s, vec![("settle", stop("p"))], &["0"])[0].contains("instinct hit"));
+}
+
+#[test]
+fn expired_session_rows_and_an_interrupted_prune_allow_a_new_delivery() {
+    let s = store("expired-reused-session");
+    let (id, _) = bank(&s, TITLE, Some("qqqq wwww"));
+    let ledger = PathBuf::from(format!("{}.sessions", s.display()));
+    let tmp = ledger.with_extension("sessions.tmp");
+    std::fs::write(&ledger, format!("1000\treused\tD\t{id}\tg\n1000\treused\tR\t-\n1000\tother\tH\t{id}\tp\n")).unwrap();
+    std::fs::write(&tmp, "orphaned incomplete prune").unwrap();
+    assert!(race(&s, vec![("settle", stop("reused"))], &["0"])[0].trim().is_empty());
+    assert!(race(&s, vec![("prompt", prompt("reused", PROMPT))], &["0"])[0].contains(TITLE));
+    let live = std::fs::read_to_string(&ledger).unwrap();
+    assert_eq!(live.lines().count(), 1);
+    assert!(live.trim_end().ends_with(&format!("\treused\tD\t{id}\tp")));
+    assert!(!tmp.exists());
+    assert!(race(&s, vec![("settle", stop("reused"))], &["0"])[0].contains("instinct hit"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_read_only_ledger_keeps_the_guard_advisory_available() {
+    use std::os::unix::fs::PermissionsExt;
+    let s = store("readonly-ledger");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    let ledger = PathBuf::from(format!("{}.sessions", s.display()));
+    assert!(race(&s, vec![("guard", guard("existing", PROMPT))], &["0"])[0].contains(TITLE));
+    let before = std::fs::read(&ledger).unwrap();
+    std::fs::set_permissions(&ledger, std::fs::Permissions::from_mode(0o400)).unwrap();
+    // Privileged test users can still write mode 0400. The blocked-lock test covers that environment.
+    if std::fs::OpenOptions::new().append(true).open(&ledger).is_err() {
+        assert!(race(&s, vec![("guard", guard("fresh", PROMPT))], &["0"])[0].contains(TITLE));
+        assert!(race(&s, vec![("guard", guard("held", PROMPT))], &["1"])[0].trim().is_empty());
+        assert!(race(&s, vec![("guard", guard("existing", PROMPT))], &["0"])[0].trim().is_empty());
+        assert!(race(&s, vec![("settle", stop("existing"))], &["0"])[0].trim().is_empty());
+        assert_eq!(std::fs::read(&ledger).unwrap(), before);
+    }
+    std::fs::set_permissions(&ledger, std::fs::Permissions::from_mode(0o600)).unwrap();
+}

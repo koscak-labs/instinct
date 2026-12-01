@@ -259,7 +259,7 @@ fn put_str(o: &mut Vec<u8>, s: &str) {
 // hlx:104
 fn header(key: &Key) -> Vec<u8> {
     // hlx:105
-    let mut o = b"INSTIDX1".to_vec();
+    let mut o = b"INSTIDX2".to_vec();
     // hlx:106
     put_str(&mut o, env!("CARGO_PKG_VERSION"));
     // hlx:107
@@ -1121,4 +1121,33 @@ pub(super) fn common_anchors(
     // hlx:487
     out
     // hlx:488
+}
+// hlx:491
+#[test]
+// hlx:492
+fn legacy_snapshot_with_a_valid_checksum_is_rejected() {
+    // hlx:493
+    let key = Key {
+        len: 0,
+        a: 10,
+        b: 20,
+        weights: [1, 2, 1, 1],
+    };
+    // hlx:494
+    let current = encode(&key, &[]);
+    // hlx:495
+    let n = check(&current, &key).expect("current snapshot is valid");
+    // hlx:496
+    let mut previous = current[..n].to_vec();
+    // hlx:497
+    previous[..8].copy_from_slice(b"INSTIDX1");
+    // hlx:498
+    let (a, b) = mix(&previous);
+    // hlx:499
+    put_u64(&mut previous, a);
+    // hlx:500
+    put_u64(&mut previous, b);
+    // hlx:501
+    assert_eq!(check(&previous, &key), None);
+    // hlx:502
 }

@@ -43,36 +43,6 @@ impl Row {
     }
 }
 
-/// Hit/miss events that still stand: one per outcome id, minus retractions, newest retracted first.
-fn standing_events(journal: &str) -> HashMap<String, Vec<(u64, bool)>> {
-    let mut out: HashMap<String, Vec<(u64, bool)>> = HashMap::new();
-    let mut keyed: HashSet<(String, String)> = HashSet::new();
-    for line in journal.lines().filter(|l| !l.trim().is_empty()) {
-        let Ok(v) = parse_json(line) else { continue };
-        let s = |k: &str| v.get(k).and_then(Json::as_str).unwrap_or("").to_string();
-        let ts = v.get("ts").and_then(Json::as_f64).unwrap_or(0.0) as u64;
-        match s("kind").as_str() {
-            k @ ("hit" | "miss") => {
-                let key = s("outcome_id");
-                if !key.is_empty() && !keyed.insert((s("id"), key)) {
-                    continue;
-                }
-                out.entry(s("id")).or_default().push((ts, k == "hit"));
-            }
-            "retract" => {
-                let hit = s("of") == "hit";
-                if let Some(list) = out.get_mut(&s("id")) {
-                    if let Some(i) = list.iter().rposition(|e| e.1 == hit) {
-                        list.remove(i);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    out
-}
-
 fn shorten(s: &str, n: usize) -> String {
     let one: String = s.split_whitespace().collect::<Vec<_>>().join(" ");
     if one.chars().count() <= n {
@@ -113,8 +83,13 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     let store_arg = a.opt("store").map(|s| format!(" --store {}", dq(s))).unwrap_or_default();
     let cmd = |rest: String| format!("instinct {rest}{store_arg}");
 
-    let lessons = load(path)?;
-    let events = standing_events(&journal::read(path)?);
+    let mut window_counts: HashMap<String, (u32, u32)> = HashMap::new();
+    let lessons = fold_bank(path, |id, ts, hit| {
+        if ts >= floor {
+            let counts = window_counts.entry(id.to_owned()).or_default();
+            if hit { counts.0 += 1 } else { counts.1 += 1 }
+        }
+    })?;
     let delivered = session::deliveries(path);
     let mut per: HashMap<&str, u32> = HashMap::new();
     for (_, _, id) in delivered.iter().filter(|d| d.0 >= floor) {
@@ -132,16 +107,15 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     let rows: Vec<Row> = lessons
         .iter()
         .map(|d| {
-            let ev = events.get(&d.id).map(Vec::as_slice).unwrap_or(&[]);
-            let w = |hit: bool| ev.iter().filter(|e| e.0 >= floor && e.1 == hit).count() as u32;
+            let (hits_w, misses_w) = window_counts.get(&d.id).copied().unwrap_or_default();
             Row {
                 id: d.id.clone(),
                 title: d.title.clone(),
                 when: d.when.clone(),
                 banked: d.ts,
                 quarantined: d.meta.state == "quarantined",
-                hits_w: w(true),
-                misses_w: w(false),
+                hits_w,
+                misses_w,
                 hits_all: d.hits,
                 misses_all: d.misses,
                 deliveries: per.get(d.id.as_str()).copied().unwrap_or(0),

@@ -132,7 +132,7 @@ pub fn run(a: &Args) {
     let scope = eligibility::prompt_scope(a.opt("project"), event.cwd.as_deref());
     let timer = meter::start(&path, "guard");
     let sid = event.session.as_deref();
-    let seen = sid.map(|s| session::delivered_ids(&path, s)).unwrap_or_default();
+    let seen = sid.map(|s| session::seen(&path, s).lesson_ids()).unwrap_or_default();
     // A lesson with a `cmd:` tag is matched on the command itself (whole words, in order) and never by prose.
     let recalled = match super::starter::guard_pick(&path, &event.situation, &scope, &seen) {
         Some(d) => Ok(vec![d]),
@@ -144,20 +144,13 @@ pub fn run(a: &Args) {
     if let Ok(mut methods) = recalled {
         methods.retain(|d| !seen.contains(&d.id));
         methods.truncate(1);
-        // The explore arm: withhold a stable share by hash of session and lesson, and record it as held.
-        if let (Some(s), Some(d)) = (sid, methods.first()) {
-            if session::withheld(s, &d.id, session::explore_share()) {
-                session::record_held(&path, s, std::slice::from_ref(&d.id), session::Source::Guard);
-                methods.clear();
-            }
+        if let Some(s) = sid {
+            methods.retain(|d| session::claim_lesson(&path, s, &d.id, session::Source::Guard));
         }
         let (lesson, ids) = render_recall(&methods);
         let out = if lesson.trim().is_empty() { String::new() } else { render(&lesson, &event.format) };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());
-        }
-        if let (Some(s), false) = (sid, out.is_empty()) {
-            session::record_delivered(&path, s, &ids, session::Source::Guard);
         }
         // What the USER sees (the model reads additionalContext, which is left exactly as rendered): in the JSON
         // format one top-level `systemMessage`, accepted by Claude Code and documented for Codex PreToolUse
