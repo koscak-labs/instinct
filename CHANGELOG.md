@@ -2,6 +2,11 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Added
+- `instinct prompt` notices when your message corrects the agent ("no, use pnpm", "I told you, tests live in tests/") and adds one line, once per session (`C` in `<store>.sessions`), asking the agent to save it with `instinct bank` unless it is a one-off. A verdict question takes the line first; `INSTINCT_CORRECTIONS=0` turns it off. The detector is a std-only heuristic in `src/corrections.rs`.
+
 ## 0.3.3 - 2026-12-01
 
 ### Added

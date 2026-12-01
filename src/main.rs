@@ -16,6 +16,7 @@ mod concepts;
 mod consolidation;
 mod guard;
 mod session;
+mod corrections;
 mod outcomes;
 mod meter;
 mod eval;
@@ -1733,6 +1734,11 @@ fn recall_once_per_session(
     let followup = match (kind, sid) {
         ("prompt", Some(s)) => session::followup(path, s, &previous),
         _ => None,
+    };
+    // One Instinct line per prompt: a verdict question wins, and the correction waits for the next prompt.
+    let followup = match (followup, kind, sid) {
+        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q),
+        (f, _, _) => f,
     };
     if let Some(s) = sid {
         methods.retain(|d| session::claim_lesson(path, s, &d.id, session::Source::Prompt));

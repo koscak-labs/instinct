@@ -1,0 +1,255 @@
+//! Learning from corrections: the detector through the real `instinct prompt` hook, the once-per-session
+//! line, the opt-out, and the way it shares a prompt with the verdict follow-up.
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+
+fn bin() -> &'static str {
+    env!("CARGO_BIN_EXE_instinct")
+}
+
+fn store(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("instinct-corrections-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir.join("bank.hxdb")
+}
+
+/// Runs the binary with stdin and extra env; returns (exit code, stdout). Stderr must stay empty.
+fn run_env(store: &PathBuf, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, String) {
+    let mut c = Command::new(bin());
+    c.args(args).env("INSTINCT_STORE", store).env_remove("INSTINCT_CORRECTIONS").env_remove("INSTINCT_EXPLORE");
+    for (k, v) in env {
+        c.env(k, v);
+    }
+    let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+    if let Err(e) = child.stdin.take().unwrap().write_all(stdin.as_bytes()) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "unexpected write error: {e}");
+    }
+    let out = child.wait_with_output().unwrap();
+    (out.status.code().unwrap(), String::from_utf8(out.stdout).unwrap())
+}
+
+fn run(store: &PathBuf, args: &[&str], stdin: &str) -> (i32, String) {
+    run_env(store, args, stdin, &[])
+}
+
+fn bank(store: &PathBuf) -> String {
+    let (code, out) = run(
+        store,
+        &["bank", "--title", "Cargo registry mirror outage", "--when", "zzzz yyyy", "--found", "f", "--how", "use the vendored dir",
+          "--evidence", "seen twice", "--tags", "qqqq wwww"],
+        "",
+    );
+    assert_eq!(code, 0, "{out}");
+    out.split_whitespace().nth(1).unwrap().to_owned()
+}
+
+fn prompt(sid: &str, text: &str) -> String {
+    let text = text.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    format!("{{\"session_id\":\"{sid}\",\"prompt\":\"{text}\"}}")
+}
+
+const MARK: &str = "Instinct: this message may correct something you did.";
+const LESSON_PROMPT: &str = "the cargo registry mirror is down again";
+
+#[test]
+fn the_hook_line_names_the_exact_bank_command_and_the_way_out() {
+    let s = store("line");
+    bank(&s);
+    let (code, out) = run(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."));
+    assert_eq!(code, 0);
+    assert!(out.contains(MARK), "{out}");
+    assert!(
+        out.contains("instinct bank --title '…' --when 'WHEN' --found 'user correction' --how 'HOW' --evidence 'user correction in this session'"),
+        "{out}"
+    );
+    assert!(out.contains("where WHEN is the situation"), "{out}");
+    assert!(out.contains("HOW is the user's rule"), "{out}");
+    assert!(out.contains("If it is not a reusable rule, ignore this line and say nothing about it."), "{out}");
+    assert_eq!(out.matches("Instinct:").count(), 1, "one Instinct line: {out}");
+}
+
+#[test]
+fn the_line_comes_once_per_session_and_is_recorded_in_the_sessions_ledger() {
+    let s = store("once");
+    bank(&s);
+    let (_, first) = run(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."));
+    assert!(first.contains(MARK), "{first}");
+    let (code, second) = run(&s, &["prompt"], &prompt("a", "I told you, the tests live in tests/."));
+    assert_eq!(code, 0);
+    assert!(!second.contains(MARK), "asked twice: {second}");
+    // Another session is asked again.
+    let (_, other) = run(&s, &["prompt"], &prompt("b", "No, use pnpm, not npm."));
+    assert!(other.contains(MARK), "{other}");
+    let rec = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap();
+    let rows: Vec<&str> = rec.lines().collect();
+    assert_eq!(rows.len(), 2, "{rec}");
+    for (row, sid) in rows.iter().zip(["a", "b"]) {
+        let f: Vec<&str> = row.split('\t').collect();
+        assert_eq!((f[1], f[2], f[3]), (sid, "C", "-"), "{rec}");
+        assert!(f[0].parse::<u64>().is_ok(), "{rec}");
+    }
+}
+
+#[test]
+fn old_ledger_lines_stay_readable_next_to_the_new_one() {
+    let s = store("old");
+    let id = bank(&s);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    std::fs::write(
+        format!("{}.sessions", s.display()),
+        format!("{}\ta\tD\t{id}\n{}\ta\tR\t-\n", now - 30, now - 20),
+    )
+    .unwrap();
+    // The old lines already hold a delivery and a settled reminder for "a"; a correction is still asked once.
+    let (_, out) = run(&s, &["prompt"], &prompt("a", "Stop adding comments to everything."));
+    assert!(out.contains(MARK), "{out}");
+    let (_, again) = run(&s, &["prompt"], &prompt("a", "Stop adding comments to everything."));
+    assert!(!again.contains(MARK), "{again}");
+    let rec = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap();
+    assert!(rec.contains(&format!("\ta\tD\t{id}\n")), "{rec}");
+    assert_eq!(rec.lines().count(), 3, "{rec}");
+}
+
+#[test]
+fn opt_out_with_instinct_corrections_zero_is_silent_and_writes_nothing() {
+    let s = store("optout");
+    bank(&s);
+    let (code, out) = run_env(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."), &[("INSTINCT_CORRECTIONS", "0")]);
+    assert_eq!(code, 0);
+    assert!(!out.contains("Instinct:"), "{out}");
+    assert!(!PathBuf::from(format!("{}.sessions", s.display())).exists());
+    // Any other value leaves it on.
+    let (_, on) = run_env(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."), &[("INSTINCT_CORRECTIONS", "1")]);
+    assert!(on.contains(MARK), "{on}");
+}
+
+#[test]
+fn without_a_session_id_nothing_can_be_asked_once_so_nothing_is_asked() {
+    let s = store("nosid");
+    bank(&s);
+    let (code, out) = run(&s, &["prompt"], "{\"prompt\":\"No, use pnpm, not npm.\"}");
+    assert_eq!(code, 0);
+    assert!(!out.contains("Instinct:"), "{out}");
+}
+
+#[test]
+fn a_verdict_question_wins_and_the_correction_waits_for_the_next_prompt() {
+    let s = store("verdict");
+    let id = bank(&s);
+    let (_, first) = run(&s, &["prompt"], &prompt("a", LESSON_PROMPT));
+    assert!(first.contains(&id), "{first}");
+    // The correction prompt carries the verdict question and no correction line.
+    let (code, second) = run(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."));
+    assert_eq!(code, 0);
+    assert!(second.contains(&format!("instinct hit {id}")), "{second}");
+    assert!(!second.contains(MARK), "{second}");
+    assert_eq!(second.matches("Instinct:").count(), 1, "{second}");
+    // Nothing was recorded for the correction yet, so the next correction is asked.
+    let rec = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap();
+    assert!(!rec.contains("\tC\t"), "{rec}");
+    let (_, third) = run(&s, &["prompt"], &prompt("a", "I told you, the tests live in tests/."));
+    assert!(third.contains(MARK), "{third}");
+    assert!(!third.contains("instinct hit"), "verdict asked twice: {third}");
+    let (_, fourth) = run(&s, &["prompt"], &prompt("a", "Stop adding comments."));
+    assert!(!fourth.contains("Instinct:"), "{fourth}");
+}
+
+#[test]
+fn the_correction_line_follows_a_lesson_on_the_same_prompt() {
+    let s = store("withlesson");
+    let id = bank(&s);
+    let (_, out) = run(&s, &["prompt"], &prompt("a", &format!("No, use pnpm. {LESSON_PROMPT}")));
+    assert!(out.contains(&id), "{out}");
+    assert!(out.contains(MARK), "{out}");
+    assert!(out.find(&id).unwrap() < out.find(MARK).unwrap(), "{out}");
+}
+
+#[test]
+fn non_correction_prompts_are_unchanged_by_the_feature() {
+    for (i, text) in [LESSON_PROMPT, "Add a retry to the fetch helper.", "no rush, whenever you get to it", "hello"].iter().enumerate() {
+        let s = store(&format!("plain{i}"));
+        bank(&s);
+        let (_, off) = run_env(&s, &["prompt"], &prompt("a", text), &[("INSTINCT_CORRECTIONS", "0")]);
+        let rec_off = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap_or_default();
+        let t = store(&format!("plain-on{i}"));
+        bank(&t);
+        let (_, on) = run(&t, &["prompt"], &prompt("a", text));
+        let rec_on = std::fs::read_to_string(format!("{}.sessions", t.display())).unwrap_or_default();
+        // Lesson ids are content hashes, so the two banks agree byte for byte.
+        assert_eq!(on, off, "{text}");
+        assert_eq!(rec_on.split('\t').nth(2), rec_off.split('\t').nth(2), "{text}");
+        assert!(!rec_on.contains("\tC\t"), "{rec_on}");
+    }
+}
+
+#[test]
+fn the_hook_always_exits_zero_even_on_garbage() {
+    let s = store("garbage");
+    bank(&s);
+    for input in ["", "not json", "{\"prompt\":42}", "{\"session_id\":\"a\"}"] {
+        let (code, _) = run(&s, &["prompt"], input);
+        assert_eq!(code, 0, "{input}");
+    }
+}
+
+fn detect(s: &PathBuf, n: usize, text: &str) -> bool {
+    let (code, out) = run(s, &["prompt"], &prompt(&format!("d{n}"), text));
+    assert_eq!(code, 0);
+    out.contains(MARK)
+}
+
+#[test]
+fn detector_cases_through_the_hook() {
+    let s = store("cases");
+    bank(&s);
+    let yes = [
+        "No, use pnpm, not npm.",
+        "I told you, the tests live in tests/.",
+        "That's the wrong file, the config is in config/app.toml.",
+        "Stop adding comments to everything.",
+        "You keep using npm. This repo uses pnpm.",
+        "that's not what I asked for",
+        "Don't mock the clock, use the fake time helper.",
+        "I did not ask you to change the tests.",
+    ];
+    let no = [
+        "no rush, whenever you get to it",
+        "Don't forget to add tests for the new endpoint.",
+        "Is there no way to make this faster?",
+        "Sorry, I meant pnpm, typo in my last message.",
+        "Can you run the tests again?",
+        "Why is the build failing on Windows?",
+        "No problem, that works for me.",
+        "Add a retry to the fetch helper.",
+        "oops, wrong paste. ignore that",
+        "",
+    ];
+    for (i, t) in yes.iter().enumerate() {
+        assert!(detect(&s, i, t), "missed: {t}");
+    }
+    for (i, t) in no.iter().enumerate() {
+        assert!(!detect(&s, 100 + i, t), "false alarm: {t}");
+    }
+}
+
+#[test]
+fn dev_set_end_to_end_meets_the_target() {
+    let s = store("devset");
+    bank(&s);
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/corrections-dev.tsv")).unwrap();
+    let (mut tp, mut fp, mut miss) = (0, 0, 0);
+    for (i, line) in text.lines().filter(|l| !l.trim().is_empty()).enumerate() {
+        let (label, msg) = line.split_once('|').unwrap();
+        match (label, detect(&s, i, msg)) {
+            ("yes", true) => tp += 1,
+            ("yes", false) => miss += 1,
+            ("no", true) => fp += 1,
+            _ => {}
+        }
+    }
+    let p = tp as f64 / (tp + fp).max(1) as f64;
+    let r = tp as f64 / (tp + miss).max(1) as f64;
+    assert!(p >= 0.95 && r >= 0.70, "dev precision {p:.3} recall {r:.3}");
+}

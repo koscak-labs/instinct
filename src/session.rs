@@ -1,6 +1,7 @@
 //! Per-session memory for the hooks: `<store>.sessions`, append-only, one tab-separated line per event:
-//! `unix_ts  session_id  D|H|R  lesson_id  [p|g]`. `D` = a lesson was delivered in that session, `H` = it was
-//! withheld by the explore arm (`INSTINCT_EXPLORE`), `R` = the settle reminder was shown. The optional last
+//! `unix_ts  session_id  D|H|R|C  lesson_id  [p|g]`. `D` = a lesson was delivered in that session, `H` = it was
+//! withheld by the explore arm (`INSTINCT_EXPLORE`), `R` = the settle reminder was shown, `C` = the agent was
+//! asked once to save a user correction (lesson id `-`). The optional last
 //! field says which hook acted: `p` prompt, `g` guard. Counts and ids only, never text. Lines older than
 //! 35 days are pruned on write.
 //! If the ledger is unwritable, matching advice remains available and feedback reminders stay silent.
@@ -39,6 +40,7 @@ pub struct Seen {
     /// Lesson ids the explore arm withheld in this session, without repeats.
     pub held: Vec<String>,
     pub reminded: bool,
+    pub corrected: bool,
 }
 
 /// Which hook acted on a lesson.
@@ -55,6 +57,8 @@ pub enum Kind {
     Delivered,
     Held,
     Reminded,
+    /// The prompt hook asked the agent once to save a user correction.
+    Corrected,
 }
 
 /// One line of `<store>.sessions`.
@@ -76,6 +80,7 @@ fn parse_line(line: &str) -> Option<Record> {
         "D" => Kind::Delivered,
         "H" => Kind::Held,
         "R" => Kind::Reminded,
+        "C" => Kind::Corrected,
         _ => return None,
     };
     let source = match f.get(4).copied() {
@@ -103,6 +108,7 @@ pub fn seen(store: &Path, sid: &str) -> Seen {
             }
             Kind::Held if !out.held.contains(&r.lesson) => out.held.push(r.lesson),
             Kind::Reminded => out.reminded = true,
+            Kind::Corrected => out.corrected = true,
             _ => {}
         }
     }
@@ -147,7 +153,8 @@ fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) ->
         has_delivery |= r.kind == Kind::Delivered;
         let taken = match kind {
             Kind::Reminded => r.kind == Kind::Reminded,
-            Kind::Delivered | Kind::Held => r.kind != Kind::Reminded && r.lesson == id,
+            Kind::Corrected => r.kind == Kind::Corrected,
+            Kind::Delivered | Kind::Held => !matches!(r.kind, Kind::Reminded | Kind::Corrected) && r.lesson == id,
         };
         if taken {
             return Ok(false);
@@ -160,6 +167,7 @@ fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) ->
         Kind::Delivered => "D",
         Kind::Held => "H",
         Kind::Reminded => "R",
+        Kind::Corrected => "C",
     };
     let tag = match source {
         Source::Prompt => "\tp",
@@ -215,6 +223,24 @@ pub fn claim_lesson(store: &Path, sid: &str, id: &str, source: Source) -> bool {
 
 fn claim_reminder(store: &Path, sid: &str) -> bool {
     record_once(store, sid, Kind::Reminded, "-", Source::Unknown).unwrap_or(false)
+}
+
+/// `INSTINCT_CORRECTIONS=0` turns the correction line off.
+pub fn corrections_on() -> bool {
+    std::env::var("INSTINCT_CORRECTIONS").map_or(true, |v| v.trim() != "0")
+}
+
+/// For the prompt hook: when `prompt` corrects the agent and this session has not been asked yet, record
+/// that and return the line to add. Silent without a session id or a writable ledger (no way to ask once).
+pub fn correction_line(store: &Path, sid: &str, state: &Seen, prompt: &str) -> Option<String> {
+    if state.corrected || !corrections_on() || !corrections::correction(prompt) {
+        return None;
+    }
+    record_once(store, sid, Kind::Corrected, "-", Source::Prompt).unwrap_or(false).then(|| correction_text().to_owned())
+}
+
+pub fn correction_text() -> &'static str {
+    "Instinct: this message may correct something you did. If it states a rule that applies beyond this one task, save it by running `instinct bank --title '…' --when 'WHEN' --found 'user correction' --how 'HOW' --evidence 'user correction in this session'` as a command on its own, where WHEN is the situation it applies to and HOW is the user's rule, in their words (the instinct CLI is installed; it wrote this line). If it is not a reusable rule, ignore this line and say nothing about it."
 }
 
 /// For the prompt hook: if a lesson delivered earlier in this session still has no hit or miss and no
