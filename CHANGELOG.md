@@ -2,7 +2,7 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
-## Unreleased
+## 0.3.4 - 2026-12-01
 
 ### Added
 - Team memory: lessons shared through your repo. `instinct team init` creates `.instinct/lessons.jsonl` with a `merge=union` rule; `instinct bank --team` writes there, the hooks and the MCP server read it after your own bank, and `instinct hit|miss` on a team lesson record their evidence in the same file, so it survives `git merge`. The reader ignores file order and counts a repeated line once, skips an unreadable line with a stderr note, and `INSTINCT_TEAM=0` turns it off. `instinct doctor` shows the project bank and its lesson count. At 2,000 team lessons a hook takes about 7 ms (prompt) and 10 ms (guard), median.
