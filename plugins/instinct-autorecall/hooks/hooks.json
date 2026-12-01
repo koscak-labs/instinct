@@ -1,0 +1,17 @@
+{
+  "description": "Retrieve the most relevant Instinct lesson for each prompt",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "[ -n \"$INSTINCT_STORE\" ] || { umask 077; export INSTINCT_STORE=\"$HOME/.local/share/instinct/bank.hxdb\"; }; exec instinct prompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

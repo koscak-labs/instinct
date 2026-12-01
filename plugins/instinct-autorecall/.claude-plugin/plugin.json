@@ -1,0 +1,9 @@
+{
+  "name": "instinct-autorecall",
+  "version": "0.2.1",
+  "description": "Optional automatic retrieval: a UserPromptSubmit hook runs `instinct prompt` and adds the one most relevant lesson to the turn. Install alongside the instinct plugin.",
+  "author": { "name": "Filip Koščák", "url": "https://koscak.ai/instinct/" },
+  "homepage": "https://koscak.ai/instinct/",
+  "repository": "https://github.com/koscak-labs/instinct",
+  "license": "Apache-2.0"
+}

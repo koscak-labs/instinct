@@ -38,3 +38,14 @@ path = "bench/storage.rs"
 [[example]]
 name = "helix-db"
 path = "tools/db-workbench.rs"
+
+# cargo-binstall: https://github.com/cargo-bins/cargo-binstall/blob/main/SUPPORT.md
+# Archives are built by .github/workflows/release.yml via tools/package-release.sh and hold
+# the executable at their top level.
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ name }-{ target }-v{ version }.{ archive-format }"
+bin-dir = "{ bin }{ binary-ext }"
+pkg-fmt = "tgz"
+
+[package.metadata.binstall.overrides.x86_64-pc-windows-msvc]
+pkg-fmt = "zip"

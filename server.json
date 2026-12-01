@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.koscak-labs/instinct",
+  "title": "Instinct",
+  "description": "Agents bank what worked and recall it on the next similar task, from a local store.",
+  "repository": {
+    "url": "https://github.com/koscak-labs/instinct",
+    "source": "github"
+  },
+  "websiteUrl": "https://koscak.ai/instinct/",
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "instinct-cli",
+      "version": "0.2.1",
+      "transport": { "type": "stdio" },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" }
+      ],
+      "environmentVariables": [
+        {
+          "name": "INSTINCT_STORE",
+          "description": "Path of this agent's bank, for example ~/.local/share/instinct/bank.hxdb. There is no default.",
+          "isRequired": true
+        }
+      ]
+    }
+  ]
+}
