@@ -1,5 +1,13 @@
 # Instinct releases
 
+## 0.3.2
+
+**Numbers you can trust, and tripwires with the plugin.**
+
+- **Tripwires come with the plugin.** `/plugin install instinct@koscak-labs` now runs the tripwire hook too. It warns before risky shell commands, and the first one also adds the 36 starter tripwires. Before, the hook was only in the optional `instinct-autorecall` plugin, so most plugin users never got a warning. Autorecall now adds only the per-prompt lesson, so installing both still warns once.
+- **One success counts once.** If two agents reported the same successful edit under two lessons, merging those lessons used to count it as two hits and inflate the track record. Now an identified observation counts once, and conflicting verdicts get no vote.
+- **Racing hooks deliver once.** When hooks fire at the same moment, one session now gets a lesson once instead of up to 12 times, and pruning no longer drops other sessions' records. Lookups stay at about 15.9 ms with 2,000 lessons.
+
 ## 0.3.1
 
 **Protection from the first command.** A fresh install used to stay silent until you banked a lesson or found `instinct starter --apply`. Now the first time the prompt or tool hook meets a bank that does not exist yet, it banks the 36 starter tripwires and tells you once. The next `rm -rf "$BUILD_DIR"/*`, `git push --force` or `DROP TABLE` your agent tries gets a warning.
