@@ -5,7 +5,7 @@ use super::{
 use std::io::Read;
 
 const INPUT_LIMIT: usize = 1 << 20;
-const HELP: &str = "instinct research check --kind ramsey-core|room-swap --input FILE|-\ninstinct research learn|status --kind ramsey-core|room-swap [--store BANK] [--project P]";
+const HELP: &str = "instinct research example --kind ramsey-core|room-swap\ninstinct research check --kind ramsey-core|room-swap --input FILE|-\ninstinct research learn|status --kind ramsey-core|room-swap [--store BANK] [--project P]";
 
 pub(super) struct Verdict {
     pub(super) decision: &'static str,
@@ -39,6 +39,14 @@ struct Method {
     source: &'static str,
     revision: &'static str,
     check: fn(&Json) -> Result<Verdict, String>,
+}
+
+pub(super) fn example(kind: &str) -> Result<&'static str, String> {
+    match kind {
+        "room-swap" => Ok(include_str!("../bench/research/rooms/equivalent.json")),
+        "ramsey-core" => Ok(include_str!("../bench/research/ramsey/core34.json")),
+        _ => Err("unknown research kind; choose ramsey-core or room-swap".into()),
+    }
 }
 
 fn method(kind: &str) -> Result<Method, String> {
@@ -147,6 +155,7 @@ pub(super) fn cli(argv: &[String]) -> Result<(), String> {
     let a = Args::parse(&argv[1..]);
     let operation = argv[0].as_str();
     let allowed: &[&str] = match operation {
+        "example" => &["kind"],
         "check" => &["kind", "input"],
         "learn" | "status" => &["kind", "store", "project"],
         _ => return Err(HELP.into()),
@@ -160,6 +169,10 @@ pub(super) fn cli(argv: &[String]) -> Result<(), String> {
         return Err(HELP.into());
     }
     let kind = a.opt("kind").ok_or(HELP)?;
+    if operation == "example" {
+        print!("{}", example(kind)?);
+        return Ok(());
+    }
     let m = method(kind)?;
     if operation == "check" {
         let data = match a.opt("input").ok_or(HELP)? {

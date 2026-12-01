@@ -12,6 +12,7 @@ readme = "CRATE.md"
 keywords = ["ai-agents", "agent-memory", "mcp", "llm", "claude-code"]
 categories = ["command-line-utilities", "development-tools"]
 include = [
+    "/bench/research/rooms/equivalent.json", "/bench/research/ramsey/core34.json",
     "/src/**", "/runtime/helix-db.rs", "/skills/instinct/**",
     "/bench/*.rs", "/bench/*.hlx", "/bench/*.json", "/bench/transfer-cues.txt",
     "/bench/backtest/run.*", "/bench/backtest/fixtures.json", "/bench/everyday/fixtures.json",

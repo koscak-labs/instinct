@@ -24,7 +24,13 @@ Use a miss if the advice misled you. A lookup alone earns no hit. The status com
 
 ## Check the problem you will search
 
-Export the exact fixed graph or complete scheduling model from the solver. Save each input alongside its decision to replay it after changes. From a repository checkout:
+Export the exact fixed graph or complete scheduling model from the solver. Save each input alongside its decision to replay it after changes. A standalone install provides complete example inputs through `instinct research example` and the MCP tool `instinct_research_example`. This command runs an included example end to end.
+
+```sh
+instinct research example --kind room-swap | instinct research check --kind room-swap --input -
+```
+
+From a repository checkout:
 
 ```sh
 instinct research check --kind room-swap --input bench/research/rooms/equivalent.json
@@ -38,6 +44,6 @@ The same CLI reads stdin with `--input -`. MCP clients call `instinct_research_c
 | `prune` | Discard this exact Ramsey branch. The specified exclusions cannot both hold in any completion of the submitted core. |
 | `keep_representative` | For the proposed room swap, keep one complete assignment per orbit, including fixed points. Apply a swap globally to every event. Restore the other orientations if enumerating all labeled schedules. |
 | `explore` | Keep searching. The checker has established no exclusion. |
-| Invalid request | Repair the model or use full search. The CLI exits with an error and MCP returns `isError`. |
+| Invalid request | Repair the model or use full search. The CLI exits with an error and MCP returns a tool or protocol error. |
 
 Only the two documented model families have a checker. A new cross-domain analogy can be banked and tested immediately. To give it authority to cut search, contribute a versioned checker, an independent oracle or replayable proof, at least one counterexample and evidence from a different problem. [Models, fixtures and experiments](https://github.com/koscak-labs/instinct/tree/main/bench/research)

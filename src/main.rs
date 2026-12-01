@@ -2014,7 +2014,8 @@ fn tool_schema() -> &'static str {
     r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
-{"name":"instinct_research_check","description":"Check a fully specified Ramsey core or room swap before cutting search. Retain one complete assignment per orbit on keep_representative. Explore or errors leave branches open. Input is a structured object, never a file path.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["ramsey-core","room-swap"]},"input":{"type":"object"}},"required":["kind","input"]}},
+{"name":"instinct_research_example","description":"Get a complete example input for a supported research checker. Replace the sample with the actual solver model before deciding.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["ramsey-core","room-swap"]}},"required":["kind"]}},
+{"name":"instinct_research_check","description":"Use instinct_research_example for the input shape. Check a fully specified Ramsey core or room swap before cutting search. Retain one complete assignment per orbit on keep_representative. Explore or errors leave branches open. Input is a structured object, never a file path.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"kind":{"enum":["ramsey-core","room-swap"]},"input":{"type":"object"}},"required":["kind","input"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
 
@@ -2177,6 +2178,7 @@ fn mcp_call(
                     .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
+        "instinct_research_example" => research::example(&s("kind")).map(str::to_owned),
         "instinct_recall" => {
             let k = args
                 .and_then(|a| a.get("k"))
@@ -2252,7 +2254,14 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
         if line.trim().is_empty() {
             continue;
         }
-        let Ok(msg) = parse_json(&line) else { continue };
+        let msg = match parse_json(&line) {
+            Ok(msg) => msg,
+            Err(_) => {
+                writeln!(out, r#"{{"jsonrpc":"2.0","id":null,"error":{{"code":-32700,"message":"Parse error"}}}}"#)
+                    .and_then(|_| out.flush()).map_err(|e| format!("stdout: {e}"))?;
+                continue;
+            }
+        };
         let Some(id) = msg.get("id") else { continue }; // notifications get no reply
         let id_txt = match id {
             Json::Num(n) => format!("{}", *n as i64),

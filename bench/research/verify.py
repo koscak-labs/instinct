@@ -34,7 +34,11 @@ def mcp(binary, bank):
             message = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":' + json.dumps(name) + ',"arguments":' + arguments + '}}'
             proc.stdin.write(message + "\n")
             proc.stdin.flush()
-            result = json.loads(proc.stdout.readline())["result"]
+            packet = json.loads(proc.stdout.readline())
+            if "error" in packet:
+                expect(is_error and packet["error"]["code"] == -32700, packet)
+                return packet["error"]["message"]
+            result = packet["result"]
             expect(result["isError"] == is_error, (name, result))
             return result["content"][0]["text"]
         try:
@@ -141,6 +145,11 @@ def main():
     with tempfile.TemporaryDirectory() as work:
         bank = Path(work)/"example.hxdb"
         with mcp(binary, bank) as request:
+            for kind, verdict in (("ramsey-core","prune"),("room-swap","keep_representative")):
+                sample = cli(binary, "research", "example", "--kind", kind)
+                expect(json.loads(sample) == json.loads(request("instinct_research_example", {"kind":kind})), kind)
+                result = cli(binary, "research", "check", "--kind", kind, "--input", "-", data=sample)
+                expect(json.loads(result)["decision"] == verdict, kind)
             ramsey(binary, request)
         expect(not bank.exists(), "proof check created a bank")
         utility(binary, bank)
