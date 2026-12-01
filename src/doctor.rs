@@ -339,9 +339,20 @@ fn ago(last: Option<u64>, now: u64) -> String {
     format!("{n} {unit} ago")
 }
 
-fn on_path() -> bool {
+/// The first `instinct` on PATH (what a hook will run), found without executing it; both paths canonical.
+struct PathBin {
+    found: Option<PathBuf>,
+    same: bool,
+}
+
+fn first_on_path(exe: Option<&Path>) -> PathBin {
     let name = if cfg!(windows) { "instinct.exe" } else { "instinct" };
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+    let found = std::env::var_os("PATH").and_then(|p| {
+        std::env::split_paths(&p).map(|d| d.join(name)).find(|c| c.is_file()).map(|c| fs::canonicalize(&c).unwrap_or(c))
+    });
+    let me = exe.map(|e| fs::canonicalize(e).unwrap_or_else(|_| e.to_path_buf()));
+    let same = found.is_some() && found == me;
+    PathBin { found, same }
 }
 
 // ------------------------------------------------------------------ next steps
@@ -350,23 +361,20 @@ const CONNECT: &str = "https://github.com/koscak-labs/instinct/blob/main/docs/co
 
 fn next_steps(
     bank: &Bank,
-    path_ok: bool,
+    pb: &PathBin,
     exe: Option<&Path>,
     hs: &[Harness],
     prompt: &Activity,
     guard: &Activity,
 ) -> Vec<String> {
     let mut v = Vec::new();
-    if !path_ok {
-        let dir = exe.and_then(Path::parent).map(|d| d.display().to_string()).unwrap_or_else(|| "the folder holding instinct".into());
-        v.push(format!("add {dir} to your PATH, so hooks and MCP servers can start `instinct`"));
-    }
-    if bank.path.is_none() {
-        v.push("set INSTINCT_STORE to a bank file path, or set HOME".into());
-    } else if bank.error {
-        v.push("the bank could not be read; run `instinct stats` to see the error".into());
-    } else if bank.lessons == Some(0) {
-        v.push("instinct starter --apply".into());
+    match (&pb.found, pb.same) {
+        (None, _) => {
+            let dir = exe.and_then(Path::parent).map(|d| d.display().to_string()).unwrap_or_else(|| "the folder holding instinct".into());
+            v.push(format!("add {dir} to your PATH, so hooks and MCP servers can start `instinct`"));
+        }
+        (Some(p), false) => v.push(format!("check the version your hooks run: {} --version, and update it if it is older", p.display())),
+        _ => {}
     }
     let any = hs.iter().any(|h| h.found);
     if !any {
@@ -392,6 +400,13 @@ fn next_steps(
             v.push(step);
         }
     }
+    if bank.path.is_none() {
+        v.push("set INSTINCT_STORE to a bank file path, or set HOME".into());
+    } else if bank.error {
+        v.push("the bank could not be read; run `instinct stats` to see the error".into());
+    } else if !bank.exists && !hs.iter().any(|h| h.items.iter().any(|i| i.id == "tripwires" && i.state == State::On)) {
+        v.push("or add the starter tripwires now without hooks: instinct starter --apply".into());
+    }
     let wired = hs.iter().any(|h| h.items.iter().any(|i| i.state == State::On && matches!(i.id, "tripwires" | "autorecall")));
     if wired && prompt.last.is_none() && guard.last.is_none() {
         v.push("use your agent once, then run `instinct doctor` again: a hook that ran shows up under Activity".into());
@@ -411,7 +426,7 @@ fn jopt_num(n: Option<u64>) -> String {
 
 fn render_json(
     exe: Option<&Path>,
-    path_ok: bool,
+    pb: &PathBin,
     bank: &Bank,
     prompt: &Activity,
     guard: &Activity,
@@ -456,10 +471,12 @@ fn render_json(
         .collect();
     let steps_j: Vec<String> = steps.iter().map(|s| jstr(s)).collect();
     format!(
-        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}}},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
+        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}}},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
         jstr(env!("CARGO_PKG_VERSION")),
         exe_s,
-        path_ok,
+        pb.found.is_some(),
+        pb.found.as_ref().map_or("null".into(), |p| jstr(&p.display().to_string())),
+        if pb.found.is_some() { pb.same.to_string() } else { "null".into() },
         bank_path,
         bank.exists,
         lessons,
@@ -474,7 +491,7 @@ fn render_json(
 
 fn render_text(
     exe: Option<&Path>,
-    path_ok: bool,
+    pb: &PathBin,
     bank: &Bank,
     prompt: &Activity,
     guard: &Activity,
@@ -485,11 +502,12 @@ fn render_text(
     let mut o = String::new();
     o.push_str("instinct doctor (read-only: nothing is written, nothing leaves this machine)\n\n");
     let exe_s = exe.map_or("unknown path".to_string(), |p| p.display().to_string());
-    o.push_str(&format!(
-        "binary    instinct {} at {exe_s}; {} on PATH\n",
-        env!("CARGO_PKG_VERSION"),
-        if path_ok { "found" } else { "not found" }
-    ));
+    let tail = match (&pb.found, pb.same) {
+        (None, _) => "not found on PATH".to_string(),
+        (Some(_), true) => "found on PATH".to_string(),
+        (Some(p), false) => format!("your hooks run {} instead (first on PATH)", p.display()),
+    };
+    o.push_str(&format!("binary    instinct {} at {exe_s}; {tail}\n", env!("CARGO_PKG_VERSION")));
     match &bank.path {
         None => o.push_str("bank      no location found (set INSTINCT_STORE or HOME)\n"),
         Some(p) => {
@@ -560,7 +578,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         .or_else(|| std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()))
         .map(PathBuf::from);
     let exe = std::env::current_exe().ok();
-    let path_ok = on_path();
+    let pb = first_on_path(exe.as_deref());
     let store_path = match store {
         Some(p) => Some(p),
         None => default_store().ok(),
@@ -575,11 +593,11 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         Some(h) => vec![claude_code(h, cwd.as_deref()), codex(h), gemini(h), cursor(h)],
         None => Vec::new(),
     };
-    let steps = next_steps(&bank, path_ok, exe.as_deref(), &hs, &prompt, &guard);
+    let steps = next_steps(&bank, &pb, exe.as_deref(), &hs, &prompt, &guard);
     let out = if json {
-        render_json(exe.as_deref(), path_ok, &bank, &prompt, &guard, &hs, &steps, now)
+        render_json(exe.as_deref(), &pb, &bank, &prompt, &guard, &hs, &steps, now)
     } else {
-        render_text(exe.as_deref(), path_ok, &bank, &prompt, &guard, &hs, &steps, now)
+        render_text(exe.as_deref(), &pb, &bank, &prompt, &guard, &hs, &steps, now)
     };
     if json {
         println!("{out}");

@@ -289,7 +289,7 @@ fn the_json_schema_is_stable() {
         v
     };
     let mut want: Vec<String> = [
-        "schema", "binary", "version", "path", "on_path", "bank", "path", "exists", "lessons", "readable",
+        "schema", "binary", "version", "path", "on_path", "path_binary", "path_binary_is_this", "bank", "path", "exists", "lessons", "readable",
         "folder_writable", "activity", "prompt", "last_unix", "seconds_ago", "guard", "last_unix", "seconds_ago",
         "harnesses",
     ]
@@ -309,6 +309,90 @@ fn the_json_schema_is_stable() {
         let p = json[at..].find(&format!("{{\"id\":\"{id}\"")).unwrap_or_else(|| panic!("{id} out of order in {json}"));
         at += p + 1;
     }
+}
+
+/// Run doctor with PATH set to exactly `path_dirs`.
+fn doctor_with_path(m: &Machine, path_dirs: &[&Path], args: &[&str]) -> (i32, String) {
+    let joined = std::env::join_paths(path_dirs).unwrap();
+    let mut a = vec!["doctor"];
+    a.extend_from_slice(args);
+    let o = m.cmd(&a).env("PATH", joined).output().unwrap();
+    (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+fn stub_dir(m: &Machine) -> PathBuf {
+    let d = m.root.join("stubbin");
+    std::fs::create_dir_all(&d).unwrap();
+    let name = if cfg!(windows) { "instinct.exe" } else { "instinct" };
+    let f = d.join(name);
+    std::fs::write(&f, "#!/bin/sh\necho instinct 0.0.1\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    d
+}
+
+#[test]
+fn a_different_instinct_first_on_path_is_called_out() {
+    let m = Machine::new("pathmismatch");
+    let d = stub_dir(&m);
+    let name = if cfg!(windows) { "instinct.exe" } else { "instinct" };
+    let stub = std::fs::canonicalize(d.join(name)).unwrap();
+    let (code, out) = doctor_with_path(&m, &[&d], &[]);
+    assert_eq!(code, 0);
+    let l = line_with(&out, "binary ");
+    assert!(l.contains(&format!("your hooks run {} instead (first on PATH)", stub.display())), "{out}");
+    assert!(!l.contains("found on PATH"), "{out}");
+    assert!(out.contains(&format!("check the version your hooks run: {} --version, and update it if it is older", stub.display())), "{out}");
+    let (_, json) = doctor_with_path(&m, &[&d], &["--json"]);
+    assert!(json.contains("\"on_path\":true"), "{json}");
+    assert!(json.contains(&format!("\"path_binary\":\"{}\"", stub.display())), "{json}");
+    assert!(json.contains("\"path_binary_is_this\":false"), "{json}");
+}
+
+#[test]
+fn path_set_to_the_binarys_own_dir_gives_no_mismatch() {
+    let m = Machine::new("pathsame");
+    let me = std::path::Path::new(env!("CARGO_BIN_EXE_instinct")).parent().unwrap().to_path_buf();
+    let (code, out) = doctor_with_path(&m, &[&me], &[]);
+    assert_eq!(code, 0);
+    assert!(line_with(&out, "binary ").contains("found on PATH"), "{out}");
+    assert!(!out.contains("your hooks run"), "{out}");
+    assert!(!out.contains("check the version your hooks run"), "{out}");
+    let (_, json) = doctor_with_path(&m, &[&me], &["--json"]);
+    assert!(json.contains("\"path_binary_is_this\":true"), "{json}");
+}
+
+#[test]
+fn no_instinct_on_path_keeps_the_not_found_wording() {
+    let m = Machine::new("pathnone");
+    let empty = m.root.join("emptybin");
+    std::fs::create_dir_all(&empty).unwrap();
+    let (_, out) = doctor_with_path(&m, &[&empty], &[]);
+    assert!(line_with(&out, "binary ").contains("not found on PATH"), "{out}");
+    let (_, json) = doctor_with_path(&m, &[&empty], &["--json"]);
+    assert!(json.contains("\"on_path\":false,\"path_binary\":null,\"path_binary_is_this\":null"), "{json}");
+}
+
+#[test]
+fn wiring_steps_come_first_and_starter_only_when_no_tripwire_hook_is_on() {
+    let m = Machine::new("order");
+    m.dir(".claude");
+    m.dir(".codex");
+    let (_, out, _) = m.doctor(&[]);
+    let at = |s: &str| out.find(s).unwrap_or_else(|| panic!("no {s} in {out}"));
+    assert!(at("/plugin marketplace add") < at("codex mcp add"), "{out}");
+    assert!(at("codex mcp add") < at("or add the starter tripwires now without hooks: instinct starter --apply"), "{out}");
+    // a tripwire hook on anywhere, or an existing bank: no starter step
+    m.put(".claude/settings.json", "{\"enabledPlugins\":{\"instinct@koscak-labs\":true}}");
+    let (_, out, _) = m.doctor(&[]);
+    assert!(!out.contains("starter --apply"), "{out}");
+    let m2 = Machine::new("order2");
+    m2.guard();
+    let (_, out, _) = m2.doctor(&[]);
+    assert!(!out.contains("starter --apply"), "{out}");
 }
 
 #[test]
