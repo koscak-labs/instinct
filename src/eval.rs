@@ -22,6 +22,9 @@ struct Row {
     anchors: HashSet<String>,
     /// Sorted `cmd:` matchers. Lessons with different matchers guard different commands, never duplicates.
     cmds: Vec<String>,
+    /// Applicability: project, persona, harness, version, machine. Lessons scoped differently serve different
+    /// situations, so quarantining one as a duplicate of the other would remove the only lesson for its scope.
+    scope: [String; 5],
 }
 
 impl Row {
@@ -144,6 +147,13 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
                 deliveries: per.get(d.id.as_str()).copied().unwrap_or(0),
                 anchors: anchors(&d.when),
                 cmds: super::starter::cmd_specs(d),
+                scope: [
+                    d.meta.project.clone(),
+                    d.meta.persona.clone(),
+                    d.meta.harness.clone(),
+                    d.meta.version.clone(),
+                    d.meta.machine.clone(),
+                ],
             }
         })
         .collect();
@@ -179,7 +189,7 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
         for y in &live[i + 1..] {
             // Command lessons (`cmd:` tags) fire on their own commands, so a merge or quarantine of one would
             // silence a warning the other never gave. Only identical matcher sets can be duplicates.
-            if x.cmds != y.cmds {
+            if x.cmds != y.cmds || x.scope != y.scope {
                 continue;
             }
             let shared = x.anchors.intersection(&y.anchors).count();

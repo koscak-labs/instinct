@@ -415,3 +415,35 @@ fn warnings_do_not_show_the_internal_cmd_matchers() {
     // Silence is unchanged: the stored tags still carry the matchers.
     assert!(guard(&s, "rm -rf ./target").is_empty());
 }
+
+/// Two lessons with the same wording and the same command matcher, banked into one store with the given scope
+/// values (an empty value means unscoped). Returns the `instinct eval` text.
+fn eval_of_pair(name: &str, scopes: [(&str, &str); 2]) -> String {
+    let s = store(name);
+    for (i, (flag, value)) in scopes.iter().enumerate() {
+        let found = format!("found {i}");
+        let how = format!("use plan {i}");
+        let mut args = vec![
+            "bank", "--title", "Deploy cobalt widgets", "--when", "Deploying cobalt widgets to production",
+            "--found", &found, "--how", &how, "--evidence", "seen twice", "--tags", "tool_bash;cmd:git push --force",
+        ];
+        if !value.is_empty() {
+            args.extend([*flag, *value]);
+        }
+        let (code, out) = instinct(&s, &args);
+        assert_eq!(code, 0, "{out}");
+    }
+    instinct(&s, &["eval", "--since", "all"]).1
+}
+
+#[test]
+fn lessons_scoped_differently_are_never_offered_as_duplicates() {
+    for flag in ["--project", "--persona", "--applicability-machine", "--applicability-harness", "--applicability-version"] {
+        let name = format!("scope{}", flag.trim_start_matches('-'));
+        let ev = eval_of_pair(&name, [(flag, "alpha"), (flag, "beta")]);
+        assert!(!ev.contains("--reason \"duplicate of"), "{flag}: a scoped lesson was offered for quarantine: {ev}");
+    }
+    // Control: the same pair with the same scope is still flagged, so the check above is not vacuous.
+    let ev = eval_of_pair("scope-same", [("--project", "alpha"), ("--project", "alpha")]);
+    assert!(ev.contains("--reason \"duplicate of"), "same scope must still be offered as a duplicate: {ev}");
+}
