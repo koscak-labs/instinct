@@ -3,13 +3,14 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{BufRead, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod audit;
 mod brief;
 mod guard;
+mod session;
 mod meter;
 mod rehearsal;
 use rehearsal::StandingInstruction;
@@ -1075,6 +1076,7 @@ fn bank_discovery(b: BankIn, context: &eligibility::Scope) -> Result<Discovery, 
         valid_until: 0,
     };
     let id = scoped_bank_id(&b.title, &b.found, &meta);
+    let tags = if b.tags.trim().is_empty() { title_tag(&b.title) } else { b.tags };
     Ok(Discovery {
         id,
         ts: now_secs(),
@@ -1084,7 +1086,7 @@ fn bank_discovery(b: BankIn, context: &eligibility::Scope) -> Result<Discovery, 
         how: b.how,
         evidence: b.evidence,
         reconsider: b.reconsider,
-        tags: b.tags,
+        tags,
         embedding: Vec::new(),
         hits: 0,
         misses: 0,
@@ -1262,35 +1264,53 @@ fn op_recall_scoped(
     op_recall_data(path, q, k, scope).map(|(text, _)| text)
 }
 // Directly banked discoveries can be tried offline before their first payoff.
+fn is_anchor_word(w: &str) -> bool {
+    w.len() >= 4
+        && !matches!(
+            w,
+            "with"
+                | "when"
+                | "that"
+                | "this"
+                | "from"
+                | "what"
+                | "which"
+                | "have"
+                | "does"
+                | "need"
+                | "using"
+                | "into"
+                | "were"
+                | "there"
+                | "their"
+                | "they"
+                | "before"
+                | "after"
+        )
+}
+
 fn anchors(text: &str) -> HashSet<String> {
     tokens(text)
         .into_iter()
-        .filter(|w| {
-            w.len() >= 4
-                && !matches!(
-                    w.as_str(),
-                    "with"
-                        | "when"
-                        | "that"
-                        | "this"
-                        | "from"
-                        | "what"
-                        | "which"
-                        | "have"
-                        | "does"
-                        | "need"
-                        | "using"
-                        | "into"
-                        | "were"
-                        | "there"
-                        | "their"
-                        | "they"
-                        | "before"
-                        | "after"
-                )
-        })
+        .filter(|w| is_anchor_word(w))
         .map(|w| fold_word(&w))
         .collect()
+}
+
+/// One tag phrase from a title's distinctive words (first four, in order, no repeats), used when a lesson is
+/// banked without tags. Fewer than two distinctive words cannot satisfy the two-word trigger, so no tag.
+fn title_tag(title: &str) -> String {
+    let mut words: Vec<String> = Vec::new();
+    for w in tokens(title) {
+        if is_anchor_word(&w) && !words.iter().any(|x| fold_word(x) == fold_word(&w)) {
+            words.push(w);
+        }
+    }
+    words.truncate(4);
+    if words.len() < 2 {
+        return String::new();
+    }
+    words.join(" ")
 }
 
 /// Folds common English word forms onto one key, so "tests", "testing" and "tested" all match
@@ -1513,7 +1533,9 @@ fn rank_methods(
         let trigger_matches =
             |trigger: &str| anchors(trigger).intersection(&cues).take(2).count() == 2;
         let strong_trigger =
-            trigger_matches(&all[i].when) || all[i].tags.split(';').any(trigger_matches);
+            trigger_matches(&all[i].when)
+                || trigger_matches(&all[i].title)
+                || all[i].tags.split(';').any(trigger_matches);
         let offline_candidate = verdict == Err("candidate_match_unproven")
             && all[i].meta.source == "banked"
             && strong_trigger;
@@ -1562,6 +1584,30 @@ fn rank_methods(
         }
     }
     Ok(picked.into_iter().map(|i| all[i].clone()).collect())
+}
+
+/// The hook recall (k=1) with session memory: a lesson already delivered in this session is skipped, so the
+/// same tokens never arrive twice. Without a session id it behaves exactly like a plain k=1 recall.
+fn recall_once_per_session(
+    path: &PathBuf,
+    kind: &'static str,
+    q: &str,
+    scope: &eligibility::Scope,
+    sid: Option<&str>,
+) -> Result<(String, Vec<String>), String> {
+    let seen = sid.map(|s| session::delivered_ids(path, s)).unwrap_or_default();
+    let timer = meter::start(path, kind);
+    let mut methods = recall_methods(path, q, 1 + seen.len().min(10), scope)?;
+    methods.retain(|d| !seen.contains(&d.id));
+    methods.truncate(1);
+    let (text, ids) = render_recall(&methods);
+    if let Some(t) = timer {
+        t.finish(ids.len(), text.len());
+    }
+    if let Some(s) = sid {
+        session::record_delivered(path, s, &ids);
+    }
+    Ok((text, ids))
 }
 
 fn op_recall_data(
@@ -2258,6 +2304,8 @@ hooks and agents
   prompt [--project P]     UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
                            pre-tool hook: warns when a saved lesson fits the command
+  settle [--format claude|codex|text]
+                           Stop hook: asks once per session for a hit or miss on a lesson it used
 
 maintenance
   import FILE... [--project P] [--apply]
@@ -2306,7 +2354,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
-        "instincts", "stats", "reembed", "unsupersede", "retract", "mcp", "guard",
+        "instincts", "stats", "reembed", "unsupersede", "retract", "mcp", "guard", "settle",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -2318,6 +2366,10 @@ fn run(argv: &[String]) -> Result<(), String> {
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
     if cmd == "guard" {
         guard::run(&a);
+        return Ok(());
+    }
+    if cmd == "settle" {
+        session::settle(&a);
         return Ok(());
     }
     // The store is resolved only now, for commands that read or write it.
@@ -2396,7 +2448,11 @@ fn run(argv: &[String]) -> Result<(), String> {
             let query = event.get("prompt").and_then(Json::as_str).unwrap_or("");
             let cwd = event.get("cwd").and_then(Json::as_str);
             let scope = eligibility::prompt_scope(a.opt("project"), cwd);
-            meter::recall_text(&path, "prompt", query, 1, &scope)?
+            let sid = event
+                .get("session_id")
+                .and_then(Json::as_str)
+                .and_then(session::clean);
+            recall_once_per_session(&path, "prompt", query, &scope, sid.as_deref())?.0
         }
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(

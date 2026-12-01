@@ -15,7 +15,7 @@ include = [
     "/src/**", "/runtime/helix-db.rs", "/skills/instinct/**",
     "/bench/*.rs", "/bench/*.hlx", "/bench/*.json", "/bench/transfer-cues.txt",
     "/bench/backtest/run.*", "/bench/backtest/fixtures.json", "/bench/everyday/fixtures.json",
-    "/bench/first-use/*.json", "/bench/flat-file/flatfile.rs", "/bench/flat-file/lessons.tsv", "/bench/flat-file/queries.tsv", "/tools/db-workbench.*", "/examples/*.hlx", "/tests/demo.rs", "/tests/guard.rs", "/tests/meter.rs", "/tests/audit.rs", "/tests/fixtures/**",
+    "/bench/first-use/*.json", "/bench/flat-file/flatfile.rs", "/bench/flat-file/lessons.tsv", "/bench/flat-file/queries.tsv", "/tools/db-workbench.*", "/examples/*.hlx", "/tests/demo.rs", "/tests/guard.rs", "/tests/session.rs", "/tests/meter.rs", "/tests/audit.rs", "/tests/fixtures/**",
     "/Cargo.toml", "/Cargo.lock", "/CRATE.md", "/LICENSE", "/NOTICE",
 ]
 
