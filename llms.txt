@@ -12,6 +12,8 @@ Measured at 80 lessons and 60 questions: about 249 bytes added per question agai
 - [Connect any agent or harness](https://github.com/koscak-labs/instinct/blob/main/docs/connect.md): MCP, skill, hook and AGENTS.md setup for each agent, marked tested or from docs
 - [Agent skill](https://github.com/koscak-labs/instinct/blob/main/skills/instinct/SKILL.md): the decision loop agents follow
 - [Storage, permissions and recovery](https://github.com/koscak-labs/instinct/blob/main/skills/instinct/references/architecture.md)
+- [How Instinct works](https://github.com/koscak-labs/instinct/blob/main/docs/architecture.md): the loop, the six recall steps, the bank and self-measurement, with measured numbers
+- [Field report](https://github.com/koscak-labs/instinct/blob/main/docs/field-report.md): 57 days of a private prototype on one workstation, what worked and what did not
 - [Security](https://github.com/koscak-labs/instinct/blob/main/SECURITY.md): what it means to share a bank
 
 ## Try it
