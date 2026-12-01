@@ -53,10 +53,10 @@ const page = (cmdLines, outLines) => {
   const out = outLines.map((l) => `<div class=o>${colour(l)}</div>`).join("");
   return `<!doctype html><meta charset=utf-8><style>
 *{box-sizing:border-box}html,body{margin:0;background:#0b0e0a}
-body{width:1280px;height:720px;overflow:hidden;font:22px/31px "DejaVu Sans Mono","Noto Sans Mono",monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;color:#e6e9e1}
-.bar{height:44px;background:#151a12;border-bottom:2px solid #76b900;display:flex;align-items:center;padding:0 22px;color:#9aa293;font-size:18px;letter-spacing:.04em}
+body{width:1280px;height:600px;overflow:hidden;font:25px/35px "DejaVu Sans Mono","Noto Sans Mono",monospace;font-variant-ligatures:none;font-feature-settings:"liga" 0,"calt" 0;color:#e6e9e1}
+.bar{height:44px;background:#151a12;border-bottom:2px solid #76b900;display:flex;align-items:center;padding:0 22px;color:#9aa293;font-size:20px;letter-spacing:.04em}
 .bar i{width:13px;height:13px;border-radius:50%;background:#3a4234;margin-right:9px;display:inline-block}
-.t{padding:16px 30px;height:676px}
+.t{padding:14px 28px;height:556px}
 .c{white-space:pre-wrap;overflow-wrap:anywhere}.o{white-space:pre;overflow:hidden;text-overflow:ellipsis}
 .p,.g{color:#76b900}.a{color:#f2b134}</style>
 <div class=bar><i></i><i></i><i></i>instinct</div><div class=t><div class=c>${cmd}${outLines.length ? "" : "<span class=p>_</span>"}</div>${out}</div>`;
@@ -67,8 +67,8 @@ const add = (cmd, out, s) => frames.push([cmd, out, s]);
 for (const sc of scenes) {
   add(sc.cmd, [], 1.0);
   // long output: the terminal scrolls, so keep the last 15 lines
-  if (sc.out.length > 8) add(sc.cmd, sc.out.slice(0, Math.ceil(sc.out.length / 3)).slice(-15), 0.6);
-  add(sc.cmd, sc.out.slice(-15), sc.next ? 1.2 : 3.4);
+  if (sc.out.length > 8) add(sc.cmd, sc.out.slice(0, Math.ceil(sc.out.length / 3)).slice(-12), 0.6);
+  add(sc.cmd, sc.out.slice(-12), sc.next ? 1.2 : 3.4);
   if (sc.next) {
     add(sc.next.cmd, [], 0.9);
     add(sc.next.cmd, sc.next.out, 3.6);
@@ -78,13 +78,13 @@ const list = [];
 frames.forEach(([cmd, out, s], i) => {
   const f = join(work, `f${String(i).padStart(2, "0")}`);
   writeFileSync(f + ".html", page(cmd, out));
-  execFileSync("node", [seePage, "--url", "file://" + f + ".html", "--size", "1280x720", "--wait", "0.3", "--shot", f + ".png"], { stdio: "ignore" });
+  execFileSync("node", [seePage, "--url", "file://" + f + ".html", "--size", "1280x600", "--wait", "0.3", "--shot", f + ".png"], { stdio: "ignore" });
   list.push(`file '${f}.png'\nduration ${s}`);
 });
 list.push(`file '${join(work, `f${String(frames.length - 1).padStart(2, "0")}`)}.png'`);
 writeFileSync(join(work, "list.txt"), list.join("\n"));
 const total = frames.reduce((a, f) => a + f[2], 0);
 execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", join(work, "list.txt"),
-  "-vf", "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
+  "-vf", "fps=10,scale=1000:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle",
   join(here, "demo.gif")]);
 console.log("frames", frames.length, "seconds", total.toFixed(1));

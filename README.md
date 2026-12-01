@@ -29,10 +29,9 @@ cargo install --locked instinct-cli
 
 Prebuilt binaries and other agents: [Install](#install).
 
-| | | |
-| --- | --- | --- |
-| **About 92x fewer bytes per prompt** than the same lessons in a CLAUDE.md | **Killed shells fell from 8.4 a day to 0.3** with tripwires, 57 days on our own machine | **Hooks answer in about 12 ms** at 2,000 lessons |
-| [Memory-file bench](bench/flat-file/README.md) | [Field report](docs/field-report.md) | [PR #59](https://github.com/koscak-labs/instinct/pull/59) |
+- **About 92x fewer bytes per prompt** than the same lessons in a CLAUDE.md. [Memory-file bench](bench/flat-file/README.md)
+- **Killed shells fell from 8.4 a day to 0.3** with tripwires, 57 days on our own machine. [Field report](docs/field-report.md)
+- **Hooks answer in about 12 ms** at 2,000 lessons. [PR #59](https://github.com/koscak-labs/instinct/pull/59)
 
 ⭐ Star it if your agent should stop repeating your corrections.
 
