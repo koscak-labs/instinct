@@ -3,7 +3,7 @@ use super::{analogy, parse_json, parse_json_mode, research, Args, Json};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const HELP: &str = "instinct analogy demo\ninstinct analogy learn|discover|predict|observe|contrast --input FILE|- [--store BANK] [--project NAME] [--persona NAME]\nEach fact is [subject,predicate,object]. See the skill's references/analogy.md for the request fields.";
+const HELP: &str = "instinct analogy demo\ninstinct analogy learn|discover|predict|observe|contrast --input FILE|- [--store BANK] [--project NAME] [--persona NAME] [--machine-scope ALIAS]\nEach fact is [subject,predicate,object]. See the skill's references/analogy.md for the request fields.";
 
 pub(super) fn call_wire(path: &PathBuf, line: &str) -> Result<(String, Vec<String>), String> {
     if line.len() > research::INPUT_LIMIT {
@@ -46,8 +46,10 @@ pub(super) fn cli(argv: &[String]) -> Result<(), String> {
     let mut keys = std::collections::HashSet::new();
     if !args.pos.is_empty()
         || args.kv.iter().any(|(k, v)| {
-            !matches!(k.as_str(), "input" | "store" | "project" | "persona")
-                || v.trim().is_empty()
+            !matches!(
+                k.as_str(),
+                "input" | "store" | "project" | "persona" | "machine-scope"
+            ) || v.trim().is_empty()
                 || !keys.insert(k)
         })
     {
@@ -66,6 +68,7 @@ pub(super) fn cli(argv: &[String]) -> Result<(), String> {
     for (flag, name) in [
         ("project", "INSTINCT_PROJECT"),
         ("persona", "INSTINCT_PERSONA"),
+        ("machine-scope", "INSTINCT_ANALOGY_MACHINE"),
     ] {
         if let Some(value) = args.opt(flag) {
             std::env::set_var(name, value);

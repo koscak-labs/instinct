@@ -213,6 +213,28 @@ struct Bank {
     counts: BTreeMap<(String, String), Counts>, // (lesson ID, target domain)
 }
 
+// v1 portable records predate the optional machine field. An invalid
+// explicit scope must never fall back to those portable records.
+fn stored_machine(event: &Json) -> Result<&str, String> {
+    let Json::Obj(fields) = event else {
+        return Err("invalid analogy event".into());
+    };
+    let mut values = fields
+        .iter()
+        .filter(|(key, _)| key == "machine")
+        .map(|(_, value)| value);
+    let Some(value) = values.next() else {
+        return Ok("");
+    };
+    if values.next().is_some() {
+        return Err("duplicate stored analogy machine".into());
+    }
+    value
+        .as_str()
+        .filter(|s| !s.is_empty() && s.trim() == *s)
+        .ok_or_else(|| "invalid stored analogy machine".into())
+}
+
 impl Bank {
     fn read(path: &PathBuf, scope: &eligibility::Scope) -> Result<Self, String> {
         let mut bank = Self::default();
@@ -230,7 +252,8 @@ impl Bank {
             let persona = field(&event, "persona")?
                 .as_str()
                 .ok_or("invalid stored persona")?;
-            if project != scope.project || persona != scope.persona {
+            let machine = stored_machine(&event)?;
+            if project != scope.project || persona != scope.persona || machine != scope.machine {
                 continue;
             }
             bank.fold(&event)
@@ -326,24 +349,22 @@ impl Bank {
             .unwrap_or_default()
     }
 
-    fn counterexample(&self, domain: &str, wanted: Option<&str>) -> Option<Json> {
+    fn counterexample(&self, domain: &str, id: &str) -> Option<Json> {
         for ((target_domain, case_id), case) in &self.cases {
             if target_domain != domain {
                 continue;
             }
-            for (id, ticket) in &case.tickets {
-                if wanted.is_some_and(|source| source != id) {
-                    continue;
-                }
-                if let Some(obs) = ticket.outcome.as_ref().filter(|o| !o.confirmed) {
-                    return Some(object(vec![
-                        ("id", string(id)),
-                        ("domain", string(domain)),
-                        ("case", string(case_id)),
-                        ("claim", row(&ticket.claim)),
-                        ("evidence", string(&obs.evidence)),
-                    ]));
-                }
+            let Some(ticket) = case.tickets.get(id) else {
+                continue;
+            };
+            if let Some(obs) = ticket.outcome.as_ref().filter(|o| !o.confirmed) {
+                return Some(object(vec![
+                    ("id", string(id)),
+                    ("domain", string(domain)),
+                    ("case", string(case_id)),
+                    ("claim", row(&ticket.claim)),
+                    ("evidence", string(&obs.evidence)),
+                ]));
             }
         }
         None
@@ -359,7 +380,7 @@ impl Bank {
                 ("reason", string("refuted_in_target_domain")),
                 (
                     "counterexample",
-                    self.counterexample(domain, Some(id))
+                    self.counterexample(domain, id)
                         .expect("refutation from a stored case"),
                 ),
             ],
@@ -394,6 +415,9 @@ fn save(
         ("id", string(id)),
         ("input", input.clone()),
     ];
+    if !scope.machine.is_empty() {
+        fields.push(("machine", string(&scope.machine)));
+    }
     if let Some(t) = claim {
         fields.push(("claim", row(t)));
     }
@@ -491,7 +515,17 @@ pub(super) fn run(
     op: &str,
     input: &super::Json,
 ) -> Result<String, String> {
-    run_scoped(path, op, input, &eligibility::env_scope())
+    let mut scope = eligibility::env_scope();
+    // INSTINCT_MACHINE is ordinary harness context. This partition is opt-in.
+    scope.machine = match std::env::var("INSTINCT_ANALOGY_MACHINE") {
+        Ok(v) if v.trim() == v => v,
+        Ok(_) => return Err("INSTINCT_ANALOGY_MACHINE cannot have surrounding whitespace".into()),
+        Err(std::env::VarError::NotPresent) => String::new(),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            return Err("INSTINCT_ANALOGY_MACHINE must be valid Unicode".into())
+        }
+    };
+    run_scoped(path, op, input, &scope)
 }
 
 fn run_scoped(
@@ -695,15 +729,12 @@ fn run_scoped(
                 .iter()
                 .filter(|((_, d), counts)| d == domain && counts.refuted > 0)
                 .count();
-            let mut details = vec![
+            let details = vec![
                 ("reason", string("no_usable_source")),
                 ("considered", number(considered)),
                 ("screened_out", number(screened_out)),
                 ("suspended_sources", number(suspended)),
             ];
-            if let Some(example) = bank.counterexample(domain, None) {
-                details.push(("counterexample", example));
-            }
             return Ok(reply("abstain", None, domain, totals, details));
         }
     }
@@ -948,7 +979,12 @@ mod tests {
         );
         let auto = bank.call("discover", &target("train", "unused")).unwrap();
         assert_eq!(auto.get("suspended_sources"), Some(&number(1)));
-        assert_eq!(auto.get("counterexample"), Some(counterexample));
+        assert!(auto.get("counterexample").is_none());
+        assert_eq!(
+            name(&auto, "count_scope").unwrap(),
+            "all_lessons_in_target_domain"
+        );
+        assert!(!json_out(&auto).contains("Observed by direct inspection."));
         assert!(super::super::load(&bank.0).unwrap().is_empty());
         assert_eq!(journal::read(&bank.0).unwrap().lines().count(), 6);
     }
@@ -1063,6 +1099,78 @@ mod tests {
                 .is_err());
         }
         assert_eq!(journal::read(&bank.0).unwrap(), snapshot);
+    }
+
+    #[test]
+    fn two_machine_partitions_and_portable_history_reuse_ids_without_crossing() {
+        let bank = NativeBank::new();
+        let scoped = |machine: &str, op: &str, input: &Json| -> Result<Json, String> {
+            let scope = eligibility::Scope {
+                machine: machine.into(),
+                ..Default::default()
+            };
+            parse_json(&run_scoped(&bank.0, op, input, &scope)?)
+        };
+        let request = explicit("train", "one");
+        scoped("A", "learn", &source("rule", false)).unwrap();
+        let h = scoped("A", "predict", &request).unwrap();
+        let claim = field(&h, "claim").unwrap().clone();
+        let outcome = feedback("train", "one", claim.clone(), false);
+        for machine in ["B", ""] {
+            assert_eq!(
+                name(&scoped(machine, "predict", &request).unwrap(), "reason").unwrap(),
+                "unknown_lesson"
+            );
+            assert!(scoped(machine, "observe", &outcome).is_err());
+        }
+        scoped("A", "observe", &outcome).unwrap();
+        for (machine, reverse) in [("B", true), ("", false)] {
+            scoped(machine, "learn", &source("rule", reverse)).unwrap();
+            let h = scoped(machine, "discover", &target("train", "one")).unwrap();
+            assert_eq!(name(&h, "decision").unwrap(), "hypothesis");
+            assert_eq!(h.get("refuted"), Some(&number(0)));
+            assert_eq!(field(&h, "claim").unwrap() == &claim, !reverse);
+        }
+        let contrast = object(vec![
+            ("id", string("rule")),
+            ("domain", string("train")),
+            ("measurements", Json::Arr(vec![string("colour")])),
+            ("holdouts", Json::Arr(vec![])),
+        ]);
+        let a = scoped("A", "contrast", &contrast).unwrap();
+        assert_eq!(a.get("train_refuted"), Some(&number(1)));
+        for machine in ["B", ""] {
+            assert!(scoped(machine, "contrast", &contrast).is_err());
+        }
+        let stopped = scoped("A", "predict", &explicit("train", "new")).unwrap();
+        assert_eq!(
+            name(&stopped, "reason").unwrap(),
+            "refuted_in_target_domain"
+        );
+        let records = journal::read(&bank.0).unwrap();
+        let tags: Vec<_> = records
+            .lines()
+            .map(|line| parse_json(line).unwrap().get("machine").cloned())
+            .collect();
+        assert_eq!(tags.iter().filter(|v| v.is_none()).count(), 2);
+        assert_eq!(tags.iter().filter(|v| **v == Some(string("A"))).count(), 3);
+        assert_eq!(tags.iter().filter(|v| **v == Some(string("B"))).count(), 2);
+    }
+
+    #[test]
+    fn corrupt_machine_tags_never_fall_back_to_portable() {
+        for value in [Json::Null, Json::Bool(false), string(""), string(" A ")] {
+            let b = NativeBank::new();
+            b.call("learn", &source("rule", false)).unwrap();
+            let event = parse_json(journal::read(&b.0).unwrap().lines().next().unwrap()).unwrap();
+            journal::append(&b.0, &json_out(&add(event, "machine", value))).unwrap();
+            assert!(b
+                .call("discover", &target("train", "one"))
+                .unwrap_err()
+                .contains("machine"));
+        }
+        let duplicate = object(vec![("machine", string("A")), ("machine", string("B"))]);
+        assert!(stored_machine(&duplicate).is_err());
     }
 
     #[test]

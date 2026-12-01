@@ -20,7 +20,7 @@ The CLI reads a JSON object with `instinct analogy OP --input FILE`, or from std
 | `observe` | The returned lesson `id`, target `domain`, `case`, issued `claim`, boolean `confirmed` and concrete `evidence` | One recorded outcome. Missing evidence, a changed claim or an opposing verdict on retry cannot earn credit. Leave unresolved predictions open. |
 | `contrast` | Lesson `id`, target `domain`, categorical `measurements` to compare and `holdouts` containing reserved case IDs | Conditions that distinguish the recorded successes from failures in the training cases. Each carries separate scores for reserved cases, including misses and abstentions. |
 
-Your CLI, MCP server and later processes see the same local bank when configured with the same store, project and persona. Set `--store PATH` on the CLI or server. The CLI also accepts `--project` and `--persona`. Counts are local reports on distinct case IDs. The engine does not authenticate the evidence a caller describes.
+Your CLI, MCP server and later processes see the same local bank when configured with the same store, project and persona. Set `--store PATH` on the CLI or server. The CLI also accepts `--project` and `--persona`. For a machine-specific experiment in a shared bank, use `--machine-scope ALIAS` throughout its CLI lifecycle, or set `INSTINCT_ANALOGY_MACHINE` on the MCP server. An explicit alias has its own source lessons, predictions and outcomes. Omit it for portable lessons. Counts are local reports on distinct case IDs. The engine does not authenticate the evidence a caller describes.
 
 ## What makes a transfer possible?
 

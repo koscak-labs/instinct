@@ -33,6 +33,25 @@ def main():
                 assert (receipt["confirmed"],receipt["refuted"]) == (0,0),receipt
         journal = subprocess.run([binary,"export","--store",bank],env=env,text=True,capture_output=True,check=True)
         assert [json.loads(row) for row in journal.stdout.splitlines()] == read("events.json")
+        # A reviewer may share a bank between machines. Named partitions have their own outcomes.
+        source = read("teacher.json")["calls"][0]["input"]["input"]
+        query = read("instinct.json")["calls"][0]["input"]["input"]
+        def scoped(machine, op, payload):
+            cmd = [binary,"analogy",op,"--store",bank,"--input","-","--machine-scope",machine]
+            result = subprocess.run(cmd, env=env,input=json.dumps(payload),text=True,capture_output=True,check=True)
+            return json.loads(result.stdout)
+        assert scoped("stage-b","discover",query)["decision"] == "abstain"
+        assert scoped("stage-a","learn",source)["decision"] == "learned"
+        proposal = scoped("stage-a","discover",query)
+        assert proposal["decision"] == "hypothesis"
+        outcome = {"id":source["id"],"domain":query["domain"],"case":query["case"],
+                   "claim":proposal["claim"],"confirmed":False,"evidence":"Synthetic negative control UNIQUE-P17."}
+        assert scoped("stage-a","observe",outcome)["decision"] == "recorded"
+        unrelated = {"domain":query["domain"],"case":"unrelated","facts":[["mint","has","leaves"]],"outcome_relation":"has-scent"}
+        reply = scoped("stage-a","discover",unrelated)
+        assert reply["decision"] == "abstain" and "UNIQUE-P17" not in json.dumps(reply)
+        assert scoped("stage-b","learn",source)["decision"] == "learned"
+        assert scoped("stage-b","discover",query)["decision"] == "hypothesis"
         for arm in ("instinct","pasted"):
             item = read(arm+".json")
             # Both models returned an object followed by prose. Preserve this format failure.
