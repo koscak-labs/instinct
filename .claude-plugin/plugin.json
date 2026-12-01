@@ -16,11 +16,8 @@
   ],
   "mcpServers": {
     "instinct": {
-      "command": "sh",
-      "args": [
-        "-c",
-        "[ -n \"$INSTINCT_STORE\" ] || { umask 077; export INSTINCT_STORE=\"$HOME/.local/share/instinct/bank.hxdb\"; }; exec instinct mcp"
-      ]
+      "command": "instinct",
+      "args": ["mcp"]
     }
   }
 }

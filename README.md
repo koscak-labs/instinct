@@ -27,7 +27,7 @@ It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode a
 Save a lesson, then describe a situation where it applies:
 
 ```sh
-export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"
+export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"   # a throwaway bank for this try-out; skip it to use your real one
 
 instinct bank --title 'Run the tests offline' \
   --when 'Running the test suite in this repo' \
@@ -115,14 +115,14 @@ On Linux x86_64 you can skip Rust and download the [prebuilt binary](https://git
 
 ### 2. Choose where your lessons live
 
-The CLI has no default bank, so it only writes to a file you named. Add this to the shell profile that starts your agents:
+Nothing to set up. With no configuration, Instinct keeps one bank per user at:
 
-```sh
-mkdir -p -m 700 "$HOME/.local/share/instinct"
-export INSTINCT_STORE="$HOME/.local/share/instinct/bank.hxdb"
-```
+| System | Default bank |
+|---|---|
+| Linux, macOS | `$XDG_DATA_HOME/instinct/bank.hxdb`, else `~/.local/share/instinct/bank.hxdb` |
+| Windows | `%LOCALAPPDATA%\instinct\bank.hxdb` |
 
-Instinct creates the bank file readable by you alone. Point every agent at the same file and they share what each one learns.
+Instinct creates the folder readable by you alone (mode 700 on Unix). Every agent on the machine shares the same bank, so they share what each one learns. To keep a bank elsewhere, set `INSTINCT_STORE` to a file path in the shell profile that starts your agents; it takes priority over the default.
 
 ### 3. Connect your agent
 
@@ -157,17 +157,17 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent four tools: save a lesson, look one up, record a hit or miss, and list proven lessons. Registering it by hand in Claude Code and Codex:
 
 ```sh
-claude mcp add --transport stdio --scope local instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
-codex mcp add instinct --env "INSTINCT_STORE=$INSTINCT_STORE" -- instinct mcp
+claude mcp add --transport stdio --scope local instinct -- instinct mcp
+codex mcp add instinct -- instinct mcp
 ```
 
-For automatic lookup in Claude Code, install `instinct-autorecall@koscak-labs`, or add this hook to `.claude/settings.local.json` and start Claude with `INSTINCT_STORE` set:
+For automatic lookup in Claude Code, install `instinct-autorecall@koscak-labs`, or add this hook to `.claude/settings.local.json` and start Claude (set `INSTINCT_STORE` only if the bank lives elsewhere):
 
 ```json
 {"hooks":{"UserPromptSubmit":[{"hooks":[{"type":"command","command":"instinct prompt"}]}]}}
 ```
 
-The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session. The plugins use `~/.local/share/instinct/bank.hxdb` when `INSTINCT_STORE` is not set.
+The hook reads your prompt and working folder, finds at most one lesson, and adds it to the session. The plugins and the CLI use the default bank when `INSTINCT_STORE` is not set.
 
 **Spells.** The Claude Code plugin adds five one-word commands: `/instinct:learn` saves the fix that just worked, `/instinct:recall` shows what fits now, `/instinct:grade` grades this repo's memory file, `/instinct:stats` shows what Instinct saved, and `/instinct:wrong` marks the last lesson as a miss. The same spells for Codex and Gemini CLI are in [docs/spells.md](docs/spells.md).
 

@@ -6,8 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "bash",
-            "command": "[ -n \"$INSTINCT_STORE\" ] || { umask 077; export INSTINCT_STORE=\"$HOME/.local/share/instinct/bank.hxdb\"; }; exec instinct prompt",
+            "command": "instinct prompt",
             "timeout": 10
           }
         ]
@@ -19,8 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "shell": "bash",
-            "command": "[ -n \"$INSTINCT_STORE\" ] || { umask 077; export INSTINCT_STORE=\"$HOME/.local/share/instinct/bank.hxdb\"; }; exec instinct guard",
+            "command": "instinct guard",
             "timeout": 5
           }
         ]
