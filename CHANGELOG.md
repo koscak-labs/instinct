@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- A savings meter. Every lookup records counts only (lessons handed over, bytes, time) in a small file next to the bank. `instinct stats` shows lookups served, tokens kept out of prompts against pasting the whole bank, median and p95 lookup time and proven lessons, with `--since`, `--json` and `--share`. `INSTINCT_METER=0` turns it off.
 - `instinct guard`, a tripwire for tool calls. Before the agent runs a command, it looks for a saved lesson about that action and adds it as a warning. It never blocks, and it stays silent when nothing fits. It runs as a PreToolUse hook in Claude Code and Codex, and `instinct-autorecall` registers it for shell tools.
 - Setup for any agent or harness in `docs/connect.md`: the skill for 79 agents through `npx skills`, MCP config for about 20 agents, prompt and tool hooks, and a shell block for `AGENTS.md`.
 - Claude Code plugin marketplace in the repo. `/plugin marketplace add koscak-labs/instinct` then `/plugin install instinct@koscak-labs` installs the skill and the MCP server. `instinct-autorecall` is a separate, opt-in plugin for the prompt hook.
