@@ -3,6 +3,17 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 jobs:
+  portable:
+    # The release builds for Windows and macOS, so their tests run on every push too. --no-fail-fast shows every
+    # failing test at once instead of the first failing suite.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: cargo test --locked --offline --no-fail-fast
   verify:
     runs-on: ubuntu-24.04
     steps:

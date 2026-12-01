@@ -1,6 +1,6 @@
 # Build with Helix through Instinct
 
-You can write a Helix DB program, change the database runtime, or review a decision that an agent got wrong. Everything in this checkout builds offline with Rust 1.89 or later. Node is used for the integration and browser tests.
+You can write a Helix DB program, change the database runtime, or review a decision that an agent got wrong. Helix DB is the storage layer of Helix, Koščák Labs' own language: the `.hxdb` format and its runtime. It is not related to the HelixDB graph database. Everything in this checkout builds offline with Rust 1.89 or later. Node is used for the integration and browser tests.
 
 ## Run your first Helix DB program
 
