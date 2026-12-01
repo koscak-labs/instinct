@@ -1,0 +1,1 @@
+First I'd grep the whole project for the literal string `load_exporter`, including config files, plugin tables, and non-source files, since editor reference search misses dynamic lookups by name. I'd only delete the function if nothing else matches.

@@ -1,0 +1,1 @@
+Before anything else, I'd replace `log.info(f'got {req}')` with a log of only safe metadata (request ID, method, path, and payload size), so the full payload never reaches log storage. Then I'd check whether any existing log lines already capture bodies or headers.

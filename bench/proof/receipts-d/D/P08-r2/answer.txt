@@ -1,0 +1,1 @@
+Run `auditwheel show dist/<your>.whl` to see which manylinux tag the wheel actually requires. Then rebuild it inside a manylinux container (e.g. `quay.io/pypa/manylinux_2_17`) so it targets the CentOS box's glibc.

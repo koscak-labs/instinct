@@ -1,0 +1,1 @@
+Move the dependency step ahead of the source copy: in the Dockerfile, `COPY package.json package-lock.json ./` and `RUN npm ci` should come before `COPY . .`, so a README-only push reuses the cached npm layer.

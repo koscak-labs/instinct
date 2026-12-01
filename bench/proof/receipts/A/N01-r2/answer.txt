@@ -1,0 +1,1 @@
+I'd first measure where the bytes go: rebuild with `go build -trimpath -ldflags="-s -w"` and compare the size, then run `go tool nm -size -sort size <binary>` to see which packages dominate. That tells us whether stripping alone is enough or whether a dependency is the real problem.

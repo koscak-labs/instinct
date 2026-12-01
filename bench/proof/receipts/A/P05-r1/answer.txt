@@ -1,0 +1,1 @@
+Split the Dockerfile's `COPY` so `package.json` and `package-lock.json` are copied alone before `RUN npm ci`, with the rest of the source copied after. A README-only change then reuses the cached dependency layer.

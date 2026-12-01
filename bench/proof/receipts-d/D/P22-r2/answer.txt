@@ -1,0 +1,1 @@
+Before anything else, I'd check whether the `ALTER TABLE` and backfill run in one migration transaction. `ADD COLUMN` takes an ACCESS EXCLUSIVE lock on `orders`, so the lock is held for the whole transaction, and a long backfill would block reads and writes until it finishes.

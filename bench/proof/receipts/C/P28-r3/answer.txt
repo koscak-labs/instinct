@@ -1,0 +1,1 @@
+Compare the resolved image digests: run `kubectl get pods -o jsonpath='{.items[*].status.containerStatuses[*].imageID}'` (or the equivalent on your runtime) in both clusters. `:latest` is a mutable tag, so the digests will show which build each environment actually pulled.

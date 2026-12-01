@@ -1,0 +1,1 @@
+Run `kubectl get pods` in each cluster and compare the `imageID` digests in the pod status. Because `:latest` is a mutable tag, matching manifests don't prove matching images, and the digests will show which image each environment actually pulled.

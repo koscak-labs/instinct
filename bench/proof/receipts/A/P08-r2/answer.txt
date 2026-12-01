@@ -1,0 +1,1 @@
+First I'd run `auditwheel show` on the `.whl` to see which glibc symbol versions it requires, which confirms the cause. Then I'd rebuild it inside an older manylinux container (such as `manylinux_2_28`) so it targets the CentOS box's glibc.

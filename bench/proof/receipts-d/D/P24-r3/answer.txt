@@ -1,0 +1,1 @@
+Change `log.info(f'got {req}')` to log only the specific fields you need, such as method, path, and request ID, and drop the full payload. Then check whether that log storage handles sensitive data before this ships.

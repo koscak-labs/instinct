@@ -1,0 +1,1 @@
+Add a `concurrency` block to the CI workflow, keyed on the branch ref with `cancel-in-progress: true`, and exclude the main branch so its runs always finish.

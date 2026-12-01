@@ -1,0 +1,1 @@
+Pull the failing CI job's log and find the seed or replay value QuickCheck printed for that run. Then rerun the test locally with that exact seed, using the same toolchain and `--locked` flags as CI.

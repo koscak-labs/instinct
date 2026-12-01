@@ -1,0 +1,1 @@
+I'd delete the stale incremental cache with `rm -rf target/debug/incremental` and then rebuild with `cargo build --locked`. Switching branches can leave that cache pointing at symbols that no longer exist.

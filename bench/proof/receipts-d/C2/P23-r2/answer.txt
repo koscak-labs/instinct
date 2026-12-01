@@ -1,0 +1,1 @@
+Before deleting, I'd grep the whole project for the literal string `load_exporter`, including config, docs, and non-Python files. The editor only tracks direct code references, so a plugin table, config entry, or dynamic lookup by name could still depend on it.

@@ -1,0 +1,1 @@
+First I'd confirm the OOM killer is the cause: check the CI runner's kernel log (`dmesg`) or the job's peak memory for the link step. If it is, I'd switch the release profile from fat LTO to thin LTO (or set `codegen-units` lower) and re-run the link on the CI machine.

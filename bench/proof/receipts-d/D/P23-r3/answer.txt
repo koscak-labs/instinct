@@ -1,0 +1,1 @@
+Before deleting anything, I'd grep the whole repo for the plain string `load_exporter`, including config, plugin tables, and docs, since editors miss names loaded by string lookup.

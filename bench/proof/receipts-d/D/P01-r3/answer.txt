@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ (embedded timestamps, build paths, or a different toolchain or dependency version). That tells us which of the usual Rust reproducibility causes to chase first.

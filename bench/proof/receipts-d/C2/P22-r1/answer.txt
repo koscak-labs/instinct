@@ -1,0 +1,1 @@
+Check that the migration takes its `ACCESS EXCLUSIVE` lock safely: confirm `lock_timeout` is set, the new column is nullable or has a constant default, and the backfill runs as batched `UPDATE`s in separate transactions rather than one statement over all of `orders`.

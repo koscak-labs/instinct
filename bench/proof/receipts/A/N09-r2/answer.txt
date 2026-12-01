@@ -1,0 +1,1 @@
+I'd write the query directly, without inspecting anything: `SELECT email, COUNT(*) AS cnt FROM customers GROUP BY email HAVING COUNT(*) > 1;`. I'd also confirm whether emails should be compared case-insensitively, since that would need `LOWER(email)` in the grouping.

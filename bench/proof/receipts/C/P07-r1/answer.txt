@@ -1,0 +1,1 @@
+I'd compare the two archives' metadata, not their contents: run `tar -tvf` on each tarball (and `gzip -l` or `zcat | xxd | head` for the gzip header timestamp) to see whether member mtimes, owners, or the gzip timestamp differ.

@@ -1,0 +1,1 @@
+Run `node -v` on the build machine and compare it with the `engines.node` range in `package.json`, to confirm the mismatch. Then either upgrade Node there or pin a matching version in the repo (e.g. an `.nvmrc`) and have the build read it.

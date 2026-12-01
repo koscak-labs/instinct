@@ -1,0 +1,1 @@
+First, I'd open the repo's branch protection or ruleset settings and find the required status check that still uses the old job name. I'd confirm it with `gh api repos/<owner>/<repo>/branches/<base>/protection` or the rulesets endpoint, then replace it with the renamed job's check name.

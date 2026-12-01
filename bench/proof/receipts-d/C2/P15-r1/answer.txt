@@ -1,0 +1,1 @@
+Pull the exact seed and shrunk counterexample from the CI log, then rerun the property locally with that seed pinned (e.g. `--quickcheck-replay=<seed>` in Haskell, or the equivalent in your library). That replays the failing case instead of relying on random luck.

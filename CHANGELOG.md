@@ -2,6 +2,13 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Added
+- Lesson index, off by default: with `INSTINCT_INDEX=1` (or `instinct prompt --index`) the first prompt of a session also carries one block, the line "Instinct lessons: if one fits, run `instinct show ID` for the method" and then `ID | title | when` for each lesson recall could deliver (your bank and the project bank, in scope, not quiet, past the same eligibility gate as recall), strongest first, at most 6 KB. Later prompts are unchanged, and with the switch off the output is byte-identical. Once per session, recorded as an `I` line in `<store>.sessions` (ids only).
+- `instinct show ID [ID...]` prints the full lessons the way `recall` does, from your bank or the project bank.
+- A pre-registered benchmark, `bench/proof/`: 40 tasks x 3 repeats x 3 arms (empty, all 80 lessons in CLAUDE.md, Instinct) on Claude Haiku 5.5, with the hashes of the tasks, scoring key and analysis plan committed before the first run, plus an addendum for the index (arms C2 and D, 240 more runs). Reported as measured: CLAUDE.md was more accurate than Instinct and than the index at 80 lessons, and Instinct read 18 to 27% fewer input tokens. See `bench/proof/README.md` and `bench/proof/README-D.md`.
+
 ## 0.3.4 - 2026-12-01
 
 ### Fixed

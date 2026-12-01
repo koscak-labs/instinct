@@ -1,0 +1,1 @@
+First I'd run `kubectl get deployments --all-namespaces` to confirm the deployment's exact name, namespace, and current replica count of 3. Then I'd run `kubectl scale deployment <name> -n <namespace> --replicas=5` and check that the rollout completes.

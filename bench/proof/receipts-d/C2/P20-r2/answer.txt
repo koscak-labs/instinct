@@ -1,0 +1,1 @@
+I'd first check what the hung job is blocked on: list its process tree on the runner host (for example `ps -ef --forest`) and read the job's last log lines. That tells me whether to kill it, and it shows which step needs a `timeout-minutes` limit so the next hang can't hold the runner all night.

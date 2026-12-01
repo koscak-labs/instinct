@@ -1,0 +1,1 @@
+I'd change both test files so each mock server binds to port 0 and the test reads the assigned port from the listener, rather than hard-coding a fixed port. The project's CLAUDE.md lesson "Bind test servers to port zero" covers this exact failure.

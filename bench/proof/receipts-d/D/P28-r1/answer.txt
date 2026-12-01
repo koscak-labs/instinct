@@ -1,0 +1,1 @@
+Run `kubectl get pods` on both clusters and compare each pod's `imageID` (the `sha256` digest), since `:latest` is a mutable tag and the two clusters may have pulled different images. Then pin both manifests to that digest.

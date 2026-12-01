@@ -1,0 +1,1 @@
+I'd start by drafting a muted set of about five colours, a warm off-white background, a slate-gray text colour, and sage and dusty-blue accents, then check each text-on-background pair against WCAG AA's 4.5:1 contrast ratio before proposing it.

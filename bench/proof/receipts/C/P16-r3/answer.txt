@@ -1,0 +1,1 @@
+I'd open the workflow file and check the `actions/cache` step's `key` and `path`. The likely cause is a key that changes every run, such as one containing `github.run_id`, so I'd switch it to a `hashFiles` of the lockfile with a `restore-keys` prefix.

@@ -1,0 +1,1 @@
+Open the `actions/cache` step in the workflow and check its `key:`. If it includes `github.run_id` or anything else that changes every run, replace it with a key built from `hashFiles` of the lockfile, plus a `restore-keys` prefix.

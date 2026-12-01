@@ -1,0 +1,1 @@
+I'd write the explanation directly with no tools, since nothing needs looking up. I'd open with the core analogy: a mutex is one key that only its holder can return, and a semaphore is a counter of N permits that any holder can take and release.

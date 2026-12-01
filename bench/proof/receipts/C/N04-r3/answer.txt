@@ -1,0 +1,1 @@
+I'd create `README.md` in the working directory with a shields.io build-status badge on its first line, using a `OWNER/REPO` placeholder and the workflow file name as a stand-in until you give me the real CI target.

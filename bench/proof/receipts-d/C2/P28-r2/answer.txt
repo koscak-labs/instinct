@@ -1,0 +1,1 @@
+Compare the image digests the running pods actually report, not the manifest tags: run `kubectl get pods -o jsonpath='{..imageID}'` in both clusters. `:latest` is a mutable tag, so a differing digest will confirm the mismatch and show whether the cause is a stale node cache or a retag.

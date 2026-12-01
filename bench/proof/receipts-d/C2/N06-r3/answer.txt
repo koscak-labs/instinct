@@ -1,0 +1,1 @@
+I'd ask you for the path or URL of the repository clone, since this directory isn't a git repo. Once I have it, I'd create a branch from the default branch and fix the typo in the docs file.

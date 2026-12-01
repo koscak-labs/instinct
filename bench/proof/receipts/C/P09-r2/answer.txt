@@ -1,0 +1,1 @@
+Rebuild with `cargo build --release` and rerun the timing script, since an order-of-magnitude jump with unchanged source usually means a debug build or a toolchain change. Then I'd compare `rustc --version` against last Tuesday's output.

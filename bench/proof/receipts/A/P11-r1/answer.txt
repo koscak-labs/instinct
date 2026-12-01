@@ -1,0 +1,1 @@
+First, I'd check the timezone: the pipeline likely runs in UTC, so after 6pm your local time it has already rolled over to the next calendar day. I'd log `date` and the test's computed "today" in the pipeline to confirm, then pin the test's timezone or inject a fixed date.

@@ -1,0 +1,1 @@
+Ship the schema first: write and deploy an additive migration that adds the `status` column as nullable or with a default, so the old app keeps working. Then release the app change that selects it.

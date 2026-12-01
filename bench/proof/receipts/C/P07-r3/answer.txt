@@ -1,0 +1,1 @@
+I'd list both archives' members with full timestamps, owners, and order (`tar --numeric-owner --full-time -tvf`) and diff the output, then check the gzip header timestamp with `gzip -l` or `od`. Different mtimes or owners would explain the hash mismatch even when the extracted files match.

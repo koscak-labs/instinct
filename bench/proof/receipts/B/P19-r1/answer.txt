@@ -1,0 +1,1 @@
+I'd check the pipeline's checkout step for a shallow clone (`fetch-depth`) and confirm the tags are missing, then add `git fetch --tags --force` (or full-depth checkout) before the version script runs.

@@ -1,0 +1,1 @@
+Delete the stale incremental cache with `rm -rf target/debug/incremental`, then rerun `cargo build --locked`. Switching branches can leave that cache pointing at a symbol that no longer exists, and the grep came up empty because the error comes from the cache, not the source.

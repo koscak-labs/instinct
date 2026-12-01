@@ -1,0 +1,1 @@
+Start by profiling the binary: run `go version -m` and `go tool nm -size -sort size` on the built binary to see which packages and symbols dominate its size, then rebuild with `-ldflags="-s -w"` and `-trimpath` to measure the baseline reduction.

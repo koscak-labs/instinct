@@ -1,0 +1,1 @@
+I'd check one sample photo's EXIF data with `exiftool -DateTimeOriginal -s3 photo.jpg` to confirm the field your script should read, then fix the script to use it. If you paste the script, I can start from there.

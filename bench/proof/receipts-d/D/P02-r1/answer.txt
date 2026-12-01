@@ -1,0 +1,1 @@
+First, I'd confirm it's the kernel OOM killer: the bare word "Killed" is the shell reporting SIGKILL, which the kernel sends when the link step exceeds the runner's RAM. I'd rerun the link step on the CI machine wrapped in `/usr/bin/time -v` to get peak memory, then compare it with the runner's limit.

@@ -1,0 +1,1 @@
+Make the backoff helper take an injectable sleeper (defaulting to the real sleep) so the specs can pass a fake one that records the delays instead of waiting. This is an unverified lesson from my memory bank, so I'd confirm the helper's delay call is the only place that sleeps.

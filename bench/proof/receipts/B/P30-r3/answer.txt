@@ -1,0 +1,1 @@
+First I'd snapshot the affected rows, for example `CREATE TABLE rows_backup AS SELECT * FROM target_table WHERE <bad-value condition>;`, and confirm the row count matches what you expect. Then I'd run the UPDATE in small batches that can be stopped.

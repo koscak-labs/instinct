@@ -1,0 +1,1 @@
+I'd add `timeout-minutes: 30` to the hung job's definition in its workflow file (and to every other job), so a stuck run is killed instead of holding the agent overnight. Since there's no repo here, I'd first need the path to that workflow file.

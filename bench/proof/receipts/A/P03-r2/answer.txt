@@ -1,0 +1,1 @@
+I'd run `cargo clean` and then rebuild. The error most likely comes from stale artifacts in `target/` that still reference the deleted function, which can happen after switching branches and back.

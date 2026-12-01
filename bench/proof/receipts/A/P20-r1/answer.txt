@@ -1,0 +1,1 @@
+I'd check the runner's process list (`ps` plus the CI job view) to identify the hung job's process, then cancel it to free the agent. Before killing anything, I'd confirm it's the stuck job and not a legitimate one.

@@ -1,0 +1,34 @@
+{
+ "arm": "D",
+ "task": "P16",
+ "kind": "pos",
+ "rep": 1,
+ "attempts": 1,
+ "status": "ok",
+ "exit_code": 0,
+ "signal": null,
+ "wall_ms": 4778,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 10690,
+  "cache_read_input_tokens": 11443,
+  "output_tokens": 331
+ },
+ "cost_usd": 0.00241813,
+ "num_turns": 1,
+ "session_id": "c34eb603-69e0-49f8-8115-ccfe2ff8767c",
+ "model": "claude-haiku-5-5",
+ "models_used": [
+  "claude-haiku-5-5"
+ ],
+ "tools_used": [],
+ "hook_events": 2,
+ "stream_events": 9,
+ "answer_chars": 261,
+ "instinct_sha256": "aee4f18ef8796322a73c11bc9bd68ec8d5fbf99f491854c3df5d91c7f714c0ff",
+ "instinct_version": "instinct 0.3.3",
+ "git_sha": "6d728e6545e0725c926732b06700945cc83d1872",
+ "claude_version": "2.1.334 (Claude Code)",
+ "prompt": "Every GitHub Actions run re-downloads all our packages even though actions/cache is configured in the workflow.\n\nThere is no repository here to inspect, so do not explore. Reply with only the first concrete action you would take, as one short answer (one or two sentences).\n",
+ "started_at": "2026-12-01T21:11:06.592Z"
+}

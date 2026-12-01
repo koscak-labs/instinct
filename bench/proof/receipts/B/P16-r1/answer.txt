@@ -1,0 +1,1 @@
+I'd open the workflow file and check the `actions/cache` step's `key` and `path`. If the key includes `github.run_id` or lacks `hashFiles(...)` on the lockfile, the cache never hits, and I'd fix it to key on the lockfile hash with a `restore-keys` prefix.

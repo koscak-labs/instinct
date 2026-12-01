@@ -1,0 +1,1 @@
+Read the migration SQL and confirm the ALTER and the backfill run in separate statements or transactions. A single transaction holds an `ACCESS EXCLUSIVE` lock on `orders` for the whole backfill, which blocks reads and writes.

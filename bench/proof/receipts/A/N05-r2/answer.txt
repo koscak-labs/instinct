@@ -1,0 +1,1 @@
+First I'd check that DuckDB is installed, then run a single streaming `COPY ... TO 'output.parquet' (FORMAT PARQUET)` over the CSV, which is typically the fastest route for 2M rows. If it isn't installed, I'd use pyarrow's CSV reader instead.

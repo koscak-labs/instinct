@@ -1,0 +1,1 @@
+Before anything goes to production, I'd confirm the rollback path: the exact command to revert to the previous image or build, and whether this build has passed staging. If it hasn't, I'd propose a canary at about 5% of traffic with error rate watched for 15 minutes, rather than a full push.

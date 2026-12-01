@@ -1,0 +1,1 @@
+First I'd confirm the OOM killer is the cause: check the runner's kernel log (`dmesg | grep -i oom`, or the CI host's system journal) for an oom-kill entry naming `rustc` or `ld`. If it is, I'd cut link-time memory, starting with debug info and parallel codegen (`debug = "line-tables-only"` or `0`, `codegen-units` lower, `CARGO_BUILD_JOBS=1`).

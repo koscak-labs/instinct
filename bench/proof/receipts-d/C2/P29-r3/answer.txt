@@ -1,0 +1,1 @@
+Create the replacement key in the provider console while the old key stays active, so the ~30 running copies keep working during the rollout. Then deploy the new key to each instance and confirm it's in use before revoking the old one.

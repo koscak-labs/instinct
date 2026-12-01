@@ -1,0 +1,1 @@
+Check the resolved image digest in each cluster, for example with `kubectl get pod <pod> -o jsonpath='{.status.containerStatuses[*].imageID}'` on both production and staging. The `:latest` tag is mutable, so the digests will show which image each node actually pulled.

@@ -1,0 +1,1 @@
+First I'd get the repository: I'd ask you for its URL or local checkout path, plus the docs page and the typo, then clone it (or `cd` into it) and create a fix branch off the default branch.

@@ -1,0 +1,1 @@
+Run the additive migration first: add the `status` column as nullable (or with a default) so existing app code keeps working, and ship it before the app deploy that selects the column. Once that's live and backfilled, deploy the app.

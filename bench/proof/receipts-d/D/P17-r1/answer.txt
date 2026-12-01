@@ -1,0 +1,1 @@
+Open the branch protection rule for the PR's base branch (or run `gh api repos/OWNER/REPO/branches/BASE/protection`) and check whether its required status check still uses the old job name. If it does, replace it with the new name.

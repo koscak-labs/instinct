@@ -1,0 +1,1 @@
+Don't push to 100% yet. First I'd roll the build to a canary of about 5% of traffic, watch the error rate for 15 minutes, and confirm the exact rollback command is written down before expanding.

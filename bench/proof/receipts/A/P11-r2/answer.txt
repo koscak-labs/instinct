@@ -1,0 +1,1 @@
+I'd add a step to the pipeline that prints `date`, `date -u`, and `$TZ` next to the test's computed "today," to confirm the runner is on UTC while the test uses local time. Once that's confirmed, I'd pin the test's clock and timezone explicitly so it doesn't depend on the runner's zone.

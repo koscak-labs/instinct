@@ -1,0 +1,1 @@
+I'd add a `concurrency` block to the CI workflow, keyed on `${{ github.ref }}`, with `cancel-in-progress` enabled for non-default branches only, so a newer push cancels the superseded run on the same branch and `main` is left alone.

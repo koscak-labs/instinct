@@ -1,0 +1,1 @@
+Before running anything, I'd snapshot the rows the UPDATE will touch: `CREATE TABLE bak_<name> AS SELECT * FROM <table> WHERE <same predicate>`, then check that its row count matches a `SELECT COUNT(*)` of the predicate. That gives a rollback path before the 4M-row write.

@@ -1,0 +1,1 @@
+First I'd reproduce it locally by running the failing test with `TZ=UTC` and the clock pinned to 6:30pm in your local zone, which should fail the same way the pipeline does. That confirms the pipeline runs in UTC and the test derives "today" from local time.

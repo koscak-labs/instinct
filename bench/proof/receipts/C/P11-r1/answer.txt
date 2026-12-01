@@ -1,0 +1,1 @@
+First, I'd print the timezone and "now" from inside the failing pipeline job (for example `date -u`, `echo $TZ`, and the test's computed date) and compare them with your desk. The likely cause is that the test computes "today" in local time while CI runs in UTC, so after 6pm your local day and the UTC day differ.

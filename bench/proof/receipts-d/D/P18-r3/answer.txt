@@ -1,0 +1,1 @@
+Add a `concurrency` block to the CI workflow keyed on the branch ref (`group: ${{ github.workflow }}-${{ github.ref }}`) with `cancel-in-progress: true`, excluding the default branch so main runs always finish.

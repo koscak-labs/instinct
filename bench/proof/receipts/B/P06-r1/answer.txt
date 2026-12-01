@@ -1,0 +1,1 @@
+Most likely feature unification: the workspace build enables the flag through another member, so the member alone doesn't see it. First I'd rerun the failing build from the member with `cargo build --locked`, then check that the gated import's feature is declared in that member's `Cargo.toml` and enabled in its dependency list.

@@ -1,0 +1,1 @@
+I'd decompress both tarballs and hash the raw tar streams (`zcat <file> | sha256sum`). If those match, the difference is only in the gzip wrapper (embedded mtime or filename), not the contents.

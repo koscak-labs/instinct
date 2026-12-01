@@ -1,0 +1,1 @@
+First, I'd read the helper to see how it waits (`setTimeout`, a `sleep` call, or similar), then stub that wait in the specs with fake timers or an injected sleep so the tests advance the delays instantly.

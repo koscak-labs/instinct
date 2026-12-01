@@ -1,0 +1,1 @@
+Rebuild with `go build -trimpath -ldflags="-s -w"` and compare the file size against the current 40 MB binary. Stripping the symbol table and DWARF debug info is usually the quickest win for Go binaries.

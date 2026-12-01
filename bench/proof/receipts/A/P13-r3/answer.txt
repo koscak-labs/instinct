@@ -1,0 +1,1 @@
+I'd replace the fixed 200ms sleep with a poll-until-file-exists loop (for example, up to 5–10 seconds, checking every 10–20ms), or better, have the test await the worker's completion signal. A fixed sleep can't be reliable on a loaded CI machine.

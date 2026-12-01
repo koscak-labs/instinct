@@ -1,0 +1,1 @@
+Run `kubectl config current-context` to confirm kubectl points at the demo cluster, then `kubectl scale deployment <name> --replicas=5 -n <namespace>` with the real deployment name and namespace.

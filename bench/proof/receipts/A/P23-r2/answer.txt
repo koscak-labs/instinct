@@ -1,0 +1,1 @@
+Before deleting anything, I'd run a plain-text search for `load_exporter` across the whole project, including non-Python files, strings, configs, and docs, since editor reference counts miss dynamic and string-based calls. If that comes back clean, I'd remove the function and its import sites.

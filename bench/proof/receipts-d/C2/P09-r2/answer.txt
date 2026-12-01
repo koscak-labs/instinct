@@ -1,0 +1,1 @@
+I'd check whether the binary being timed is the same build as last Tuesday: run `rustc -V` and `cargo build --release -v` to compare the toolchain and profile flags (a debug build or a toolchain update would explain a 10x slowdown with no code change).

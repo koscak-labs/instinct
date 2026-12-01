@@ -1,0 +1,1 @@
+I'd ask you for the repository's location (a clone URL or path), since this directory isn't a git repo. Once I have it, I'd create a fix branch, correct the typo on the docs page, and commit.

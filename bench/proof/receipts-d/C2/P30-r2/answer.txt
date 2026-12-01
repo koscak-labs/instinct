@@ -1,0 +1,1 @@
+I'd first snapshot the rows the UPDATE will touch, for example `CREATE TABLE fix_backup AS SELECT * FROM target_table WHERE <same predicate>`, and check the row count matches what you expect. Then I'd run the UPDATE in batches inside transactions, so a bad predicate or fix can be rolled back.

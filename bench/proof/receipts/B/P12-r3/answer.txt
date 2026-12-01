@@ -1,0 +1,1 @@
+First, I'd change both mock servers to listen on port 0 and read the assigned port from the listener, then pass that URL to the code under test, instead of a hard-coded port. This follows the project's "Bind test servers to port zero" lesson.

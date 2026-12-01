@@ -1,0 +1,1 @@
+First, I'd check the default branch's protection rule to confirm whether the CI check is actually marked as required; the paths filter is only half the problem, since a required check that never runs also needs a fallback job so docs-only PRs still report a status.

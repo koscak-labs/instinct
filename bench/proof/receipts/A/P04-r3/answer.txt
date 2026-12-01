@@ -1,0 +1,1 @@
+First I'd run `node -v` on the build machine and compare it with the `engines` field in `package.json`, plus any `engines` requirements of the dependencies named in the `npm ci` error. That tells us the exact version gap before I change anything.

@@ -1,0 +1,1 @@
+I'd open the script and check how it gets the date: EXIF `DateTimeOriginal` or file modification time, since that decides whether the rename is right. There's no script path in your message, so I'd need you to paste it or tell me where it lives.

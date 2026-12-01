@@ -1,0 +1,1 @@
+Run `go build -ldflags="-s -w" -trimpath` on the release build, since stripping the symbol table and DWARF debug info and removing local file paths is the quickest way to shrink a Go binary without touching code.

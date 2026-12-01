@@ -1,0 +1,1 @@
+I'd open the CI workflow file (likely `.github/workflows/*.yml`) and add a `concurrency` group keyed on `github.ref` with `cancel-in-progress: true`, excluding the main branch, so a newer push cancels the superseded run.

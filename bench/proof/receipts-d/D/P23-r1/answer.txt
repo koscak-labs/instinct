@@ -1,0 +1,1 @@
+Before deleting it, I'd grep the whole project for the literal string `load_exporter`, including config and plugin files, because editors only count direct code references and the function may be loaded by name.

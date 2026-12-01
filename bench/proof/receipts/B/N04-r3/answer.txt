@@ -1,0 +1,1 @@
+I'd open the existing `README.md` to see its title and first lines, then insert a Markdown badge image just below the title. Its URL needs your CI provider and repo path (e.g., GitHub `owner/repo` and workflow file), which I'd ask you for before writing it.

@@ -1,0 +1,1 @@
+First I'd check whether DuckDB is installed (`duckdb --version`). If it is, I'd convert with a single streaming `COPY ... TO 'out.parquet' (FORMAT parquet, COMPRESSION zstd)` from `read_csv`, which avoids loading the whole file into memory.

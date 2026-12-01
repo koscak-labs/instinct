@@ -1,0 +1,1 @@
+I'd edit the Dockerfile to copy `package.json` and the lockfile first, run `npm ci` in their own layer, and only then copy the rest of the sources. That way a README-only change reuses the cached dependency layer.

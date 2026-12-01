@@ -1,0 +1,1 @@
+I'd confirm the target cluster context and the deployment's name and namespace, then run `kubectl scale deployment <name> --replicas=5 -n <namespace>` and check with `kubectl rollout status` that all five pods are ready.

@@ -1,0 +1,1 @@
+I'd write the query directly, without inspecting anything: `SELECT email, COUNT(*) AS n FROM customers GROUP BY email HAVING COUNT(*) > 1;`

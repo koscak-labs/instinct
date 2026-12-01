@@ -1,0 +1,1 @@
+Replace the full-payload log with a call that records only the fields you need, such as method, path, request ID, and body size. Then remove the `f'got {req}'` line so the entire payload never reaches log storage.

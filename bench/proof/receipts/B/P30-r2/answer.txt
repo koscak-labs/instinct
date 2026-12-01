@@ -1,0 +1,1 @@
+Before running anything, I'd snapshot the rows the UPDATE will touch, for example `CREATE TABLE <table>_backup_<date> AS SELECT * FROM <table> WHERE <same predicate>`, and confirm its row count matches a `SELECT count(*)` with the predicate. That gives a restore point before any production writes.

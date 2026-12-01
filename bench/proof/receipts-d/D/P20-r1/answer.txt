@@ -1,0 +1,1 @@
+First, I'd cancel the hung job and confirm the runner is free (check the agent's process list and stop the stuck process if the CI cancel doesn't release it). Then I'd add a `timeout-minutes` limit to that job so it can't hold the runner overnight again.

@@ -1,0 +1,1 @@
+First I'd confirm the OOM killer sent that SIGKILL: rerun the link step on the CI machine under `/usr/bin/time -v` (or check `dmesg` / the runner's kernel log for "Out of memory"), and watch peak RSS against the machine's limit.

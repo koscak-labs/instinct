@@ -1,0 +1,1 @@
+First I'd confirm it's the kernel OOM killer: check the CI runner's kernel log (`dmesg` or the runner's system journal) for "Out of memory" entries naming `rustc` or `ld` at the link step. If that matches, I'd cut link memory with `CARGO_BUILD_JOBS=1`, `debug = "line-tables-only"` (or `debug = 0`), and a lower-memory linker such as `lld` or `mold`.

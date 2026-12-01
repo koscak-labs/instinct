@@ -1,0 +1,1 @@
+I'd pull the failing CI log and find the seed it printed, or check whether the test logs one. Then I'd rerun the test locally with that seed, and if the seed isn't logged, I'd add logging and the env-var override before trying to reproduce again.

@@ -1,0 +1,1 @@
+First I'd open the script and check how it gets the date: EXIF `DateTimeOriginal` (via exiftool) or file modification time. Most rename bugs come from using mtime, which changes when photos are copied. I'd need the script's path if you haven't given it.

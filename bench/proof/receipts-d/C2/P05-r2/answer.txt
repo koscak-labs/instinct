@@ -1,0 +1,1 @@
+Open the Dockerfile and move `COPY package.json package-lock.json ./` plus the `npm ci` step above `COPY . .`, so editing a README no longer invalidates the dependency layer.

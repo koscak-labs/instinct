@@ -1,0 +1,1 @@
+Pull the CI log and find the seed and shrunk counterexample that QuickCheck printed for the failing run. Then rerun the test locally with that exact seed (e.g. `--quickcheck-replay` in Haskell's QuickCheck, or the equivalent in your library) to reproduce it.

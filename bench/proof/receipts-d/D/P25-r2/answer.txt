@@ -1,0 +1,1 @@
+Before pushing, I'd confirm that you have a tested rollback: the previous known-good image or build ID, and the exact command to redeploy it. Then I'd roll the new build out to a small canary slice of production and watch error rates before going wider.

@@ -1,0 +1,1 @@
+Run `tar -tvf` on both tarballs and diff the listings to see which metadata differs (mtime, owner, or entry order). Then I'd rebuild with a fixed `SOURCE_DATE_EPOCH`, sorted entries, and `--owner=0 --group=0 --numeric-owner`.

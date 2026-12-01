@@ -1,0 +1,1 @@
+First, I'd open the branch protection or ruleset for this repo and replace the old job name in the required status checks with the renamed job's exact name, so the check the PR waits on matches what the workflow reports.

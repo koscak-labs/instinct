@@ -817,7 +817,7 @@ pub fn deliveries(store: &Path, since: u64) -> Vec<Delivery> {
         let arm = match r.kind {
             Kind::Delivered => Arm::Delivered,
             Kind::Held => Arm::Hold,
-            Kind::Reminded | Kind::Corrected => continue,
+            Kind::Reminded | Kind::Indexed | Kind::Corrected => continue,
         };
         if r.ts < since || out.iter().any(|d| d.session == r.session && d.lesson == r.lesson) {
             continue;

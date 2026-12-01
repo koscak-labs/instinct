@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ, since the differing region will usually point to an embedded timestamp, build path, or toolchain version.

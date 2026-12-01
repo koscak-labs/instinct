@@ -1,0 +1,1 @@
+I'd open the member's `Cargo.toml` and find the feature that gates the failing import. Then I'd rebuild with that feature enabled (`cargo build -p <member> --features <feature>`), since a top-level workspace build can unify features that a member-only build doesn't get.

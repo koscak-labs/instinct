@@ -1,0 +1,1 @@
+I'd read the full `cargo build` error to get the exact file and line it points to. That shows whether the stale reference comes from a stale `target/` cache, a vendored or path dependency, or a generated file, and the grep can then target that location.

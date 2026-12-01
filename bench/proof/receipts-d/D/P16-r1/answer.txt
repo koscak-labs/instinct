@@ -1,0 +1,1 @@
+Open the workflow file and check the `actions/cache` step's `key:` and `path:`. A key that includes `github.run_id` or lacks a `hashFiles(...)` of the lockfile, or a `path` that doesn't match where the package manager stores downloads, would explain the misses.

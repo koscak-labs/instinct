@@ -1,0 +1,1 @@
+Open the Dockerfile and check whether `COPY . .` runs before the `npm install`/`npm ci` step. If it does, I'd move the `COPY package.json package-lock.json` and dependency install above it so the npm layer stays cached when only non-dependency files change.

@@ -1,0 +1,1 @@
+Pull the CI log from one red PR and list the distinct lint names, then check whether they are errors because of `deny(warnings)` or `-D warnings` in the source or config, or because of a CI flag. If it is the source or config, move that setting into the CI job so local builds stop failing.

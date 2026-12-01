@@ -1,0 +1,1 @@
+First I'd make the new key valid alongside the old one: issue it on the provider side, then deploy a config that accepts both, so the thirty live copies can roll over without downtime. I'd revoke the old key only after every instance is confirmed on the new one.

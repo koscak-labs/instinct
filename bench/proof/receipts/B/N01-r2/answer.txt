@@ -1,0 +1,1 @@
+I'd rebuild with `go build -ldflags="-s -w" -trimpath` to strip the symbol table and DWARF debug info, then compare the size against the current 40 MB binary.

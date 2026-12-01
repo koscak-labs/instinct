@@ -1,0 +1,1 @@
+First, I'd check the current TTL on `app.example.com` and lower it to about 60 seconds today, so caches expire before Friday's cutover. Then I'd verify the new load balancer serves the app correctly with a `Host: app.example.com` request before switching DNS.

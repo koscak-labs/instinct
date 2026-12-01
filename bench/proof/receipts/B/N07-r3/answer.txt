@@ -1,0 +1,1 @@
+I'd start by drafting a muted palette (soft off-white background, slate-grey text, one desaturated teal accent) and checking its text and background contrast against WCAG AA before suggesting it.

@@ -1,0 +1,1 @@
+I'd first check what changed outside the source: the build profile (`--release` vs. debug), the toolchain version, and the dependency lockfile. I'd then rerun the timing on the same machine state as last Tuesday, looking at CPU load and frequency governor, to see whether the slowdown reproduces.

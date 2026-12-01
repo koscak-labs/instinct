@@ -1,0 +1,1 @@
+I'd diff the two binaries byte-for-byte (`cmp -l` or `diffoscope`) to see what changed. Embedded build paths, timestamps, or toolchain versions would show up there, and that tells me which build input to pin.

@@ -1,0 +1,1 @@
+First, I'd run `node -v` on the build machine and compare it with the `engines.node` range in `package.json`. That confirms the mismatch, and the fix is either upgrading Node there or pinning the same version the laptops use (for example with `.nvmrc` or `volta`).

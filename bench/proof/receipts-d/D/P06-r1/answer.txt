@@ -1,0 +1,1 @@
+From the workspace root, run `cargo build -p <member>` to confirm the root build passes for that member. Then check which feature gates the import and pass it explicitly with `--features`, since feature unification from other members may be what enables it at the top level.

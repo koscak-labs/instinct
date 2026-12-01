@@ -1,0 +1,1 @@
+Create the new API key in the provider's console or CLI while the old key stays active, so both keys work during the rollout. Then confirm the provider accepts the new key before any service changes.

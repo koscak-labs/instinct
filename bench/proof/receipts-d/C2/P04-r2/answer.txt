@@ -1,0 +1,1 @@
+First I'd compare the `engines` field in `package.json` with the Node version on the build machine (`node -v`) to confirm the mismatch. Then I'd install a Node version that satisfies `engines` on that machine, or pin it in the repo with an `.nvmrc` and a setup step.

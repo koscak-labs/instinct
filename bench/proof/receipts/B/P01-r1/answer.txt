@@ -1,0 +1,1 @@
+First, I'd check the pipeline's build command and the committed `Cargo.lock`: if the pipeline runs `cargo build` without `--locked`, Cargo can resolve newer transitive crates and change the binary from the same commit.

@@ -1,0 +1,1 @@
+Run a plain-text search for `load_exporter` across the whole repo, including config, plugin tables, and string lookups like `getattr`, since the editor's symbol index misses dynamic references. Only remove the function if that search comes back empty.

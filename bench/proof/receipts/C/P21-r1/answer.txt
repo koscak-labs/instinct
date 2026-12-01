@@ -1,0 +1,1 @@
+First, I'd check the branch protection settings for the repo to see whether the paths-filtered workflow's check is listed as a required status check. If it is, GitHub should have blocked the merge, so that tells us whether the gap is in the protection rules or the workflow.

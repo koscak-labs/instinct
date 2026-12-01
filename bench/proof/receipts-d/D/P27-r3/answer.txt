@@ -1,0 +1,1 @@
+Lower the TTL on the `app.example.com` record to 300 seconds or less in your DNS provider now, so the old TTL has expired before Friday's cutover.

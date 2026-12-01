@@ -1,0 +1,1 @@
+Run a plain-text search for the literal string `load_exporter` across the whole project, including config and plugin files, since the editor only finds static references and the function may be loaded by name.

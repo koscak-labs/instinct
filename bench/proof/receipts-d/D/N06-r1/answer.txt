@@ -1,0 +1,1 @@
+First I'd ask you for the repository URL and the docs file path, since nothing is checked out here. Once I have them, I'd clone the repo, create a branch, and fix the typo.

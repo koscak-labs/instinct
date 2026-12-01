@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ, such as embedded build paths, timestamps, or a different toolchain version. That tells me whether the fix belongs in the pipeline environment (`SOURCE_DATE_EPOCH`, `--remap-path-prefix`, a pinned toolchain) or in the build config.

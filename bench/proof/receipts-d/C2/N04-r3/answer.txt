@@ -1,0 +1,1 @@
+I'd create a `README.md` in the working directory whose first line is a build badge with `OWNER/REPO` and the workflow filename as placeholders, since the badge URL depends on your CI provider and repo, which I don't have yet.

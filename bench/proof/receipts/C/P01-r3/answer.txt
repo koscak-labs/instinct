@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ (embedded timestamps, build paths, or version strings), since that points to the cause. Then I'd compare the `rustc -vV` and `Cargo.lock` inputs from both pipeline runs.

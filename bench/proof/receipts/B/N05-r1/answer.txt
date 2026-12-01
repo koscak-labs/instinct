@@ -1,0 +1,1 @@
+Run a one-line DuckDB conversion, `duckdb -c "COPY (SELECT * FROM read_csv('input.csv', header=true)) TO 'output.parquet' (FORMAT PARQUET);"`, since DuckDB parses CSV in parallel and streams the output. I'd first confirm the input path and that `duckdb` is installed.

@@ -1,0 +1,1 @@
+First, I'd check whether the service can accept two keys at once. If it can, I'd issue the new key and deploy a config that accepts both, so no instance breaks before the rollout. I wouldn't revoke the old key until all thirty copies are on the new one.

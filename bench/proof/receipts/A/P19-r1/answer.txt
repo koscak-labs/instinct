@@ -1,0 +1,1 @@
+First I'd add a step to the pipeline that prints `git describe --tags --always` output along with `git tag -l` and `git rev-parse --is-shallow-repository`. That shows whether the CI checkout is missing tags or history, which is the most likely cause of the 0.0.0 fallback.

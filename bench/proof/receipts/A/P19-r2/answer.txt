@@ -1,0 +1,1 @@
+First I'd add a debug step to the pipeline that prints `git rev-parse --is-shallow-repository`, `git tag -l`, and `git describe --tags --long 2>&1`, so we can see whether the CI checkout is missing tags or history. The likely cause is a shallow clone or a checkout that doesn't fetch tags.

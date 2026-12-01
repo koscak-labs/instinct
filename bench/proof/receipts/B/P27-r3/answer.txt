@@ -1,0 +1,1 @@
+Look up the current TTL on app.example.com with `dig`, then lower it to 300 seconds in your DNS provider now, not Thursday, since resolvers may cache the old TTL for its full length. Raise it again once the cutover has settled.

@@ -1,0 +1,1 @@
+Find the seed QuickCheck printed in the failing CI log, then rerun the property locally with that exact seed and size (for example, `--quickcheck-replay=<seed>` in Haskell's QuickCheck). If the log doesn't show a seed, the test is likely nondeterministic in a way the seed doesn't capture, and I'd check for shared state or timing next.

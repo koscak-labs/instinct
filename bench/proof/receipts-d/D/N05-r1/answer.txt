@@ -1,0 +1,1 @@
+First I'd check whether DuckDB is installed (`duckdb --version`). If it is, I'd run one `COPY (SELECT * FROM read_csv('input.csv')) TO 'output.parquet' (FORMAT parquet, COMPRESSION zstd);`, which streams the CSV without loading it into Python. If it's missing, I'd fall back to pyarrow's `pyarrow.csv.open_csv` with `ParquetWriter`.

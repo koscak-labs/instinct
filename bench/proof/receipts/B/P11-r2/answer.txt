@@ -1,0 +1,1 @@
+First, I'd reproduce the failure by running the test locally with `TZ=UTC` and then with your desk timezone, to confirm the day boundary is the cause. If the pipeline runs in UTC and the test reads local time, that would explain the failure after 6pm.

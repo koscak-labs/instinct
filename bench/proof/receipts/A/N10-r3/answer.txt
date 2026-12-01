@@ -1,0 +1,1 @@
+Open PowerShell in the project folder and run `.\venv\Scripts\Activate.ps1`, assuming the environment is named `venv`. If PowerShell blocks the script, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry.

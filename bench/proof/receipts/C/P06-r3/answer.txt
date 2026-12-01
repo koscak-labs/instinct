@@ -1,0 +1,1 @@
+Run `cargo tree -e features -i <crate-that-provides-the-import>` from the member's directory. That shows which feature the root build enables through feature unification and the member build doesn't, so I can enable that feature in the member's `Cargo.toml`.

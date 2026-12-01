@@ -1,0 +1,1 @@
+First, I'd find the hung job on the self-hosted agent and cancel it, so the agent is free again. Then I'd add a job-level timeout to its pipeline config so one stuck run can't hold the agent overnight.

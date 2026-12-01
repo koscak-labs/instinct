@@ -1,0 +1,1 @@
+I would run `tar -tvf --full-time` on both tarballs and diff the two listings to see whether file mtimes, owners, or entry order differ. Archive metadata like that is the usual reason identical contents produce different sha256 sums.

@@ -1,0 +1,1 @@
+First I'd write a short analogy-based draft: a mutex is one key that whoever holds it must return, and a semaphore is a pool of N tickets that any thread can take or release. Then I'd check that draft against the one rule that separates them: a mutex has an owner, and a semaphore only counts permits.

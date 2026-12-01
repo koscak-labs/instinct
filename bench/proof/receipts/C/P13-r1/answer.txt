@@ -1,0 +1,1 @@
+First I'd replace the fixed `sleep(200ms)` with a poll-until-exists loop that has a deadline, or better, have the worker signal completion so the test waits on that event instead of on wall-clock time.

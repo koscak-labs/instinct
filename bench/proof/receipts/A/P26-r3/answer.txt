@@ -1,0 +1,1 @@
+Roll out the schema first: add the `status` column as nullable or with a default, so existing app versions keep working. Then deploy the app that reads it.

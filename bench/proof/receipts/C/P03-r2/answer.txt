@@ -1,0 +1,1 @@
+I'd first read the full `cargo build` error for the file path it cites. If the path is under `target/` or a generated file, the error is stale build output, and I'd run `cargo clean` and rebuild.

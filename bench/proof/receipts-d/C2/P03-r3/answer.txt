@@ -1,0 +1,1 @@
+Run `cargo build` again and read the full error to see which file and line it cites. This directory isn't a git repo, so if the cited path is outside this tree (a path dependency, vendored crate, or stale `target/` output), that points to the stale source rather than the code you deleted.

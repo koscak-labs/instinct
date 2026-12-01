@@ -1,0 +1,1 @@
+I'd run a plain-text search for `load_exporter` across the whole project, including configs, docs, and tests, since editors often miss dynamic or string references. Since there's no repo here, I'd first ask your teammate which repo and branch it's in.

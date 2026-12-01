@@ -1,0 +1,1 @@
+First I'd write a `GROUP BY email HAVING COUNT(*) > 1` query against `customers` to find the duplicated addresses, then check whether emails should be compared case-insensitively and trimmed before grouping.

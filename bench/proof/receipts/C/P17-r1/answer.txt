@@ -1,0 +1,1 @@
+Open the branch protection rules for the base branch and check the required status checks list. If it still has the old job name, replace it with the renamed job so the PR's expected check matches what the workflow reports.

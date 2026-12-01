@@ -1,0 +1,1 @@
+First, I'd change both mock servers to bind to port 0 so the OS assigns a free port, then read the chosen port from `server.address()` and pass it to the client. That removes the fixed-port collisions, whether they come from parallel test workers or a leftover server from an earlier run.

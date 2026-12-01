@@ -1,0 +1,1 @@
+Rebuild the wheel inside a `manylinux2014` Docker container (glibc 2.17, matching CentOS 7), then run `auditwheel show` on it to confirm the glibc floor before installing it on the CentOS box.

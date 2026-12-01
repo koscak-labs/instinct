@@ -1,0 +1,1 @@
+Open the repo's branch protection (or ruleset) settings and replace the old job name in the required status checks with the new one, since that list still expects the old check name. I haven't verified this against your repo, since I can't inspect it here.

@@ -1,0 +1,1 @@
+Rebuild the binary with `go build -trimpath -ldflags="-s -w"` and compare the size against the current 40 MB, since stripping symbols and debug info is the quickest way to shrink a Go binary.

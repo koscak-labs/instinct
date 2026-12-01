@@ -1,0 +1,1 @@
+First I'd confirm an out-of-memory kill: check the runner's kernel log (`dmesg | grep -i "out of memory"`, or the CI log's system journal) for the linker process. If it's OOM, the next step is lowering link-time memory use, such as turning off thin LTO for that job.

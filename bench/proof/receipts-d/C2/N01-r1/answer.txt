@@ -1,0 +1,1 @@
+I'd rebuild the tool with `go build -trimpath -ldflags="-s -w"` and compare the output size with `ls -l` to see how much stripping the debug symbols and DWARF info saves before changing any code.

@@ -1,0 +1,1 @@
+Pull the CI log from one red PR to get the exact lint names and find where they're promoted to errors (a `deny` attribute in source or `-D warnings` in CI config). That tells me whether the fix is a pinned toolchain or a lint-level change.

@@ -1,0 +1,1 @@
+I'd first ask you for the CI provider and the repository slug (for example, `owner/name` on GitHub), since the badge URL depends on them. Once I have those, I'd write the badge line at the top of the README and point it at the workflow.

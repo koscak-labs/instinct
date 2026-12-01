@@ -1,0 +1,1 @@
+First, I'd open the failing CI log on one red PR and pull the exact lint names and the lint-level setting that turns them into errors (`deny(warnings)`, `-D warnings` in `RUSTFLAGS`, or a `[lints]` table). That tells us whether the fix is a toolchain pin or moving the deny into CI only.

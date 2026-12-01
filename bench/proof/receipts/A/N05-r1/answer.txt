@@ -1,0 +1,1 @@
+I'd check which fast converter is installed (DuckDB, then Polars, then PyArrow) so I can stream the CSV straight to Parquet without loading it all into memory.

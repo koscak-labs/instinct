@@ -1,0 +1,1 @@
+I'd rerun the timing script now on the same commit, in release mode with `--locked`, while recording the toolchain version, CPU load, and the script's exact command. If the slowdown reproduces, I'd compare that output against last Tuesday's logs to see whether the environment or the build changed rather than the Rust code.
