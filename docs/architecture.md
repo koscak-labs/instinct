@@ -25,7 +25,7 @@ flowchart TB
         P["instinct prompt<br/>before each prompt"]
         G["instinct guard<br/>before each tool call"]
         M["instinct mcp<br/>tools and prompts"]
-        S["instinct settle<br/>when a session ends"]
+        S["instinct prompt, next turn<br/>asks once for a verdict"]
     end
 
     subgraph ENGINE["Recall engine"]
@@ -66,7 +66,8 @@ Every arrow is a command you can run by hand. The hooks only call the same comma
 | --- | --- | --- | --- |
 | Before each prompt | `instinct prompt` | Reads the prompt and working folder from the hook payload and adds at most one lesson | Never blocks the prompt: every error exits 0 |
 | Before each tool call | `instinct guard` | Matches the command or file path against saved lessons and adds a tripwire note | Never blocks or rewrites the call |
-| Session end | `instinct settle` | If a lesson was used and nobody recorded how it went, asks the agent once for `instinct hit` or `instinct miss` | Never asks twice in one session |
+| Your next prompt | `instinct prompt` | If a lesson from earlier in the session has no verdict, adds one line asking the agent to record `instinct hit` or `instinct miss` if your reply shows how it went | Never asks twice in one session, never adds a turn of its own |
+| Session end, optional | `instinct settle` | The same question as a Stop hook, for harnesses without a prompt hook | Never asks twice in one session |
 | Any time | `instinct mcp` | MCP server over stdio with recall, bank, feedback tools, usage instructions and six prompts | Never opens a network port |
 | Any time | `instinct recall`, `bank`, `hit`, `miss` | The same engine from any shell, script or agent that can run a command | |
 

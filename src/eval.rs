@@ -244,8 +244,10 @@ pub(super) fn run(path: &PathBuf, a: &Args) -> Result<String, String> {
     };
     let mut o = String::new();
     o.push_str(&format!(
-        "Instinct eval, {label}: {}, {proven} proven, {hits} hits and {misses} misses recorded.\n",
+        "Instinct eval, {label}: {}, {proven} proven, {} and {} recorded.\n",
         plural(lessons.len(), "lesson", "lessons"),
+        plural(hits as usize, "hit", "hits"),
+        plural(misses as usize, "miss", "misses"),
     ));
     if tracked {
         o.push_str(&format!(

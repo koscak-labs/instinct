@@ -69,13 +69,15 @@ fn the_same_lesson_is_not_delivered_twice_in_one_session() {
     assert!(first.contains(&id), "{first}");
     let (code, second) = run(Some(&s), &["prompt"], &prompt("a", PROMPT));
     assert_eq!(code, 0);
-    assert!(second.trim().is_empty(), "repeat delivery: {second}");
+    assert!(!second.contains(TITLE), "repeat delivery: {second}");
+    // The second prompt carries the once-per-session question about the first lesson instead.
+    assert!(second.contains(&format!("instinct hit {id}")), "{second}");
     // Another session still gets it.
     let (_, other) = run(Some(&s), &["prompt"], &prompt("b", PROMPT));
     assert!(other.contains(&id), "{other}");
     // The record holds ids and counts only.
     let rec = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap();
-    assert_eq!(rec.lines().count(), 2, "{rec}");
+    assert_eq!(rec.lines().count(), 3, "delivered a, reminded a, delivered b: {rec}");
     assert!(rec.lines().all(|l| (4..=5).contains(&l.split('\t').count())), "{rec}");
 }
 
@@ -277,4 +279,27 @@ fn settle_with_an_unreadable_transcript_asks_as_before() {
     let (code, out) = run(Some(&s), &["settle"], &stop_with("gone", &missing));
     assert_eq!(code, 0);
     assert!(out.contains(&format!("instinct hit {id}")), "{out}");
+}
+
+#[test]
+fn the_question_about_a_lesson_rides_on_the_next_prompt_once() {
+    let s = store("followup");
+    let (id, _) = bank(&s, TITLE, Some("qqqq wwww"));
+    let (_, first) = run(Some(&s), &["prompt"], &prompt("f", PROMPT));
+    assert!(first.contains(&id) && !first.contains("earlier in this session"), "not asked in the turn it arrives: {first}");
+    let (code, next) = run(Some(&s), &["prompt"], &prompt("f", "that worked, thanks"));
+    assert_eq!(code, 0);
+    assert!(next.contains(&format!("instinct hit {id}")) && next.contains("earlier in this session"), "{next}");
+    let (_, third) = run(Some(&s), &["prompt"], &prompt("f", "one more thing"));
+    assert!(!third.contains("earlier in this session"), "asked once per session: {third}");
+}
+
+#[test]
+fn no_question_once_the_lesson_has_a_verdict() {
+    let s = store("followup-judged");
+    let (id, _) = bank(&s, TITLE, Some("qqqq wwww"));
+    run(Some(&s), &["prompt"], &prompt("j", PROMPT));
+    run(Some(&s), &["hit", &id, "--note", "used it"], "");
+    let (_, next) = run(Some(&s), &["prompt"], &prompt("j", "next question"));
+    assert!(!next.contains("earlier in this session"), "{next}");
 }
