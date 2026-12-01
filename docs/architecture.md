@@ -2,7 +2,7 @@
 
 Instinct is one small binary that gives every agent you use the same memory of what worked. It learns from outcomes, finds the one lesson that fits in a fraction of a millisecond, measures whether it helped, and quiets lessons that keep failing. It has no server, no account and no third-party dependencies, and the same engine also runs in your browser.
 
-| | |
+| Part | Measured |
 | --- | --- |
 | Binary | 1.45 MB, Linux x86-64 release build |
 | Dependencies | 0 third-party crates, std only |
@@ -17,59 +17,45 @@ Lookup times come from [the storage benchmark](helix-showcase.md#cold-and-reside
 ## The loop
 
 ```mermaid
-flowchart LR
-    subgraph AGENTS["Any agent or harness"]
-        CC["Claude Code"]
-        CX["Codex"]
-        CU["Cursor, Windsurf, Zed"]
-        GM["Gemini CLI, Copilot CLI"]
-        MC["Any MCP client"]
-    end
+flowchart TB
+    A["Your agents<br/>Claude Code · Codex · Cursor · Gemini CLI · any MCP client"]
 
     subgraph DOORS["Doors"]
+        direction LR
         P["instinct prompt<br/>before each prompt"]
         G["instinct guard<br/>before each tool call"]
         M["instinct mcp<br/>tools and prompts"]
-        S["instinct settle<br/>when the session ends"]
+        S["instinct settle<br/>when a session ends"]
     end
 
     subgraph ENGINE["Recall engine"]
-        direction TB
-        E1["1 Scope<br/>project, persona, harness, expiry"]
-        E2["2 Brief<br/>quoted data, changed instructions"]
-        E3["3 Rank<br/>BM25 + optional vectors, RRF"]
-        E4["4 Gate<br/>two shared anchor words"]
-        E5["5 Quiet<br/>lessons that keep failing"]
-        E6["6 Deliver<br/>top 1, once per session"]
-        E1 --> E2 --> E3 --> E4 --> E5 --> E6
+        direction LR
+        E1["Scope"] --> E2["Brief"] --> E3["Rank<br/>BM25 + RRF"] --> E4["Gate<br/>2 anchor words"] --> E5["Quiet"] --> E6["Top 1"]
     end
 
-    subgraph BANK["Bank, one local file"]
-        J[("bank.hxdb<br/>checksummed event journal")]
-    end
+    J[("bank.hxdb<br/>checksummed event journal")]
 
     subgraph SELF["Self-measurement"]
-        MT["meter<br/>bytes and time, counts only"]
-        SE["sessions<br/>what was delivered where"]
-        EV["instinct eval<br/>paid off, misled, never fired"]
-        DR["instinct dream<br/>rehearse a changed situation"]
+        direction LR
+        MT["meter"]
+        SE["sessions"]
+        EV["instinct eval"]
+        DR["instinct dream"]
     end
 
-    AGENTS --> DOORS
-    P --> ENGINE
-    G --> ENGINE
-    M --> ENGINE
+    A --> DOORS
+    DOORS --> ENGINE
     J --> E1
-    E6 -->|"one lesson as context"| AGENTS
-    AGENTS -->|"hit or miss"| J
-    S -->|"asks once for a verdict"| AGENTS
+    E6 -->|"one lesson, or nothing"| A
+    A -->|"hit or miss"| J
+    S -.->|"asks once for a verdict"| A
     E6 --> MT
     E6 --> SE
-    J --> EV
     MT --> EV
     SE --> EV
+    J --> EV
     EV -->|"quarantine, reword, merge"| J
-    DR --> ENGINE
+    DR -.-> ENGINE
 ```
 
 Every arrow is a command you can run by hand. The hooks only call the same commands at the moments an agent decides: before a prompt, before a tool call, and when a session ends.
