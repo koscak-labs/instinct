@@ -2,7 +2,7 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
-## Unreleased
+## 0.3.4 - 2026-12-01
 
 ### Fixed
 - Observed checks recognize macOS's fixed `/var`, `/tmp`, and `/etc` system aliases above the named root without permitting arbitrary symlink ancestors. Windows check-verified feedback explicitly refuses before recording anything; pure checks and ordinary feedback are unchanged. Unix success tests and unsupported-platform refusal tests are separate.
