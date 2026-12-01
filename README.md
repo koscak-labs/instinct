@@ -19,12 +19,14 @@
 **Install**
 
 ```sh
-# Claude Code
+cargo install --locked instinct-cli
+```
+
+Then, in Claude Code, add the plugin so every prompt and tool call checks your lessons:
+
+```text
 /plugin marketplace add koscak-labs/instinct
 /plugin install instinct@koscak-labs
-
-# everything else
-cargo install --locked instinct-cli
 ```
 
 Prebuilt binaries and other agents: [Install](#install).
