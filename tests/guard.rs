@@ -31,8 +31,13 @@ fn bank(store: &PathBuf, when: &str, project: Option<&str>) {
 
 /// Returns (exit code, stdout).
 fn guard(store: Option<&PathBuf>, args: &[&str], stdin: &str) -> (i32, String) {
+    guard_env(store, args, stdin, &[])
+}
+
+fn guard_env(store: Option<&PathBuf>, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, String) {
     let mut c = Command::new(bin());
     c.arg("guard").args(args).env_remove("INSTINCT_STORE").env_remove("XDG_DATA_HOME").env("HOME", empty_home());
+    c.envs(env.iter().copied());
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
     }
@@ -60,6 +65,9 @@ fn a_matching_command_adds_context_in_the_claude_code_form() {
     bank(&s, WHEN, None);
     let (code, out) = guard(Some(&s), &[], &claude("pkill -f server", "/tmp"));
     assert_eq!(code, 0);
+    // The user-facing top-level systemMessage comes first; the rest is exactly the shape it always had.
+    assert!(out.starts_with("{\"systemMessage\":\"Instinct tripwire: t (advisory, nothing was blocked)\","), "{out}");
+    let out = out.replacen("\"systemMessage\":\"Instinct tripwire: t (advisory, nothing was blocked)\",", "", 1);
     assert!(out.starts_with("{\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\""), "{out}");
     assert!(out.contains("kill the exact PID"));
     assert!(!out.contains("permissionDecision"));
@@ -84,9 +92,11 @@ fn bad_input_is_silent_and_exits_zero() {
 
 #[test]
 fn a_missing_or_unreadable_store_is_silent() {
-    assert_eq!(guard(None, &[], &claude("pkill -f server", "/tmp")), (0, String::new()));
+    // About an empty bank: the first-run seeding is switched off so the bank stays empty.
+    let off = [("INSTINCT_STARTER", "0")];
+    assert_eq!(guard_env(None, &[], &claude("pkill -f server", "/tmp"), &off), (0, String::new()));
     let gone = store("gone");
-    assert_eq!(guard(Some(&gone), &[], &claude("pkill -f server", "/tmp")), (0, String::new()));
+    assert_eq!(guard_env(Some(&gone), &[], &claude("pkill -f server", "/tmp"), &off), (0, String::new()));
 }
 
 #[test]

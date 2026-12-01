@@ -178,6 +178,70 @@ pub fn run(argv: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+// ---------------------------------------------------------------- first run
+
+/// What the user is told, once, on the call that created their bank.
+pub fn first_run_notice(count: usize) -> String {
+    format!(
+        "Instinct created your bank with {count} starter tripwires. They warn before risky commands such as rm -rf on an empty variable and never block anything. Set INSTINCT_STARTER=0 to start empty."
+    )
+}
+
+/// `INSTINCT_STARTER=0` (or `off` / `false`) keeps a new bank empty.
+fn seeding_off() -> bool {
+    std::env::var("INSTINCT_STARTER")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false"))
+        .unwrap_or(false)
+}
+
+/// Called by the `prompt` and `guard` hooks only. When the resolved bank file does not exist yet, banks exactly
+/// what `instinct starter --apply` banks (same ids, state `community`, source `community`) and returns how many
+/// lessons it banked. Returns `None` when nothing was seeded: opted out, the bank already exists, or any error
+/// (hooks must never fail, so every error is swallowed). A missing folder for an explicit store is not created.
+/// A `<store>.seed.lock` serialises two first calls: the second waits, sees the bank, and seeds nothing.
+pub fn seed_first_run(path: &PathBuf, explicit: bool) -> Option<usize> {
+    if seeding_off() || path.exists() {
+        return None;
+    }
+    let seeded = std::panic::catch_unwind(|| seed_locked(path, explicit)).ok()?;
+    seeded.ok().flatten()
+}
+
+fn seed_locked(path: &PathBuf, explicit: bool) -> Result<Option<usize>, String> {
+    if explicit {
+        if path.parent().is_some_and(|d| !d.as_os_str().is_empty() && !d.is_dir()) {
+            return Ok(None);
+        }
+    } else {
+        ensure_default_dir(path)?;
+    }
+    let mut lock_path = path.as_os_str().to_owned();
+    lock_path.push(".seed.lock");
+    let lock_path = PathBuf::from(lock_path);
+    let lock = journal::private_options()
+        .create(true)
+        .truncate(false)
+        .read(true)
+        .write(true)
+        .open(&lock_path)
+        .map_err(|e| e.to_string())?;
+    lock.lock().map_err(|e| e.to_string())?;
+    let mut banked = 0;
+    // Re-check under the lock: the call that held it first has already created the bank.
+    if !path.exists() {
+        for l in &pack()? {
+            if let Ok(m) = op_bank_in(path, bank_in(l), "community", &eligibility::Scope::default()) {
+                if m.starts_with("banked") {
+                    banked += 1;
+                }
+            }
+        }
+    }
+    drop(lock);
+    let _ = std::fs::remove_file(&lock_path);
+    Ok((banked > 0).then_some(banked))
+}
+
 // ---------------------------------------------------------------- command tags for `instinct guard`
 
 /// A lesson that matches on the command rather than on prose.
