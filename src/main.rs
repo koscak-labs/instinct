@@ -1192,8 +1192,18 @@ fn render(d: &Discovery) -> String {
     format!(
         "[{}] {}  (strength {:.2}, {} hit / {} miss)\n  WHEN: {}\n  FOUND: {}\n  HOW: {}\n  EVIDENCE: {}{}",
         d.id, d.title, d.strength(), d.hits, d.misses, d.when, d.found, d.how, d.evidence,
-        [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &d.tags)].into_iter().filter(|(_,v)| !v.is_empty()).map(|(k,v)| format!("\n  {k}: {v}")).collect::<String>()
+        [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &shown_tags(&d.tags))].into_iter().filter(|(_,v)| !v.is_empty()).map(|(k,v)| format!("\n  {k}: {v}")).collect::<String>()
     )
+}
+
+/// Tags as shown to an agent. The `cmd:` matchers that `instinct guard` uses are internal syntax, so they are
+/// left out of the rendered lesson. Matching still uses the stored tags unchanged.
+fn shown_tags(tags: &str) -> String {
+    tags.split(';')
+        .map(str::trim)
+        .filter(|t| !t.is_empty() && !t.starts_with("cmd:"))
+        .collect::<Vec<_>>()
+        .join(";")
 }
 
 // ---------------------------------------------------------------- `when` vectors (0.3.0-whenkey)
@@ -1794,7 +1804,7 @@ fn render_len(d: &Discovery) -> usize {
         + ", ".len() + digits(d.hits) + " hit / ".len() + digits(d.misses) + " miss)".len()
         + "\n  WHEN: ".len() + d.when.len() + "\n  FOUND: ".len() + d.found.len()
         + "\n  HOW: ".len() + d.how.len() + "\n  EVIDENCE: ".len() + d.evidence.len();
-    for (key, v) in [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &d.tags)] {
+    for (key, v) in [("RECONSIDER", &d.reconsider), ("MACHINE", &d.meta.machine), ("TAGS", &shown_tags(&d.tags))] {
         if !v.is_empty() {
             n += "\n  ".len() + key.len() + ": ".len() + v.len();
         }
