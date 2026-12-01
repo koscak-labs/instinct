@@ -2,6 +2,11 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Changed
+- The tripwire hook now ships in the main `instinct` plugin, so `/plugin install instinct@koscak-labs` alone warns before risky shell commands and seeds the starter tripwires on the first one. `instinct-autorecall` keeps only the per-prompt lesson, so installing both still warns once per command. Checked live with Claude Code loading the plugin from a checkout (`--plugin-dir`): a missing bank was created with 36 tripwires and the agent's `rm -rf "$BUILD_DIR"/*` got one warning, with both plugins loaded or only the main one.
+
 ## 0.3.1 - 2026-12-01
 
 ### Added
