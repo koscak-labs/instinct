@@ -1,0 +1,1 @@
+Ship the schema first. Run the migration that adds the nullable `status` column (with no default that rewrites the table) and let it reach every environment before the app release that selects it.

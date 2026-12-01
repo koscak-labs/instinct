@@ -1,0 +1,1 @@
+I'd first state the core rule in one line: a mutex is a lock with one owner who must release it, and a semaphore is a counter of N permits that any holder can take or return. Then I'd check that rule against a concrete analogy, like a single bathroom key versus a parking lot with N spaces.

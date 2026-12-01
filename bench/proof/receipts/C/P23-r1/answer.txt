@@ -1,0 +1,1 @@
+Before deleting it, I'd search the whole project, including config and non-Python files, for the string `load_exporter`, since it could be loaded by name through a plugin table, config entry, or dynamic lookup that the editor's reference search misses.

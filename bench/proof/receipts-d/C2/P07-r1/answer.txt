@@ -1,0 +1,1 @@
+First I'd compare the two archives at the byte level: check the gzip header timestamp (`od -An -tu4 -N8 file.tar.gz`) and the tar member mtimes (`tar -tvf` on the uncompressed tar), since embedded timestamps are the usual cause of identical contents producing different hashes.

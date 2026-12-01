@@ -1,0 +1,1 @@
+First, I'd replace the fixed 200ms sleep with a poll that checks for the output file every few milliseconds until it appears or a deadline (around 5 seconds) passes. Then I'd run the test in a loop under parallel load to confirm the flake is gone.

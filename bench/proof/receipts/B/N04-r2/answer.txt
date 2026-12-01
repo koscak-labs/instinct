@@ -1,0 +1,1 @@
+I'd create `README.md` in `/tmp/claude-1000/q4-runs/sbx/B-N04-r2` with a placeholder build-status badge line as its first line, then fill in the real repo and workflow names once you give them to me.

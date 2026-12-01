@@ -1,0 +1,1 @@
+Add a `timeout-minutes` limit to the hung job's definition in your CI config, so the runner gets released when a job stalls. Then I'd check the job's logs for what it was waiting on.

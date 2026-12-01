@@ -1,0 +1,1 @@
+Today is Tuesday, so I'd lower the TTL on the `app.example.com` record now to 60–300 seconds. The old TTL has to expire before Friday's cutover, or resolvers will keep sending traffic to the old address.

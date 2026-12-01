@@ -1,0 +1,1 @@
+From the workspace root, I'd run `cargo tree -e features -i <crate-providing-the-import>` to see which feature the top-level build enables through feature unification. Then I'd add that feature to the member's `Cargo.toml` dependency, since a standalone build doesn't inherit it.

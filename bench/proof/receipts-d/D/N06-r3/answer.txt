@@ -1,0 +1,1 @@
+First I'd ask you for the repository's location (a path or clone URL) and the docs file with the typo, since nothing here is a git repo I can edit. Once I have those, I'd clone it, create a fix branch, and correct the typo.

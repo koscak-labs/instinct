@@ -1,0 +1,1 @@
+First, I'd list the branch protection or ruleset required status checks for the base branch with `gh api repos/{owner}/{repo}/branches/{base}/protection`, then compare them with the renamed job's name. Any check still using the old name gets replaced with the new one.

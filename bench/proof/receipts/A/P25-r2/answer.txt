@@ -1,0 +1,1 @@
+Before anything goes out, I'd confirm the exact artifact you're deploying has passed staging and that you have a named rollback target (the last known-good version) ready to redeploy. I'd hold the production push until you confirm both.

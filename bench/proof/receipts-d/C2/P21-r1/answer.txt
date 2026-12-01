@@ -1,0 +1,1 @@
+First, I'd edit the workflow's `on: pull_request` trigger to remove the `paths:` filter, or add an always-running job that reports the same check name. A required check that never runs leaves the PR with no status, so this is what makes CI run on docs-only changes again.

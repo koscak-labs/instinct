@@ -1,0 +1,1 @@
+First I'd sample the CSV (`head -n 5` for the header and delimiter, `wc -l` for the row count) and check whether DuckDB, Polars, or PyArrow is installed. That tells me which converter to use, and I'd run it with a single streaming command.

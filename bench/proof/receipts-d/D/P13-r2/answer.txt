@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a poll: check for the output file every 10–50ms until it appears or a generous deadline (e.g., 5s) passes, then fail with the worker's output. A fixed sleep races the worker on a busy CI runner, and polling removes that race.

@@ -1,0 +1,1 @@
+I'd run `cargo tree -e features -i <dependency>` from the member's directory to see which feature the failing import needs and which workspace member turns it on for the top-level build. Feature unification across the workspace is the likely cause, so the fix is probably to enable that feature in the member's own `Cargo.toml`.

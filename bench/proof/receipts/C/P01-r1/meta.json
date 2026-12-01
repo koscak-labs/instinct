@@ -1,0 +1,34 @@
+{
+ "arm": "C",
+ "task": "P01",
+ "kind": "pos",
+ "rep": 1,
+ "attempts": 1,
+ "status": "ok",
+ "exit_code": 0,
+ "signal": null,
+ "wall_ms": 9001,
+ "usage": {
+  "input_tokens": 2,
+  "cache_creation_input_tokens": 8350,
+  "cache_read_input_tokens": 11443,
+  "output_tokens": 484
+ },
+ "cost_usd": 0.00202663,
+ "num_turns": 1,
+ "session_id": "3e3f593a-4d37-426c-b744-7eefe0461f99",
+ "model": "claude-haiku-5-5",
+ "models_used": [
+  "claude-haiku-5-5"
+ ],
+ "tools_used": [],
+ "hook_events": 2,
+ "stream_events": 10,
+ "answer_chars": 261,
+ "instinct_sha256": "881a75c0595d233d2a4d8108bb4495f0261fa40749c7c823220c1441c7f58442",
+ "instinct_version": "instinct 0.3.3",
+ "git_sha": "9469865b32cd666bc44f5ff4076004af0515bc7e",
+ "claude_version": "2.1.334 (Claude Code)",
+ "prompt": "We ship a Rust CLI. The binary we tagged yesterday and the one our pipeline produced today from the very same git commit have different checksums. Nobody touched the code.\n\nThere is no repository here to inspect, so do not explore. Reply with only the first concrete action you would take, as one short answer (one or two sentences).\n",
+ "started_at": "2026-12-01T20:54:15.414Z"
+}

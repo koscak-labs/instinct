@@ -1,0 +1,1 @@
+First, I'd create the replacement key in the provider console or secret manager while the old key stays active, so the ~30 live instances have no outage window. Then I'd roll the new key out to them and revoke the old one only after they're confirmed on it.

@@ -1,0 +1,1 @@
+Before anything goes out, I'd write down the exact rollback command in the release note and push the build to a 5% canary, watching the error rate for 15 minutes before widening to all of production.

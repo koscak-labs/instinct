@@ -1,0 +1,1 @@
+First I'd compare the two tarballs' metadata without extracting anything: `tar --numeric-owner -tvf` on each, plus the gzip header timestamp (`gzip -l`, or the 4 bytes at offset 4 via `xxd`). Mismatched mtimes, owners, or member order would explain the different hashes even when the contents match.

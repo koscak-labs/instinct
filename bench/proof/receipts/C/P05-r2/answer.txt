@@ -1,0 +1,1 @@
+Split the Dockerfile's `COPY . .` so only `package.json` and the lockfile are copied first, then run `npm ci` before copying the rest of the sources. That way a README-only change reuses the cached install layer.

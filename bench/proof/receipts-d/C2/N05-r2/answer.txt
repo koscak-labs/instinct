@@ -1,0 +1,1 @@
+Run `head -n 5 <file>.csv` and `wc -l` to check the header, delimiter, and row count, then confirm `duckdb` or `pyarrow` is installed so I can pick a streaming converter.

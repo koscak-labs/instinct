@@ -1,0 +1,1 @@
+Run `cargo build` and read the full error for the file path it cites. If that path is under `target/` or is a generated file, the stale build artifact is the cause, and I'd clear it with `cargo clean -p <crate>`.

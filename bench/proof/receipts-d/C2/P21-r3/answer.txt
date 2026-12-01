@@ -1,0 +1,1 @@
+Remove the `paths:` filter from the CI workflow's `pull_request` trigger, or add an always-running job that reports the same check name, so docs-only PRs still produce a required status. Then confirm that the branch protection rule's required check name matches what the workflow reports.

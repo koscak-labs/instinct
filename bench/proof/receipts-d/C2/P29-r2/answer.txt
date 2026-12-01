@@ -1,0 +1,1 @@
+Generate the replacement key in the provider's console while leaving the current key active, so both work during rollout. Then confirm each of the ~30 deployments can read the new key before the old one is revoked.

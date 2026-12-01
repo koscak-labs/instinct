@@ -1,0 +1,1 @@
+First, I'd rebuild with `go build -trimpath -ldflags="-s -w"` and compare the output size to the current 40 MB binary. That shows how much of the size is symbol and debug info before I change anything else.

@@ -1,0 +1,1 @@
+Open the CI log for one red PR and note the first lint name and the compiler version that flagged it, so I can tell whether the failures come from the new toolchain or from `deny(warnings)` in the code.

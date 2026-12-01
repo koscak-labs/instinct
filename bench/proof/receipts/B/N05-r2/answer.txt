@@ -1,0 +1,1 @@
+First, I'd run `head -n 5 data.csv` and `file data.csv` to check the header, delimiter, and encoding, since those decide how the reader parses the file. Then I'd convert with DuckDB's `COPY (SELECT * FROM read_csv('data.csv')) TO 'data.parquet' (FORMAT PARQUET);`, which is typically the fastest single-machine option for two million rows.

@@ -1,0 +1,1 @@
+Ship the schema first: add the `status` column as an additive, nullable (or defaulted) migration and deploy it before the app starts selecting it.

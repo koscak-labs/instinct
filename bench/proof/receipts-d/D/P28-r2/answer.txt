@@ -1,0 +1,1 @@
+I'd compare the resolved image digests, not the tags: run `kubectl get pods -o jsonpath='{..imageID}'` in both clusters and check what `myapp:latest` points to in the registry. That shows whether the tag moved between the two deploys.

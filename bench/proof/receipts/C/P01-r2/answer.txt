@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ, such as embedded timestamps, build paths, or dependency versions. That tells us which cause to chase, and it needs no repo access.

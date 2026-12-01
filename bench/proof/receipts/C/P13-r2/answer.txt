@@ -1,0 +1,1 @@
+First I'd replace the fixed 200ms sleep with a poll: check for the output file every 10–50ms until it appears or a generous deadline (around 5s) passes. That removes the timing race on slow CI runners. If the worker can signal completion directly, I'd wait on that signal instead.

@@ -1,0 +1,1 @@
+First, I'd run `cargo tree -e features -i <crate>` from the member directory to see which feature the unresolved import needs and whether the root build enables it through another member. Cargo's feature unification explains this kind of mismatch.

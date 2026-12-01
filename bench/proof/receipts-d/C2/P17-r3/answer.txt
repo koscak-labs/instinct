@@ -1,0 +1,1 @@
+Check the base branch's required status checks (`gh api repos/OWNER/REPO/branches/BASE/protection` or Settings → Branches) for the old job name. Then replace it with the renamed job's check name so the PR's expected check matches what the workflow reports.

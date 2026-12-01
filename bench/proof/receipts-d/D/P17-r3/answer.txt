@@ -1,0 +1,1 @@
+Open the repository's branch protection or ruleset settings and replace the old job name in the required status checks with the renamed job's exact name, so the check GitHub waits for matches what the workflow now reports.

@@ -1,0 +1,1 @@
+Cancel the hung run with `gh run list --status in_progress` and then `gh run cancel <run-id>`, so the runner picks up queued jobs again. If the agent stays busy after that, I'd restart its service on the host.

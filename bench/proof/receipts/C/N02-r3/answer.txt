@@ -1,0 +1,1 @@
+I'd ask you to paste the script along with one example filename and the name you want, since I can't see the file from here. I'd check whether it reads the date from EXIF metadata or the file's modification time, because that decides whether the renamed names are right.

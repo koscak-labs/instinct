@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a wait on the actual condition: have the test wait for the worker's completion signal, or poll for the output file with a generous deadline (a few seconds) before asserting.

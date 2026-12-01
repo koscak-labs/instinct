@@ -1,0 +1,1 @@
+Before running anything, I'd snapshot the rows the UPDATE will touch, for example `CREATE TABLE ..._backup AS SELECT * FROM <table> WHERE <same condition>`, and confirm the row count matches the expected number.

@@ -1,0 +1,1 @@
+Compare the resolved digests: run `kubectl get pods -o jsonpath='{..imageID}'` in both production and staging, and check what `myapp:latest` points to in the registry. If the digests differ, the tag moved between deploys, or a node has a cached `latest` image.

@@ -1,0 +1,1 @@
+First, I'd change both mock servers to listen on port 0 so the OS assigns a free port, then read the assigned port from the server and pass it to the code under test. That removes the hardcoded port both files are probably fighting over.

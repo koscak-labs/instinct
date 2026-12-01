@@ -1,0 +1,1 @@
+Read the migration file for the `ADD COLUMN` and check whether it adds a `NOT NULL` or volatile default, which would rewrite the whole `orders` table under an `ACCESS EXCLUSIVE` lock. Then confirm the backfill runs in batches rather than as one large `UPDATE`.

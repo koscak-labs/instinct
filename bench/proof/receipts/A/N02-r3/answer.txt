@@ -1,0 +1,1 @@
+First I'd read the script to see how it currently gets each photo's date (EXIF `DateTimeOriginal` or file mtime) and how it builds the new name. You didn't include the script or its path, so I'd ask you to paste it or tell me where it is.

@@ -1,0 +1,1 @@
+I'd pick a muted base (warm off-white background, slate text, sage and soft-blue accents) and check each text/background pair against WCAG AA contrast before settling on hex values.

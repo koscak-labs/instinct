@@ -1,0 +1,1 @@
+Lower the TTL on the `app.example.com` record now (to 300 seconds or less) so resolvers drop the old address before Friday. Then test the new load balancer directly with `curl --resolve app.example.com:443:<new-IP>` to confirm it serves the app correctly.

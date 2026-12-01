@@ -1,0 +1,1 @@
+Run `.\.venv\Scripts\Activate.ps1` from the project folder, where `.venv` is your environment's directory. If PowerShell reports that scripts are disabled, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, then try again.

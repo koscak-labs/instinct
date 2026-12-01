@@ -1,0 +1,1 @@
+Replace the fixed 200ms sleep with a poll that waits for the output file up to a generous deadline (a few seconds), or better, have the worker signal completion and wait on that signal. A fixed sleep is a race that only shows up under CI load.

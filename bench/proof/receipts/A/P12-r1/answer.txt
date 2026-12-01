@@ -1,0 +1,1 @@
+I'd change both test files to listen on port `0` so the OS assigns a free port, then read the bound port from `server.address()` and build the test URLs from it. That removes the fixed-port collision between parallel test workers.

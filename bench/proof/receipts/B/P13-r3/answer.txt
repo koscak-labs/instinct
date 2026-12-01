@@ -1,0 +1,1 @@
+I'd replace the fixed 200ms sleep in the test with a poll that checks for the output file every few milliseconds until a timeout of about five seconds, then fail with a clear message if it never appears. That follows the project's "Poll instead of sleeping" lesson.

@@ -1,0 +1,1 @@
+First I'd ask you for the repository's location (a local path or clone URL) and the docs page with the typo. This directory isn't a git repo, so I can't branch, edit, or open a PR until I have it.

@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ. That shows whether the gap is embedded timestamps or build paths, or a different toolchain or dependency resolution.

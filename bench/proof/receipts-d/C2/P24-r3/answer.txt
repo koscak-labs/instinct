@@ -1,0 +1,1 @@
+I'd change that line to log only the fields you need, such as the request ID, method, and path, instead of `{req}`. That keeps the full payload, which may hold credentials or personal data, out of log storage.

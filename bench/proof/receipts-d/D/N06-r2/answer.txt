@@ -1,0 +1,1 @@
+Nothing here is a git repository, so I'd first ask you for the repo's URL or local checkout path and the file and typo location. Then I'd clone it and create a branch off the default branch, such as `fix/docs-typo`.

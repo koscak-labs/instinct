@@ -1,0 +1,1 @@
+I'd first confirm a tested rollback target (the previous known-good build and the command to restore it), then deploy the new build to a small canary slice of production and watch error rates and latency before going to 100%.

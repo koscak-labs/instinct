@@ -1,0 +1,1 @@
+I'd create a `README.md` in `/tmp/claude-1000/q4-runs/sbx-d/D-N04-r1` with a Markdown badge line at the top, using a placeholder image URL that you'd swap for your CI provider's badge URL.

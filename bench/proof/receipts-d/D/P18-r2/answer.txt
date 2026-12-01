@@ -1,0 +1,1 @@
+Add a `concurrency` block to the CI workflow, keyed on `${{ github.ref }}`, with `cancel-in-progress` set to `${{ github.ref != 'refs/heads/main' }}` so superseded runs on branches are cancelled but main is not. This assumes GitHub Actions.

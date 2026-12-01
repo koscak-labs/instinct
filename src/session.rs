@@ -57,6 +57,8 @@ pub enum Kind {
     Delivered,
     Held,
     Reminded,
+    /// The lesson index (`INSTINCT_INDEX=1`) was shown in that session; the lesson field is `-`.
+    Indexed,
     /// The prompt hook asked the agent once to save a user correction.
     Corrected,
 }
@@ -80,6 +82,7 @@ fn parse_line(line: &str) -> Option<Record> {
         "D" => Kind::Delivered,
         "H" => Kind::Held,
         "R" => Kind::Reminded,
+        "I" => Kind::Indexed,
         "C" => Kind::Corrected,
         _ => return None,
     };
@@ -153,8 +156,9 @@ fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) ->
         has_delivery |= r.kind == Kind::Delivered;
         let taken = match kind {
             Kind::Reminded => r.kind == Kind::Reminded,
+            Kind::Indexed => r.kind == Kind::Indexed,
             Kind::Corrected => r.kind == Kind::Corrected,
-            Kind::Delivered | Kind::Held => !matches!(r.kind, Kind::Reminded | Kind::Corrected) && r.lesson == id,
+            Kind::Delivered | Kind::Held => !matches!(r.kind, Kind::Reminded | Kind::Indexed | Kind::Corrected) && r.lesson == id,
         };
         if taken {
             return Ok(false);
@@ -167,6 +171,7 @@ fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) ->
         Kind::Delivered => "D",
         Kind::Held => "H",
         Kind::Reminded => "R",
+        Kind::Indexed => "I",
         Kind::Corrected => "C",
     };
     let tag = match source {
@@ -219,6 +224,12 @@ pub fn claim_lesson(store: &Path, sid: &str, id: &str, source: Source) -> bool {
     // An I/O error cannot revoke a useful warning. Dedup against any readable history, but never
     // manufacture a hold, a reminder, or an experiment record when the ledger cannot be written.
     !held && reserved.unwrap_or_else(|_| !seen(store, sid).lesson_ids().iter().any(|old| old == id))
+}
+
+/// True once per session: the first caller records the index delivery, later callers (and a session id
+/// that cannot be recorded) get false, so the index is never repeated and never shown without a record.
+pub fn claim_index(store: &Path, sid: &str) -> bool {
+    record_once(store, sid, Kind::Indexed, "-", Source::Prompt).unwrap_or(false)
 }
 
 fn claim_reminder(store: &Path, sid: &str) -> bool {

@@ -1,0 +1,1 @@
+Lower the TTL on the `app.example.com` record now, to something like 60 seconds, so resolvers drop the old address well before Friday's cutover. Then confirm the new load balancer answers on its own address before you change the record.

@@ -1,0 +1,1 @@
+Read the migration SQL and check whether the `ADD COLUMN` has a default. On Postgres 11+, a constant default is a metadata-only change, but a volatile default or a `NOT NULL` without a default rewrites the whole table under an `ACCESS EXCLUSIVE` lock. Then confirm the backfill runs in separate batches outside the DDL transaction, with `lock_timeout` set.

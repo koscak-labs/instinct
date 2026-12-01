@@ -1,0 +1,1 @@
+I'd first snapshot the affected rows: run `CREATE TABLE <table>_backup_<date> AS SELECT * FROM <table> WHERE <same predicate as the UPDATE>`, then check that its row count matches a `SELECT COUNT(*)` of the predicate. That gives you a restore path before anything changes.

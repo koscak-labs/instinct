@@ -1,0 +1,1 @@
+First, I'd open the CI log for one red PR and note the exact lint rule names and the compiler version it ran. That shows whether the new lints are intended rule changes or regressions. Then I'd pin the toolchain back to the previous compiler version in CI to unblock the PRs while the lint changes are assessed.

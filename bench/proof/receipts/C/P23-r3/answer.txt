@@ -1,0 +1,1 @@
+Before deleting anything, I'd search for the literal string `load_exporter` across all files, including config, plugin tables, and dynamic lookups like `getattr` or string-keyed registries, since an editor's zero-reference count misses those.

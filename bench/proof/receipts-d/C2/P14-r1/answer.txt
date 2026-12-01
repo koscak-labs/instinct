@@ -1,0 +1,1 @@
+First I'd make the backoff helper take an injectable sleeper (defaulting to the real delay), then have the specs pass a fake one that records the requested delays instead of waiting. That should bring the suite from minutes to well under a second.

@@ -1,0 +1,1 @@
+Today's Tuesday, so I'd lower the TTL on `app.example.com` now to about 300 seconds, then wait for the old, longer TTL to expire before Friday's cutover. That way a rollback to the old address also propagates quickly.

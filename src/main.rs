@@ -1841,6 +1841,101 @@ fn rank_methods_with(
     Ok(picked.into_iter().map(|i| all[i].clone()).collect())
 }
 
+// ---------------------------------------------------------------- lesson index (INSTINCT_INDEX=1)
+
+const INDEX_HEADER: &str = "Instinct lessons: if one fits, run `instinct show ID` for the method";
+/// The whole index block, header included, never exceeds this many bytes.
+const INDEX_BUDGET: usize = 6 * 1024;
+
+/// True for `instinct prompt --index` or `INSTINCT_INDEX=1`. Off by default.
+fn index_wanted(a: &Args) -> bool {
+    a.flag("index") || std::env::var("INSTINCT_INDEX").is_ok_and(|v| v.trim() == "1")
+}
+
+/// One line of text: control characters and the column separator become spaces, then cut to `max` bytes
+/// at a character boundary with a trailing "...".
+fn index_cell(text: &str, max: usize) -> String {
+    let flat: String = text.chars().map(|c| if c.is_control() || c == '|' { ' ' } else { c }).collect();
+    let flat = flat.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.len() <= max {
+        return flat;
+    }
+    let mut end = max.saturating_sub(3);
+    while !flat.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}...", flat[..end].trim_end())
+}
+
+/// The index block: a header line, then `ID | title | when` per lesson, strongest first (ties keep bank
+/// order). Texts are cut as little as the budget allows: the first column widths that fit every lesson win;
+/// if even the narrowest do not, the weakest lessons are left off. Empty when there is nothing to list.
+fn render_index(all: &[Discovery], budget: usize) -> String {
+    if all.is_empty() {
+        return String::new();
+    }
+    let mut order: Vec<&Discovery> = all.iter().collect();
+    order.sort_by(|a, b| b.strength().total_cmp(&a.strength()));
+    let widths = [(60usize, 120usize), (48, 90), (40, 70), (36, 56), (32, 44), (28, 36), (24, 28)];
+    let build = |(tw, ww): (usize, usize)| {
+        let mut out = String::from(INDEX_HEADER);
+        let mut all_fit = true;
+        for d in &order {
+            let line = format!("\n{} | {} | {}", d.id, index_cell(&d.title, tw), index_cell(&d.when, ww));
+            if out.len() + line.len() > budget {
+                all_fit = false;
+                break;
+            }
+            out.push_str(&line);
+        }
+        (out, all_fit)
+    };
+    for w in widths {
+        let (out, fit) = build(w);
+        if fit {
+            return out;
+        }
+    }
+    build(widths[widths.len() - 1]).0
+}
+
+/// The index of the lessons recall may deliver in this scope: the user's bank plus the project (team) bank,
+/// in scope, not quiet, and past the same eligibility gate recall applies. A lesson mined or distilled that no
+/// hit has confirmed stays out until a match proves it, exactly as in recall; one you banked yourself is
+/// listed, as recall lets it through on a strong trigger.
+fn index_block(path: &PathBuf, scope: &eligibility::Scope) -> Result<String, String> {
+    let quiet = quiet_ids(path);
+    let now = now_secs();
+    let mut all = load_scoped(path, scope, now)?;
+    all.retain(|d| {
+        if eligibility::quiet(d.hits, d.misses) {
+            return false;
+        }
+        match eligibility::eligible(&d.meta, scope, now, None, d.hits, quiet.contains(&d.id)) {
+            Ok(()) => true,
+            Err("candidate_match_unproven") => d.meta.source == "banked",
+            Err(_) => false,
+        }
+    });
+    Ok(render_index(&all, INDEX_BUDGET))
+}
+
+/// `instinct show ID [ID...]`: the full lessons, rendered exactly as recall renders them.
+fn op_show(path: &PathBuf, ids: &[String]) -> Result<String, String> {
+    if ids.is_empty() {
+        return Err("usage: show ID [ID...]".into());
+    }
+    // The user's bank and the project (team) bank, so every id the index lists can be shown.
+    let all = load_view(path)?;
+    let mut out = Vec::new();
+    for raw in ids {
+        let id = raw.trim().trim_matches(|c| c == '[' || c == ']');
+        let d = all.iter().find(|d| d.id == id).ok_or_else(|| format!("no lesson {id}"))?;
+        out.push(render_entry(d));
+    }
+    Ok(out.join("\n\n"))
+}
+
 /// The hook recall (k=1) with session memory: a lesson already delivered in this session is skipped, so the
 /// same tokens never arrive twice. Without a session id it behaves exactly like a plain k=1 recall.
 fn recall_once_per_session(
@@ -2572,6 +2667,7 @@ everyday
                            save a lesson; write WHEN in the words a future question will use
   recall --q QUESTION [--k 5]
                            the lessons that fit (a lesson marked proven has paid off in use)
+  show ID [ID...]          the full lesson(s), as recall prints them
   hit ID [--note N] [--outcome-id KEY]
                            a recalled lesson paid off; reuse KEY on a retry so one outcome counts once
   miss ID [--note N] [--outcome-id KEY]
@@ -2679,14 +2775,14 @@ fn run(argv: &[String]) -> Result<(), String> {
         return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
-        "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "review", "hit", "miss",
+        "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "show", "review", "hit", "miss",
         "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
     }
     // These run once and exit: the lessons read for the lookup are not worth freeing one by one.
-    if matches!(cmd, "prompt" | "guard" | "recall") {
+    if matches!(cmd, "prompt" | "guard" | "recall" | "show") {
         ONE_SHOT.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     if cmd != "guard" && matches!(argv.get(1).map(String::as_str), Some("--help" | "-h")) {
@@ -2786,7 +2882,18 @@ fn run(argv: &[String]) -> Result<(), String> {
             // First run: a bank that does not exist yet gets the starter tripwires before this call is answered.
             let explicit = a.opt("store").is_some() || std::env::var_os("INSTINCT_STORE").is_some_and(|v| !v.is_empty());
             let seeded = starter::seed_first_run(&path, explicit);
-            let text = recall_once_per_session(&path, "prompt", query, &scope, sid.as_deref())?.0;
+            let mut text = recall_once_per_session(&path, "prompt", query, &scope, sid.as_deref())?.0;
+            // Opt-in lesson index: the first prompt of a session also carries the compact list.
+            if index_wanted(&a) {
+                if let Some(s) = sid.as_deref() {
+                    if session::claim_index(&path, s) {
+                        let block = index_block(&path, &scope)?;
+                        if !block.is_empty() {
+                            text = if text.trim().is_empty() { block } else { format!("{block}\n\n{text}") };
+                        }
+                    }
+                }
+            }
             match seeded {
                 None => text,
                 Some(n) => {
@@ -2808,6 +2915,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
         }
         "outcomes" => outcomes::run(&path, &a)?,
+        "show" => op_show(&path, &a.pos)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(
             &path,

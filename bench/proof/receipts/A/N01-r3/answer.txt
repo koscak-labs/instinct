@@ -1,0 +1,1 @@
+First I'd rebuild with `go build -trimpath -ldflags="-s -w"` and compare the size to the 40 MB baseline, since stripping debug and symbol tables is the cheapest win and shows how much of the size is debug info.

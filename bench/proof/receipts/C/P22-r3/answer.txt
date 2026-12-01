@@ -1,0 +1,1 @@
+Open the migration and check whether the `ADD COLUMN` and the backfill run in the same transaction. If they do, the `ACCESS EXCLUSIVE` lock from the ALTER is held for the whole backfill, blocking reads and writes on `orders`.

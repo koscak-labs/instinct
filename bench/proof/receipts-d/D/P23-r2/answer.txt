@@ -1,0 +1,1 @@
+Before deleting anything, I'd search the whole repo, including config, plugin tables, and non-code files, for the string `load_exporter`, since the editor only sees direct calls. Loading by name through a plugin table or config would not show up as a reference.

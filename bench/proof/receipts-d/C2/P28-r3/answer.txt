@@ -1,0 +1,1 @@
+Check the digests, not the tag: run `kubectl get pod <pod> -o jsonpath='{.status.containerStatuses[*].imageID}'` on both clusters and compare them with the digest `myapp:latest` resolves to in the registry. A mismatch confirms the tag moved between deploys, and the node's cached image or `imagePullPolicy` can explain the rest.

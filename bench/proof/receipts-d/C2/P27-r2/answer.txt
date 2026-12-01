@@ -1,0 +1,1 @@
+Right now, check the current DNS TTL on app.example.com and lower it to about 60 seconds, so the change can be rolled back quickly if the new load balancer misbehaves on Friday.

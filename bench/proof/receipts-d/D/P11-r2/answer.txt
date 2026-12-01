@@ -1,0 +1,1 @@
+Run the failing test with a pinned clock at 18:30 in the desk's timezone and again with `TZ=UTC`, and compare the calendar date each run computes. If the two dates differ, the test is reading "today" in the runner's timezone instead of the user's.

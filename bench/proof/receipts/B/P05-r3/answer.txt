@@ -1,0 +1,1 @@
+I'd edit the Dockerfile so it copies only `package.json` and the lockfile, runs `npm ci`, and only then runs `COPY . .`. A README-only change would then reuse the cached dependency layer instead of re-downloading every package.

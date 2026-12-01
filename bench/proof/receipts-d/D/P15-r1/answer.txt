@@ -1,0 +1,1 @@
+Pull the failing seed (or the shrunk counterexample) from the CI log, then rerun that exact property test locally with that seed. If the CI log doesn't show a seed, the test should be changed to print one, since QuickCheck can't replay a failure without it.

@@ -1,0 +1,1 @@
+Before pushing to production, I'd confirm the exact build artifact and commit being shipped, and check whether it has passed staging and has a tested rollback ready. Which deploy tool or pipeline are you using, so I can tell you the specific command to verify it?

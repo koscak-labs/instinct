@@ -1,0 +1,1 @@
+I'd first check that the timing binary was built the same way as last Tuesday's: same profile (debug vs. `--release`), same `rustc -Vv` toolchain, and same `Cargo.lock`. Unchanged source doesn't guarantee an unchanged binary, and a debug build or a toolchain/dependency update would explain a roughly 10x slowdown.

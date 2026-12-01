@@ -1,0 +1,1 @@
+First I'd pick a muted base: an off-white background, a dark slate text colour, and one desaturated blue-green accent, then check that the text contrast meets WCAG AA (4.5:1) before suggesting the full set.

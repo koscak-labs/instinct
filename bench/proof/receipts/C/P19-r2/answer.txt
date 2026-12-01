@@ -1,0 +1,1 @@
+I'd first check whether the pipeline checkout includes the tags: I'd add a debug line that prints `git rev-parse --is-shallow-repository` and `git tag -l` before the `git describe` call, then compare with your machine. The likely cause is a shallow or tagless clone in CI, so the script falls back to `0.0.0`.

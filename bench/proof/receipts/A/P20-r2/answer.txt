@@ -1,0 +1,1 @@
+First, I'd check the stuck job's status on the agent host (process list plus the CI dashboard) and cancel it to free the agent. Then I'd add a job-level timeout so a hang can't hold the agent overnight again.

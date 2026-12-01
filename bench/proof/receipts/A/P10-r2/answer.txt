@@ -1,0 +1,1 @@
+Pull the failing CI log for one red PR (`gh run view --log-failed`) to get the exact lint names and the compiler version CI resolved, so I can confirm the update is the cause before pinning or changing anything.

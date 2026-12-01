@@ -1,0 +1,1 @@
+I'd check whether the pipeline's checkout has the tags: run `git tag --list` and `git describe --tags --always` in the CI job, then add a full-depth fetch with tags (`fetch-depth: 0` plus `git fetch --tags --force`) to the checkout step if they're missing.

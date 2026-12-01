@@ -1,0 +1,1 @@
+Run `cargo build -p <member> --features <dep>/<feature>` with the feature that gates the import. A member built alone doesn't get the features other members enable under workspace-wide resolution.

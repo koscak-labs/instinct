@@ -1,0 +1,1 @@
+I'd run `tar -tvf --full-time` on both tarballs and diff the listings to see which metadata differs (mtimes, owner, order, or gzip header). Identical contents with different hashes usually points to embedded timestamps.

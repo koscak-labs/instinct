@@ -1,0 +1,1 @@
+I'd reproduce it locally by running the test with `TZ=UTC` (the pipeline's likely zone) and checking whether it fails once the UTC date rolls over. If it does, I'd make the test build its dates explicitly in one fixed timezone instead of relying on the machine's local time.

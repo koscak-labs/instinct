@@ -1,0 +1,1 @@
+Ship the schema first: run an additive migration that adds `status` as nullable (or with a default) and leave the app unchanged. Deploy the code that reads the column only after the migration has run everywhere.

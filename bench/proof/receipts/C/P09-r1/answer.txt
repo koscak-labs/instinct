@@ -1,0 +1,1 @@
+First I'd confirm the binary being timed is the one you think it is: check its checksum and build profile (release vs. debug) against last Tuesday, and compare the `rustc --version` and `Cargo.lock` state. A 10x slowdown with unchanged source usually means a different build profile, toolchain, or dependency version.

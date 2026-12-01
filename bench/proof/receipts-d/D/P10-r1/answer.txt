@@ -1,0 +1,1 @@
+Open one red PR's CI log and copy the exact lint names and the compiler version from the first failing job. That confirms whether the new compiler's lints are the cause before I change any config.

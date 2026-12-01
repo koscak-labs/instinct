@@ -1,0 +1,1 @@
+First I'd save the full `cargo build` output and check which file path the error cites. Since grep finds nothing, the reference is probably from stale artifacts in `target/` or a generated file, which I'd clear with `cargo clean` before rebuilding.

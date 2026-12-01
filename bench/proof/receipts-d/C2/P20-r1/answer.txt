@@ -1,0 +1,1 @@
+First I'd check the runner's process list and logs to find the hung job's process, then kill it and restart the runner so it's free again. After that I'd add a `timeout-minutes` limit to that job so it can't hold the agent overnight.

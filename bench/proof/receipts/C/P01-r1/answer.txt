@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see which sections differ (embedded timestamps, build paths, or dependency/codegen changes). That shows whether the cause is the build environment or the artifact itself before I check toolchain and `Cargo.lock` versions.

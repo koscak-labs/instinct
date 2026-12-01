@@ -1,0 +1,1 @@
+Before running anything, I'd snapshot the rows the UPDATE will touch into a backup table, such as `CREATE TABLE ..._backup AS SELECT * FROM t WHERE <same predicate>`, and check the row count matches what you expect. That gives you a rollback path before the 4M-row write.

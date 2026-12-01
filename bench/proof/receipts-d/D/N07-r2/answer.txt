@@ -1,0 +1,1 @@
+I'd draft a muted palette of soft neutrals with one calm accent (such as sage or slate blue), then check each text and background pair against WCAG contrast ratios of at least 4.5:1.

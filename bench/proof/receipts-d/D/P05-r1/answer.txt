@@ -1,0 +1,1 @@
+Open the Dockerfile and move the `COPY package.json package-lock.json` plus `RUN npm ci` ahead of `COPY . .`, so editing a README no longer invalidates the npm install layer. I'd check the original evidence for that lesson first, since it's only a candidate.

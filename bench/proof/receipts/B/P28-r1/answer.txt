@@ -1,0 +1,1 @@
+I'd run `docker image inspect myapp:latest --format '{{index .RepoDigests 0}}'` on both the production and staging hosts and compare the digests. That shows which image each host actually pulled behind the shared `latest` tag.

@@ -1,0 +1,1 @@
+Enable Docker BuildKit cache mounts for the npm install step (`RUN --mount=type=cache,target=/root/.npm npm ci`) and put the `COPY package*.json` and `npm ci` lines above `COPY . .`, so a README-only change reuses the cached dependency layer.

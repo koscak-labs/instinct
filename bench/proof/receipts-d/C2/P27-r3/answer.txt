@@ -1,0 +1,1 @@
+Check the current TTL on app.example.com with `dig +noall +answer app.example.com`, then lower it now (today is Tuesday) so resolvers drop the old address before Friday. Before the cutover, I'd also test the new load balancer with `curl --resolve app.example.com:443:<new-LB-IP>` to confirm the certificate and health checks pass.

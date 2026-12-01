@@ -1,0 +1,1 @@
+I'd make the required check always report: remove the `paths:` filter from the PR trigger of the CI workflow and gate the expensive jobs on a path-check step, so a docs-only PR still produces the check that branch protection requires.

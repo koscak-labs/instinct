@@ -1,0 +1,1 @@
+Add an injectable sleeper to the backoff helper, defaulting to the real sleep, and have the specs pass a fake that records the requested delays instead of waiting. This is an untested lesson from memory, so I'd confirm the spec timings still hold after the change.

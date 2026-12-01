@@ -1,0 +1,1 @@
+First I'd add a debug step to the pipeline that prints `git rev-parse --is-shallow-repository`, `git tag --list`, and the `git describe` output right before the version script runs. Most likely the CI checkout is shallow or doesn't fetch tags, so `git describe` finds no tags and the script falls back to `0.0.0`.

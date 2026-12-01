@@ -1,0 +1,1 @@
+The word "Killed" with a link failure almost always means the Linux OOM killer stopped `rustc`/the linker for exceeding the CI machine's RAM. My first step would be to confirm that by checking the job's peak memory (for example, `/usr/bin/time -v cargo build --release` on the runner, or the exit code 137) before changing any build flags.

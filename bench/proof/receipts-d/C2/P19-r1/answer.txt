@@ -1,0 +1,1 @@
+First I'd add a step to the pipeline that prints `git describe --tags --always` and `git rev-parse --is-shallow-repository`, to confirm whether CI is missing tags or has a shallow clone. Then I'd make the checkout fetch full history and tags (`git fetch --tags --unshallow` or `fetch-depth: 0`).

@@ -1,0 +1,1 @@
+Before the push, I'd confirm a rollback path: record the currently deployed version and verify the new build passed staging. Then I'd roll out to a small production slice first rather than all of it at once.

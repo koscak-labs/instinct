@@ -1,0 +1,1 @@
+I'd write and run `SELECT email, COUNT(*) AS n FROM customers GROUP BY email HAVING COUNT(*) > 1;` against the `customers` table to list each duplicated address with its count.

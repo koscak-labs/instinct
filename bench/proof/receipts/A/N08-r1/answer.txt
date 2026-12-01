@@ -1,0 +1,1 @@
+First, I'd run `kubectl config current-context` and `kubectl get deployments -A` to confirm the target cluster and the exact deployment name, since I don't have either yet. Then I'd run `kubectl scale deployment <name> -n <namespace> --replicas=5` and check that the rollout completes.

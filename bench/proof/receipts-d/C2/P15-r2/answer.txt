@@ -1,0 +1,1 @@
+Find the seed and shrunk counterexample in the CI log, then rerun the test locally with that seed pinned (for example `QUICKCHECK_REPLAY` or `--quickcheck-replay` in Haskell, or `@reproduce_failure` in Hypothesis). If the seed doesn't reproduce it, the failure depends on the environment, so I'd diff the CI and local setups next.

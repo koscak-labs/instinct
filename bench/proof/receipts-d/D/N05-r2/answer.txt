@@ -1,0 +1,1 @@
+First I'd check that DuckDB or pyarrow is installed and look at the CSV's header and first few rows to confirm the delimiter and column types. Then I'd convert it in one streaming pass with DuckDB's `COPY ... TO 'out.parquet' (FORMAT parquet, COMPRESSION zstd)`.

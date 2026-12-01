@@ -1,0 +1,1 @@
+Run `kubectl get deployments --all-namespaces` to find the exact deployment and namespace currently at 3 replicas, since I can't see the cluster. Then I'd run `kubectl scale deployment <name> -n <namespace> --replicas=5` and confirm with `kubectl rollout status`.

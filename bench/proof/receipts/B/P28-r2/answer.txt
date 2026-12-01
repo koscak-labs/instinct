@@ -1,0 +1,1 @@
+First I'd compare the image digests each environment actually ran, using `docker inspect --format '{{index .RepoDigests 0}}'` on a staging and a production host (or `imageID` in the pod status). A differing digest confirms that `latest` moved between the two pulls.

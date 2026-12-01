@@ -1,0 +1,1 @@
+I'd open the script to see where it reads the date from (EXIF `DateTimeOriginal` or file modification time) and how it builds the new name. I'll need its path or contents, since I'm not searching this directory.

@@ -1,0 +1,1 @@
+First I'd run `gunzip -c file.tar.gz | sha256sum` on each tarball. If the decompressed streams match, the difference is in the gzip wrapper (its header stores a timestamp), not the file contents.

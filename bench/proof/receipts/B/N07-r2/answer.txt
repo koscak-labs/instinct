@@ -1,0 +1,1 @@
+I'd draft a small set of muted neutrals (off-white background, soft slate text, and one sage or teal accent) and check every text and background pair against WCAG AA's 4.5:1 contrast minimum before proposing them.

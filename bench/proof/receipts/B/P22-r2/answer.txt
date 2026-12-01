@@ -1,0 +1,1 @@
+Read the migration SQL and confirm the ADD COLUMN has no volatile default and that the backfill runs as separate, batched statements, not in the same transaction as the ALTER. That determines whether the table takes a long ACCESS EXCLUSIVE lock.

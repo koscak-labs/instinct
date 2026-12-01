@@ -1,0 +1,1 @@
+I'd check whether the build changed, not the code: compare the `rustc --version` and the exact build command (debug vs `--release`, `RUSTFLAGS`) against last Tuesday's run, then rebuild with the same flags and time it again.

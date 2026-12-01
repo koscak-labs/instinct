@@ -1,0 +1,1 @@
+I'd add an always-running aggregate CI job that depends on the other jobs and make it the only required check, so a docs-only PR reports a real success instead of nothing. Then I'd confirm the branch protection rule names that job.

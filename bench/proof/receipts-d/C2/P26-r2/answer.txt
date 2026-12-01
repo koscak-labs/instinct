@@ -1,0 +1,1 @@
+Roll out the schema first: add the new column as nullable or with a default, in a migration that's fully deployed before any app code selects it. That way the old app keeps working during the rollout, and the new code never queries a column that doesn't exist yet.

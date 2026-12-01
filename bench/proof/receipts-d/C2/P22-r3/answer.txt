@@ -1,0 +1,1 @@
+Check whether the ALTER and the backfill are in the same migration and transaction, and whether the backfill is a single unbatched `UPDATE`. That decides the lock and table-rewrite risk, so I'd confirm it before reviewing anything else.

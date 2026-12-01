@@ -1,0 +1,1 @@
+Before anything else, I'd read the migration SQL and check whether the `ALTER TABLE` takes an `ACCESS EXCLUSIVE` lock, for example through a `NOT NULL` or a default that forces a table rewrite. I'd also confirm the backfill runs separately and in batches.

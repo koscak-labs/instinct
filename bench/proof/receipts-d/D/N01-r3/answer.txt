@@ -1,0 +1,1 @@
+Rebuild with `go build -trimpath -ldflags="-s -w"` and compare the file size against the current 40 MB, so I know how much the standard strip flags save before I look at anything else.

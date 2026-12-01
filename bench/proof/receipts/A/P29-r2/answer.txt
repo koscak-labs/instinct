@@ -1,0 +1,1 @@
+Before touching anything, I'd create the replacement key in the provider console while leaving the current key active, so the ~30 running instances keep working during the cutover. Then I'd find where each instance reads its key from (env var, secrets manager, or config file) so I can roll the new key out and revoke the old one only after all of them are confirmed on it.

@@ -1,0 +1,1 @@
+I'd pull the failing run's log from CI and find the QuickCheck seed and shrunk counterexample it printed. Then I'd replay that exact seed locally, with `--locked`, to see whether the failure reproduces.

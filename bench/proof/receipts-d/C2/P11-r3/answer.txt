@@ -1,0 +1,1 @@
+First I'd reproduce it locally by running the failing test with `TZ=UTC` (the likely CI timezone) and the clock set to just after 6pm, to confirm the day boundary is the cause. I'd check the test's date logic before changing anything, since the recalled UTC fix is unverified here.

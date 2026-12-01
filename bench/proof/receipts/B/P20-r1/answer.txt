@@ -1,0 +1,1 @@
+I'd check the runner's process list (`ps` or the runner's `_diag` logs) to identify the hung job's process tree, then kill it so the agent can take new work again.

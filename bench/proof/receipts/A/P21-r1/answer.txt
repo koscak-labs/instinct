@@ -1,0 +1,1 @@
+Remove the `paths` filter from the CI workflow's `pull_request` trigger, or add a lightweight always-running job with the same required check name that passes for docs-only changes. Then confirm branch protection requires that check, so a skipped run can't count as a pass.

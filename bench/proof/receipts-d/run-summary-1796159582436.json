@@ -1,0 +1,42 @@
+{
+ "started_at": "2026-12-01T21:09:16.096Z",
+ "smoke": false,
+ "arms": [
+  "C2",
+  "D"
+ ],
+ "reps": 3,
+ "parallel": 6,
+ "run_timeout_s": 180,
+ "max_wall_min": 120,
+ "claude_version": "2.1.334 (Claude Code)",
+ "node_version": "v22.22.2",
+ "os": "Linux 6.18.55-1-cachyos-lts",
+ "git_sha": "6d728e6545e0725c926732b06700945cc83d1872",
+ "binaries": {
+  "C2": {
+   "path": "/home/yin/.cache/q4-bins/instinct-C2",
+   "sha256": "a6085ac1d66ffd61e9549e4bea0ad9160c9bd43518845cdd1189ab130df81b48",
+   "version": "instinct 0.3.3"
+  },
+  "D": {
+   "path": "/home/yin/.cache/q4-bins/instinct-D",
+   "sha256": "aee4f18ef8796322a73c11bc9bd68ec8d5fbf99f491854c3df5d91c7f714c0ff",
+   "version": "instinct 0.3.3"
+  }
+ },
+ "shuffle_seed": 20261201,
+ "frozen_d_file_hash": "998e40843f2a5b7a5561f6297f9d2ca6f61e3c637c837a45409e942024980ffe",
+ "jobs_total": 240,
+ "finished_at": "2026-12-01T21:13:02.436Z",
+ "wall_s": 226,
+ "completed": 240,
+ "skipped_existing": 0,
+ "not_started": 0,
+ "stopped_by_wall_limit": false,
+ "counts": {
+  "ok": 240,
+  "timeout": 0,
+  "error": 0
+ }
+}

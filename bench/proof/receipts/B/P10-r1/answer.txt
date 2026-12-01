@@ -1,0 +1,1 @@
+First I'd pull the failing lint names and the rustc version from one red CI log, then check whether the errors come from a `deny(warnings)` in the source or a `RUSTFLAGS` setting. Whichever it is, I'd pin the previous toolchain in a `rust-toolchain` file on one PR to confirm the cause before changing anything.

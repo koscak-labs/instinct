@@ -1,0 +1,1 @@
+I'd check candidate colours for text contrast first: pick a few muted neutrals (soft slate, sage, warm sand) and confirm each text/background pair meets WCAG AA (4.5:1) before suggesting the palette.

@@ -1,0 +1,1 @@
+Read the migration SQL and check whether the `ADD COLUMN` and the backfill run in the same transaction, and whether the column is nullable or has a volatile default, since either can take an `ACCESS EXCLUSIVE` lock or rewrite the whole `orders` table.

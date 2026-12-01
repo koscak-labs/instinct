@@ -1,0 +1,1 @@
+First I'd draft a one-line analogy: a mutex is a single bathroom key that only its holder can return, and a semaphore is a counter of N identical parking spaces that anyone can take or free.

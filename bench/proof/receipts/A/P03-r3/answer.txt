@@ -1,0 +1,1 @@
+I'd run `cargo clean` and then rebuild. A deleted function still showing up in a build that greps clean usually means stale artifacts in `target/` from the other branch, and clearing them forces a fresh compile from the current sources.

@@ -1,0 +1,1 @@
+First I'd add a `timeout-minutes` limit to the hung job in the workflow file, so the runner is released automatically the next time a job stalls. I'd also set a timeout on the job's runner-side process so it can't block the agent indefinitely.

@@ -1,0 +1,1 @@
+I'd add a debug step to the pipeline that prints `git describe --tags --always`, `git tag --list`, and `git rev-parse --is-shallow-repository` before the version script runs. A shallow clone or a checkout without tags would explain the `0.0.0` fallback.

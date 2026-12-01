@@ -1,0 +1,1 @@
+I'd ask you to paste the script and one or two example filenames, and say whether the date should come from EXIF metadata or the file's modification time. Without the script I can't see what it does.

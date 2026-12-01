@@ -1,0 +1,1 @@
+Pull the exact seed and counterexample from the CI log, then rerun the test locally with that seed (QuickCheck prints it on failure, e.g. `--quickcheck-replay` in Haskell or `QUICKCHECK_REPLAY` in some ports). If the seed is not logged, make the CI run print it next time.

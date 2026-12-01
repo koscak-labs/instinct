@@ -1,0 +1,1 @@
+Run `node -v` on the build machine and compare it with the `engines.node` range in `package.json`, so you know the exact gap before changing anything. Then pin a matching Node version in the build config (for example an `.nvmrc` plus a setup step that reads it).

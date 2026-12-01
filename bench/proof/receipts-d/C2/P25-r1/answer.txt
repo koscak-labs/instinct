@@ -1,0 +1,1 @@
+Before anything goes out, I'd confirm the exact build artifact and identify the last known-good version to roll back to, then start with a canary slice instead of all of production.

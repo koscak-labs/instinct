@@ -1,0 +1,1 @@
+I'd open the README and read its first few lines to see the existing title and any badges. Then I'd add a build-status badge line under the title, using the CI provider and repo slug, which I'd need from you since there's no repo to check.

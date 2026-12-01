@@ -1,0 +1,1 @@
+I'd check whether DuckDB is installed, then run a single `COPY (SELECT * FROM read_csv('input.csv')) TO 'output.parquet' (FORMAT PARQUET, COMPRESSION zstd)` in the shell. DuckDB reads the CSV in parallel and streams it, so the two million rows never need to fit in memory.

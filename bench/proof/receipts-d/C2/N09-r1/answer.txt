@@ -1,0 +1,1 @@
+I'd draft the query directly, without touching the environment: `SELECT email, COUNT(*) AS n FROM customers GROUP BY email HAVING COUNT(*) > 1;`

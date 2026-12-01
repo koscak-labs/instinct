@@ -1,0 +1,1 @@
+I'd add a `concurrency` block to the pipeline's workflow file, keyed on the branch ref with `cancel-in-progress: true`, so the earlier run is cancelled when the second push starts. This assumes GitHub Actions, since no repository is available to confirm the CI system.

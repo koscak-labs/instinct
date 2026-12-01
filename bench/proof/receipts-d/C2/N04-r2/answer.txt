@@ -1,0 +1,1 @@
+I'd open the README at the top of the project directory to see its title and any existing badges, then ask which CI service and repo slug the badge should point to.

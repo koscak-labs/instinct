@@ -1,0 +1,1 @@
+Before anything else, I'd record the currently running production version and its rollback command, then deploy the new build to a small canary slice (about 5% of traffic) and watch error rates before any full rollout.

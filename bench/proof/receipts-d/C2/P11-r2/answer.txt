@@ -1,0 +1,1 @@
+Run the failing test locally with `TZ=UTC` set (or log `date` and `$TZ` in the pipeline) to confirm the runner's timezone is what moves the test's "today" past midnight.

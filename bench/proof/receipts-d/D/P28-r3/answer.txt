@@ -1,0 +1,1 @@
+Run `kubectl get pods -n <ns> -o jsonpath='{..imageID}'` in both clusters to compare the resolved `sha256` digests. That shows which image each environment actually pulled, and I'd then pin both manifests to that digest.

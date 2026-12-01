@@ -1,0 +1,1 @@
+Run `cargo build` again and read the full error, especially the file path and span it points to. That shows whether the reference comes from a stale `target/` artifact, a build script, or a file outside the tree you grepped.

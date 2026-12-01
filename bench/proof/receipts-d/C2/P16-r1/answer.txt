@@ -1,0 +1,1 @@
+Read the `actions/cache` step in the workflow file and check whether its `key:` includes something that changes every run, such as `github.run_id`, and whether its `path:` matches the directory the package manager actually downloads into.

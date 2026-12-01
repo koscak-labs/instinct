@@ -1,0 +1,1 @@
+First, I'd read the member's `Cargo.toml` to see whether the feature behind the failing import is declared there, or whether it's only enabled today by workspace feature unification. That tells me whether the fix is a missing feature declaration or a dependency that needs an explicit feature.

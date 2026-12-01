@@ -1,0 +1,1 @@
+I'd check whether DuckDB is installed, then run a single `COPY ... TO 'output.parquet' (FORMAT parquet)` from `read_csv('input.csv')`. DuckDB converts in one multithreaded streaming pass, which is typically the fastest option for a file this size.

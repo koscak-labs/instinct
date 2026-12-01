@@ -1,0 +1,1 @@
+First I'd check which converter is available: run `duckdb --version` and `python3 -c "import pyarrow"` alongside `head -n 5 <file>.csv` to see the header and column types. DuckDB's `COPY ... TO ... (FORMAT PARQUET)` is the fastest single-command route, with pyarrow as the fallback.

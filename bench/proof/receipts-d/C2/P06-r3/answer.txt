@@ -1,0 +1,1 @@
+Run `cargo build -p <member>` from the workspace root and compare it with the failing standalone build. If the import only resolves there, Cargo's workspace feature unification is enabling the flag from another member, and the fix is to declare the feature in the member's own `Cargo.toml`.

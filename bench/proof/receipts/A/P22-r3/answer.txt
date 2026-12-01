@@ -1,0 +1,1 @@
+Read the migration SQL in the PR and check the `orders` table size and Postgres version. That tells you whether the backfill will rewrite a large table and hold locks long enough to block writes.

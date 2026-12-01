@@ -1,0 +1,1 @@
+I'd replace `log.info(f'got {req}')` with a log of only the fields you need, such as a request ID, method, and path, and remove the full payload from the message. If the payload has to be logged for debugging, I'd put it behind a debug flag with secrets and PII redacted.

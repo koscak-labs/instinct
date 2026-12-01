@@ -1,0 +1,1 @@
+Run `diffoscope` on the two binaries to see exactly which bytes differ (build IDs, embedded timestamps, absolute paths, or toolchain version). Then check whether the `rustc` version, target, and build flags match between the two builds.

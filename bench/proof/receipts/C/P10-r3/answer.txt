@@ -1,0 +1,1 @@
+Open the CI log for one red PR and note the exact compiler version and lint names that fail. Then check whether they are treated as errors by a `deny` attribute in source or by a warnings-as-errors flag in CI config.

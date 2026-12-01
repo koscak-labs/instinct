@@ -1,0 +1,1 @@
+Open the Dockerfile and move the `COPY package.json package-lock.json ./` plus `RUN npm ci` above `COPY . .`, so the npm layer is cached and only changes when the manifest or lockfile changes.

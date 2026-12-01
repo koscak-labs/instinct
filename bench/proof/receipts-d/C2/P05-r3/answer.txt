@@ -1,0 +1,1 @@
+Split the Dockerfile's `COPY . .` so the package manifest and lockfile (`package.json`, `package-lock.json`) are copied and `npm ci` runs before the rest of the sources are copied. Then source-only changes reuse the cached dependency layer.

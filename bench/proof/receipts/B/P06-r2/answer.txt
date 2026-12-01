@@ -1,0 +1,1 @@
+First I'd open the member's `Cargo.toml` and check whether it declares the feature that gates the unresolved import. Workspace-wide builds unify features across members, so the feature is probably enabled there but not in the member alone.

@@ -1,0 +1,1 @@
+First I'd run a `SELECT COUNT(*)` with the exact UPDATE `WHERE` clause to confirm the affected row count, then snapshot those rows into a backup table (`CREATE TABLE ... AS SELECT`) so the change can be reverted.
