@@ -14,6 +14,17 @@ The program banks a lesson, verifies it, and prints `Keep the approved headline 
 
 The public workbench compiles a small, documented subset of actual Helix syntax to Rust and runs it against the **same database runtime used by Instinct**. It accepts a `GGGGT # db` declaration, `AAA # fn main()`, `AAC` statements and `TTT # end`. It reports unsupported instructions with their line number. The workbench compiles local code with your account’s permissions. Use examples you trust. Each run gets its own temporary working directory. The reference compiler produces the same output for the bundled exercise.
 
+### See a verified read recover
+
+Run `cargo run --quiet --locked --offline --example helix-db -- examples/verified-recovery.hlx`. The [example](examples/verified-recovery.hlx) changes a pickup sleeve from yellow to green and damages the newest checksum in its temporary file. The read recovers yellow and the verifier identifies the damaged key.
+
+```text
+before: green | ok=1 corrupt=0 corrupt_keys=[]
+after: yellow | ok=0 corrupt=1 corrupt_keys=["sleeve"]
+```
+
+Instinct checks its event journal more strictly. Damage to a feedback event stops recall, because losing that event could bring back a withdrawn lesson.
+
 ## Choose a contribution
 
 - **Build the database.** Edit [the public runtime](runtime/helix-db.rs). A change here runs in both the workbench and the shipping engine. Start with `db_putv`, `db_getv` and `db_verify`. Bring a failing fixture and show the result after your change.
