@@ -40,6 +40,8 @@ jobs:
           python3 -B bench/analogy/run.py --binary "$cli" --out "$RUNNER_TEMP/analogy-results.json"
           python3 -B bench/analogy-contrast/verify.py "$cli" --out "$RUNNER_TEMP/contrast.json"
           cmp bench/analogy-contrast/results.json "$RUNNER_TEMP/contrast.json"
+          python3 -B bench/analogy-grounding/verify.py "$cli" --out "$RUNNER_TEMP/grounding.json"
+          python3 -B bench/analogy-grounding/representation.py --binary "$cli" --out "$RUNNER_TEMP/representation.json"
       - name: Exercise native Helix DB migration, recovery and resident recall
         run: INSTINCT_TEST_BIN="$PWD/target/x86_64-unknown-linux-gnu/release/instinct" node --test tests/helix-db.test.mjs
       - name: Compile the browser engine from the same source

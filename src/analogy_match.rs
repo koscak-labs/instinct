@@ -328,97 +328,120 @@ impl Search<'_> {
     // hlx:147
 }
 // hlx:149
+pub(super) fn validate_target(facts: &[Triple], outcome_relation: &str) -> Result<(), String> {
+    // hlx:150
+    if facts.len() > MAX_FACTS {
+        // hlx:151
+        return Err(format!("at most {MAX_FACTS} target facts are supported"));
+        // hlx:152
+    }
+    // hlx:153
+    symbol(outcome_relation)?;
+    // hlx:154
+    validate_edges(facts)
+    // hlx:155
+}
+// hlx:157
 pub(super) fn predict(
     context: &[Triple],
     observed: &Triple,
     facts: &[Triple],
     roles: &BTreeMap<String, String>,
     outcome_relation: &str,
+    endpoints: Option<(&BTreeSet<String>, &BTreeSet<String>)>,
 ) -> Result<Match, String> {
-    // hlx:150
+    // hlx:158
     validate_source(context, observed)?;
-    // hlx:151
-    if facts.len() > MAX_FACTS || roles.len() > MAX_PREMISES + 1 {
-        // hlx:152
+    // hlx:159
+    if roles.len() > MAX_PREMISES + 1 {
+        // hlx:160
         return Err(format!(
-            "at most {MAX_FACTS} target facts and {} role anchors are supported",
+            "at most {} role anchors are supported",
             MAX_PREMISES + 1
         ));
-        // hlx:153
+        // hlx:161
     }
-    // hlx:154
-    validate_edges(facts)?;
-    // hlx:155
-    symbol(outcome_relation)?;
-    // hlx:157
-    let mut source_rows: Vec<_> = context.iter().collect();
-    // hlx:158
-    source_rows.sort_unstable();
-    // hlx:159
-    let mut target_rows: Vec<_> = facts.iter().collect();
-    // hlx:160
-    target_rows.sort_unstable();
-    // hlx:161
-    let mut source = Names::default();
     // hlx:162
+    validate_target(facts, outcome_relation)?;
+    // hlx:164
+    let mut source_rows: Vec<_> = context.iter().collect();
+    // hlx:165
+    source_rows.sort_unstable();
+    // hlx:166
+    let mut target_rows: Vec<_> = facts.iter().collect();
+    // hlx:167
+    target_rows.sort_unstable();
+    // hlx:168
+    let mut source = Names::default();
+    // hlx:169
     let edges: Vec<_> = source_rows
         .into_iter()
         .map(|row| source.edge(row))
         .collect();
-    // hlx:163
+    // hlx:170
     let observation = source.edge(observed);
-    // hlx:164
+    // hlx:171
     let mut target = Names::default();
-    // hlx:165
+    // hlx:172
     let target_edges: Vec<_> = target_rows
         .into_iter()
         .map(|row| target.edge(row))
         .collect();
-    // hlx:166
+    // hlx:173
     let output = intern(&mut target.predicates, outcome_relation);
-    // hlx:167
+    // hlx:174
     let mut initial = Bindings {
         entities: [UNBOUND; MAX_PREMISES + 1],
         predicates: [UNBOUND; MAX_PREMISES + 1],
     };
-    // hlx:168
+    // hlx:175
     initial.predicates[observation[1]] = output;
-    // hlx:169
+    // hlx:176
     for (from, to) in roles {
-        // hlx:170
+        // hlx:177
         let p = source
             .predicates
             .iter()
             .position(|name| *name == from)
             .ok_or("unknown source predicate in roles")?;
-        // hlx:171
+        // hlx:178
         let q = target
             .predicates
             .iter()
             .position(|name| *name == to)
             .ok_or("unknown target predicate in roles")?;
-        // hlx:172
+        // hlx:179
         if !bind(&mut initial.predicates, p, q) {
-            // hlx:173
+            // hlx:180
             return Err(
                 "role anchors must agree with the outcome relation and be injective".into(),
             );
-            // hlx:174
+            // hlx:181
         }
-        // hlx:175
+        // hlx:182
     }
-    // hlx:176
+    // hlx:184
+    let permitted = |source_node: usize, target_node: usize| {
+        endpoints.is_none_or(|(subjects, objects)| {
+            let node = target.entities[target_node];
+            (source_node != observation[0] || subjects.contains(node))
+                && (source_node != observation[2] || objects.contains(node))
+        })
+    };
+    // hlx:185
     let mut premises = Vec::new();
-    // hlx:177
+    // hlx:186
     for edge in edges {
-        // hlx:178
+        // hlx:187
         let [s, p, o] = edge;
-        // hlx:179
+        // hlx:188
         let options = target_edges
             .iter()
             .copied()
             .filter(|&[ts, tp, to]| {
                 (s == o) == (ts == to)
+                    && permitted(s, ts)
+                    && permitted(o, to)
                     && if initial.predicates[p] == UNBOUND {
                         !initial.predicates.contains(&tp)
                     } else {
@@ -426,140 +449,248 @@ pub(super) fn predict(
                     }
             })
             .collect();
-        // hlx:180
+        // hlx:189
         premises.push(Premise { edge, options });
-        // hlx:181
+        // hlx:190
     }
-    // hlx:183
+    // hlx:192
     premises.sort_by_key(|premise| premise.options.len());
-    // hlx:184
+    // hlx:193
     let mut search = Search {
         premises: &premises,
         observation,
         first: None,
         attempts: 0,
     };
-    // hlx:185
+    // hlx:194
     if let Err(reason) = search.visit(0, initial) {
-        // hlx:186
+        // hlx:195
         return Ok(Match::Abstain(reason));
-        // hlx:187
+        // hlx:196
     }
-    // hlx:188
+    // hlx:197
     let Some(edge) = search.first else {
         return Ok(Match::Abstain("missing_structure"));
     };
-    // hlx:189
+    // hlx:198
     if target_edges.contains(&edge) {
-        // hlx:190
+        // hlx:199
         return Ok(Match::Abstain("already_known"));
-        // hlx:191
+        // hlx:200
     }
-    // hlx:192
+    // hlx:201
     Ok(Match::Candidate([
         target.entities[edge[0]].into(),
         outcome_relation.into(),
         target.entities[edge[2]].into(),
     ]))
-    // hlx:193
+    // hlx:202
 }
-// hlx:195
+// hlx:204
 #[cfg(test)]
-// hlx:196
+// hlx:205
 mod tests {
-    // hlx:197
+    // hlx:206
     use super::*;
-    // hlx:199
-    fn t(s: &str, p: &str, o: &str) -> Triple {
-        // hlx:200
-        [s.into(), p.into(), o.into()]
-        // hlx:201
-    }
-    // hlx:203
-    fn run(source: &[Triple], observed: &Triple, facts: &[Triple], outcome: &str) -> Match {
-        // hlx:204
-        predict(source, observed, facts, &BTreeMap::new(), outcome).unwrap()
-        // hlx:205
-    }
-    // hlx:207
-    #[test]
     // hlx:208
-    fn diamond_with_a_join_requires_four_distinct_entities() {
+    fn predict(
+        context: &[Triple],
+        observed: &Triple,
+        facts: &[Triple],
+        roles: &BTreeMap<String, String>,
+        outcome_relation: &str,
+    ) -> Result<Match, String> {
         // hlx:209
+        super::predict(context, observed, facts, roles, outcome_relation, None)
+        // hlx:210
+    }
+    // hlx:212
+    fn t(s: &str, p: &str, o: &str) -> Triple {
+        // hlx:213
+        [s.into(), p.into(), o.into()]
+        // hlx:214
+    }
+    // hlx:216
+    fn run(source: &[Triple], observed: &Triple, facts: &[Triple], outcome: &str) -> Match {
+        // hlx:217
+        predict(source, observed, facts, &BTreeMap::new(), outcome).unwrap()
+        // hlx:218
+    }
+    // hlx:220
+    #[test]
+    // hlx:221
+    fn apparatus_roles_exclude_a_proxy_without_selecting_the_correct_origin() {
+        // hlx:222
+        let source = [
+            t("a", "first", "b"),
+            t("b", "next", "c"),
+            t("c", "mark", "c"),
+        ];
+        // hlx:223
+        let observed = t("a", "response", "c");
+        // hlx:224
+        let target = [
+            t("X", "in", "P"),
+            t("P", "out", "Y"),
+            t("Y", "k", "Z"),
+            t("Z", "l", "Z"),
+        ];
+        // hlx:225
+        assert_eq!(
+            run(&source, &observed, &target, "effect"),
+            Match::Candidate(t("P", "effect", "Z"))
+        );
+        // hlx:227
+        let devices = BTreeSet::from(["X".into(), "Y".into(), "Z".into()]);
+        // hlx:228
+        let match_roles = |facts: &[Triple]| {
+            super::predict(
+                facts,
+                &observed,
+                &target,
+                &BTreeMap::new(),
+                "effect",
+                Some((&devices, &devices)),
+            )
+            .unwrap()
+        };
+        // hlx:229
+        assert_eq!(match_roles(&source), Match::Abstain("missing_structure"));
+        // hlx:230
+        let aligned = [
+            t("a", "left", "m"),
+            t("m", "right", "b"),
+            t("b", "next", "c"),
+            t("c", "mark", "c"),
+        ];
+        // hlx:231
+        assert_eq!(
+            match_roles(&aligned),
+            Match::Candidate(t("X", "effect", "Z"))
+        );
+        // hlx:232
+    }
+    // hlx:234
+    #[test]
+    // hlx:235
+    fn a_loop_endpoint_must_be_permitted_in_both_roles() {
+        // hlx:236
+        let source = [t("a", "tag", "a")];
+        // hlx:237
+        let observed = t("a", "out", "a");
+        // hlx:238
+        let facts = [t("X", "red", "X"), t("Y", "red", "Y")];
+        // hlx:239
+        let subjects = BTreeSet::from(["X".into(), "Y".into()]);
+        // hlx:240
+        let objects = BTreeSet::from(["Y".into()]);
+        // hlx:241
+        let result = super::predict(
+            &source,
+            &observed,
+            &facts,
+            &BTreeMap::new(),
+            "maybe",
+            Some((&subjects, &objects)),
+        )
+        .unwrap();
+        // hlx:242
+        assert_eq!(result, Match::Candidate(t("Y", "maybe", "Y")));
+        // hlx:243
+        let others = BTreeSet::from(["X".into()]);
+        // hlx:244
+        let disjoint = super::predict(
+            &source,
+            &observed,
+            &facts,
+            &BTreeMap::new(),
+            "maybe",
+            Some((&others, &objects)),
+        )
+        .unwrap();
+        // hlx:245
+        assert_eq!(disjoint, Match::Abstain("missing_structure"));
+        // hlx:246
+    }
+    // hlx:248
+    #[test]
+    // hlx:249
+    fn diamond_with_a_join_requires_four_distinct_entities() {
+        // hlx:250
         let source = [
             t("a", "r", "b"),
             t("a", "s", "c"),
             t("b", "r", "d"),
             t("c", "s", "d"),
         ];
-        // hlx:210
+        // hlx:251
         let observed = t("a", "reach", "d");
-        // hlx:211
+        // hlx:252
         let facts = [
             t("p", "red", "q"),
             t("p", "blue", "r"),
             t("q", "red", "s"),
             t("r", "blue", "s"),
         ];
-        // hlx:212
+        // hlx:253
         assert_eq!(
             run(&source, &observed, &facts, "can"),
             Match::Candidate(t("p", "can", "s"))
         );
-        // hlx:213
+        // hlx:254
         let mut split = facts.clone();
-        // hlx:214
+        // hlx:255
         split[3][2] = "different".into();
-        // hlx:215
+        // hlx:256
         assert_eq!(
             run(&source, &observed, &split, "can"),
             Match::Abstain("missing_structure")
         );
-        // hlx:216
+        // hlx:257
         let mut collapsed = facts.clone();
-        // hlx:217
+        // hlx:258
         collapsed[1][2] = "q".into();
-        // hlx:218
+        // hlx:259
         collapsed[3][0] = "q".into();
-        // hlx:219
+        // hlx:260
         assert_eq!(
             run(&source, &observed, &collapsed, "can"),
             Match::Abstain("missing_structure")
         );
-        // hlx:220
+        // hlx:261
         let mut reversed = facts.clone();
-        // hlx:221
+        // hlx:262
         reversed[3].swap(0, 2);
-        // hlx:222
+        // hlx:263
         assert_eq!(
             run(&source, &observed, &reversed, "can"),
             Match::Abstain("missing_structure")
         );
-        // hlx:223
+        // hlx:264
     }
-    // hlx:225
+    // hlx:266
     #[test]
-    // hlx:226
+    // hlx:267
     fn anchors_fix_only_their_own_predicate_and_entities_use_a_separate_namespace() {
-        // hlx:227
+        // hlx:268
         let source = [t("a", "a", "b"), t("a", "s", "c")];
-        // hlx:228
+        // hlx:269
         let observed = t("b", "r", "c");
-        // hlx:229
+        // hlx:270
         let facts = [t("x", "x", "y"), t("x", "q", "z")];
-        // hlx:230
+        // hlx:271
         assert_eq!(
             run(&source, &observed, &facts, "o"),
             Match::Abstain("ambiguous")
         );
-        // hlx:231
+        // hlx:272
         let anchors = BTreeMap::from([("a".into(), "x".into())]);
-        // hlx:232
+        // hlx:273
         assert_eq!(
             predict(&source, &observed, &facts, &anchors, "o").unwrap(),
             Match::Candidate(t("y", "o", "z"))
         );
-        // hlx:233
+        // hlx:274
         for invalid in [
             vec![("a", "q"), ("s", "q")],
             vec![("a", "o")],
@@ -567,91 +698,91 @@ mod tests {
             vec![("other", "q")],
             vec![("s", "absent")],
         ] {
-            // hlx:234
+            // hlx:275
             let roles = invalid
                 .into_iter()
                 .map(|(s, p)| (s.into(), p.into()))
                 .collect();
-            // hlx:235
+            // hlx:276
             assert!(predict(&source, &observed, &facts, &roles, "o").is_err());
-            // hlx:236
+            // hlx:277
         }
-        // hlx:237
+        // hlx:278
         let observed_anchor = BTreeMap::from([("r".into(), "o".into()), ("a".into(), "x".into())]);
-        // hlx:238
+        // hlx:279
         assert_eq!(
             predict(&source, &observed, &facts, &observed_anchor, "o").unwrap(),
             Match::Candidate(t("y", "o", "z"))
         );
-        // hlx:239
+        // hlx:280
     }
-    // hlx:241
+    // hlx:282
     #[test]
-    // hlx:242
+    // hlx:283
     fn shared_outcome_predicate_is_bound_in_context_and_known_claims_count_toward_ambiguity() {
-        // hlx:243
+        // hlx:284
         let source = [t("a", "r", "b"), t("b", "s", "c")];
-        // hlx:244
+        // hlx:285
         let observed = t("a", "r", "c");
-        // hlx:245
+        // hlx:286
         let mut facts = vec![t("1", "link", "2"), t("2", "via", "3")];
-        // hlx:246
+        // hlx:287
         assert_eq!(
             run(&source, &observed, &facts, "link"),
             Match::Candidate(t("1", "link", "3"))
         );
-        // hlx:247
+        // hlx:288
         assert_eq!(
             run(&source, &observed, &facts, "unseen"),
             Match::Abstain("missing_structure")
         );
-        // hlx:248
+        // hlx:289
         facts.push(t("1", "link", "3"));
-        // hlx:249
+        // hlx:290
         assert_eq!(
             run(&source, &observed, &facts, "link"),
             Match::Abstain("already_known")
         );
-        // hlx:250
+        // hlx:291
         facts.push(t("2", "via", "4"));
-        // hlx:251
+        // hlx:292
         assert_eq!(
             run(&source, &observed, &facts, "link"),
             Match::Abstain("ambiguous")
         );
-        // hlx:252
+        // hlx:293
         facts.reverse();
-        // hlx:253
+        // hlx:294
         assert_eq!(
             run(&source, &observed, &facts, "link"),
             Match::Abstain("ambiguous")
         );
-        // hlx:254
+        // hlx:295
     }
-    // hlx:256
+    // hlx:297
     #[test]
-    // hlx:257
+    // hlx:298
     fn rejects_invalid_examples_and_target_data() {
-        // hlx:258
+        // hlx:299
         let base = [t("a", "r", "b")];
-        // hlx:259
+        // hlx:300
         let out = t("a", "o", "b");
-        // hlx:260
+        // hlx:301
         for invalid in [
             vec![],
             vec![base[0].clone(), base[0].clone()],
             vec![base[0].clone(), t("x", "r", "x")],
             vec![t(" ", "r", "b")],
         ] {
-            // hlx:261
+            // hlx:302
             assert!(validate_source(&invalid, &out).is_err());
-            // hlx:262
+            // hlx:303
         }
-        // hlx:263
+        // hlx:304
         assert!(validate_source(&base, &t("a", "r", "b")).is_err());
-        // hlx:264
+        // hlx:305
         assert!(validate_source(&base, &t("x", "o", "b")).is_err());
-        // hlx:265
+        // hlx:306
         assert!(predict(
             &base,
             &out,
@@ -660,43 +791,43 @@ mod tests {
             "k"
         )
         .is_err());
-        // hlx:266
+        // hlx:307
         assert!(predict(&base, &out, &[], &BTreeMap::new(), &"x".repeat(129)).is_err());
-        // hlx:267
+        // hlx:308
         assert_eq!(
             run(&base, &out, &[], "o"),
             Match::Abstain("missing_structure")
         );
-        // hlx:268
+        // hlx:309
     }
-    // hlx:270
+    // hlx:311
     #[test]
-    // hlx:271
+    // hlx:312
     fn exhaustion_after_a_candidate_gives_no_partial_authority() {
-        // hlx:272
+        // hlx:313
         let mut source = vec![t("center", "p", "center")];
-        // hlx:273
+        // hlx:314
         let mut target = vec![t("hub", "pin", "hub")];
-        // hlx:274
+        // hlx:315
         for i in 0..8 {
-            // hlx:275
+            // hlx:316
             source.push(t("center", "r", &format!("s{i}")));
-            // hlx:276
+            // hlx:317
         }
-        // hlx:277
+        // hlx:318
         for i in 0..10 {
-            // hlx:278
+            // hlx:319
             target.push(t("hub", "link", &format!("t{i}")));
-            // hlx:279
+            // hlx:320
         }
-        // hlx:280
+        // hlx:321
         assert_eq!(
             run(&source, &t("center", "out", "center"), &target, "maybe"),
             Match::Abstain("search_budget_exhausted")
         );
-        // hlx:281
+        // hlx:322
     }
-    // hlx:284
+    // hlx:325
     const PERMS: [[usize; 3]; 6] = [
         [0, 1, 2],
         [0, 2, 1],
@@ -705,23 +836,23 @@ mod tests {
         [2, 0, 1],
         [2, 1, 0],
     ];
-    // hlx:285
+    // hlx:326
     fn oracle(source: &[Triple], observed: &Triple, facts: &[Triple], outcome: &str) -> Match {
-        // hlx:286
+        // hlx:327
         let source_nodes = ["a", "b", "c"];
-        // hlx:287
+        // hlx:328
         let source_relations = ["r", "t", "o"];
-        // hlx:288
+        // hlx:329
         let nodes = ["X", "Y", "Z"];
-        // hlx:289
+        // hlx:330
         let predicates = ["P", "Q", "R"];
-        // hlx:290
+        // hlx:331
         let mut claims = BTreeSet::new();
-        // hlx:291
+        // hlx:332
         for entities in PERMS {
-            // hlx:292
+            // hlx:333
             for relations in PERMS {
-                // hlx:293
+                // hlx:334
                 let lift = |row: &Triple| {
                     let n = |value: &str| {
                         nodes[entities[source_nodes.iter().position(|v| *v == value).unwrap()]]
@@ -729,19 +860,19 @@ mod tests {
                     let p = source_relations.iter().position(|v| *v == row[1]).unwrap();
                     t(n(&row[0]), predicates[relations[p]], n(&row[2]))
                 };
-                // hlx:294
+                // hlx:335
                 let claim = lift(observed);
-                // hlx:295
+                // hlx:336
                 if claim[1] == outcome && source.iter().all(|edge| facts.contains(&lift(edge))) {
-                    // hlx:296
+                    // hlx:337
                     claims.insert(claim);
-                    // hlx:297
+                    // hlx:338
                 }
-                // hlx:298
+                // hlx:339
             }
-            // hlx:299
+            // hlx:340
         }
-        // hlx:300
+        // hlx:341
         match claims.len() {
             0 => Match::Abstain("missing_structure"),
             1 => {
@@ -754,13 +885,13 @@ mod tests {
             }
             _ => Match::Abstain("ambiguous"),
         }
-        // hlx:301
+        // hlx:342
     }
-    // hlx:303
+    // hlx:344
     #[test]
-    // hlx:304
+    // hlx:345
     fn exhaustive_small_targets_match_the_bijection_oracle() {
-        // hlx:305
+        // hlx:346
         let universe = [
             t("X", "P", "X"),
             t("X", "Q", "Y"),
@@ -772,7 +903,7 @@ mod tests {
             t("Z", "P", "Y"),
             t("Z", "P", "Z"),
         ];
-        // hlx:306
+        // hlx:347
         let shapes = [
             (
                 vec![t("a", "r", "b"), t("a", "t", "c")],
@@ -800,28 +931,28 @@ mod tests {
                 "R",
             ),
         ];
-        // hlx:307
+        // hlx:348
         for bits in 0..(1 << universe.len()) {
-            // hlx:308
+            // hlx:349
             let facts: Vec<_> = universe
                 .iter()
                 .enumerate()
                 .filter(|(i, _)| bits & (1 << i) != 0)
                 .map(|(_, e)| e.clone())
                 .collect();
-            // hlx:309
+            // hlx:350
             for (source, observed, outcome) in &shapes {
-                // hlx:310
+                // hlx:351
                 assert_eq!(
                     run(source, observed, &facts, outcome),
                     oracle(source, observed, &facts, outcome),
                     "target mask {bits} source {source:?}"
                 );
-                // hlx:311
+                // hlx:352
             }
-            // hlx:312
+            // hlx:353
         }
-        // hlx:313
+        // hlx:354
     }
-    // hlx:314
+    // hlx:355
 }

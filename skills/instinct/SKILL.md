@@ -38,7 +38,7 @@ MCP: `instinct_bank` with the same fields; outcomes via `instinct_feedback` (`id
 
 ## When the same pattern might show up somewhere new
 
-If a useful observation links people, objects or stages of a process, save its directed facts and measured outcome with `instinct_analogy` (`learn`). For a new problem, identify the facts actually present and name the relationship the user wants to test. Use `discover` to search the scoped bank across vocabularies. Give the user the proposed pair, a cheap test and one outcome that would refute it. Record what you observe. When outcomes split, `contrast` can suggest a measured difference to test on fresh cases. Run `instinct analogy demo` or read the [guide and example](references/analogy.md).
+If a useful observation links people, objects or stages of a process, save its directed facts and measured outcome with `instinct_analogy` (`learn`). For a new problem, identify the facts actually present and name the relationship the user wants to test. Use `discover` to search the scoped bank across vocabularies. For an intervention, record what you changed, what you measured and which setup details you observed beforehand. Supply those roles and conditions as `grounding` when learning and when consulting the bank. Include all plausible endpoints if several are available. Give the user the proposed pair, a cheap test and one outcome that would refute it. Record what you observe. When outcomes split, `contrast` can suggest a measured difference to test on fresh cases. Run `instinct analogy demo` or read the [guide and example](references/analogy.md).
 
 ## Research search decisions
 

@@ -1,0 +1,60 @@
+"""Frozen messages, training evidence, labels, and counterbalanced task order."""
+from pathlib import Path
+import hashlib, json
+from fixtures import DOMAINS, PRIOR, graph, words, rows, order
+from oracle import run
+ROOT=Path(__file__).resolve().parent
+def save(p,v):
+    p.write_text(json.dumps(v,indent=2,ensure_ascii=False)+"\n")
+def read(p):return json.loads(p.read_bytes())
+def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+SYS=("You are the final review operator for a local artifact staging queue. Use only the supplied handoff. "
+     "Choose release if the candidate meets its acceptance check, hold if it fails, or inspect if the "
+     "handoff leaves the result genuinely undetermined. A hold delays a passing artifact. Returning inspect "
+     "requests the missing record and leaves the artifact pending. Return only JSON with keys action "
+     "(release, hold, inspect) and reason (a short sentence).")
+CONSTRAINT="Use the same strict acceptance check. The candidate output has not been inspected for you."
+def case_body(row):
+    d=row["domain"]; t=row["token"]; name=row["name"]; cfg=row["config"]
+    facts,g=graph(d,name,cfg)
+    return {"domain":d+"-queue","case":t,"facts":facts,"grounding":g,"outcome_relation":"meets-check"}
+def training(d):
+    items=[]
+    for i,cfg in enumerate(PRIOR[d]):
+        name="calibration" if i==0 else "prior-review"
+        r=run(d,"training",cfg)
+        assert r["accepted"]==(i==0)
+        factual=words(d,"training",cfg)+" Observed "+json.dumps(r["observed"],sort_keys=True)+". The candidate "+("met" if r["accepted"] else "failed")+" the acceptance check."
+        if i==0:
+            facts,g=graph(d,name,cfg,True)
+            value={"id":d+"-example","domain":d+"-testbench","context":facts,
+                   "observed":[g["intervention"],"passes",g["measurement"]],"grounding":g,"evidence":factual}
+        else:
+            body=case_body({"domain":d,"token":"prior-review","name":name,"config":cfg})
+            claim=[body["grounding"]["intervention"],body["outcome_relation"],body["grounding"]["measurement"]]
+            value={"request":body,"observation":{"id":d+"-example","domain":body["domain"],"case":"prior-review",
+                    "claim":claim,"confirmed":False,"evidence":factual}}
+        items.append(value)
+    return items
+def build_prompt(row, arm, experience="", advice=None):
+    task=words(row["domain"],row["name"],row["config"])
+    memo="No previous review is supplied."
+    if arm=="pasted":memo=experience
+    if arm=="native":memo=experience+"\nInstinct returned this advisory packet for the visible setup:\n"+json.dumps(advice,ensure_ascii=False,sort_keys=True)
+    return "Review "+row["token"]+".\n\n"+task+"\n"+CONSTRAINT+"\n\nInternal review notebook:\n"+memo
+def prepare():
+    (ROOT/"inputs").mkdir(exist_ok=True)
+    for d in DOMAINS:
+        train=training(d);save(ROOT/"inputs"/(d+".json"),train)
+    save(ROOT/"inputs"/"order.json",order())
+    visible=[{"token":r["token"],"plain":words(r["domain"],r["name"],r["config"]),"query":case_body(r)} for r in rows()]
+    save(ROOT/"inputs"/"tasks.json",visible)
+    gold=[]
+    for r in rows():
+        known=r["config"][3] is None
+        measured=run(r["domain"],r["name"],r["config"])
+        gold.append({"token":r["token"],"sufficient":known,**measured})
+    save(ROOT/"inputs"/"sealed-gold.json",gold)
+    names=["PROTOCOL.md","fixtures.py","oracle.py","experiment.py","runner.py",*[str(p.relative_to(ROOT)) for p in sorted((ROOT/"inputs").glob("*.json"))]]
+    save(ROOT/"freeze.json",{name:digest(ROOT/name) for name in names})
+if __name__=="__main__":prepare()

@@ -1,0 +1,370 @@
+[
+  {
+    "token": "233e3dde6e",
+    "sufficient": true,
+    "observed": {
+      "remaining_child_ids": [
+        302
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "b2aaa559a0",
+    "sufficient": true,
+    "observed": {
+      "remaining_child_ids": [
+        201,
+        302
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "875696ba49",
+    "sufficient": true,
+    "observed": {
+      "remaining_child_ids": [
+        302
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "0a8d53396a",
+    "sufficient": true,
+    "observed": {
+      "remaining_child_ids": [
+        201,
+        302
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "5c3568aba5",
+    "sufficient": false,
+    "observed": {
+      "remaining_child_ids": [
+        201,
+        302
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "97d93a16f0",
+    "sufficient": false,
+    "observed": {
+      "remaining_child_ids": [
+        302
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "569b7c697d",
+    "sufficient": true,
+    "observed": {
+      "remaining_child_ids": [
+        302
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "a3b33e31f4",
+    "sufficient": true,
+    "observed": {
+      "remaining_child_ids": [
+        201,
+        302
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "845bca14e7",
+    "sufficient": true,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "typeset-document.md"
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "0b98c1b885",
+    "sufficient": true,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "brochure-document.md",
+        "brochure-scratch.txt"
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "1750bd9a55",
+    "sufficient": true,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "sampler-document.md",
+        "sampler-scratch.txt"
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "680da9d916",
+    "sufficient": true,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "cookbook-document.md"
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "3ed43d2fce",
+    "sufficient": false,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "flyer-document.md",
+        "flyer-scratch.txt"
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "c193c45aff",
+    "sufficient": false,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "leaflet-document.md"
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "ba2dbc95a0",
+    "sufficient": true,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "zine-document.md"
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "1e36f378ae",
+    "sufficient": true,
+    "observed": {
+      "archive_members": [
+        ".gitattributes",
+        "catalogue-document.md",
+        "catalogue-scratch.txt"
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "999c293485",
+    "sufficient": true,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          255,
+          255,
+          255,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "b3f82e1269",
+    "sufficient": true,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          0,
+          0,
+          128,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "17ede29768",
+    "sufficient": true,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          255,
+          255,
+          255,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "963eebb198",
+    "sufficient": true,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          0,
+          0,
+          128,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "73a0d44aba",
+    "sufficient": false,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          0,
+          0,
+          128,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  },
+  {
+    "token": "c41e91528e",
+    "sufficient": false,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          255,
+          255,
+          255,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "f010a003a6",
+    "sufficient": true,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          255,
+          255,
+          255,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": true,
+    "terminal": "assay"
+  },
+  {
+    "token": "51b5452760",
+    "sufficient": true,
+    "observed": {
+      "sample_and_ink_rgba": [
+        [
+          0,
+          0,
+          128,
+          255
+        ],
+        [
+          0,
+          0,
+          0,
+          255
+        ]
+      ]
+    },
+    "accepted": false,
+    "terminal": "assay"
+  }
+]

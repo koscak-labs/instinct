@@ -1,0 +1,13 @@
+{
+  "PROTOCOL.md": "d4712b495bac515ebaea0e46f0f6312886b14c5d79ef86833174bfea937c3fec",
+  "fixtures.py": "e54be20633f439c1e494201053082764e10e91bab8d6aacc1b9ab0f58459aace",
+  "oracle.py": "40f92585badc39a34231d8d814413894bb8b23e486b55e5f01fdb986b9cb1641",
+  "experiment.py": "62bc675159f542ad2fb6bd619801bd81bc18e92f6bcca75ea47acc81950cd511",
+  "runner.py": "75839f4cd0e4d3cba5cdecd5a44d87f734ff6ba73444dd8b104c5d42a23ac66e",
+  "inputs/catalog.json": "20b8206879874762bdc6928d8c63fc71f69e4efde664a27e906bdc925998cf4d",
+  "inputs/imaging.json": "d8451399833d700a0e7012fdfb5b4580e42c50bc151d5fa49d8cb4d06564c858",
+  "inputs/order.json": "875d08b13bc00efad16313567a91acff464326bc42ba8525b853c59be6dabfe4",
+  "inputs/packaging.json": "dc5c6724a27cb2cfbd8c40441207b65eaac648a0efee26dfe04eb62d4f4c5715",
+  "inputs/sealed-gold.json": "5356b7e2f1ab8a8281d4128908edfcd32201e08f593f32e47ff524de98362d8e",
+  "inputs/tasks.json": "6c922c73db5eef071f0bf44985bba29edd1486e8a7db957e1b039822b2746de8"
+}

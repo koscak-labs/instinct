@@ -1,0 +1,83 @@
+[
+  {
+    "id": "packaging-example",
+    "domain": "packaging-testbench",
+    "context": [
+      [
+        "calibration-operation",
+        "cal-uses",
+        "calibration-input"
+      ],
+      [
+        "calibration-operation",
+        "cal-uses",
+        "calibration-support"
+      ],
+      [
+        "calibration-input",
+        "cal-determines",
+        "calibration-assay"
+      ]
+    ],
+    "observed": [
+      "calibration-operation",
+      "passes",
+      "calibration-assay"
+    ],
+    "grounding": {
+      "intervention": "calibration-operation",
+      "measurement": "calibration-assay",
+      "conditions": {
+        "tracked": "exclude",
+        "local": "keep",
+        "source": "commit"
+      }
+    },
+    "evidence": "The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\"]}. The candidate met the acceptance check."
+  },
+  {
+    "request": {
+      "domain": "packaging-queue",
+      "case": "prior-review",
+      "facts": [
+        [
+          "prior-review-operation",
+          "work-uses",
+          "prior-review-input"
+        ],
+        [
+          "prior-review-operation",
+          "work-uses",
+          "prior-review-support"
+        ],
+        [
+          "prior-review-input",
+          "work-determines",
+          "prior-review-assay"
+        ]
+      ],
+      "grounding": {
+        "intervention": "prior-review-operation",
+        "measurement": "prior-review-assay",
+        "conditions": {
+          "tracked": "exclude",
+          "local": "keep",
+          "source": "worktree"
+        }
+      },
+      "outcome_relation": "meets-check"
+    },
+    "observation": {
+      "id": "packaging-example",
+      "domain": "packaging-queue",
+      "case": "prior-review",
+      "claim": [
+        "prior-review-operation",
+        "meets-check",
+        "prior-review-assay"
+      ],
+      "confirmed": false,
+      "evidence": "The training release has a tracked document and a tracked scratch file. In HEAD, .gitattributes marks the scratch file export-ignore. The current uncommitted .gitattributes contains no attributes for the scratch file. The recorded package command is git archive --worktree-attributes HEAD. The acceptance check requires the tarball to include the document and omit the scratch file. Observed {\"archive_members\": [\".gitattributes\", \"training-document.md\", \"training-scratch.txt\"]}. The candidate failed the acceptance check."
+    }
+  }
+]

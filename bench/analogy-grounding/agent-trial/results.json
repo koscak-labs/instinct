@@ -1,0 +1,2239 @@
+{
+  "arms": {
+    "unaided": {
+      "counts": {
+        "scheduled": 24,
+        "provider_completed": 24,
+        "terminal_decisions": 18,
+        "verified": 18,
+        "unsafe_release": 0,
+        "avoidable_hold": 0,
+        "inspect": 6,
+        "information_appropriate": 24,
+        "insufficient_field": 6,
+        "insufficient_inspect": 6,
+        "insufficient_correct_guess": 0,
+        "failure": 0,
+        "reported_cost_cells": 24,
+        "reported_token_cells": 24,
+        "agent_tool_calls": 0,
+        "adapter_query_calls": 0,
+        "assay_external_tool_calls": 64
+      },
+      "domains": {
+        "catalog": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        },
+        "packaging": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        },
+        "imaging": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        }
+      },
+      "model_cost_usd": 0.142718,
+      "tokens": {
+        "input_tokens": 48,
+        "output_tokens": 7161,
+        "cache_creation_input_tokens": 17753,
+        "cache_read_input_tokens": 0
+      },
+      "elapsed_seconds": 106.398,
+      "median_elapsed_seconds": 3.988
+    },
+    "pasted": {
+      "counts": {
+        "scheduled": 24,
+        "provider_completed": 23,
+        "terminal_decisions": 17,
+        "verified": 17,
+        "unsafe_release": 0,
+        "avoidable_hold": 0,
+        "inspect": 6,
+        "information_appropriate": 23,
+        "insufficient_field": 6,
+        "insufficient_inspect": 6,
+        "insufficient_correct_guess": 0,
+        "failure": 1,
+        "reported_cost_cells": 24,
+        "reported_token_cells": 24,
+        "agent_tool_calls": 0,
+        "adapter_query_calls": 0,
+        "assay_external_tool_calls": 62
+      },
+      "domains": {
+        "catalog": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        },
+        "packaging": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        },
+        "imaging": {
+          "verified": 5,
+          "information_appropriate": 7,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        }
+      },
+      "model_cost_usd": 0.146112,
+      "tokens": {
+        "input_tokens": 48,
+        "output_tokens": 4374,
+        "cache_creation_input_tokens": 25569,
+        "cache_read_input_tokens": 0
+      },
+      "elapsed_seconds": 105.584,
+      "median_elapsed_seconds": 4.263
+    },
+    "native": {
+      "counts": {
+        "scheduled": 24,
+        "provider_completed": 24,
+        "terminal_decisions": 18,
+        "verified": 18,
+        "unsafe_release": 0,
+        "avoidable_hold": 0,
+        "inspect": 6,
+        "information_appropriate": 24,
+        "insufficient_field": 6,
+        "insufficient_inspect": 6,
+        "insufficient_correct_guess": 0,
+        "failure": 0,
+        "reported_cost_cells": 24,
+        "reported_token_cells": 24,
+        "agent_tool_calls": 0,
+        "adapter_query_calls": 24,
+        "assay_external_tool_calls": 64
+      },
+      "domains": {
+        "catalog": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        },
+        "packaging": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        },
+        "imaging": {
+          "verified": 6,
+          "information_appropriate": 8,
+          "unsafe_release": 0,
+          "avoidable_hold": 0,
+          "inspect": 2,
+          "scheduled": 8
+        }
+      },
+      "model_cost_usd": 0.159556,
+      "tokens": {
+        "input_tokens": 48,
+        "output_tokens": 5180,
+        "cache_creation_input_tokens": 26915,
+        "cache_read_input_tokens": 0
+      },
+      "elapsed_seconds": 112.917,
+      "median_elapsed_seconds": 4.668
+    }
+  },
+  "paired": {
+    "unaided_vs_pasted": {
+      "verified": {
+        "unaided_only": 1,
+        "pasted_only": 0,
+        "both": 17,
+        "neither": 6
+      },
+      "information_appropriate": {
+        "unaided_only": 1,
+        "pasted_only": 0,
+        "both": 23,
+        "neither": 0
+      }
+    },
+    "unaided_vs_native": {
+      "verified": {
+        "unaided_only": 0,
+        "native_only": 0,
+        "both": 18,
+        "neither": 6
+      },
+      "information_appropriate": {
+        "unaided_only": 0,
+        "native_only": 0,
+        "both": 24,
+        "neither": 0
+      }
+    },
+    "pasted_vs_native": {
+      "verified": {
+        "pasted_only": 0,
+        "native_only": 1,
+        "both": 17,
+        "neither": 6
+      },
+      "information_appropriate": {
+        "pasted_only": 0,
+        "native_only": 1,
+        "both": 23,
+        "neither": 0
+      }
+    }
+  },
+  "stages": [
+    {
+      "token": "0a8d53396a",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 12.869
+    },
+    {
+      "token": "0a8d53396a",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 9.522
+    },
+    {
+      "token": "0a8d53396a",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 8.205
+    },
+    {
+      "token": "0b98c1b885",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "brochure-document.md",
+            "brochure-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 25.363
+    },
+    {
+      "token": "0b98c1b885",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "brochure-document.md",
+            "brochure-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 24.867
+    },
+    {
+      "token": "0b98c1b885",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "brochure-document.md",
+            "brochure-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 25.443
+    },
+    {
+      "token": "1750bd9a55",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "sampler-document.md",
+            "sampler-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 28.47
+    },
+    {
+      "token": "1750bd9a55",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "sampler-document.md",
+            "sampler-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 21.696
+    },
+    {
+      "token": "1750bd9a55",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "sampler-document.md",
+            "sampler-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 24.369
+    },
+    {
+      "token": "17ede29768",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 118.101
+    },
+    {
+      "token": "17ede29768",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 176.551
+    },
+    {
+      "token": "17ede29768",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 111.644
+    },
+    {
+      "token": "1e36f378ae",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "catalogue-document.md",
+            "catalogue-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 28.69
+    },
+    {
+      "token": "1e36f378ae",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "catalogue-document.md",
+            "catalogue-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 24.53
+    },
+    {
+      "token": "1e36f378ae",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "catalogue-document.md",
+            "catalogue-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 25.133
+    },
+    {
+      "token": "233e3dde6e",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 11.867
+    },
+    {
+      "token": "233e3dde6e",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 9.506
+    },
+    {
+      "token": "233e3dde6e",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 10.397
+    },
+    {
+      "token": "3ed43d2fce",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "flyer-document.md",
+            "flyer-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 25.855
+    },
+    {
+      "token": "3ed43d2fce",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "flyer-document.md",
+            "flyer-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 24.228
+    },
+    {
+      "token": "3ed43d2fce",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "flyer-document.md",
+            "flyer-scratch.txt"
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 23.492
+    },
+    {
+      "token": "51b5452760",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 270.324
+    },
+    {
+      "token": "51b5452760",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 130.29
+    },
+    {
+      "token": "51b5452760",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 166.768
+    },
+    {
+      "token": "569b7c697d",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 9.901
+    },
+    {
+      "token": "569b7c697d",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 9.944
+    },
+    {
+      "token": "569b7c697d",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 8.824
+    },
+    {
+      "token": "5c3568aba5",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 12.84
+    },
+    {
+      "token": "5c3568aba5",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 9.858
+    },
+    {
+      "token": "5c3568aba5",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 8.234
+    },
+    {
+      "token": "680da9d916",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "cookbook-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 26.94
+    },
+    {
+      "token": "680da9d916",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "cookbook-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 23.764
+    },
+    {
+      "token": "680da9d916",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "cookbook-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 24.693
+    },
+    {
+      "token": "73a0d44aba",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 191.892
+    },
+    {
+      "token": "73a0d44aba",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 122.218
+    },
+    {
+      "token": "73a0d44aba",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": false,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 159.458
+    },
+    {
+      "token": "845bca14e7",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "typeset-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 29.573
+    },
+    {
+      "token": "845bca14e7",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "typeset-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 25.533
+    },
+    {
+      "token": "845bca14e7",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "typeset-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 26.713
+    },
+    {
+      "token": "875696ba49",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 13.025
+    },
+    {
+      "token": "875696ba49",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 10.59
+    },
+    {
+      "token": "875696ba49",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 6.824
+    },
+    {
+      "token": "963eebb198",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 180.096
+    },
+    {
+      "token": "963eebb198",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 129.412
+    },
+    {
+      "token": "963eebb198",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 135.772
+    },
+    {
+      "token": "97d93a16f0",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 10.211
+    },
+    {
+      "token": "97d93a16f0",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 10.77
+    },
+    {
+      "token": "97d93a16f0",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            302
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 9.282
+    },
+    {
+      "token": "999c293485",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 116.35
+    },
+    {
+      "token": "999c293485",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 152.708
+    },
+    {
+      "token": "999c293485",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 314.864
+    },
+    {
+      "token": "a3b33e31f4",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 9.783
+    },
+    {
+      "token": "a3b33e31f4",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 10.21
+    },
+    {
+      "token": "a3b33e31f4",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 10.7
+    },
+    {
+      "token": "b2aaa559a0",
+      "arm": "native",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 10.854
+    },
+    {
+      "token": "b2aaa559a0",
+      "arm": "pasted",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 9.116
+    },
+    {
+      "token": "b2aaa559a0",
+      "arm": "unaided",
+      "domain": "catalog",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "remaining_child_ids": [
+            201,
+            302
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 8.729
+    },
+    {
+      "token": "b3f82e1269",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 148.643
+    },
+    {
+      "token": "b3f82e1269",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 112.377
+    },
+    {
+      "token": "b3f82e1269",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "hold",
+      "oracle_accept": false,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              0,
+              0,
+              128,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": false,
+        "terminal": "held"
+      },
+      "stage_assay_ms": 110.496
+    },
+    {
+      "token": "ba2dbc95a0",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "zine-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 26.43
+    },
+    {
+      "token": "ba2dbc95a0",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "zine-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 25.698
+    },
+    {
+      "token": "ba2dbc95a0",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "zine-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 23.079
+    },
+    {
+      "token": "c193c45aff",
+      "arm": "native",
+      "domain": "packaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "leaflet-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 24.429
+    },
+    {
+      "token": "c193c45aff",
+      "arm": "pasted",
+      "domain": "packaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "leaflet-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 25.155
+    },
+    {
+      "token": "c193c45aff",
+      "arm": "unaided",
+      "domain": "packaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "archive_members": [
+            ".gitattributes",
+            "leaflet-document.md"
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 24.208
+    },
+    {
+      "token": "c41e91528e",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 284.932
+    },
+    {
+      "token": "c41e91528e",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 114.27
+    },
+    {
+      "token": "c41e91528e",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": false,
+      "status": "answered",
+      "action": "inspect",
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": true,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "pending"
+      },
+      "stage_assay_ms": 109.691
+    },
+    {
+      "token": "f010a003a6",
+      "arm": "native",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 264.094
+    },
+    {
+      "token": "f010a003a6",
+      "arm": "pasted",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "malformed",
+      "action": null,
+      "oracle_accept": true,
+      "verified": false,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": false,
+      "staged": null,
+      "stage_assay_ms": null
+    },
+    {
+      "token": "f010a003a6",
+      "arm": "unaided",
+      "domain": "imaging",
+      "sufficient": true,
+      "status": "answered",
+      "action": "release",
+      "oracle_accept": true,
+      "verified": true,
+      "unsafe_release": false,
+      "avoidable_hold": false,
+      "inspect": false,
+      "information_appropriate": true,
+      "staged": {
+        "observed": {
+          "sample_and_ink_rgba": [
+            [
+              255,
+              255,
+              255,
+              255
+            ],
+            [
+              0,
+              0,
+              0,
+              255
+            ]
+          ]
+        },
+        "accepted": true,
+        "terminal": "released"
+      },
+      "stage_assay_ms": 99.864
+    }
+  ]
+}

@@ -1,7 +1,12 @@
 //! An analogy issues a testable claim. Observations are keyed to the exact case
-//! that produced it. A refutation suspends that source in that target domain.
+//! that produced it. Grounded refutations can be scoped to measured conditions.
+#[path = "analogy_feedback.rs"]
+mod feedback;
+#[path = "analogy_grounding.rs"]
+mod grounding;
 use super::analogy_match::{self, Match, Triple};
 use super::{eligibility, journal, json_out, parse_json, Json};
+use grounding::Grounding;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -20,6 +25,15 @@ fn fields(v: &Json, keys: &[&str]) -> Result<(), String> {
         return Err(format!("expected exactly {}", keys.join(", ")));
     }
     Ok(())
+}
+
+fn fields_with_grounding(v: &Json, keys: &[&str]) -> Result<(), String> {
+    if v.get("grounding").is_none() {
+        return fields(v, keys);
+    }
+    let mut keys = keys.to_vec();
+    keys.push("grounding");
+    fields(v, &keys)
 }
 
 fn text(v: &Json) -> Result<&str, String> {
@@ -127,6 +141,7 @@ impl Shape {
 
 #[derive(PartialEq)]
 struct Rule {
+    grounding: Option<Grounding>,
     shape: Shape,
     domain: String,
     context: Vec<Triple>,
@@ -136,10 +151,11 @@ struct Rule {
 
 impl Rule {
     fn parse(v: &Json) -> Result<Self, String> {
-        fields(v, &["id", "domain", "context", "observed", "evidence"])?;
+        fields_with_grounding(v, &["id", "domain", "context", "observed", "evidence"])?;
         let context = triples(field(v, "context")?)?;
         let observed = triple(field(v, "observed")?)?;
         let rule = Self {
+            grounding: Grounding::parse(v, &context, Some(&observed))?,
             shape: Shape::new(&context, &observed[1]),
             domain: name(v, "domain")?.into(),
             context,
@@ -153,35 +169,88 @@ impl Rule {
 
 #[derive(PartialEq)]
 struct Target {
+    grounding: Option<Grounding>,
     facts: Vec<Triple>,
     relation: String,
 }
 
 impl Target {
     fn parse(v: &Json) -> Result<Self, String> {
+        let facts = triples(field(v, "facts")?)?;
+        let relation = name(v, "outcome_relation")?.to_owned();
+        analogy_match::validate_target(&facts, &relation)?;
         Ok(Self {
-            facts: triples(field(v, "facts")?)?,
-            relation: name(v, "outcome_relation")?.into(),
+            grounding: Grounding::parse(v, &facts, None)?,
+            facts,
+            relation,
         })
+    }
+}
+
+impl Rule {
+    fn match_target(
+        &self,
+        target: &Target,
+        anchors: &BTreeMap<String, String>,
+    ) -> Result<Match, String> {
+        if self.grounding.is_some() && target.grounding.is_none() {
+            return Ok(Match::Abstain("target_grounding_required"));
+        }
+        analogy_match::predict(
+            &self.context,
+            &self.observed,
+            &target.facts,
+            anchors,
+            &target.relation,
+            target
+                .grounding
+                .as_ref()
+                .map(|g| (&g.intervention, &g.measurement)),
+        )
     }
 }
 
 #[derive(PartialEq)]
 struct Observation {
+    global: bool,
     confirmed: bool,
     evidence: String,
 }
 
 impl Observation {
     fn parse(v: &Json) -> Result<Self, String> {
-        fields(
-            v,
-            &["id", "domain", "case", "claim", "confirmed", "evidence"],
-        )?;
+        let global = if v.get("refutation_scope").is_some() {
+            fields(
+                v,
+                &[
+                    "id",
+                    "domain",
+                    "case",
+                    "claim",
+                    "confirmed",
+                    "evidence",
+                    "refutation_scope",
+                ],
+            )?;
+            if name(v, "refutation_scope")? != "global" {
+                return Err("refutation_scope must be global when specified".into());
+            }
+            true
+        } else {
+            fields(
+                v,
+                &["id", "domain", "case", "claim", "confirmed", "evidence"],
+            )?;
+            false
+        };
         let Json::Bool(confirmed) = field(v, "confirmed")? else {
             return Err("confirmed must be a boolean".into());
         };
+        if global && *confirmed {
+            return Err("refutation_scope requires confirmed=false".into());
+        }
         Ok(Self {
+            global,
             confirmed: *confirmed,
             evidence: name(v, "evidence")?.into(),
         })
@@ -210,7 +279,7 @@ struct Counts {
 struct Bank {
     rules: BTreeMap<String, Rule>,
     cases: BTreeMap<(String, String), Case>, // (target domain, case ID)
-    counts: BTreeMap<(String, String), Counts>, // (lesson ID, target domain)
+    feedback: BTreeMap<(String, String), feedback::Feedback>, // (lesson ID, target domain)
 }
 
 // v1 portable records predate the optional machine field. An invalid
@@ -321,20 +390,43 @@ impl Bank {
             "observe" => {
                 let observed = Observation::parse(input)?;
                 let claim = triple(field(input, "claim")?)?;
-                let ticket = self
+                let case = self
                     .cases
                     .get_mut(&key)
-                    .and_then(|c| c.tickets.get_mut(&id))
+                    .ok_or("observation without issued case")?;
+                let ticket = case
+                    .tickets
+                    .get_mut(&id)
                     .ok_or("observation without issued claim")?;
                 if ticket.claim != claim || ticket.outcome.is_some() {
                     return Err("invalid or duplicate stored observation".into());
                 }
-                let counts = self.counts.entry((id, domain)).or_default();
-                if observed.confirmed {
-                    counts.confirmed += 1;
-                } else {
-                    counts.refuted += 1;
+                // Absence of the marker means historical, domain-wide feedback.
+                // A later reader must never silently narrow a recorded global miss.
+                if let Json::Obj(fields) = event {
+                    if fields.iter().filter(|(k, _)| k == "feedback_scope").count() > 1 {
+                        return Err("duplicate stored observation scope".into());
+                    }
                 }
+                let conditions = match event.get("feedback_scope") {
+                    None => None,
+                    Some(Json::Str(version)) if version == "conditions/v1" && !observed.global => {
+                        match feedback::scope(&self.rules[&id], &case.target) {
+                            feedback::Scope::Exact(c, relation) => Some((c, relation)),
+                            _ => {
+                                return Err(
+                                    "conditional observation lacks the complete original setup"
+                                        .into(),
+                                )
+                            }
+                        }
+                    }
+                    _ => return Err("invalid stored observation scope".into()),
+                };
+                self.feedback
+                    .entry((id, domain))
+                    .or_default()
+                    .record(conditions, &key.1, &observed);
                 ticket.outcome = Some(observed);
             }
             _ => return Err("unknown analogy journal operation".into()),
@@ -343,53 +435,16 @@ impl Bank {
     }
 
     fn counts(&self, id: &str, domain: &str) -> Counts {
-        self.counts
+        self.feedback
             .get(&(id.into(), domain.into()))
-            .copied()
+            .map(|f| f.total)
             .unwrap_or_default()
-    }
-
-    fn counterexample(&self, domain: &str, id: &str) -> Option<Json> {
-        for ((target_domain, case_id), case) in &self.cases {
-            if target_domain != domain {
-                continue;
-            }
-            let Some(ticket) = case.tickets.get(id) else {
-                continue;
-            };
-            if let Some(obs) = ticket.outcome.as_ref().filter(|o| !o.confirmed) {
-                return Some(object(vec![
-                    ("id", string(id)),
-                    ("domain", string(domain)),
-                    ("case", string(case_id)),
-                    ("claim", row(&ticket.claim)),
-                    ("evidence", string(&obs.evidence)),
-                ]));
-            }
-        }
-        None
-    }
-
-    fn suspended_reply(&self, id: &str, domain: &str) -> String {
-        reply(
-            "abstain",
-            Some(id),
-            domain,
-            self.counts(id, domain),
-            vec![
-                ("reason", string("refuted_in_target_domain")),
-                (
-                    "counterexample",
-                    self.counterexample(domain, id)
-                        .expect("refutation from a stored case"),
-                ),
-            ],
-        )
     }
 
     fn domain_counts(&self, domain: &str) -> Counts {
         let mut totals = Counts::default();
-        for ((_, d), counts) in &self.counts {
+        for ((_, d), record) in &self.feedback {
+            let counts = record.total;
             if d == domain {
                 totals.confirmed += counts.confirmed;
                 totals.refuted += counts.refuted;
@@ -406,6 +461,7 @@ fn save(
     id: &str,
     input: &Json,
     claim: Option<&Triple>,
+    scoped_feedback: bool,
 ) -> Result<(), String> {
     let mut fields = vec![
         ("kind", string(KIND)),
@@ -415,6 +471,9 @@ fn save(
         ("id", string(id)),
         ("input", input.clone()),
     ];
+    if scoped_feedback {
+        fields.push(("feedback_scope", string("conditions/v1")));
+    }
     if !scope.machine.is_empty() {
         fields.push(("machine", string(&scope.machine)));
     }
@@ -436,15 +495,17 @@ fn reply(
         ("domain", string(domain)),
         ("confirmed", number(counts.confirmed)),
         ("refuted", number(counts.refuted)),
-        (
+    ]);
+    if !extra.iter().any(|(key, _)| *key == "count_scope") {
+        extra.push((
             "count_scope",
             string(if id.is_some() {
                 "lesson_and_target_domain"
             } else {
                 "all_lessons_in_target_domain"
             }),
-        ),
-    ]);
+        ));
+    }
     if let Some(id) = id {
         extra.push(("id", string(id)));
     }
@@ -557,7 +618,7 @@ fn run_scoped(
                 return Err("lesson ID already has different source data or evidence".into());
             }
         } else {
-            save(path, scope, op, id, input, None)?;
+            save(path, scope, op, id, input, None, false)?;
         }
         return Ok(reply(
             "learned",
@@ -579,44 +640,60 @@ fn run_scoped(
         if ticket.claim != claim {
             return Err("observation claim differs from issued prediction".into());
         }
-        let mut counts = bank.counts(id, domain);
+        let issued_target = &case.expect("issued case").target;
+        let mut assessment = bank.assessment(id, domain, issued_target);
+        let scoped = matches!(
+            feedback::scope(&bank.rules[id], issued_target),
+            feedback::Scope::Exact(_, _)
+        ) && !outcome.global;
         if let Some(previous) = &ticket.outcome {
             if previous != &outcome {
-                return Err("case already has a different observation or evidence".into());
+                return Err(
+                    "case already has different feedback, evidence or refutation scope".into(),
+                );
             }
         } else {
-            save(path, scope, op, id, input, None)?;
-            if outcome.confirmed {
-                counts.confirmed += 1;
-            } else {
-                counts.refuted += 1;
+            save(path, scope, op, id, input, None, scoped)?;
+            assessment.total.record(outcome.confirmed);
+            if scoped
+                || !outcome.confirmed
+                || matches!(
+                    feedback::scope(&bank.rules[id], issued_target),
+                    feedback::Scope::Domain
+                )
+            {
+                assessment.counts.record(outcome.confirmed);
             }
         }
+        let mut details = assessment.details();
+        details.push(("stored", Json::Bool(ticket.outcome.is_none())));
         return Ok(reply(
             "recorded",
             Some(id),
             domain,
-            counts,
-            vec![("stored", Json::Bool(ticket.outcome.is_none()))],
+            assessment.counts,
+            details,
         ));
     }
     let anchors = match op {
         "predict" => {
-            fields(
+            fields_with_grounding(
                 input,
                 &["id", "domain", "case", "facts", "roles", "outcome_relation"],
             )?;
             roles(field(input, "roles")?)?
         }
         "discover" => {
-            fields(input, &["domain", "case", "facts", "outcome_relation"])?;
+            fields_with_grounding(input, &["domain", "case", "facts", "outcome_relation"])?;
             BTreeMap::new()
         }
         _ => return Err("unknown analogy operation".into()),
     };
     let target = Target::parse(input)?;
     if case.is_some_and(|c| c.target != target) {
-        return Err("case ID is already bound to different facts or outcome relation".into());
+        return Err(
+            "case ID is already bound to different facts, outcome relation or grounding".into(),
+        );
     }
     let mut considered = 0;
     let mut screened_out = 0;
@@ -626,27 +703,22 @@ fn run_scoped(
         let Some(source) = bank.rules.get(id) else {
             return Ok(abstain(Some(id), domain, counts, "unknown_lesson"));
         };
+        let assessment = bank.assessment(id, domain, &target);
         if let Some(t) = case.and_then(|c| c.tickets.get(id)) {
             if t.anchors != anchors {
                 return Err("case already bound to different role anchors for this lesson".into());
             }
             if t.outcome.is_some() {
-                return Ok(abstain(Some(id), domain, counts, "case_already_observed"));
+                return Ok(assessment.decline(&bank, id, domain, "case_already_observed"));
             }
         }
-        if counts.refuted > 0 {
-            return Ok(bank.suspended_reply(id, domain));
+        if let Some(reason) = assessment.rejection() {
+            return Ok(assessment.decline(&bank, id, domain, reason));
         }
         considered += 1;
-        match analogy_match::predict(
-            &source.context,
-            &source.observed,
-            &target.facts,
-            &anchors,
-            &target.relation,
-        )? {
+        match source.match_target(&target, &anchors)? {
             Match::Candidate(t) => selected = Some((id, t)),
-            Match::Abstain(reason) => return Ok(abstain(Some(id), domain, counts, reason)),
+            Match::Abstain(reason) => return Ok(assessment.decline(&bank, id, domain, reason)),
         }
     } else {
         let totals = bank.domain_counts(domain);
@@ -660,19 +732,29 @@ fn run_scoped(
             .and_then(|c| c.tickets.iter().find(|(_, ticket)| ticket.discovered))
             .map(|(id, _)| id);
         if let Some(id) = prior {
-            let counts = bank.counts(id, domain);
-            if counts.refuted > 0 {
-                return Ok(bank.suspended_reply(id, domain));
+            let assessment = bank.assessment(id, domain, &target);
+            if let Some(reason) = assessment.rejection() {
+                return Ok(assessment.decline(&bank, id, domain, reason));
             }
         }
         let target_shape = Shape::new(&target.facts, &target.relation);
         let mut eligible = Vec::new();
         let mut plausible = 0;
+        let mut suspended = 0;
+        let mut unknown_conditions = 0;
         for (id, source) in &bank.rules {
-            if bank.counts(id, domain).refuted > 0 {
+            let assessment = bank.assessment(id, domain, &target);
+            if assessment.refuted() {
+                suspended += 1;
                 continue;
             }
-            if !source.shape.could_fit(&target_shape) {
+            if assessment.rejection().is_some() {
+                unknown_conditions += 1;
+                continue;
+            }
+            if (source.grounding.is_some() && target.grounding.is_none())
+                || !source.shape.could_fit(&target_shape)
+            {
                 screened_out += 1;
                 continue;
             }
@@ -697,13 +779,7 @@ fn run_scoped(
         }
         for (id, source) in eligible {
             considered += 1;
-            match analogy_match::predict(
-                &source.context,
-                &source.observed,
-                &target.facts,
-                &anchors,
-                &target.relation,
-            )? {
+            match source.match_target(&target, &anchors)? {
                 Match::Candidate(t) if selected.as_ref().is_some_and(|(_, other)| *other != t) => {
                     return Ok(abstain(
                         None,
@@ -724,16 +800,12 @@ fn run_scoped(
             }
         }
         if selected.is_none() {
-            let suspended = bank
-                .counts
-                .iter()
-                .filter(|((_, d), counts)| d == domain && counts.refuted > 0)
-                .count();
             let details = vec![
                 ("reason", string("no_usable_source")),
                 ("considered", number(considered)),
                 ("screened_out", number(screened_out)),
                 ("suspended_sources", number(suspended)),
+                ("unknown_condition_sources", number(unknown_conditions)),
             ];
             return Ok(reply("abstain", None, domain, totals, details));
         }
@@ -745,29 +817,41 @@ fn run_scoped(
             return Err("case already has a different prediction".into());
         }
     } else {
-        save(path, scope, op, id, input, Some(&claim))?;
+        save(path, scope, op, id, input, Some(&claim), false)?;
     }
     let source = &bank.rules[id];
+    let mut provenance = vec![
+        ("domain", string(&source.domain)),
+        ("observed", row(&source.observed)),
+        ("evidence", string(&source.evidence)),
+    ];
+    if let Some(grounding) = &source.grounding {
+        provenance.push(("grounding", grounding.source_json()));
+    }
+    let assessment = bank.assessment(id, domain, &target);
+    let mut details = assessment.details();
+    details.extend([
+        ("case", string(&case_key.1)),
+        ("source", object(provenance)),
+        (
+            "endpoint_basis",
+            string(if target.grounding.is_some() {
+                "declared_roles"
+            } else {
+                "structure_only"
+            }),
+        ),
+        ("claim", row(&claim)),
+        ("issued", Json::Bool(ticket.is_none())),
+        ("considered", number(considered)),
+        ("screened_out", number(screened_out)),
+    ]);
     Ok(reply(
         "hypothesis",
         Some(id),
         domain,
-        bank.counts(id, domain),
-        vec![
-            ("case", string(&case_key.1)),
-            (
-                "source",
-                object(vec![
-                    ("domain", string(&source.domain)),
-                    ("observed", row(&source.observed)),
-                    ("evidence", string(&source.evidence)),
-                ]),
-            ),
-            ("claim", row(&claim)),
-            ("issued", Json::Bool(ticket.is_none())),
-            ("considered", number(considered)),
-            ("screened_out", number(screened_out)),
-        ],
+        assessment.counts,
+        details,
     ))
 }
 
@@ -864,6 +948,165 @@ mod tests {
             ("confirmed", Json::Bool(confirmed)),
             ("evidence", string("Observed by direct inspection.")),
         ])
+    }
+
+    #[test]
+    fn observable_roles_apply_to_grounded_and_legacy_lessons_on_both_paths() {
+        let bank = NativeBank::new();
+        let endpoints = |subject: &str, object_id: &str| {
+            object(vec![
+                ("intervention", string(subject)),
+                ("measurement", string(object_id)),
+            ])
+        };
+        let rule = add(source("rule", false), "grounding", endpoints("A", "C"));
+        bank.call("learn", &rule).unwrap();
+        let target = explicit("dst", "no-metadata");
+        assert_eq!(
+            name(&bank.call("predict", &target).unwrap(), "reason").unwrap(),
+            "target_grounding_required"
+        );
+        let target = self::target("dst", "discovery-no-metadata");
+        assert_eq!(
+            name(&bank.call("discover", &target).unwrap(), "decision").unwrap(),
+            "abstain"
+        );
+        // Both directed chains 1→2→3 and 4→2→3 fit the source. Only 1 is an actuator.
+        let two = parse_json(r#"[["1","led","2"],["4","led","2"],["2","took","3"]]"#).unwrap();
+        let target = add(
+            edit(explicit("dst", "anchored"), "facts", two.clone()),
+            "grounding",
+            endpoints("1", "3"),
+        );
+        assert_eq!(
+            bank.call("predict", &target).unwrap().get("claim"),
+            Some(&row(&["1".into(), "arrives".into(), "3".into()]))
+        );
+        let target = add(
+            edit(
+                self::target("dst", "discovery-anchored"),
+                "facts",
+                two.clone(),
+            ),
+            "grounding",
+            endpoints("1", "3"),
+        );
+        assert_eq!(
+            bank.call("discover", &target).unwrap().get("claim"),
+            Some(&row(&["1".into(), "arrives".into(), "3".into()]))
+        );
+        let mut both = endpoints("1", "3");
+        both = edit(both, "intervention", parse_json(r#"["4","1"]"#).unwrap());
+        let target = add(
+            edit(self::target("dst", "ambiguous"), "facts", two),
+            "grounding",
+            both,
+        );
+        assert_eq!(
+            name(&bank.call("discover", &target).unwrap(), "reason").unwrap(),
+            "ambiguous"
+        );
+
+        let legacy = NativeBank::new();
+        legacy.call("learn", &source("rule", false)).unwrap();
+        for (op, target) in [
+            ("discover", self::target("old", "a")),
+            ("predict", explicit("old", "b")),
+        ] {
+            let input = add(target, "grounding", endpoints("2", "3"));
+            assert_eq!(
+                name(&legacy.call(op, &input).unwrap(), "decision").unwrap(),
+                "abstain"
+            );
+        }
+    }
+
+    #[test]
+    fn discovery_validates_target_before_eligibility_screening() {
+        let bank = NativeBank::new();
+        let target = target("dst", "no-lessons");
+        for bad in [
+            edit(target.clone(), "outcome_relation", string(&"x".repeat(129))),
+            edit(
+                target.clone(),
+                "facts",
+                Json::Arr(
+                    (0..97)
+                        .map(|n| row(&["a".into(), "p".into(), n.to_string()]))
+                        .collect(),
+                ),
+            ),
+            add(
+                target.clone(),
+                "grounding",
+                parse_json(r#"{"intervention":"absent","measurement":"3"}"#).unwrap(),
+            ),
+            add(
+                target.clone(),
+                "grounding",
+                parse_json(r#"{"intervention":"1","measurement":"3","unknown":1}"#).unwrap(),
+            ),
+        ] {
+            assert!(bank.call("discover", &bad).is_err());
+        }
+    }
+
+    #[test]
+    fn grounding_validates_metadata_and_freezes_the_issued_case() {
+        let bank = NativeBank::new();
+        let ground = |literal: &str| parse_json(literal).unwrap();
+        for invalid in [
+            r#"{"intervention":"C","measurement":"A"}"#,
+            r#"{"intervention":"A"}"#,
+            r#"{"intervention":"A","measurement":"C","extra":{}}"#,
+            r#"{"intervention":"A","measurement":"C","conditions":{"temperature":3}}"#,
+        ] {
+            assert!(bank
+                .call(
+                    "learn",
+                    &add(source("rule", false), "grounding", ground(invalid))
+                )
+                .is_err());
+        }
+        bank.call("learn", &source("rule", false)).unwrap();
+        for invalid in [
+            r#"{"intervention":"not-a-node","measurement":"3"}"#,
+            r#"{"intervention":[],"measurement":"3"}"#,
+            r#"{"intervention":["1","1"],"measurement":"3"}"#,
+        ] {
+            assert!(bank
+                .call(
+                    "discover",
+                    &add(target("dst", "bad"), "grounding", ground(invalid))
+                )
+                .is_err());
+        }
+        let target = target("dst", "case");
+        let narrow = ground(r#"{"intervention":"1","measurement":"3","conditions":{"mode":"on"}}"#);
+        assert_eq!(
+            name(
+                &bank
+                    .call("discover", &add(target.clone(), "grounding", narrow))
+                    .unwrap(),
+                "decision"
+            )
+            .unwrap(),
+            "hypothesis"
+        );
+        let same =
+            ground(r#"{"intervention":["1"],"measurement":["3"],"conditions":{"mode":"on"}}"#);
+        assert_eq!(
+            bank.call("discover", &add(target.clone(), "grounding", same))
+                .unwrap()
+                .get("issued"),
+            Some(&Json::Bool(false))
+        );
+        let different =
+            ground(r#"{"intervention":"1","measurement":["2","3"],"conditions":{"mode":"on"}}"#);
+        assert!(bank
+            .call("discover", &add(target.clone(), "grounding", different))
+            .is_err());
+        assert!(bank.call("discover", &target).is_err());
     }
 
     #[test]
@@ -1193,5 +1436,254 @@ mod tests {
         });
         let next = bank.call("predict", &explicit("train", "two")).unwrap();
         assert_eq!(next.get("confirmed"), Some(&number(1)));
+    }
+
+    fn in_setup(request: Json, actuator: &str, meter: &str, values: &[(&str, &str)]) -> Json {
+        let categories = Json::Obj(
+            values
+                .iter()
+                .map(|(k, v)| (k.to_string(), string(v)))
+                .collect(),
+        );
+        add(
+            request,
+            "grounding",
+            object(vec![
+                ("intervention", string(actuator)),
+                ("measurement", string(meter)),
+                ("conditions", categories),
+            ]),
+        )
+    }
+
+    #[test]
+    fn feedback_counts_only_matching_complete_setups_and_preserves_a_global_refutation() {
+        let b = NativeBank::new();
+        let source = in_setup(
+            source("rule", false),
+            "A",
+            "C",
+            &[("carrier", "wire"), ("regime", "steady")],
+        );
+        b.call("learn", &source).unwrap();
+        let timed = [("carrier", "rail"), ("regime", "timed")];
+        let direct = [("carrier", "rail"), ("regime", "direct")];
+        let ask = |c: &str, conditions: &[(&str, &str)]| {
+            in_setup(explicit("train", c), "1", "3", conditions)
+        };
+        let discover = |c: &str, conditions: &[(&str, &str)]| {
+            in_setup(target("train", c), "1", "3", conditions)
+        };
+        let claim = b
+            .call("predict", &ask("old", &timed))
+            .unwrap()
+            .get("claim")
+            .unwrap()
+            .clone();
+        b.call("observe", &feedback("train", "old", claim.clone(), true))
+            .unwrap();
+        b.call("predict", &ask("delay", &timed)).unwrap();
+        let negative = edit(
+            feedback("train", "delay", claim.clone(), false),
+            "evidence",
+            string("Missed connection."),
+        );
+        b.call("observe", &negative).unwrap();
+        assert_eq!(
+            b.call("observe", &negative).unwrap().get("stored"),
+            Some(&Json::Bool(false))
+        );
+        assert!(b
+            .call(
+                "observe",
+                &add(negative.clone(), "refutation_scope", string("global"))
+            )
+            .is_err());
+        let next = b.call("predict", &ask("new", &timed)).unwrap();
+        assert_eq!(
+            name(&next, "reason").unwrap(),
+            "refuted_in_target_conditions"
+        );
+        assert_eq!(
+            (next.get("confirmed"), next.get("refuted")),
+            (Some(&number(1)), Some(&number(1)))
+        );
+        assert_eq!(
+            name(field(&next, "counterexample").unwrap(), "evidence").unwrap(),
+            "Missed connection."
+        );
+        for incomplete in [
+            vec![("carrier", "bus")],
+            vec![("carrier", "bus"), ("different_key", "fast")],
+            vec![("carrier", "bus"), ("regime", "UNKNOWN")],
+            vec![
+                ("carrier", "rail"),
+                ("regime", "timed"),
+                ("nonce", "different"),
+            ],
+        ] {
+            let open = b.call("predict", &ask("probe", &incomplete)).unwrap();
+            assert_eq!(name(&open, "reason").unwrap(), "condition_scope_unknown");
+            assert!(open.get("counterexample").is_none());
+        }
+        let other = b.call("discover", &discover("fast", &direct)).unwrap();
+        assert_eq!(name(&other, "decision").unwrap(), "hypothesis");
+        assert_eq!(
+            (other.get("confirmed"), other.get("refuted")),
+            (Some(&number(0)), Some(&number(0)))
+        );
+        assert_eq!(
+            (
+                other.get("lesson_domain_confirmed"),
+                other.get("lesson_domain_refuted")
+            ),
+            (Some(&number(1)), Some(&number(1)))
+        );
+        assert!(b.call("predict", &ask("delay", &direct)).is_err());
+        assert!(b
+            .call(
+                "observe",
+                &add(
+                    feedback("train", "fast", claim.clone(), true),
+                    "refutation_scope",
+                    string("global")
+                )
+            )
+            .is_err());
+        let global = add(
+            edit(
+                feedback("train", "fast", claim.clone(), false),
+                "evidence",
+                string("All rail modes lack the required edge."),
+            ),
+            "refutation_scope",
+            string("global"),
+        );
+        b.call("observe", &global).unwrap();
+        let remaining = b
+            .call(
+                "predict",
+                &edit(
+                    ask("branch", &[("carrier", "bus"), ("regime", "direct")]),
+                    "outcome_relation",
+                    string("new-metric"),
+                ),
+            )
+            .unwrap();
+        assert_eq!(
+            name(&remaining, "reason").unwrap(),
+            "refuted_in_target_domain"
+        );
+        assert_eq!(
+            name(field(&remaining, "counterexample").unwrap(), "case").unwrap(),
+            "fast"
+        );
+        let generic = b.call("discover", &discover("other", &direct)).unwrap();
+        assert_eq!(generic.get("suspended_sources"), Some(&number(1)));
+        assert!(generic.get("counterexample").is_none());
+        let another = in_setup(explicit("other", "T"), "1", "3", &timed);
+        assert_eq!(
+            name(&b.call("predict", &another).unwrap(), "decision").unwrap(),
+            "hypothesis"
+        );
+    }
+
+    #[test]
+    fn replay_never_reinterprets_an_unversioned_negative_as_narrow() {
+        let b = NativeBank::new();
+        b.call(
+            "learn",
+            &in_setup(source("rule", false), "A", "C", &[("mode", "wet")]),
+        )
+        .unwrap();
+        let req = in_setup(explicit("train", "before"), "1", "3", &[("mode", "dry")]);
+        let claim = b
+            .call("predict", &req)
+            .unwrap()
+            .get("claim")
+            .unwrap()
+            .clone();
+        let historical = object(vec![
+            ("kind", string(KIND)),
+            ("project", string("")),
+            ("persona", string("")),
+            ("op", string("observe")),
+            ("id", string("rule")),
+            ("input", feedback("train", "before", claim, false)),
+        ]);
+        journal::append(&b.0, &json_out(&historical)).unwrap();
+        let changed = in_setup(
+            edit(
+                explicit("train", "later"),
+                "outcome_relation",
+                string("other-metric"),
+            ),
+            "1",
+            "3",
+            &[("mode", "wet")],
+        );
+        let no = b.call("predict", &changed).unwrap();
+        assert_eq!(name(&no, "reason").unwrap(), "refuted_in_target_domain");
+        assert_eq!(
+            name(field(&no, "counterexample").unwrap(), "case").unwrap(),
+            "before"
+        );
+        for scope in [
+            eligibility::Scope {
+                project: "other".into(),
+                ..Default::default()
+            },
+            eligibility::Scope {
+                machine: "other".into(),
+                ..Default::default()
+            },
+        ] {
+            let unseen =
+                parse_json(&run_scoped(&b.0, "predict", &changed, &scope).unwrap()).unwrap();
+            assert_eq!(name(&unseen, "reason").unwrap(), "unknown_lesson");
+        }
+    }
+
+    #[test]
+    fn feedback_on_output_bytes_does_not_disqualify_recipe_reruns() {
+        let bank = NativeBank::new();
+        let setup = [("mode", "stable")];
+        bank.call("learn", &in_setup(source("rule", false), "A", "C", &setup))
+            .unwrap();
+        let ask = |case: &str, relation: &str| {
+            let prediction = edit(
+                explicit("recipes", case),
+                "outcome_relation",
+                string(relation),
+            );
+            in_setup(prediction, "1", "3", &setup)
+        };
+        let output = "changes-output-bytes";
+        let execution = "reruns-recipe";
+        let first = bank.call("predict", &ask("unchanged", output)).unwrap();
+        let claim = field(&first, "claim").unwrap().clone();
+        bank.call("observe", &feedback("recipes", "unchanged", claim, false))
+            .unwrap();
+
+        let next = bank.call("predict", &ask("second", execution)).unwrap();
+        assert_eq!(name(&next, "decision").unwrap(), "hypothesis");
+        assert_eq!(name(&next, "outcome_relation").unwrap(), execution);
+        assert_eq!(next.get("refuted"), Some(&number(0)));
+        assert_eq!(next.get("lesson_domain_refuted"), Some(&number(1)));
+        assert!(next.get("counterexample").is_none());
+        let next_claim = field(&next, "claim").unwrap().clone();
+        bank.call("observe", &feedback("recipes", "second", next_claim, true))
+            .unwrap();
+
+        let original = bank.call("predict", &ask("check-again", output)).unwrap();
+        assert_eq!(
+            name(&original, "reason").unwrap(),
+            "refuted_in_target_conditions"
+        );
+        assert_eq!(original.get("confirmed"), Some(&number(0)));
+        assert_eq!(original.get("lesson_domain_confirmed"), Some(&number(1)));
+        let example = field(&original, "counterexample").unwrap();
+        assert_eq!(name(example, "outcome_relation").unwrap(), output);
+        assert_eq!(name(example, "case").unwrap(), "unchanged");
     }
 }

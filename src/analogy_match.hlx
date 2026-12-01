@@ -146,13 +146,20 @@ TAC # Ok(())
 TTT # end
 TTT # end
 
-AAA # pub(super) fn predict(context: &[Triple], observed: &Triple, facts: &[Triple], roles: &BTreeMap<String, String>, outcome_relation: &str) -> Result<Match, String>
-AAC # validate_source(context, observed)?
-CAA # if facts.len() > MAX_FACTS || roles.len() > MAX_PREMISES + 1
-CAG # return Err(format!("at most {MAX_FACTS} target facts and {} role anchors are supported", MAX_PREMISES + 1))
+AAA # pub(super) fn validate_target(facts: &[Triple], outcome_relation: &str) -> Result<(), String>
+CAA # if facts.len() > MAX_FACTS
+CAG # return Err(format!("at most {MAX_FACTS} target facts are supported"))
 TTT # end
-AAC # validate_edges(facts)?
 AAC # symbol(outcome_relation)?
+TAC # validate_edges(facts)
+TTT # end
+
+AAA # pub(super) fn predict(context: &[Triple], observed: &Triple, facts: &[Triple], roles: &BTreeMap<String, String>, outcome_relation: &str, endpoints: Option<(&BTreeSet<String>, &BTreeSet<String>)>) -> Result<Match, String>
+AAC # validate_source(context, observed)?
+CAA # if roles.len() > MAX_PREMISES + 1
+CAG # return Err(format!("at most {} role anchors are supported", MAX_PREMISES + 1))
+TTT # end
+AAC # validate_target(facts,outcome_relation)?
 # Sort by declared symbols to make a bounded search independent of input row ordering.
 AAC # let mut source_rows: Vec<_> = context.iter().collect()
 AAC # source_rows.sort_unstable()
@@ -173,10 +180,12 @@ CAA # if !bind(&mut initial.predicates, p, q)
 CAG # return Err("role anchors must agree with the outcome relation and be injective".into())
 TTT # end
 TTT # end
+# Restrict every occurrence of the observed variables before exploring any embedding.
+AAC # let permitted = |source_node: usize, target_node: usize| endpoints.is_none_or(|(subjects, objects)| { let node = target.entities[target_node]; (source_node != observation[0] || subjects.contains(node)) && (source_node != observation[2] || objects.contains(node)) })
 AAC # let mut premises = Vec::new()
 AGA # for edge in edges
 AAC # let [s, p, o] = edge
-AAC # let options = target_edges.iter().copied().filter(|&[ts, tp, to]| (s == o) == (ts == to) && if initial.predicates[p] == UNBOUND { !initial.predicates.contains(&tp) } else { initial.predicates[p] == tp }).collect()
+AAC # let options = target_edges.iter().copied().filter(|&[ts, tp, to]| (s == o) == (ts == to) && permitted(s, ts) && permitted(o, to) && if initial.predicates[p] == UNBOUND { !initial.predicates.contains(&tp) } else { initial.predicates[p] == tp }).collect()
 AAC # premises.push(Premise { edge, options })
 TTT # end
 # Empty or constrained relations first; ties retain the sorted source order.
@@ -196,12 +205,44 @@ TAG # #[cfg(test)]
 CGC # mod tests
 TAC # use super::*;
 
+AAA # fn predict(context: &[Triple], observed: &Triple, facts: &[Triple], roles: &BTreeMap<String, String>, outcome_relation: &str) -> Result<Match, String>
+TAC # super::predict(context, observed, facts, roles, outcome_relation, None)
+TTT # end
+
 AAA # fn t(s: &str, p: &str, o: &str) -> Triple
 TAC # [s.into(), p.into(), o.into()]
 TTT # end
 
 AAA # fn run(source: &[Triple], observed: &Triple, facts: &[Triple], outcome: &str) -> Match
 TAC # predict(source, observed, facts, &BTreeMap::new(), outcome).unwrap()
+TTT # end
+
+TAG # #[test]
+AAA # fn apparatus_roles_exclude_a_proxy_without_selecting_the_correct_origin()
+AAC # let source = [t("a","first","b"),t("b","next","c"),t("c","mark","c")]
+AAC # let observed = t("a","response","c")
+AAC # let target = [t("X","in","P"),t("P","out","Y"),t("Y","k","Z"),t("Z","l","Z")]
+AAC # assert_eq!(run(&source,&observed,&target,"effect"),Match::Candidate(t("P","effect","Z")))
+# Every real entity is eligible for either role; no role selects X or Z by itself.
+AAC # let devices = BTreeSet::from(["X".into(),"Y".into(),"Z".into()])
+AAC # let match_roles = |facts: &[Triple]| super::predict(facts,&observed,&target,&BTreeMap::new(),"effect",Some((&devices,&devices))).unwrap()
+AAC # assert_eq!(match_roles(&source),Match::Abstain("missing_structure"))
+AAC # let aligned = [t("a","left","m"),t("m","right","b"),t("b","next","c"),t("c","mark","c")]
+AAC # assert_eq!(match_roles(&aligned),Match::Candidate(t("X","effect","Z")))
+TTT # end
+
+TAG # #[test]
+AAA # fn a_loop_endpoint_must_be_permitted_in_both_roles()
+AAC # let source = [t("a","tag","a")]
+AAC # let observed = t("a","out","a")
+AAC # let facts = [t("X","red","X"),t("Y","red","Y")]
+AAC # let subjects = BTreeSet::from(["X".into(),"Y".into()])
+AAC # let objects = BTreeSet::from(["Y".into()])
+AAC # let result = super::predict(&source,&observed,&facts,&BTreeMap::new(),"maybe",Some((&subjects,&objects))).unwrap()
+AAC # assert_eq!(result,Match::Candidate(t("Y","maybe","Y")))
+AAC # let others = BTreeSet::from(["X".into()])
+AAC # let disjoint = super::predict(&source,&observed,&facts,&BTreeMap::new(),"maybe",Some((&others,&objects))).unwrap()
+AAC # assert_eq!(disjoint,Match::Abstain("missing_structure"))
 TTT # end
 
 TAG # #[test]
