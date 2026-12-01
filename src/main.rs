@@ -16,6 +16,7 @@ mod concepts;
 mod consolidation;
 mod guard;
 mod session;
+mod corrections;
 mod outcomes;
 mod meter;
 mod eval;
@@ -23,6 +24,7 @@ mod mine;
 mod starter;
 mod rehearsal;
 mod trust;
+mod tripwire;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -1389,6 +1391,47 @@ fn anchor_counts(text: &str) -> HashMap<String, usize> {
     words.into_iter().map(|(k, v)| (k, v.len())).collect()
 }
 
+/// Keyword confidence for a delivery that rests on matched words alone (no embedding agreement). Two shared
+/// generic words open the trigger gate but score low on BM25, and those were the wrong lessons delivered on
+/// paraphrased questions; a lesson that really answers the question scores high. BM25 scores grow with the idf
+/// of the matched words, which grows as ln(lessons), so the floors do too (80 lessons: 17 and 14).
+/// A lesson is delivered when its score reaches `hi`, or reaches `lo` and is at least 1.5 times the best
+/// other lesson's score (a clear winner). Otherwise the recall stays silent. Applies from 20 lessons up,
+/// with the rare-word gate. `INSTINCT_MIN_LEX=0` turns it off; any other number replaces `hi` (`lo` is 0.8 of it).
+fn lex_floors(lessons: usize) -> (f32, f32) {
+    if !rare_gate_on(lessons) {
+        return (0.0, 0.0);
+    }
+    match std::env::var("INSTINCT_MIN_LEX").ok().and_then(|v| v.parse::<f32>().ok()) {
+        Some(v) => (v, v * 0.8),
+        None => {
+            let ln = (lessons as f32).ln();
+            (3.9 * ln, 3.2 * ln)
+        }
+    }
+}
+
+/// True when a keyword-only delivery of lesson `i` is too weakly supported (see `lex_floors`).
+fn weak_keyword_support(score: f32, top_two: (f32, f32), floors: (f32, f32)) -> bool {
+    // `top_two` is the best and second best score in the bank, so the best other score is one lookup.
+    let other = if score >= top_two.0 { top_two.1 } else { top_two.0 };
+    score < floors.0 && !(score >= floors.1 && score >= 1.5 * other)
+}
+
+/// The best and second best score in `lex` (the second equals the best when two lessons tie).
+fn top_two(lex: &[f32]) -> (f32, f32) {
+    let (mut a, mut b) = (0.0_f32, 0.0_f32);
+    for &s in lex {
+        if s > a {
+            b = a;
+            a = s;
+        } else if s > b {
+            b = s;
+        }
+    }
+    (a, b)
+}
+
 /// The rare-word gate applies from 20 lessons up, unless `INSTINCT_RARE=0`.
 fn rare_gate_on(lessons: usize) -> bool {
     lessons >= 20 && env_or("INSTINCT_RARE", "1") != "0"
@@ -1700,6 +1743,14 @@ fn rank_methods_with(
     let mut picked: Vec<usize> = Vec::with_capacity(k.min(all.len()));
     let cues = anchor_counts(q);
     let common = common();
+    // A BM25 score grows with the number of matched words, so a terse query is held to a proportionally lower
+    // floor: full strength from 12 words up, a fifth of it at 2 words.
+    let lex_floors = {
+        let scale = (tokens(q).len() as f32 / 12.0).clamp(0.2, 1.0);
+        let (hi, lo) = lex_floors(all.len());
+        (hi * scale, lo * scale)
+    };
+    let lex_top = top_two(&lex);
     let brief = brief::Brief::parse(q);
     let roles = brief_action::TaskRoles::parse(q);
     let excluded = |d: &Discovery| {
@@ -1745,6 +1796,7 @@ fn rank_methods_with(
         if (verdict.is_err() && !offline_candidate)
             || eligibility::quiet(all[i].hits, all[i].misses)
             || (!strong_trigger && similarities[i].unwrap_or(0.0) < 0.74)
+            || (similarities[i].unwrap_or(0.0) < 0.74 && weak_keyword_support(lex[i], lex_top, lex_floors))
             || excluded(&all[i])
         {
             continue;
@@ -1808,6 +1860,11 @@ fn recall_once_per_session(
     let followup = match (kind, sid) {
         ("prompt", Some(s)) => session::followup(path, s, &previous),
         _ => None,
+    };
+    // One Instinct line per prompt: a verdict question wins, and the correction waits for the next prompt.
+    let followup = match (followup, kind, sid) {
+        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project),
+        (f, _, _) => f,
     };
     if let Some(s) = sid {
         methods.retain(|d| session::claim_lesson(path, s, &d.id, session::Source::Prompt));
@@ -2999,6 +3056,32 @@ mod fold_tests {
         let when = anchors("Running the test suite in this repo");
         let cues = anchors("how do I run the tests in this repo?");
         assert!(when.intersection(&cues).count() >= 2, "{when:?} vs {cues:?}");
+    }
+}
+
+#[cfg(test)]
+mod keyword_support_tests {
+    use super::*;
+
+    #[test]
+    fn floors_follow_bank_size_and_small_banks_are_exempt() {
+        assert_eq!(lex_floors(10), (0.0, 0.0));
+        let (hi80, lo80) = lex_floors(80);
+        assert!((16.5..17.5).contains(&hi80) && (13.5..14.5).contains(&lo80));
+        assert!(lex_floors(2000).0 > hi80);
+    }
+
+    #[test]
+    fn weak_scores_are_silent_unless_a_clear_winner() {
+        let floors = (17.0, 14.0);
+        let weak = |lex: &[f32], i: usize, f| weak_keyword_support(lex[i], top_two(lex), f);
+        assert!(!weak(&[20.0, 19.0], 0, floors)); // strong
+        assert!(weak(&[10.0, 0.0], 0, floors)); // below both floors
+        assert!(weak(&[15.0, 14.0], 0, floors)); // middle score, no clear winner
+        assert!(weak(&[14.0, 15.0], 0, floors)); // not even the best
+        assert!(!weak(&[15.0, 9.0], 0, floors)); // middle score, 1.5x the next
+        assert!(!weak(&[3.0], 0, (0.0, 0.0))); // floors off
+        assert_eq!(top_two(&[5.0, 5.0, 2.0]), (5.0, 5.0));
     }
 }
 

@@ -424,7 +424,8 @@ fn two_thousand_team_lessons_keep_the_hooks_fast() {
         } else {
             (guard_payload(&repo, command), guard_payload(&plain, command))
         };
-        let reply = (name == "prompt").then_some("Lesson");
+        // Delivery is covered above; at 2,000 lessons the precision floor can silence this question, and the cost is the same.
+        let reply = None;
         let team_ms = hook_p50(&repo, &args, &team_payload, &store, budget, reply);
         let user_ms = hook_p50(&plain, &args, &user_payload, &user_store, budget, reply);
         eprintln!("2,000 lessons, {name}: team bank p50 = {team_ms:.1} ms, same lessons in a user bank p50 = {user_ms:.1} ms (budget {budget} ms)");
@@ -433,4 +434,67 @@ fn two_thousand_team_lessons_keep_the_hooks_fast() {
             "{name}: team p50 {team_ms:.1} ms is over {budget} ms and slower than a user bank ({user_ms:.1} ms)"
         );
     }
+}
+
+/// #88's keyword-support floors apply to a team lesson exactly as to a user lesson: the same lessons, asked the
+/// same things from a project bank and from a user bank, answer the same. A question that only shares generic
+/// words is silent in both; one that names the lesson is delivered in both.
+#[test]
+fn a_team_lesson_below_the_precision_floor_is_not_delivered_either() {
+    let _one_at_a_time = serial();
+    let root = sandbox("floor");
+    // 100 lessons: the floors apply from 20 up, and are low enough here for a question naming a lesson to pass.
+    let text: String = two_thousand_lessons().lines().take(115).map(|l| format!("{l}\n")).collect();
+    let repo = root.join("repo");
+    std::fs::create_dir_all(repo.join(".instinct")).unwrap();
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    std::fs::write(repo.join(".instinct/lessons.jsonl"), &text).unwrap();
+    let plain = root.join("plain");
+    std::fs::create_dir_all(&plain).unwrap();
+    let team_store = root.join("t-home").join("bank.jsonl");
+    let user_store = root.join("u-home").join("bank.jsonl");
+    for s in [&team_store, &user_store] {
+        std::fs::create_dir_all(s.parent().unwrap()).unwrap();
+    }
+    std::fs::write(&user_store, &text).unwrap();
+    let ask = |cwd: &Path, store: &Path, q: &str, n: u32| {
+        let payload = prompt_payload(cwd, q).replacen("\"session_id\":\"s1", &format!("\"session_id\":\"f{n}"), 1);
+        let out = hook(cwd, &["prompt"], &payload, store, &[]);
+        assert!(out.status.success());
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let weak = ["working on the shard path zq5x"];
+    for (n, q) in weak.iter().enumerate() {
+        let (t, u) = (ask(&repo, &team_store, q, n as u32), ask(&plain, &user_store, q, 100 + n as u32));
+        assert_eq!(t.contains("Lesson"), u.contains("Lesson"), "same answer for {q:?}: team {t:?} vs user {u:?}");
+        assert!(!t.contains("Lesson"), "below the floor, {q:?} must stay silent: {t:?}");
+    }
+    let strong = "the zq17x path";
+    let (t, u) = (ask(&repo, &team_store, strong, 200), ask(&plain, &user_store, strong, 201));
+    assert!(t.contains("Lesson 17") && u.contains("Lesson 17"), "a question that names the lesson is delivered: team {t:?} vs user {u:?}");
+    // The floor is what silenced it: with the floor off, the same question delivers from the team bank.
+    let off = prompt_payload(&repo, weak[0]).replacen("\"session_id\":\"s1", "\"session_id\":\"f300", 1);
+    let delivered = hook(&repo, &["prompt"], &off, &team_store, &[("INSTINCT_MIN_LEX", "0")]);
+    assert!(String::from_utf8_lossy(&delivered.stdout).contains("Lesson"), "floor off should deliver");
+}
+
+/// #86's correction line keeps working with a project bank present: it shows once per session, and a team
+/// lesson is still delivered in the same session.
+#[test]
+fn the_correction_line_still_works_with_a_team_bank_present() {
+    let _one_at_a_time = serial();
+    let (elsewhere, a) = hook_fixture("corrections");
+    let mark = "Instinct: this message may correct something you did.";
+    let say = |text: &str| {
+        let out = hook(&elsewhere, &["prompt"], &prompt_payload(&a.clone, text).replacen("\"s1\"", "\"c1\"", 1), &a.store, &[]);
+        assert!(out.status.success());
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    let first = say("No, use pnpm, not npm.");
+    assert!(first.contains(mark), "{first}");
+    assert!(first.contains("instinct bank --title"), "{first}");
+    // Once per session, and the team lesson still comes through in that session.
+    let second = say("No, use pnpm, not npm. I am migrating the orders table while the queue still drains");
+    assert!(!second.contains(mark), "{second}");
+    assert!(second.contains("Drain the queue"), "{second}");
 }

@@ -38,7 +38,7 @@ The backtest measures agent behavior with different experience supplied. A langu
 The public DB runtime is in [runtime/helix-db.rs](../runtime/helix-db.rs). The shipping adapter and public workbench compile that same file. Runtime contributions can be built and tested from this checkout. The reference compiler is private. Its revision for this release is `362aee7385f2f61a603d4ba6b413a70788602324` (`hxc 2.201.1-alphaprime`). Maintainers can reproduce the Instinct exports with that compiler and `rustfmt 1.9.0-stable (59807616e 2026-04-14)`:
 
 ```sh
-for unit in src/journal src/eligibility src/helix_db src/recall_index src/demo src/rehearsal src/brief src/brief_action src/trust src/snapshot src/consolidation bench/storage tools/db-workbench; do
+for unit in src/journal src/eligibility src/helix_db src/recall_index src/demo src/rehearsal src/brief src/brief_action src/trust src/tripwire src/snapshot src/consolidation bench/storage tools/db-workbench; do
   hxc export-rust "$unit.hlx" || exit 1
   rustfmt --edition 2021 "$unit.rs" || exit 1
 done
@@ -48,6 +48,36 @@ cargo test --locked --offline
 ```
 
 The split step connects the regenerated adapter to the public runtime and leaves public runtime edits intact. CI checks the source/export fingerprints, the contributor exercise and native behavior. [Contributor guide](../CONTRIBUTING.md)
+
+## Tripwire matcher in Helix
+
+The command matcher behind `instinct guard` was hand-written Rust in `src/starter.rs`. It is now [src/tripwire.hlx](../src/tripwire.hlx), exported to [src/tripwire.rs](../src/tripwire.rs) like the other units. The unit holds `words` (split a command into lower-cased whole words), `token_hits`, `spec_matches` (does a `cmd:` spec match, and with how many positive tokens), `has_cmd`, `cmd_specs`, and `best_match`, the loop over a lesson's tags that `guard_pick` used to carry inline. `starter.rs` keeps two one-line wrappers that pass a lesson's tags in, and `guard_pick` calls `tripwire::best_match`.
+
+**Same behaviour.** [tests/tripwire.rs](../tests/tripwire.rs) keeps a frozen copy of the original Rust and compares it with the Helix export. It ran 752,000 generated command by spec cases (291,780 of them matching) for `words` and `spec_matches`, with generated commands and specs, the `cmd:` specs of the real starter pack, and the same specs with their own words planted in the command. A second test ran 120,000 generated tag list by command cases through `has_cmd`, `cmd_specs` and `best_match` (2,488 matching). There were 0 differences. The generator includes mixed case, non-ASCII text, quotes, `>` and `>>`, `!` and `*` tokens, and `cmd:` prefixes with odd spacing. The existing precision tests still pass unchanged: 90 of 90 dangerous commands warn, 74 of 74 safe neighbours stay silent, 200 of 200 everyday commands give no warning.
+
+**Lines**, counting non-blank, non-comment lines:
+
+| | Lines |
+| --- | ---: |
+| Original Rust (`has_cmd`, `cmd_specs`, `words`, `token_hits`, `spec_matches`, plus the tag loop inside `guard_pick`) | 60 |
+| Helix source `src/tripwire.hlx` | 66 |
+| Generated `src/tripwire.rs`, functions only | 82 |
+| Generated `src/tripwire.rs`, whole file (the other exports carry the same 50-line runtime prelude) | 132 |
+| Rust left in `src/starter.rs` for the same job | 11 |
+
+`starter.rs` went from 383 to 326 lines. The Helix source is 6 lines longer than the Rust it replaced, not shorter: 15 of its lines are `end` closers, and `tag_spec` and `best_match` are separate functions that were inline before. The Helix lines are the Rust expressions typed after a three-letter codon, so the port did not make the logic shorter.
+
+**Speed.** `instinct guard` against a 2,000-lesson bank (the 36 starter tripwires and 1,960 synthetic lessons, a quarter of the synthetic ones with `cmd:` tags). Before and after were built from the same checkout, run alternately, 2 warmups then 31 timed runs each, wall time of the whole process including the pipe. The host was busy (load average about 32), so the absolute times are 2 to 4 times the README's 12 to 15 ms. Median in ms, one row per repeat of the whole run:
+
+| Repeat | Matching command, before / after | Non-matching command, before / after |
+| ---: | ---: | ---: |
+| 1 | 51.19 / 55.36 | 50.67 / 50.61 |
+| 2 | 39.50 / 44.10 | 37.21 / 34.82 |
+| 3 | 32.35 / 31.52 | 43.55 / 44.10 |
+
+The difference changes sign between repeats and is smaller than the spread between repeats, so this host cannot separate the two. Output bytes were identical in every run. The matcher is a few microseconds of a call that spends its time starting the process and reading the bank, so no change is expected.
+
+**What stayed in Rust.** Everything in the matcher was expressible. The dialect passes Rust expressions through after the codon, so `while let`, `match` arms and `let ... else` went in as written. Three things stayed out of the unit on purpose. The two wrappers take a `Discovery`, a type from the engine, so the unit takes the tag string instead and stays free of engine types. `guard_pick`, which loads the bank, applies eligibility and quiet rules and picks the lesson, is still Rust because it depends on those types. The unit tests for the matcher stay in `starter.rs` as Rust tests.
 
 ## Cold and resident lookups
 

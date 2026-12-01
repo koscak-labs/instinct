@@ -6,6 +6,10 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ### Added
 - Team memory: lessons shared through your repo. `instinct team init` creates `.instinct/lessons.jsonl` with a `merge=union` rule; `instinct bank --team` writes there, the hooks and the MCP server read it after your own bank, and `instinct hit|miss` on a team lesson record their evidence in the same file, so it survives `git merge`. The reader ignores file order and counts a repeated line once, skips an unreadable line with a stderr note, and `INSTINCT_TEAM=0` turns it off. `instinct doctor` shows the project bank and its lesson count. At 2,000 team lessons a hook takes about 7 ms (prompt) and 10 ms (guard), median.
+- `instinct prompt` notices when your message corrects the agent ("no, use pnpm", "I told you, tests live in tests/") and adds one line, once per session (`C` in `<store>.sessions`), asking the agent to save it with `instinct bank` unless it is a one-off. A verdict question takes the line first; `INSTINCT_CORRECTIONS=0` turns it off. The detector is a std-only heuristic in `src/corrections.rs`.
+
+### Changed
+- The tripwire command matcher behind `instinct guard` is now authored in Helix (`src/tripwire.hlx`, exported to `src/tripwire.rs`). Behaviour is unchanged: a differential test compares it with a frozen copy of the previous Rust on 872,000 generated cases with no differences. [Measurements](docs/helix-showcase.md#tripwire-matcher-in-helix)
 
 ## 0.3.3 - 2026-12-01
 
