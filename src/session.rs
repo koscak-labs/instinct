@@ -262,6 +262,17 @@ pub fn render(text: &str, format: &Format) -> String {
     }
 }
 
+/// True when something happened after a delivery at `since` (unix seconds) that shows whether the lesson
+/// worked: a tool call, or a user prompt after the one that brought the lesson. The delivering prompt can be
+/// stamped a few seconds either side of the hook, so prompts from five seconds before count, and two are needed.
+pub fn outcome_observable(t: &super::outcomes::Transcript, since: u64) -> bool {
+    use super::outcomes::Ev;
+    let after = |ts: &u64| *ts >= since.saturating_sub(5);
+    let tools = t.evs.iter().any(|(ts, e)| *ts >= since && matches!(e, Ev::Tool { .. }));
+    let prompts = t.evs.iter().filter(|(ts, e)| after(ts) && matches!(e, Ev::Prompt(_))).count();
+    tools || prompts >= 2
+}
+
 /// `instinct settle`: the Stop hook. Never returns an error, never exits non-zero, silent unless a lesson
 /// delivered in this session still has no hit or miss. Reminds at most once per session.
 pub fn settle(a: &Args) {
@@ -282,6 +293,24 @@ pub fn settle(a: &Args) {
     let owed = unsettled(&store, &state.delivered);
     if owed.is_empty() {
         return;
+    }
+    // Ask only when the agent can know the answer. A Stop hook that prints anything makes the agent take
+    // another turn, so asking after a plain question and answer replaces the answer with talk about lessons.
+    // With a readable transcript, ask only if a tool ran or the user wrote again after the first owed
+    // delivery. Without one, ask as before. Staying silent records nothing, so a later Stop can still ask.
+    if let Some(path) = event.get("transcript_path").and_then(Json::as_str) {
+        if let Some(t) = super::outcomes::load_transcript(Path::new(path), &sid) {
+            let since = state
+                .delivered
+                .iter()
+                .filter(|(id, _)| owed.contains(id))
+                .map(|(_, ts)| *ts)
+                .min()
+                .unwrap_or(0);
+            if !outcome_observable(&t, since) {
+                return;
+            }
+        }
     }
     let format = match a.opt("format") {
         Some("codex") => Format::Codex,

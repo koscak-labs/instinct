@@ -215,3 +215,66 @@ fn banking_without_tags_derives_one_phrase_from_the_title() {
     let (_, none) = run(Some(&s), &["recall", "--q", "fix"], "");
     assert!(!none.contains("TAGS:"), "{none}");
 }
+
+/// A Claude Code transcript for session `sid`, stamped in 2099 so every event is after the delivery.
+fn transcript(s: &PathBuf, sid: &str, with_tool: bool) -> PathBuf {
+    let u = |t: &str, content: &str| {
+        format!("{{\"type\":\"user\",\"sessionId\":\"{sid}\",\"timestamp\":\"2099-01-01T00:00:{t}Z\",\"message\":{{\"role\":\"user\",\"content\":{content}}}}}\n")
+    };
+    let a = |t: &str, content: &str| {
+        format!("{{\"type\":\"assistant\",\"sessionId\":\"{sid}\",\"timestamp\":\"2099-01-01T00:00:{t}Z\",\"message\":{{\"role\":\"assistant\",\"content\":[{content}]}}}}\n")
+    };
+    let mut text = u("00", &format!("\"{PROMPT}\""));
+    if with_tool {
+        text += &a("05", "{\"type\":\"tool_use\",\"id\":\"t1\",\"name\":\"Bash\",\"input\":{\"command\":\"cargo fetch --offline\"}}");
+        text += &u("06", "[{\"type\":\"tool_result\",\"tool_use_id\":\"t1\",\"content\":\"ok\",\"is_error\":false}]");
+    }
+    text += &a("07", "{\"type\":\"text\",\"text\":\"Use the vendored sources while the mirror is down.\"}");
+    let path = s.with_file_name(format!("{sid}.jsonl"));
+    std::fs::write(&path, text).unwrap();
+    path
+}
+
+fn stop_with(sid: &str, transcript: &PathBuf) -> String {
+    format!(
+        "{{\"session_id\":\"{sid}\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":false,\"transcript_path\":\"{}\"}}",
+        transcript.display()
+    )
+}
+
+#[test]
+fn settle_stays_silent_after_a_plain_answer_so_the_answer_is_the_last_word() {
+    let s = store("settle-qa");
+    bank(&s, TITLE, Some("qqqq wwww"));
+    run(Some(&s), &["prompt"], &prompt("qa", PROMPT));
+    let t = transcript(&s, "qa", false);
+    let (code, out) = run(Some(&s), &["settle"], &stop_with("qa", &t));
+    assert_eq!(code, 0);
+    assert!(out.trim().is_empty(), "nothing to judge yet, so no reminder: {out}");
+    // Silence records nothing, so once the session does something the reminder can still come.
+    let t = transcript(&s, "qa", true);
+    let (_, later) = run(Some(&s), &["settle"], &stop_with("qa", &t));
+    assert!(later.contains("instinct hit"), "after a tool call the reminder comes: {later}");
+}
+
+#[test]
+fn settle_reminds_when_a_tool_ran_after_the_lesson() {
+    let s = store("settle-tool");
+    let (id, _) = bank(&s, TITLE, Some("qqqq wwww"));
+    run(Some(&s), &["prompt"], &prompt("tool", PROMPT));
+    let t = transcript(&s, "tool", true);
+    let (code, out) = run(Some(&s), &["settle"], &stop_with("tool", &t));
+    assert_eq!(code, 0);
+    assert!(out.contains(&format!("instinct hit {id}")), "{out}");
+}
+
+#[test]
+fn settle_with_an_unreadable_transcript_asks_as_before() {
+    let s = store("settle-notranscript");
+    let (id, _) = bank(&s, TITLE, Some("qqqq wwww"));
+    run(Some(&s), &["prompt"], &prompt("gone", PROMPT));
+    let missing = s.with_file_name("missing.jsonl");
+    let (code, out) = run(Some(&s), &["settle"], &stop_with("gone", &missing));
+    assert_eq!(code, 0);
+    assert!(out.contains(&format!("instinct hit {id}")), "{out}");
+}
