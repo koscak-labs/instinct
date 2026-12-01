@@ -332,7 +332,9 @@ fn doctor_names_the_team_bank_and_its_count() {
     let (_elsewhere, a) = hook_fixture("doctor");
     let text = a.run(&["doctor"]);
     let line = text.lines().find(|l| l.starts_with("team ")).unwrap_or_else(|| panic!("{text}"));
-    assert!(line.contains(".instinct/lessons.jsonl") && line.contains("2 lessons"), "{line}");
+    // The path is shown as the OS writes it (`\` on Windows), so match the parts, not one separator.
+    assert!(line.contains(".instinct") && line.contains("lessons.jsonl") && line.contains("2 lessons"), "{line}");
+    assert!(!line.contains("\\\\?\\"), "no verbatim prefix: {line}");
     let json = a.run(&["doctor", "--json"]);
     assert!(json.contains("\"team\":{\"path\":") && json.contains("\"lessons\":2}"), "{json}");
     let away = Command::new(bin()).current_dir(sandbox("doctor-away")).arg("doctor").env("INSTINCT_STORE", &a.store).output().unwrap();
