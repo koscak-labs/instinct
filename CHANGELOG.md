@@ -2,6 +2,11 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Changed
+- The tripwire command matcher behind `instinct guard` is now authored in Helix (`src/tripwire.hlx`, exported to `src/tripwire.rs`). Behaviour is unchanged: a differential test compares it with a frozen copy of the previous Rust on 872,000 generated cases with no differences. [Measurements](docs/helix-showcase.md#tripwire-matcher-in-helix)
+
 ## 0.3.3 - 2026-12-01
 
 ### Added

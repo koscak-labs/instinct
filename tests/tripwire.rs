@@ -1,0 +1,249 @@
+//! Differential test for the Helix tripwire matcher (src/tripwire.hlx, exported to src/tripwire.rs).
+//! `original` below is a frozen copy of the hand-written Rust that lived in src/starter.rs before the port.
+//! Do not edit it: it is the reference the Helix export has to match, byte for byte, on every case.
+#[allow(dead_code)]
+#[path = "../src/tripwire.rs"]
+mod tripwire;
+
+/// Frozen copy of the original matcher (src/starter.rs at 0.3.3, before the port).
+mod original {
+    pub fn has_cmd_tags(tags: &str) -> bool {
+        tags.split(';').any(|t| t.trim().to_lowercase().starts_with("cmd:"))
+    }
+
+    pub fn cmd_specs_tags(tags: &str) -> Vec<String> {
+        let mut v: Vec<String> = tags.split(';').map(str::trim).filter(|t| t.to_lowercase().starts_with("cmd:")).map(str::to_owned).collect();
+        v.sort();
+        v
+    }
+
+    pub fn words(command: &str) -> Vec<String> {
+        let mut s = String::with_capacity(command.len() + 8);
+        let mut chars = command.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' | '\'' | '`' => {}
+                ';' | '|' | '&' | '(' | ')' => s.push(' '),
+                '>' => {
+                    if chars.peek() == Some(&'>') {
+                        chars.next();
+                        s.push_str(" >> ");
+                    } else {
+                        s.push_str(" > ");
+                    }
+                }
+                c => s.push(c),
+            }
+        }
+        s.split_whitespace().map(str::to_owned).collect()
+    }
+
+    fn token_hits(tok: &str, word: &str) -> bool {
+        match tok.strip_prefix('*') {
+            Some("") => word == "*",
+            Some(sub) => word.contains(sub) || (!sub.starts_with('-') && word.to_lowercase().contains(&sub.to_lowercase())),
+            None => word == tok || (tok.chars().all(|c| c.is_ascii_alphabetic()) && word.eq_ignore_ascii_case(tok)),
+        }
+    }
+
+    pub fn spec_matches(spec: &str, words: &[String]) -> Option<usize> {
+        let mut at = 0;
+        let mut positive = 0;
+        for tok in spec.split_whitespace() {
+            if let Some(neg) = tok.strip_prefix('!') {
+                if words.iter().any(|w| token_hits(neg, w)) {
+                    return None;
+                }
+                continue;
+            }
+            let found = words.iter().skip(at).position(|w| token_hits(&tok, w))?;
+            at += found + 1;
+            positive += 1;
+        }
+        (positive > 0).then_some(positive)
+    }
+
+    /// The tag loop of the original `guard_pick`, for one lesson: best positive count over its `cmd:` tags.
+    pub fn best_match(tags: &str, w: &[String]) -> Option<usize> {
+        let mut best: Option<usize> = None;
+        for t in tags.split(';') {
+            let t = t.trim();
+            let Some(spec) = t.get(..4).filter(|p| p.eq_ignore_ascii_case("cmd:")).map(|_| &t[4..]) else {
+                continue;
+            };
+            if let Some(n) = spec_matches(spec, w) {
+                if best.is_none_or(|b| n > b) {
+                    best = Some(n);
+                }
+            }
+        }
+        best
+    }
+}
+
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() % n as u64) as usize
+    }
+    fn pick<'a>(&mut self, v: &[&'a str]) -> &'a str {
+        v[self.below(v.len())]
+    }
+}
+
+const WORDS: &[&str] = &[
+    "git", "push", "--force", "-f", "--force-with-lease", "origin", "main", "rm", "-rf", "-RF", "-r", "-D", "-d", "branch", "reset", "--hard",
+    "DELETE", "delete", "FROM", "from", "users", "WHERE", "where", "id=1", "psql", "-c", "flushall", "FLUSHALL", "redis-cli", "chmod", "-R", "777",
+    "/", "~", "~/.bashrc", ".bashrc", "$BUILD", "${BUILD:?}", "*", "./target", "/*", "docker", "system", "prune", "-a", "kubectl", "drop",
+    "table", "DROP", "TABLE", "sudo", "curl", "|", "sh", "dd", "if=/dev/zero", "of=/dev/sda", "mkfs", "ls", "cat", "echo", "cd", "x", "&&", "||", ";",
+    ">", ">>", "2>&1", "-9", "kill", "pkill", "-f", "server", "npm", "publish", "terraform", "destroy", "--force-push", "Ünï", "ÄÖ", "İ", "ß", "日本",
+];
+
+const TOKENS: &[&str] = &[
+    "git", "push", "--force", "-f", "-D", "-d", "rm", "-rf", "-r", "*$", "*:?", "!*:?", "*", "!*", "!where", "!WHERE", "delete", "from", "DELETE", "FROM",
+    "where", "flushall", "!--force-with-lease", ">", ">>", "*.bashrc", "*.BASHRC", "*-RF", "*-rf", "*日本", "*ß", "*SS", "*İ", "!", "!!", "*!", "chmod",
+    "777", "*77", "!777", "drop", "TABLE", "table", "!table", "sudo", "!sudo", "*/", "/", "~", "origin", "main", "--hard", "reset", "dd", "if=*", "*=/dev/*",
+    "ÄÖ", "äö", "ä", "x", "ls", "!ls", "docker", "prune", "-a", "kill", "-9",
+];
+
+const SEPARATORS: &[&str] = &[" ", " ", " ", "  ", "\t", " && ", " | ", "; ", " > ", ">", ">>", " >> ", "(", ")", "\"", "'", "`", "\n"];
+
+fn command(r: &mut Rng) -> String {
+    let n = r.below(14);
+    let mut s = String::new();
+    for i in 0..n {
+        if i > 0 || r.below(8) == 0 {
+            s.push_str(r.pick(SEPARATORS));
+        }
+        if r.below(6) == 0 {
+            s.push_str(r.pick(SEPARATORS));
+        }
+        s.push_str(r.pick(WORDS));
+    }
+    s
+}
+
+fn spec(r: &mut Rng) -> String {
+    let n = r.below(6);
+    let mut s = String::new();
+    for i in 0..n {
+        if i > 0 {
+            s.push_str(r.pick(&[" ", " ", " ", "  ", "\t"]));
+        }
+        s.push_str(r.pick(TOKENS));
+    }
+    s
+}
+
+/// Tag text as the bank stores it: `;`-separated, mixed prose tags and `cmd:` tags with odd spacing and case.
+fn tags(r: &mut Rng) -> String {
+    let n = r.below(5);
+    let mut parts: Vec<String> = Vec::new();
+    for _ in 0..n {
+        let body = spec(r);
+        let t = match r.below(9) {
+            0 => format!("cmd:{body}"),
+            1 => format!("CMD:{body}"),
+            2 => format!("Cmd: {body}"),
+            3 => format!("  cmd:{body}  "),
+            4 => format!("cmd {body}"),
+            5 => format!("cmd:{body}ä"),
+            6 => "ünï".to_string(),
+            7 => "safety".to_string(),
+            _ => format!("cmd:{body}"),
+        };
+        parts.push(t);
+    }
+    parts.join(r.pick(&[";", "; ", " ; ", ";"]))
+}
+
+fn pack_specs() -> Vec<String> {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/community/tripwires.json")).unwrap();
+    let mut out = Vec::new();
+    for part in text.split("cmd:").skip(1) {
+        let end = part.find([';', '"']).unwrap_or(part.len());
+        out.push(part[..end].to_string());
+    }
+    out
+}
+
+#[test]
+fn helix_matcher_equals_the_frozen_rust_matcher_on_over_a_hundred_thousand_cases() {
+    let mut r = Rng(0x9E37_79B9_7F4A_7C15);
+    let mut cases = 0u64;
+    let mut matched = 0u64;
+    let mut diffs: Vec<String> = Vec::new();
+    let mut check = |cmd: &str, spec: &str| {
+        let (a, b) = (original::words(cmd), tripwire::words(cmd));
+        cases += 1;
+        if a != b {
+            diffs.push(format!("words({cmd:?})"));
+            return;
+        }
+        let (x, y) = (original::spec_matches(spec, &a), tripwire::spec_matches(spec, &b));
+        if x.is_some() {
+            matched += 1;
+        }
+        if x != y {
+            diffs.push(format!("spec_matches({spec:?}, {cmd:?}): {x:?} vs {y:?}"));
+        }
+    };
+
+    // Generated commands against generated specs.
+    for _ in 0..10_000 {
+        let cmd = command(&mut r);
+        for _ in 0..16 {
+            let sp = spec(&mut r);
+            check(&cmd, &sp);
+        }
+    }
+    // The real pack's specs against generated commands, and against the same commands with a spec word planted in.
+    let pack = pack_specs();
+    assert!(pack.len() >= 25, "pack specs read: {}", pack.len());
+    for _ in 0..2_000 {
+        let base = command(&mut r);
+        for sp in &pack {
+            check(&base, sp);
+            let mut planted = base.clone();
+            for tok in sp.split_whitespace().filter(|t| !t.starts_with('!')) {
+                planted.push(' ');
+                planted.push_str(tok.trim_start_matches('*'));
+            }
+            check(&planted, sp);
+        }
+    }
+    println!("tripwire differential: {cases} command x spec cases, {matched} matched, {} differences", diffs.len());
+    assert!(cases >= 100_000, "only {cases} cases");
+    assert!(matched >= 10_000, "only {matched} matching cases: the generator must reach the match path");
+    assert!(diffs.is_empty(), "{} differences, first: {:?}", diffs.len(), &diffs[..diffs.len().min(5)]);
+}
+
+#[test]
+fn helix_tag_helpers_equal_the_frozen_rust_on_generated_tag_lists() {
+    let mut r = Rng(0xD1B5_4A32_D192_ED03);
+    let mut cases = 0u64;
+    let mut with_match = 0u64;
+    for _ in 0..30_000 {
+        let tg = tags(&mut r);
+        assert_eq!(original::has_cmd_tags(&tg), tripwire::has_cmd(&tg), "has_cmd({tg:?})");
+        assert_eq!(original::cmd_specs_tags(&tg), tripwire::cmd_specs(&tg), "cmd_specs({tg:?})");
+        for _ in 0..4 {
+            let w = original::words(&command(&mut r));
+            let (x, y) = (original::best_match(&tg, &w), tripwire::best_match(&tg, &w));
+            assert_eq!(x, y, "best_match({tg:?}, {w:?})");
+            cases += 1;
+            if x.is_some() {
+                with_match += 1;
+            }
+        }
+    }
+    println!("tripwire differential: {cases} tag-list x command cases for best_match, {with_match} matched");
+    assert!(with_match >= 1_000, "only {with_match} matching tag lists");
+}
