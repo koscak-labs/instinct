@@ -2,6 +2,11 @@
 
 All notable changes to Instinct. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). Longer notes for each release are in [RELEASE.md](RELEASE.md).
 
+## Unreleased
+
+### Fixed
+- `instinct --help` and the `hit`/`miss` usage error now show `--outcome-id KEY`, the flag that makes a retried verdict count once. It worked before but was not listed.
+
 ## 0.3.2 - 2026-12-01
 
 ### Changed
