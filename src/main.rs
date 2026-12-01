@@ -1619,6 +1619,19 @@ fn recall_once_per_session(
     }
     let (text, ids) = render_recall(&methods);
     let text = if ids.is_empty() { text } else { format!("{SELECT_FOR_TASK}\n{text}") };
+    // Ask about an earlier lesson on the next prompt instead of at Stop. The user's new message is the
+    // best evidence of whether it worked, and the question rides on a turn that is happening anyway, so the
+    // agent's last answer stays its last answer. Once per session, and only before this prompt's delivery
+    // is recorded, so a lesson is never asked about in the same turn it arrives.
+    let followup = match (kind, sid) {
+        ("prompt", Some(s)) => session::followup(path, s),
+        _ => None,
+    };
+    let text = match followup {
+        Some(f) if text.trim().is_empty() => f,
+        Some(f) => format!("{text}\n\n{f}"),
+        None => text,
+    };
     if let Some(t) = timer {
         t.finish(ids.len(), text.len());
     }

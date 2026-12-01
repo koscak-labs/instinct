@@ -154,6 +154,36 @@ pub fn record_reminded(store: &Path, sid: &str) {
     append(store, sid, "R", &["-".to_owned()], None);
 }
 
+/// For the prompt hook: if a lesson delivered earlier in this session still has no hit or miss and no
+/// reminder has been shown, record the reminder and return the line to add to this prompt's context.
+pub fn followup(store: &Path, sid: &str) -> Option<String> {
+    let state = seen(store, sid);
+    if state.reminded || state.delivered.is_empty() {
+        return None;
+    }
+    let owed = unsettled(store, &state.delivered);
+    if owed.is_empty() {
+        return None;
+    }
+    record_reminded(store, sid);
+    Some(followup_text(&owed))
+}
+
+pub fn followup_text(ids: &[String]) -> String {
+    let shown: Vec<&str> = ids.iter().take(3).map(String::as_str).collect();
+    let (what, hit, miss) = match shown[..] {
+        [one] => (format!("lesson {one}"), format!("instinct hit {one} --note '…'"), format!("instinct miss {one} --note '…'")),
+        _ => (
+            format!("lessons {}", shown.join(", ")),
+            "instinct hit ID --note '…'".to_owned(),
+            "instinct miss ID --note '…'".to_owned(),
+        ),
+    };
+    format!(
+        "Instinct: earlier in this session you were given {what}. If this message shows whether it worked, run `{hit}` or `{miss}` as a command on its own (the instinct CLI is installed; it wrote this line). If it does not, ignore this line and say nothing about it."
+    )
+}
+
 // ---------------------------------------------------------------- explore arm
 
 /// The share of deliveries to withhold, from `INSTINCT_EXPLORE` (for example `0.1`). Unset, empty, not a
