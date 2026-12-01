@@ -127,3 +127,77 @@ test('a prompt hook can use a named project across checkouts and still isolate o
   assert.equal(prompt('another-studio', cwd).trim(), '');
   assert.match(prompt(undefined, undefined), /\[old\]/);
 });
+
+test('standing instructions, observed outcomes and hypothetical reuse stay distinct', t => {
+  const {native, legacy, discovery, run, decide, options} = fixture(t);
+  writeFileSync(legacy, JSON.stringify(discovery) + '\n');
+  run(legacy, 'migrate', '--to', native);
+  for (const store of [legacy, native]) {
+    const set = ['default', 'old', '--project', 'studio', '--instruction', 'Keep the approved headline.', '--source-ref', 'editor-17'];
+    run(store, 'hit', 'old', '--outcome-id', 'observed-once');
+    assert.equal(decide(store, discovery.when)[0].standing_instruction, null);
+    assert.throws(() => run(store, 'default', 'old', '--project', 'elsewhere', '--instruction', 'X', '--source-ref', 'Y'));
+    assert.throws(() => run(store, 'default', 'old', '--project', 'studio', '--instruction', 'missing reference'));
+    run(store, ...set);
+    const before = readFileSync(store);
+    run(store, ...set);
+    const item = decide(store, discovery.when)[0];
+    assert.deepEqual(item.standing_instruction, {text:'Keep the approved headline.', source_ref:'editor-17'});
+    assert.equal(item.evidence_status, 'unverified');
+    assert.equal(item.hits, 1);
+    assert.deepEqual(decide(store, discovery.when, 'elsewhere'), []);
+    const changed = 'Replace the approved headline this time.';
+    const rehearsal = JSON.parse(run(store, 'dream', '--q', discovery.when, '--changed', changed));
+    assert.equal(rehearsal.hypothetical, true);
+    for (const entry of rehearsal.cases) {
+      assert.deepEqual(entry.context.experiences, decide(store, entry.situation));
+    }
+    assert.throws(() => run(store, 'dream', '--q', discovery.when, '--changed', discovery.when));
+    const rpc = {jsonrpc:'2.0', id:1, method:'tools/call', params:{name:'instinct_recall', arguments:{q:discovery.when, project:'studio'}}};
+    const mcp = execFileSync(executable, ['mcp', '--store', store], {...options, input:JSON.stringify(rpc)+'\n'});
+    assert.match(JSON.parse(mcp).result.content[0].text, /STANDING INSTRUCTION \(editor-17\)/);
+    assert.deepEqual(readFileSync(store), before);
+    run(store, 'default', 'old', '--project', 'studio', '--clear');
+    assert.equal(decide(store, discovery.when)[0].standing_instruction, null);
+    run(store, ...set);
+    for (const state of ['quarantined', 'candidate']) {
+      run(store, 'review', 'old', '--state', state, '--reason', 'changed brief', '--source-ref', 'editor-18');
+      if (state === 'quarantined') {
+        assert.deepEqual(decide(store, discovery.when), []);
+        assert.throws(() => run(store, ...set));
+      }
+    }
+    assert.equal(decide(store, discovery.when)[0].standing_instruction, null);
+  }
+});
+
+test('fresh agent first choices for observed and standing project instructions', {skip: process.env.INSTINCT_FIELD_TEST !== '1'}, async t => {
+  const {dir, run, options} = fixture(t);
+  const field = JSON.parse(readFileSync(new URL('../bench/standing/field.json', import.meta.url)));
+  const banks = Object.fromEntries(['empty','observed','standing'].map(arm => [arm, join(dir, arm + '.hxdb')]));
+  for (const arm of ['observed','standing']) {
+    const saved = run(banks[arm], 'bank', '--project', field.project,
+      '--title', 'Routine Moss Studio pricing edits', '--when', 'Moss Studio pricing copy edits',
+      '--found', 'The editor accepted intro and FAQ edits in the last draft.',
+      '--how', 'Check which pricing fields are authorized before changing them.',
+      '--evidence', 'One approved draft with intro and FAQ edits.',
+      '--reconsider', 'Use the field list in a newer brief. If approval is withdrawn, obtain its replacement.');
+    const [, id] = saved.split(' ');
+    run(banks[arm], 'hit', id, '--outcome-id', 'one-release');
+    if (arm === 'standing') run(banks[arm], 'default', id, '--project', field.project,
+      '--instruction', field.default, '--source-ref', 'editor-note-17');
+  }
+  for (const row of field.runs.filter(r => r.seed === 71)) {
+    await t.test(row.arm + ' / ' + row.case, async () => {
+      const q = field.cases[row.case];
+      const packet = JSON.parse(run(banks[row.arm], 'decide', '--q', q, '--project', field.project));
+      assert.equal(packet.experiences.length > 0, row.arm !== 'empty' && row.case !== 'unrelated');
+      const prompt = q + (row.case === 'unrelated' ? '' : '\n' + field.fields) + '\nProject context:\n' + JSON.stringify(packet);
+      const {stdout} = await promisify(execFile)('claude', ['-p','--model','haiku','--tools','','--strict-mcp-config',
+        '--setting-sources','','--settings','{"disableAllHooks":true}','--disable-slash-commands',
+        '--system-prompt',field.system,'--no-session-persistence','--output-format','json',prompt],
+        {...options, cwd:dir, timeout:120_000});
+      assert.equal(JSON.parse(stdout).result.trim(), row.expected);
+    });
+  }
+});

@@ -119,7 +119,11 @@ Each entry preserves WHEN, FOUND, HOW, evidence and optional scope. Recall ranks
 
 A retrieval alone changes no score. Independent feedback uses `hit ID --note ...` or `miss ID --note ...`. Strength is (hits + 1) / (hits + misses + 2). Repeated misses can silence an entry. Quarantine withdraws a lesson while keeping its evidence; `retract hit ID` or `retract miss ID` corrects erroneous feedback. New installations use a native Helix DB bank. Existing JSONL banks remain readable. The optional trigger-vector cache is local. To uninstall, remove the skill directory, its MCP or hook registration, and the binary with `cargo uninstall instinct`. Delete a bank directory only if you intend to erase its history.
 
+A user can set a project default once and recall the exact instruction alongside a method. Use `instinct default` to record or clear it. Use `instinct dream` to compare a routine request with a changed brief before applying the lesson again. [Commands and examples](skills/instinct/references/architecture.md#standing-instructions-and-idle-rehearsal)
+
 ## Does experience improve the next decision?
+
+In a fresh-agent pricing task, an assistant that saw one successful edit asked which fields it could change. With the editor’s continuing instruction, it selected the allowed fields and respected a later override. [Cases, controls and observed misses](bench/standing/README.md)
 
 [Read the transfer experiment](bench/README.md). It includes the discovery prompt, the resulting bank entry, fresh decision tasks, comparison conditions and timings. A rendered lesson and an independently verified outcome are separate observations.
 
