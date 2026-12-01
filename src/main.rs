@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod audit;
 mod brief;
+mod brief_action;
 mod guard;
 mod session;
 mod meter;
@@ -1369,6 +1370,10 @@ fn fold_once(w: &str) -> String {
     w.to_string()
 }
 
+fn score_discoveries(query: &str, discoveries: &[Discovery]) -> Vec<f32> {
+    bm25(query, &discoveries.iter().map(Discovery::lex_text).collect::<Vec<_>>())
+}
+
 fn recall_methods(
     path: &PathBuf,
     q: &str,
@@ -1376,8 +1381,7 @@ fn recall_methods(
     scope: &eligibility::Scope,
 ) -> Result<Vec<Discovery>, String> {
     let all = load_scoped(path, scope, now_secs())?;
-    let lex = bm25(q, &all.iter().map(Discovery::lex_text).collect::<Vec<_>>());
-    rank_methods(path, q, k, scope, &all, lex)
+    rank_methods(path, q, k, scope, &all, |action| score_discoveries(action, &all))
 }
 
 fn load_scoped(
@@ -1397,7 +1401,7 @@ fn rank_methods(
     k: usize,
     scope: &eligibility::Scope,
     all: &[Discovery],
-    lex: Vec<f32>,
+    lexical_scores: impl FnOnce(&str) -> Vec<f32>,
 ) -> Result<Vec<Discovery>, String> {
     meter::note_eligible(all);
     if all.is_empty() || q.trim().is_empty() {
@@ -1405,15 +1409,9 @@ fn rank_methods(
     }
     // A quoted passage being translated or counted is data. Rank on the request
     // around it, including for the resident index and the spelling fallback.
-    let action_text = brief::action_text(q);
-    let lex = match &action_text {
-        std::borrow::Cow::Borrowed(_) => lex,
-        std::borrow::Cow::Owned(action) => bm25(
-            action,
-            &all.iter().map(Discovery::lex_text).collect::<Vec<_>>(),
-        ),
-    };
+    let action_text = brief_action::action_text(q);
     let q = action_text.as_ref();
+    let lex = lexical_scores(q);
     let mut fused = vec![0f32; all.len()];
     let mut similarities: Vec<Option<f32>> = vec![None; all.len()];
     let quiet = quiet_ids(path);
@@ -1513,8 +1511,10 @@ fn rank_methods(
     let mut picked: Vec<usize> = Vec::with_capacity(k.min(all.len()));
     let cues = anchors(q);
     let brief = brief::Brief::parse(q);
+    let roles = brief_action::TaskRoles::parse(q);
     let excluded = |d: &Discovery| {
-        brief.excludes(&d.when, &d.how)
+        !roles.allows(&d.when, &d.how, &d.tags)
+            || brief.excludes(&d.when, &d.how)
             || d.standing
                 .as_ref()
                 .is_some_and(|s| brief.excludes(&d.when, &s.text))
@@ -1542,8 +1542,8 @@ fn rank_methods(
             && strong_trigger;
         if (verdict.is_err() && !offline_candidate)
             || eligibility::quiet(all[i].hits, all[i].misses)
-            || excluded(&all[i])
             || (!strong_trigger && similarities[i].unwrap_or(0.0) < 0.74)
+            || excluded(&all[i])
         {
             continue;
         }
@@ -2628,8 +2628,9 @@ pub mod playground_api {
                         .cloned()
                         .collect()
                 });
-                let lex = bm25(&q, &all.iter().map(Discovery::lex_text).collect::<Vec<_>>());
-                let picked = rank_methods(&PathBuf::new(), &q, k, &scope, &all, lex)?;
+                let picked = rank_methods(&PathBuf::new(), &q, k, &scope, &all, |action| {
+                    score_discoveries(action, &all)
+                })?;
                 Ok(Json::Arr(picked.iter().map(view).collect()))
             }
             kind @ ("hit" | "miss") => {

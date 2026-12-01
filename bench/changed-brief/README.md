@@ -10,7 +10,21 @@ target/release/instinct demo "Tess here. Write my usual client update."
 target/release/instinct demo "Tess here. Write my usual client update as a full paragraph and no You/Me shorthand."
 ```
 
-## What changed in the engine
+## Latest hardening results
+
+The engine now distinguishes a quoted instruction from work the user wants performed. For example, counting the words in “pressure drift” can leave a log-search method quiet. If the same request also asks to search archived logs for that phrase, the method is useful again. The native CLI, resident MCP server and browser playground share the selection code. A tool hook that supplies only a command or filename gives the selector less context than a harness that passes the current brief.
+
+| Exact lesson sets | Before this round | First candidate | Final candidate |
+|---|---:|---:|---:|
+| Previous nine-case confirmation, now a regression suite | 4/9 | 9/9 | 9/9 |
+| First new challenge | 10/21 | 11/21 unseen | 21/21 after tuning |
+| Second new challenge, held back through tuning | 6/18 | 7/18 | 7/18 |
+
+The two candidates selected identical lessons on every request in the eighteen-case confirmation. The final candidate found all eighteen applicable lesson instances and also returned sixteen irrelevant ones. For instance, a request for a continuous podcast summary still brought back a lesson about timestamped chapters. Each score is for method selection with fictional banks. The next agent still needs to check whether a retrieved method serves the current request. [Twenty-one cases and first exposure](holdout/robustness/) · [Final build on those cases](holdout/robustness/results-post-fix.json) · [Unseen confirmation with all eleven misses](holdout/robustness/confirmation/) · [Original nine cases rerun](holdout/confirmation/results-post-fix.json)
+
+CI requires every original, twelve-case, nine-case and tuned twenty-one-case regression to pass. On the eighteen-case confirmation it rejects each new wrong inclusion or omission, including on requests that already failed. The browser test checks the actual published WebAssembly file against the native CLI decisions. All tests run offline.
+
+## Initial changed-brief implementation
 
 The CLI and resident MCP server share the same selection code. It checks whether a saved method prescribes an output the current request explicitly excludes. It also recognizes quoted passages in supported text operations. For example, counting the words in a quoted sign about choir rehearsal should leave the rehearsal lessons quiet. Both checks run locally. [Helix source](../../src/brief.hlx) · [Resident MCP test](../../tests/helix-db.test.mjs)
 

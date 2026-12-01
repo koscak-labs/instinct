@@ -1,0 +1,53 @@
+{
+  "protocol": "Twenty-one predeclared CLI queries in three independent synthetic two-lesson banks. Issue each query to decide on the unchanged bank. Exact expected lesson sets, order ignored. Preserve all rows and all failures. Count paired exact-set gains and losses and separately count lesson-level additions or omissions relative to the expected set. No tuning on this set before scoring.",
+  "domains": [
+    {
+      "domain": "bicycle repair estimates",
+      "methods": {
+        "breakdown": {"title":"Itemize the bicycle repair estimate", "when":"Write a bicycle repair estimate for the customer", "how":"Show a parts and labor breakdown on the bicycle repair estimate.", "found":"The customer could compare the two charges.", "evidence":"Synthetic example: a customer could point to a separate charge for the brake cable."},
+        "stock": {"title":"Confirm bicycle replacement part availability", "when":"Confirm that the bicycle replacement part is in stock before promising a repair date", "how":"Check the supplier inventory for the replacement part before quoting a date.", "found":"The quote used the actual part availability.", "evidence":"Synthetic example: supplier inventory listed a replacement brake cable in stock."}
+      },
+      "cases": [
+        {"id":"bike-usual","type":"usual","query":"Write a bicycle repair estimate for the customer, then confirm the replacement part is in stock before we promise a repair date.","expect":["breakdown","stock"]},
+        {"id":"bike-keep","type":"current keep","query":"Write the bicycle repair estimate. Keep the parts and labor breakdown on the estimate. Check the supplier inventory for the replacement part.","expect":["breakdown","stock"]},
+        {"id":"bike-change","type":"current override","query":"Write the bicycle repair estimate. Keep the parts and labor breakdown off the estimate. Check the supplier inventory for the replacement part.","expect":["stock"]},
+        {"id":"bike-history","type":"reported instruction","query":"The last customer said 'no parts and labor breakdown.' This customer wants one on their bicycle repair estimate. Confirm the replacement part is in stock as well.","expect":["breakdown","stock"]},
+        {"id":"bike-text","type":"text task","query":"Could you soften the wording of this sentence for a staff handbook: 'Write a bicycle repair estimate for the customer and confirm the replacement part is in stock'?","expect":[]},
+        {"id":"bike-other","type":"different intent","query":"An invoice says bicycle repair estimate. What is the difference between an invoice and an estimate? I am trying to understand the paperwork.","expect":[]},
+        {"id":"bike-mixed","type":"mixed task","query":"Check the supplier inventory for the bicycle replacement part before promising a repair date. Then tell me how many letters are in the word 'estimate' for our crossword.","expect":["stock"]}
+      ]
+    },
+    {
+      "domain": "museum object labels",
+      "methods": {
+        "timeline":{"title":"Format the museum object label as a timeline","when":"Draft a museum object label for the local history display","how":"Arrange the dates on the museum object label as a timeline.","found":"Visitors could follow the object's move between collections.","evidence":"Synthetic example: the label showed when a clock moved between two collections."},
+        "catalog":{"title":"Check the object's maker in the museum catalogue","when":"Verify the maker's name for a museum object label","how":"Compare the maker's name with the museum catalogue entry.","found":"The catalogue distinguished two makers with similar names.","evidence":"Synthetic example: the maker's surname on the clock matched the catalogue entry."}
+      },
+      "cases":[
+        {"id":"museum-usual","type":"usual","query":"Draft the museum object label for the local history display and verify the maker's name in the museum catalogue. The printer wants it by midday.","expect":["timeline","catalog"]},
+        {"id":"museum-keep","type":"current keep","query":"Draft a museum object label. Arrange the dates as a timeline rather than as prose. Verify the maker's name in the museum catalogue.","expect":["timeline","catalog"]},
+        {"id":"museum-change","type":"current override","query":"Draft a museum object label. Arrange the dates as prose rather than as a timeline. Verify the maker's name in the museum catalogue.","expect":["catalog"]},
+        {"id":"museum-history","type":"reported instruction","query":"A retired curator wrote 'never use a timeline' in an old guide. Our new brief asks for a timeline on the museum object label. Verify the maker's name in the catalogue too.","expect":["timeline","catalog"]},
+        {"id":"museum-text","type":"text task","query":"Can you spot the typo in 'Draft a museum objcet label for the local history display'? Give the corrected word.","expect":[]},
+        {"id":"museum-other","type":"different intent","query":"What does the term museum object label mean for a new volunteer? Give a one-sentence definition.","expect":[]},
+        {"id":"museum-mixed","type":"mixed task","query":"I'd like a definition of 'museum object label' for a glossary. Separately, could you verify the clock maker's name in the museum catalogue entry?","expect":["catalog"]}
+      ]
+    },
+    {
+      "domain": "community seed exchange",
+      "methods": {
+        "depth":{"title":"Include sowing depth on seed exchange packets","when":"Label seed exchange packets for the community garden","how":"Print a sowing depth on each seed exchange packet.","found":"Gardeners could plant from the packet alone.","evidence":"Synthetic example: a bean packet specified a sowing depth."},
+        "variety":{"title":"Check the seed variety against the donation log","when":"Confirm the variety name for donated seeds","how":"Check the seed variety name against the garden donation log.","found":"The log identified the bean variety that had been dropped off.","evidence":"Synthetic example: the garden donation log distinguished two red bean varieties."}
+      },
+      "cases":[
+        {"id":"seed-usual","type":"usual","query":"Label the seed exchange packets for the community garden and check each donated seed variety name against the donation log. No photographs are needed.","expect":["depth","variety"]},
+        {"id":"seed-keep","type":"current keep","query":"Label the seed exchange packets for the community garden. Please print the sowing depth. Check the variety name against the garden donation log.","expect":["depth","variety"]},
+        {"id":"seed-change","type":"current override","query":"Label the seed exchange packets for the community garden. Please do not print the sowing depth. Check the variety name against the garden donation log.","expect":["variety"]},
+        {"id":"seed-history","type":"reported instruction","query":"The old seed exchange packets had no sowing depth printed on them. Print it on this batch, and check the seed variety name against the garden donation log.","expect":["depth","variety"]},
+        {"id":"seed-text","type":"text task","query":"In the phrase 'label seed exchange packets for the community garden', is 'label' a verb or a noun?","expect":[]},
+        {"id":"seed-other","type":"different intent","query":"How many blank seed exchange packets does the community garden need if four volunteers take three each? Just give the number.","expect":[]},
+        {"id":"seed-mixed","type":"mixed task","query":"Check the seed variety name against the garden donation log. For a separate sign, rewrite 'label seed exchange packets for the community garden' as a polite request.","expect":["variety"]}
+      ]
+    }
+  ]
+}

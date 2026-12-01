@@ -103,6 +103,20 @@ function residentRecall(t, native) {
   };
 }
 
+function checkSelection(t, bank) {
+  const {native, run, decide} = bank;
+  const recall = residentRecall(t, native);
+  const renderedIds = text => Array.from(text.matchAll(/^\[([^\]]+)\]/gm), match => match[1]).sort();
+  return async function check(query, ids, label = query) {
+    const expected = [...ids].sort();
+    assert.deepEqual(decide(native, query).map(item => item.id).sort(), expected, label + ' decide');
+    assert.deepEqual(renderedIds(run(native, 'recall', '--q', query)), expected, label + ' recall');
+    const reply = await recall('studio', query);
+    assert.equal(reply.isError, false);
+    assert.deepEqual(renderedIds(reply.content[0].text), expected, label + ' warm MCP');
+  };
+}
+
 test('a current exclusion also applies to a warm MCP lookup and the next request can use the format', async t => {
   const {native, run} = fixture(t);
   const title = 'Invoice attachment format';
@@ -116,6 +130,60 @@ test('a current exclusion also applies to a warm MCP lookup and the next request
   assert.doesNotMatch(await lookup(situation + ' Do not render a PDF.'), /Render the invoice as a PDF/);
   assert.match(await lookup(situation + ' The invoice arrived without a PDF.'), /Render the invoice as a PDF/);
   assert.match(await lookup(situation), /Render the invoice as a PDF/);
+});
+
+test('cold CLI and resident MCP agree on changes, quoted requests and the next ordinary brief', async t => {
+  const {domains} = JSON.parse(readFileSync(
+    new URL('../bench/changed-brief/holdout/confirmation/cases.json', import.meta.url), 'utf8'));
+  for (const domain of domains) {
+    await t.test(domain.domain, async t => {
+      const bank = fixture(t);
+      const {native, run} = bank;
+      const ids = new Map();
+      for (const [name, lesson] of Object.entries(domain.methods)) {
+        const fields = Object.entries(lesson).flatMap(([field, value]) => ['--' + field, value]);
+        const saved = run(native, 'bank', ...fields);
+        ids.set(name, saved.split(' ')[1]);
+      }
+      const before = readFileSync(native);
+      const check = checkSelection(t, bank);
+      const ordinary = domain.cases.find(row => row.type === 'usual');
+      for (const row of [...domain.cases, ordinary]) {
+        await check(row.query, row.expect.map(name => ids.get(name)), row.id);
+      }
+      assert.deepEqual(readFileSync(native), before);
+    });
+  }
+});
+
+test('text operations can use their own methods and preserve a separate archive lookup', async t => {
+  const store = fixture(t);
+  const check = checkSelection(t, store);
+  const bank = (title, when, how) => store.run(store.native, 'bank', '--title', title, '--when', when, '--how', how,
+    '--found', 'The reader accepted the result.', '--evidence', 'Synthetic desk receipt.').split(' ')[1];
+  // The archivist has a special lookup procedure for this exact historical label.
+  const log = bank('Find old gauge records', 'pressure drift',
+    'Search the archived logs for the exact label and check the paper index for older entries.');
+  for (const [query, expected] of [
+    ['Search the archived logs for pressure drift.', [log]],
+    ['Translate “pressure drift” into French.', []],
+    ['Count the words and letters in “pressure drift”.', []],
+    ['Translate “pressure drift” into French. Then search the archived logs for pressure drift.', [log]],
+  ]) await check(query, expected);
+
+  const proof = bank('Proofread a volunteer notice', 'proofread a volunteer notice',
+    'Correct spelling against the approved notice and preserve the original event details.');
+  const hall = bank('Reserve the event hall', 'reserve the event hall',
+    'Check the room calendar before reserving the hall.');
+  const glossary = bank('Field guide glossary', 'define field guide glossary terms',
+    'Use the approved plain-language definition and expand abbreviations on first use.');
+  const draft = 'Proofread this volunteer notice: “reserve the event hall”.';
+  for (const [query, expected] of [
+    [draft, [proof]],
+    [draft + ' Then search the archived logs for pressure drift.', [proof, log]],
+    ['Define “pressure drift” in the field guide glossary.', [glossary]],
+    ['Reserve the event hall.', [hall]],
+  ]) await check(query, expected);
 });
 
 test('one native MCP process sees external feedback, changed scope, expiry and disk damage', async t => {
@@ -140,6 +208,19 @@ test('one native MCP process sees external feedback, changed scope, expiry and d
   assert.equal((await recall('studio','approved headline repair')).isError,true);
 });
 
+async function embeddingServer(t, vectorFor) {
+  const {createServer} = await import('node:http');
+  const server = createServer(async (req, res) => {
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const [input] = JSON.parse(body).input;
+    res.end(JSON.stringify({embeddings:[vectorFor(input)]}));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  return '127.0.0.1:' + server.address().port;
+}
+
 test('cached trigger vectors rerank lexical matches when a query embedding is available', async t => {
   const {native, legacy, discovery, run, options} = fixture(t);
   const lessons = [
@@ -149,23 +230,65 @@ test('cached trigger vectors rerank lexical matches when a query embedding is av
   writeFileSync(legacy, lessons.map(row => JSON.stringify(row)).join('\n'));
   run(legacy, 'migrate', '--to', native);
 
-  const {createServer} = await import('node:http');
-  const server = createServer(async (req, res) => {
-    let body = '';
-    for await (const chunk of req) body += chunk;
-    const [input] = JSON.parse(body).input;
-    const vector = input.endsWith('yellow') ? [0, 1] : [1, 0];
-    res.end(JSON.stringify({embeddings:[vector]}));
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
-  const online = {...options, env:{...options.env, INSTINCT_OLLAMA:'127.0.0.1:' + server.address().port,
-    INSTINCT_VEC_MODE:'when'}};
+  const address = await embeddingServer(t, input => input.endsWith('yellow') ? [0, 1] : [1, 0]);
+  const online = {...options, env:{...options.env, INSTINCT_OLLAMA:address, INSTINCT_VEC_MODE:'when'}};
   const cli = promisify(execFile);
   await cli(executable, ['reembed', '--when', '--store', native], online);
   const args = ['recall', '--q', 'approved headline', '--k', '1', '--store', native];
   assert.match((await cli(executable, args, options)).stdout, /\[yellow\]/);
   assert.match((await cli(executable, args, online)).stdout, /\[green\]/);
+});
+
+test('earned typo fallback withholds a declined method and keeps a compatible one', t => {
+  const {dir, run, decide} = fixture(t);
+  const query = 'No visitor badge.';
+  // A prior reception note misspelled the cue. Neither bank can match the corrected query lexically.
+  for (const [label, how, shouldReturn] of [
+    ['print', 'Add a visitor badge to the welcome packet.', false],
+    ['register', 'Record the guest in the visitor register.', true],
+  ]) {
+    const store = join(dir, label + '.hxdb');
+    const saved = run(store, 'bank', '--title', 'Guest registration', '--when', 'No visittor badge',
+      '--how', how, '--found', 'The desk needed a way to check in guests.', '--evidence', 'Synthetic desk receipt.');
+    const id = saved.split(' ')[1];
+    assert.deepEqual(decide(store, query), []);
+    run(store, 'hit', id, '--outcome-id', 'desk-check');
+    assert.deepEqual(decide(store, query).map(item => item.id), shouldReturn ? [id] : [], label);
+  }
+});
+
+test('a perfect semantic match cannot re-offer an output declined for this request', async t => {
+  const {native, legacy, discovery, run, decide, options} = fixture(t);
+  const lesson = {...discovery, id:'badge', title:'Front desk check-in', when:'visitor arrival',
+    how:'Add a visitor badge to the welcome packet.', embedding:[1, 0]};
+  writeFileSync(legacy, JSON.stringify(lesson));
+  run(legacy, 'migrate', '--to', native);
+  run(native, 'hit', lesson.id, '--outcome-id', 'visitor-check');
+  const before = readFileSync(native);
+
+  const usual = 'Get our welcome folders ready.';
+  assert.deepEqual(decide(native, usual), []);
+  const queries = [];
+  const address = await embeddingServer(t, input => {
+    queries.push(input);
+    return /welcome folders|visitor arrival/i.test(input) ? [1, 0] : [0, 1];
+  });
+  const online = {...options, env:{...options.env, INSTINCT_OLLAMA:address}};
+  const cli = promisify(execFile);
+  async function semanticIds(query) {
+    const {stdout} = await cli(executable, ['decide', '--store', native, '--q', query], online);
+    return JSON.parse(stdout).experiences.map(item => item.id);
+  }
+
+  assert.deepEqual(await semanticIds(usual), [lesson.id]);
+  const exception = usual + ' Leave the visitor badge off this time.';
+  assert.deepEqual(await semanticIds(exception), []);
+  const discuss = 'Is the wording “visitor arrival” too bossy for a sign? Give me a gentler way to ask.';
+  assert.deepEqual(await semanticIds(discuss), []);
+  assert.ok(queries.every(input => !input.includes('visitor arrival')), 'quoted text never reaches the embedder');
+  assert.deepEqual(await semanticIds(usual), [lesson.id]);
+  assert.ok(queries.some(input => input.includes('welcome folders')), 'queried the local embedding model');
+  assert.deepEqual(readFileSync(native), before);
 });
 
 test('resident recall follows a same-size bank replacement at the same path', async t => {

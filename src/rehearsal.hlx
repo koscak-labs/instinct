@@ -52,7 +52,7 @@ AAC # let all = super::load_scoped(path, scope, now_secs())?
 AAC # let docs: Vec<_> = all.iter().map(super::Discovery::lex_text).collect()
 AAC # let mut cases = Vec::new()
 AGA # for (name, q) in [("usual", usual), ("changed", changed)]
-AAC # let methods = super::rank_methods(path, q, 2, scope, &all, super::bm25(q, &docs))?
+AAC # let methods = super::rank_methods(path, q, 2, scope, &all, |action| super::bm25(action, &docs))?
 TAC # cases.push(Json::Obj(vec![
 TAC # ("case".into(), Json::Str(name.into())), ("situation".into(), Json::Str(q.into())),
 TAC # ("context".into(), decision_packet(&methods)),

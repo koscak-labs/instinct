@@ -63,132 +63,31 @@ fn words(text: &str) -> Vec<&str> {
         .collect()
     // hlx:6
 }
-// hlx:9
-fn is_text_operation(prefix: &str) -> bool {
-    // hlx:10
-    let clause = prefix
-        .rsplit(['.', '!', '?', ';', '\n'])
-        .next()
-        .unwrap_or("")
-        .trim()
-        .to_lowercase();
-    // hlx:11
-    let terms = words(&clause);
-    // hlx:12
-    let mut action = terms.iter().copied().skip_while(|term| {
-        matches!(
-            *term,
-            "please" | "can" | "could" | "would" | "you" | "kindly" | "just"
-        )
-    });
-    // hlx:13
-    match action.next() {
-        // hlx:14
-        Some(
-            "translate" | "alphabetize" | "alphabetise" | "reorder" | "transcribe" | "uppercase"
-            | "lowercase" | "capitalize" | "capitalise" | "paraphrase" | "proofread" | "rephrase",
-        ) => true,
-        // hlx:15
-        Some("how") if action.next() == Some("many") => matches!(
-            action.next(),
-            Some("words" | "letters" | "characters" | "lines")
-        ),
-        // hlx:16
-        Some("count") => matches!(
-            action.find(|w| !article(w)),
-            Some("words" | "letters" | "characters" | "lines")
-        ),
-        // hlx:17
-        _ => false,
-        // hlx:18
-    }
-    // hlx:19
-}
-// hlx:20
-pub(crate) fn action_text(text: &str) -> std::borrow::Cow<'_, str> {
-    // hlx:21
-    let mut open: Option<(usize, char)> = None;
-    // hlx:22
-    let mut output = String::new();
-    // hlx:23
-    let mut copied = 0;
-    // hlx:24
-    for (start, ch) in text.char_indices() {
-        // hlx:25
-        if let Some((from, end)) = open {
-            // hlx:26
-            if ch == end && !text[..start].ends_with('\\') {
-                // hlx:27
-                let after = start + ch.len_utf8();
-                // hlx:28
-                if matches!(ch, '\'' | '’') && text[after..].starts_with(char::is_alphanumeric) {
-                    // hlx:29
-                    continue;
-                    // hlx:30
-                }
-                // hlx:31
-                if is_text_operation(&text[copied..from]) {
-                    // hlx:32
-                    output.push_str(&text[copied..from]);
-                    // hlx:33
-                    output.push(' ');
-                    // hlx:34
-                    copied = after;
-                    // hlx:35
-                }
-                // hlx:36
-                open = None;
-                // hlx:37
-            }
-        // hlx:38
-        } else {
-            // hlx:39
-            let end = match ch {
-                '"' | '\'' | '`' => ch,
-                '“' => '”',
-                '‘' => '’',
-                _ => continue,
-            };
-            // hlx:40
-            if !text[..start].ends_with(char::is_alphanumeric) && !text[..start].ends_with('\\') {
-                // hlx:41
-                open = Some((start, end));
-                // hlx:42
-            }
-            // hlx:43
-        }
-        // hlx:44
-    }
-    // hlx:45
-    if copied == 0 {
-        // hlx:46
-        return std::borrow::Cow::Borrowed(text);
-        // hlx:47
-    }
-    // hlx:48
-    output.push_str(&text[copied..]);
-    // hlx:49
-    std::borrow::Cow::Owned(output)
-    // hlx:50
-}
-// hlx:51
+// hlx:7
 fn article(word: &str) -> bool {
-    // hlx:52
+    // hlx:8
     matches!(
         word,
         "a" | "an" | "the" | "my" | "our" | "your" | "her" | "his" | "their"
     )
-    // hlx:53
+    // hlx:9
 }
-// hlx:54
+// hlx:10
 fn directive_prefix(prefix: &[&str]) -> bool {
-    // hlx:55
+    // hlx:11
+    let prefix = prefix.strip_suffix(&["please"]).unwrap_or(prefix);
+    // hlx:12
     prefix.last().is_none_or(|last| {
         matches!(
             *last,
             "and"
                 | "but"
-                | "please"
+                | "actually"
+                | "instead"
+                | "then"
+                | "also"
+                | "just"
+                | "still"
                 | "want"
                 | "wants"
                 | "prefer"
@@ -199,149 +98,367 @@ fn directive_prefix(prefix: &[&str]) -> bool {
         )
     }) || prefix.ends_with(&["can", "you"])
         || prefix.ends_with(&["could", "you"])
-    // hlx:56
+        || prefix.ends_with(&["would", "you"])
+    // hlx:13
 }
-// hlx:57
-fn negated_prefix(prefix: &[&str]) -> bool {
-    // hlx:58
-    matches!(prefix.last(), Some(&"not" | &"never" | &"don't"))
-        || prefix.ends_with(&["no", "need", "to"])
-    // hlx:59
+// hlx:14
+fn negation_prefix(prefix: &[&str]) -> bool {
+    // hlx:15
+    [
+        &["do", "not"][..],
+        &["don't"],
+        &["never"],
+        &["no", "need", "to"],
+    ]
+    .iter()
+    .any(|ending| prefix.strip_suffix(*ending).is_some_and(directive_prefix))
+    // hlx:16
 }
-// hlx:60
-impl Brief {
-    // hlx:61
-    pub(crate) fn parse(text: &str) -> Self {
-        // hlx:62
-        let lower = text.to_lowercase().replace('’', "'");
-        // hlx:63
-        let mut exclusions = Vec::new();
-        // hlx:64
-        // Quoted example commands do not change the brief. Retain the current clause boundaries.
-        // hlx:65
-        for part in lower.split('"').step_by(2) {
-            // hlx:66
-            for clause in part.split(['.', ',', ';', '!', '?', '\n']) {
-                // hlx:67
-                let tokens = words(clause);
-                // hlx:68
-                for (i, word) in tokens.iter().enumerate() {
-                    // hlx:69
-                    let prefix = &tokens[..i];
-                    // hlx:70
-                    let start = match *word {
-                        // hlx:71
-                        "no" if directive_prefix(prefix) => i + 1,
-                        // hlx:72
-                        "skip" | "omit" | "avoid"
-                            if directive_prefix(prefix) && !negated_prefix(prefix) =>
-                        {
-                            i + 1
-                        }
-                        // hlx:73
-                        "without"
-                            if directive_prefix(prefix)
-                                || prefix
-                                    .iter()
-                                    .any(|word| output_verb(word) || *word == "requested") =>
-                        {
-                            i + 1
-                        }
-                        // hlx:74
-                        "instead" if tokens.get(i + 1) == Some(&"of") => i + 2,
-                        // hlx:75
-                        verb if output_verb(verb)
-                            && (prefix.ends_with(&["do", "not"])
-                                || prefix.ends_with(&["don't"])) =>
-                        {
-                            i + 1
-                        }
-                        // hlx:76
-                        _ => continue,
-                        // hlx:77
-                    };
-                    // hlx:78
-                    let mut noun: Vec<String> = tokens[start..]
-                        .iter()
-                        .copied()
-                        .skip_while(|word| article(word))
-                        .take_while(|word| {
-                            !matches!(
-                                *word,
-                                "and" | "but" | "today" | "this" | "for" | "please" | "instead"
-                            )
-                        })
-                        .map(str::to_owned)
-                        .collect();
-                    // hlx:79
-                    if noun.len() > 1
-                        && matches!(
-                            noun.last().map(String::as_str),
-                            Some("shorthand" | "format" | "template")
+// hlx:17
+fn object(words: &[&str]) -> Vec<String> {
+    // hlx:18
+    let words = words.strip_prefix(&["as"]).unwrap_or(words);
+    // hlx:19
+    let end = words
+        .iter()
+        .enumerate()
+        .position(|(i, word)| {
+            matches!(
+                *word,
+                "but"
+                    | "today"
+                    | "this"
+                    | "for"
+                    | "please"
+                    | "instead"
+                    | "rather"
+                    | "from"
+                    | "on"
+                    | "to"
+            ) || (*word == "and"
+                && words.get(i + 1).is_some_and(|next| {
+                    output_verb(next)
+                        || grouping(next)
+                        || matches!(
+                            *next,
+                            "please"
+                                | "also"
+                                | "then"
+                                | "check"
+                                | "verify"
+                                | "confirm"
+                                | "no"
+                                | "do"
                         )
-                    {
-                        // hlx:80
-                        noun.pop();
-                        // hlx:81
-                    }
-                    // hlx:82
-                    if !noun.is_empty() && !exclusions.contains(&noun) {
-                        // hlx:83
-                        exclusions.push(noun);
-                        // hlx:84
-                    }
-                    // hlx:85
-                }
-                // hlx:86
-            }
-            // hlx:87
-        }
-        // hlx:88
-        Self { exclusions }
-        // hlx:89
+                }))
+        })
+        .unwrap_or(words.len());
+    // hlx:20
+    let mut noun: Vec<String> = words[..end]
+        .iter()
+        .copied()
+        .skip_while(|word| article(word))
+        .map(str::to_owned)
+        .collect();
+    // hlx:21
+    if noun.len() > 1
+        && matches!(
+            noun.last().map(String::as_str),
+            Some("shorthand" | "format" | "template")
+        )
+    {
+        // hlx:22
+        noun.pop();
+        // hlx:23
     }
-    // hlx:90
-    pub(crate) fn excludes(&self, trigger: &str, method: &str) -> bool {
-        // hlx:91
-        if self.exclusions.is_empty() {
-            // hlx:92
-            return false;
-            // hlx:93
+    // hlx:24
+    noun
+    // hlx:25
+}
+// hlx:26
+fn grouping(word: &str) -> bool {
+    // hlx:27
+    matches!(
+        word,
+        "group"
+            | "sort"
+            | "organize"
+            | "organise"
+            | "order"
+            | "arrange"
+            | "categorize"
+            | "categorise"
+            | "classify"
+            | "split"
+    )
+    // hlx:28
+}
+// hlx:29
+fn current_action(words: &[&str]) -> bool {
+    // hlx:30
+    words.iter().enumerate().any(|(i, w)| {
+        (output_verb(w) || grouping(w))
+            && (directive_prefix(&words[..i])
+                || words[..i]
+                    .strip_suffix(&["do"])
+                    .is_some_and(directive_prefix))
+    })
+    // hlx:31
+}
+// hlx:32
+fn changed_object<'a>(tokens: &'a [&'a str], i: usize) -> Option<&'a [&'a str]> {
+    // hlx:33
+    let prefix = &tokens[..i];
+    // hlx:34
+    let rest = &tokens[i + 1..];
+    // hlx:35
+    match tokens[i] {
+        // hlx:36
+        "no" if directive_prefix(prefix) => {
+            Some(rest.strip_prefix(&["need", "for"]).unwrap_or(rest))
         }
-        // hlx:94
+        // hlx:37
+        "skip" | "omit" | "avoid" | "exclude" | "drop" | "remove" if directive_prefix(prefix) => {
+            Some(rest)
+        }
+        // hlx:38
+        "without" if directive_prefix(prefix) || current_action(prefix) => Some(rest),
+        // hlx:39
+        "leave" | "keep" if directive_prefix(prefix) => {
+            // hlx:40
+            if let Some(after) = rest
+                .strip_prefix(&["out"])
+                .or_else(|| rest.strip_prefix(&["off"]))
+            {
+                return Some(after);
+            }
+            // hlx:41
+            rest.iter()
+                .position(|w| matches!(*w, "out" | "off"))
+                .map(|end| &rest[..end])
+            // hlx:42
+        }
+        // hlx:43
+        "rather" | "instead" if directive_prefix(prefix) || current_action(prefix) => {
+            // hlx:44
+            let join = if tokens[i] == "rather" { "than" } else { "of" };
+            // hlx:45
+            rest.strip_prefix(&[join]).map(|after| {
+                if after.first().is_some_and(|w| output_verb(w)) {
+                    &after[1..]
+                } else {
+                    after
+                }
+            })
+            // hlx:46
+        }
+        // hlx:47
+        verb if output_verb(verb) && negation_prefix(prefix) => Some(rest),
+        // hlx:48
+        _ => None,
+        // hlx:49
+    }
+    // hlx:50
+}
+// hlx:52
+fn directive_text(text: &str) -> std::borrow::Cow<'_, str> {
+    // hlx:53
+    let spans = super::brief_action::quoted_spans(text);
+    // hlx:54
+    if spans.is_empty() {
+        // hlx:55
+        return std::borrow::Cow::Borrowed(text);
+        // hlx:56
+    }
+    // hlx:57
+    let mut out = String::new();
+    // hlx:58
+    let mut copied = 0;
+    // hlx:59
+    for span in spans {
+        // hlx:60
+        let prefix = &text[copied..span.start];
+        // hlx:61
+        out.push_str(prefix);
+        // hlx:62
+        let clause = prefix
+            .rsplit(['.', ',', ';', '!', '?', '\n'])
+            .next()
+            .unwrap_or("")
+            .to_lowercase();
+        // hlx:63
+        let preceding = words(&clause);
+        // hlx:64
+        let operand = preceding
+            .iter()
+            .rev()
+            .copied()
+            .find(|w| !article(w))
+            .is_some_and(|w| {
+                matches!(
+                    w,
+                    "no" | "omit"
+                        | "skip"
+                        | "exclude"
+                        | "avoid"
+                        | "without"
+                        | "leave"
+                        | "keep"
+                        | "off"
+                        | "out"
+                        | "remove"
+                        | "drop"
+                        | "than"
+                        | "of"
+                ) || output_verb(w)
+            });
+        // hlx:65
+        let mut quoted = text[span.clone()].chars();
+        // hlx:66
+        quoted.next();
+        // hlx:67
+        quoted.next_back();
+        // hlx:68
+        let literal = quoted.as_str();
+        // hlx:69
+        let lowered = literal.to_lowercase();
+        // hlx:70
+        let is_label = !literal.contains(['.', ';', '!', '?', '\n'])
+            && !words(&lowered).iter().any(|w| {
+                matches!(
+                    *w,
+                    "no" | "not"
+                        | "without"
+                        | "instead"
+                        | "rather"
+                        | "omit"
+                        | "skip"
+                        | "leave"
+                        | "keep"
+                        | "avoid"
+                        | "exclude"
+                        | "remove"
+                        | "drop"
+                )
+            });
+        // hlx:71
+        if operand && is_label {
+            // hlx:72
+            out.push_str(literal);
+            // hlx:73
+        } else {
+            // hlx:74
+            out.push('.');
+            // hlx:75
+        }
+        // hlx:76
+        copied = span.end;
+        // hlx:77
+    }
+    // hlx:78
+    out.push_str(&text[copied..]);
+    // hlx:79
+    std::borrow::Cow::Owned(out)
+    // hlx:80
+}
+// hlx:81
+impl Brief {
+    // hlx:82
+    pub(crate) fn parse(text: &str) -> Self {
+        // hlx:83
+        let lower = directive_text(text).to_lowercase().replace('’', "'");
+        // hlx:84
+        let mut exclusions: Vec<Vec<String>> = Vec::new();
+        // hlx:85
+        for clause in lower.split(['.', ',', ';', '!', '?', '\n']) {
+            // hlx:86
+            let tokens = words(clause);
+            // hlx:87
+            // A subsequent affirmative instruction can reverse an earlier exclusion in this request.
+            // hlx:88
+            if !exclusions.is_empty() && current_action(&tokens) {
+                // hlx:89
+                exclusions.retain(|noun| !prescribes(clause, noun));
+                // hlx:90
+            }
+            // hlx:91
+            for i in 0..tokens.len() {
+                // hlx:92
+                if let Some(rejected) = changed_object(&tokens, i) {
+                    // hlx:93
+                    let noun = object(rejected);
+                    // hlx:94
+                    if !noun.is_empty() && !exclusions.contains(&noun) {
+                        // hlx:95
+                        exclusions.push(noun);
+                        // hlx:96
+                    }
+                    // hlx:97
+                }
+                // hlx:98
+            }
+            // hlx:99
+        }
+        // hlx:100
+        Self { exclusions }
+        // hlx:101
+    }
+    // hlx:102
+    pub(crate) fn excludes(&self, trigger: &str, method: &str) -> bool {
+        // hlx:103
+        if self.exclusions.is_empty() {
+            // hlx:104
+            return false;
+            // hlx:105
+        }
+        // hlx:106
         let trigger = trigger.to_lowercase();
-        // hlx:95
+        // hlx:107
         let cues = words(&trigger);
-        // hlx:96
+        // hlx:108
         let method = method.to_lowercase();
-        // hlx:97
+        // hlx:109
         self.exclusions.iter().any(|noun| {
-            // hlx:98
+            // hlx:110
             if matches!(
                 noun[0].as_str(),
                 "usual" | "default" | "standard" | "regular"
             ) && noun.len() > 1
             {
-                // hlx:99
+                // hlx:111
                 return cues.windows(noun.len()).any(|part| part == noun.as_slice());
-                // hlx:100
+                // hlx:112
             }
-            // hlx:101
+            // hlx:113
             method
                 .split(['.', ',', ';', '!', '?', '\n'])
                 .any(|clause| prescribes(clause, noun))
-            // hlx:102
+            // hlx:114
         })
-        // hlx:103
+        // hlx:115
     }
-    // hlx:104
+    // hlx:116
 }
-// hlx:105
+// hlx:117
 fn output_verb(word: &str) -> bool {
-    // hlx:106
+    // hlx:118
     matches!(
         word,
-        "attach"
+        "make"
+            | "create"
+            | "prepare"
+            | "present"
+            | "publish"
+            | "format"
+            | "display"
+            | "list"
+            | "give"
+            | "add"
+            | "include"
+            | "insert"
+            | "put"
+            | "show"
+            | "attach"
             | "deliver"
             | "emit"
             | "export"
@@ -355,15 +472,15 @@ fn output_verb(word: &str) -> bool {
             | "use"
             | "write"
     )
-    // hlx:107
+    // hlx:119
 }
-// hlx:108
+// hlx:120
 fn prescribes(clause: &str, noun: &[String]) -> bool {
-    // hlx:109
+    // hlx:121
     let tokens = words(clause);
-    // hlx:110
+    // hlx:122
     // An example, conditional or negative instruction does not prescribe that output.
-    // hlx:111
+    // hlx:123
     if tokens.iter().any(|word| {
         matches!(
             *word,
@@ -379,114 +496,102 @@ fn prescribes(clause: &str, noun: &[String]) -> bool {
                 | "no"
         )
     }) {
-        // hlx:112
+        // hlx:124
         return false;
-        // hlx:113
+        // hlx:125
     }
-    // hlx:114
+    // hlx:126
+    // An excluded grouping criterion only conflicts with a method that organizes by that same criterion.
+    // hlx:127
+    if noun.first().is_some_and(|word| word == "by") {
+        // hlx:128
+        return noun.len() > 1
+            && tokens.iter().any(|w| grouping(w))
+            && tokens.windows(noun.len()).any(|part| part == noun);
+        // hlx:129
+    }
+    // hlx:130
     // A slash-separated name can refer to the literal field labels in a template.
-    // hlx:115
+    // hlx:131
     if noun.len() == 1 && noun[0].contains('/') && clause.contains(':') {
-        // hlx:116
+        // hlx:132
         let labels: Vec<&str> = clause
             .split(|c: char| !c.is_alphanumeric() && c != ':')
             .filter_map(|s| s.strip_suffix(':'))
             .filter(|s| !s.is_empty())
             .collect();
-        // hlx:117
+        // hlx:133
         if labels.len() >= 2 && labels.join("/") == noun[0] {
-            // hlx:118
+            // hlx:134
             return true;
-            // hlx:119
+            // hlx:135
         }
-        // hlx:120
+        // hlx:136
     }
-    // hlx:121
+    // hlx:137
     // Match the named object in an output role, not an incidental reference to the same word.
-    // hlx:122
+    // hlx:138
     for (i, phrase) in tokens.windows(noun.len()).enumerate() {
-        // hlx:123
+        // hlx:139
         if phrase != noun {
-            // hlx:124
+            // hlx:140
             continue;
-            // hlx:125
+            // hlx:141
         }
-        // hlx:126
+        // hlx:142
         let before = tokens[..i]
             .iter()
             .copied()
             .rev()
             .find(|word| !article(word));
-        // hlx:127
+        // hlx:143
         // In "export the PDF to PNG", PDF is the input and PNG is the output.
-        // hlx:128
+        // hlx:144
         let following = tokens.get(i + noun.len());
-        // hlx:129
+        // hlx:145
         if matches!(following, Some(&"to" | &"into" | &"as"))
             && matches!(before, Some("export" | "render" | "use"))
         {
-            // hlx:130
+            // hlx:146
             continue;
-            // hlx:131
+            // hlx:147
         }
-        // hlx:132
-        if before.is_some_and(|word| matches!(word, "as" | "into") || output_verb(word)) {
-            // hlx:133
-            return true;
-            // hlx:134
-        }
-        // hlx:135
-    }
-    // hlx:136
-    false
-    // hlx:137
-}
-// hlx:138
-#[cfg(test)]
-// hlx:139
-mod tests {
-    // hlx:140
-    use super::{action_text, Brief};
-    // hlx:141
-    #[test]
-    // hlx:142
-    fn distinguish_quoted_inputs_from_the_task() {
-        // hlx:143
-        assert!(
-            !action_text("Please translate ‘deliver the annual report’ into Spanish.")
-                .contains("annual report")
-        );
-        // hlx:144
-        assert!(!action_text("Count the words in \"send the invoices\".").contains("invoices"));
-        // hlx:145
-        assert!(action_text("Debug the message \"missing route file\".").contains("route file"));
-        // hlx:146
-        assert!(
-            action_text("Proofread 'this message'. Then diagnose 'expired lease'.")
-                .contains("expired lease")
-        );
-        // hlx:147
-        assert!(action_text("Translate 'unfinished phrase").contains("unfinished phrase"));
         // hlx:148
-    }
-    // hlx:149
-    #[test]
-    // hlx:150
-    fn explicit_output_overrides_are_specific_to_the_method() {
+        if before.is_some_and(|word| matches!(word, "as" | "into") || output_verb(word)) {
+            // hlx:149
+            return true;
+            // hlx:150
+        }
         // hlx:151
+    }
+    // hlx:152
+    false
+    // hlx:153
+}
+// hlx:154
+#[cfg(test)]
+// hlx:155
+mod tests {
+    // hlx:156
+    use super::Brief;
+    // hlx:157
+    #[test]
+    // hlx:158
+    fn explicit_output_overrides_are_specific_to_the_method() {
+        // hlx:159
         let render = "Render the invoice as a PDF attachment.";
-        // hlx:152
+        // hlx:160
         for q in [
             "Do not render a PDF.",
             "Don't attach the PDF.",
             "Write the report without a PDF.",
             "Please export as HTML instead of PDF.",
         ] {
-            // hlx:153
+            // hlx:161
             let brief = Brief::parse(q);
-            // hlx:154
+            // hlx:162
             assert!(brief.excludes("invoice delivery", render), "{q}");
-            // hlx:155
+            // hlx:163
             assert!(
                 !brief.excludes(
                     "invoice delivery",
@@ -494,9 +599,9 @@ mod tests {
                 ),
                 "{q}"
             );
-            // hlx:156
+            // hlx:164
         }
-        // hlx:157
+        // hlx:165
         for q in [
             "There is no PDF. Please send it again.",
             "The help text says \"no PDF\".",
@@ -504,34 +609,92 @@ mod tests {
             "No PDF annotations.",
             "The invoice arrived without a PDF. Please send it again.",
         ] {
-            // hlx:158
+            // hlx:166
             assert!(!Brief::parse(q).excludes("invoice delivery", render), "{q}");
-            // hlx:159
+            // hlx:167
         }
-        // hlx:160
+        // hlx:168
         let brief = Brief::parse("No PDF.");
-        // hlx:161
+        // hlx:169
         assert!(!brief.excludes("invoice", "Do not send a PDF."));
-        // hlx:162
+        // hlx:170
         assert!(!brief.excludes("invoice", "Export the PDF to PNG."));
-        // hlx:163
+        // hlx:171
     }
-    // hlx:164
+    // hlx:172
     #[test]
-    // hlx:165
+    // hlx:173
     fn a_cancelled_convention_is_not_a_global_opt_out() {
-        // hlx:166
+        // hlx:174
         let cue = "When Tess asks for her usual client update";
-        // hlx:167
+        // hlx:175
         assert!(Brief::parse("Skip my usual client update today.")
             .excludes(cue, "Use a one-line template."));
-        // hlx:168
+        // hlx:176
         assert!(!Brief::parse("Skip my usual client update today.")
             .excludes("Verify invoice totals", "Check the signed order."));
-        // hlx:169
+        // hlx:177
         assert!(!Brief::parse("Don't skip my usual client update today.")
             .excludes(cue, "Use a one-line template."));
-        // hlx:170
+        // hlx:178
     }
-    // hlx:171
+    // hlx:179
+    #[test]
+    // hlx:180
+    fn phrasal_exclusions_and_current_reversals() {
+        // hlx:181
+        let add = "Include a seating chart in the handout.";
+        // hlx:182
+        for q in [
+            "Leave the seating chart off today.",
+            "Please leave out the seating chart.",
+            "Keep the ‘seating chart’ off the page.",
+            "Do not include the seating chart.",
+        ] {
+            // hlx:183
+            assert!(Brief::parse(q).excludes("prepare handout", add), "{q}");
+            // hlx:184
+        }
+        // hlx:185
+        for q in [
+            "Do not leave the seating chart off.",
+            "The old guide says ‘leave the seating chart off.’",
+            "Leave the seating chart on.",
+            "No seating chart. Actually include the seating chart.",
+        ] {
+            // hlx:186
+            assert!(!Brief::parse(q).excludes("prepare handout", add), "{q}");
+            // hlx:187
+        }
+        // hlx:188
+        let detail = Brief::parse("Keep the materials and labor breakdown off the estimate.");
+        // hlx:189
+        assert!(detail.excludes("write estimate", "Show a materials and labor breakdown."));
+        // hlx:190
+        assert!(!detail.excludes("write estimate", "Show a materials and shipping breakdown."));
+        // hlx:191
+        let alternate = Brief::parse("Organize the milestones as notes rather than as a grid.");
+        // hlx:192
+        assert!(alternate.excludes("plan", "Arrange milestones as a grid."));
+        // hlx:193
+        assert!(!alternate.excludes("plan", "Arrange milestones as notes."));
+        // hlx:194
+        let sorting = Brief::parse("Sort by region rather than by surname.");
+        // hlx:195
+        assert!(sorting.excludes("prepare register", "Group entries by surname."));
+        // hlx:196
+        assert!(!sorting.excludes("prepare register", "Group entries by region."));
+        // hlx:197
+        assert!(!sorting.excludes(
+            "prepare register",
+            "Check entries by surname against the original."
+        ));
+        // hlx:198
+        assert!(
+            !Brief::parse("We sorted by region rather than by surname last time.")
+                .excludes("prepare register", "Group entries by surname.")
+        );
+        // hlx:199
+    }
+    // hlx:200
 }

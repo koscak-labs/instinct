@@ -29,7 +29,15 @@ jobs:
         run: |
           cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
           python3 bench/changed-brief/verify.py "$cli"
-          python3 bench/changed-brief/holdout/run.py "$cli" --require-all
+          suite=bench/changed-brief/holdout
+          wasm=docs/playground/instinct_playground.wasm
+          for fixture in "$suite" "$suite/confirmation" "$suite/robustness"; do
+            python3 "$suite/run.py" "$cli" --fixture "$fixture/cases.json" --require-all > "$RUNNER_TEMP/decision-report.json"
+            node "$suite/verify-wasm.mjs" "$wasm" "$fixture/cases.json" "$RUNNER_TEMP/decision-report.json"
+          done
+          fixture="$suite/robustness/confirmation"
+          python3 "$suite/run.py" "$cli" --fixture "$fixture/cases.json" --preserve "$fixture/results.json" > "$RUNNER_TEMP/decision-report.json"
+          node "$suite/verify-wasm.mjs" "$wasm" "$fixture/cases.json" "$RUNNER_TEMP/decision-report.json"
           python3 bench/changed-brief/agents/verify.py --binary "$cli"
       - name: Exercise first-run experience and package the release
         run: |

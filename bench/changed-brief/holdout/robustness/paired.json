@@ -1,0 +1,216 @@
+{
+  "fixture_sha256": "21ef0ff4a058a72c018cd0300cde668127a0e9ccde190700d64b07fe1caeb9bf",
+  "case_count": 21,
+  "by_engine": {
+    "base": {
+      "exact": 10,
+      "groups": {
+        "usual": {
+          "passed": 3,
+          "total": 3
+        },
+        "current keep": {
+          "passed": 3,
+          "total": 3
+        },
+        "current override": {
+          "passed": 1,
+          "total": 3
+        },
+        "reported instruction": {
+          "passed": 3,
+          "total": 3
+        },
+        "text task": {
+          "passed": 0,
+          "total": 3
+        },
+        "different intent": {
+          "passed": 0,
+          "total": 3
+        },
+        "mixed task": {
+          "passed": 0,
+          "total": 3
+        }
+      },
+      "true_positive": 24,
+      "false_positive": 15,
+      "false_negative": 0,
+      "true_negative": 3,
+      "correct_opposite_intent_pairs": [
+        "community seed exchange"
+      ]
+    },
+    "candidate": {
+      "exact": 11,
+      "groups": {
+        "usual": {
+          "passed": 3,
+          "total": 3
+        },
+        "current keep": {
+          "passed": 3,
+          "total": 3
+        },
+        "current override": {
+          "passed": 2,
+          "total": 3
+        },
+        "reported instruction": {
+          "passed": 3,
+          "total": 3
+        },
+        "text task": {
+          "passed": 0,
+          "total": 3
+        },
+        "different intent": {
+          "passed": 0,
+          "total": 3
+        },
+        "mixed task": {
+          "passed": 0,
+          "total": 3
+        }
+      },
+      "true_positive": 24,
+      "false_positive": 14,
+      "false_negative": 0,
+      "true_negative": 4,
+      "correct_opposite_intent_pairs": [
+        "bicycle repair estimates",
+        "community seed exchange"
+      ]
+    }
+  },
+  "paired": {
+    "gained": [
+      "bike-change"
+    ],
+    "lost": [],
+    "both_pass": [
+      "bike-usual",
+      "bike-keep",
+      "bike-history",
+      "museum-usual",
+      "museum-keep",
+      "museum-history",
+      "seed-usual",
+      "seed-keep",
+      "seed-change",
+      "seed-history"
+    ],
+    "both_fail": [
+      "bike-text",
+      "bike-other",
+      "bike-mixed",
+      "museum-change",
+      "museum-text",
+      "museum-other",
+      "museum-mixed",
+      "seed-text",
+      "seed-other",
+      "seed-mixed"
+    ]
+  },
+  "lesson_transitions": {
+    "expected_gained": [],
+    "expected_lost": [],
+    "irrelevant_added": [],
+    "irrelevant_removed": [
+      {
+        "case": "bike-change",
+        "lesson": "breakdown"
+      }
+    ]
+  },
+  "candidate_misses": [
+    {
+      "id": "bike-text",
+      "expected": [],
+      "returned": [
+        "breakdown",
+        "stock"
+      ]
+    },
+    {
+      "id": "bike-other",
+      "expected": [],
+      "returned": [
+        "breakdown",
+        "stock"
+      ]
+    },
+    {
+      "id": "bike-mixed",
+      "expected": [
+        "stock"
+      ],
+      "returned": [
+        "breakdown",
+        "stock"
+      ]
+    },
+    {
+      "id": "museum-change",
+      "expected": [
+        "catalog"
+      ],
+      "returned": [
+        "catalog",
+        "timeline"
+      ]
+    },
+    {
+      "id": "museum-text",
+      "expected": [],
+      "returned": [
+        "catalog",
+        "timeline"
+      ]
+    },
+    {
+      "id": "museum-other",
+      "expected": [],
+      "returned": [
+        "catalog",
+        "timeline"
+      ]
+    },
+    {
+      "id": "museum-mixed",
+      "expected": [
+        "catalog"
+      ],
+      "returned": [
+        "catalog",
+        "timeline"
+      ]
+    },
+    {
+      "id": "seed-text",
+      "expected": [],
+      "returned": [
+        "depth"
+      ]
+    },
+    {
+      "id": "seed-other",
+      "expected": [],
+      "returned": [
+        "depth"
+      ]
+    },
+    {
+      "id": "seed-mixed",
+      "expected": [
+        "variety"
+      ],
+      "returned": [
+        "depth",
+        "variety"
+      ]
+    }
+  ]
+}

@@ -262,6 +262,8 @@ pub(super) fn recall(
     // hlx:88
     let index = cache.as_ref().unwrap();
     // hlx:89
-    super::rank_methods(path, query, k, scope, &index.entries, scores(index, query))
+    super::rank_methods(path, query, k, scope, &index.entries, |action| {
+        scores(index, action)
+    })
     // hlx:90
 }

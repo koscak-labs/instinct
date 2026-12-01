@@ -176,7 +176,8 @@ pub(super) fn dream(
     // hlx:54
     for (name, q) in [("usual", usual), ("changed", changed)] {
         // hlx:55
-        let methods = super::rank_methods(path, q, 2, scope, &all, super::bm25(q, &docs))?;
+        let methods =
+            super::rank_methods(path, q, 2, scope, &all, |action| super::bm25(action, &docs))?;
         // hlx:56
         cases.push(Json::Obj(vec![
             // hlx:57
