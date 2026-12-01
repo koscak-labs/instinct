@@ -32,17 +32,17 @@ Bytes injected is the size of what the agent would read. For B it is the stdout 
 | Arm | Group | Queries | Target in top 1 | Target in output | Mean bytes | Total bytes | Wrong lessons injected | Queries that inject something |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | A flat file | all 40 hit queries | 40 | - | 40 | 22,957 | 918,280 | 3,160 | 40 |
-| B k=1 | all 40 hit queries | 40 | 38 | 38 | 441 | 17,630 | 1 | 39 |
-| B k=3 | all 40 hit queries | 40 | 38 | 38 | 817 | 32,665 | 34 | 39 |
+| B k=1 | all 40 hit queries | 40 | 36 | 36 | 409 | 16,356 | 0 | 36 |
+| B k=3 | all 40 hit queries | 40 | 36 | 36 | 499 | 19,973 | 8 | 36 |
 | A flat file | exact | 10 | - | 10 | 22,957 | 229,570 | 790 | 10 |
 | B k=1 | exact | 10 | 10 | 10 | 462 | 4,616 | 0 | 10 |
-| B k=3 | exact | 10 | 10 | 10 | 743 | 7,428 | 6 | 10 |
+| B k=3 | exact | 10 | 10 | 10 | 648 | 6,479 | 4 | 10 |
 | A flat file | inflected | 10 | - | 10 | 22,957 | 229,570 | 790 | 10 |
-| B k=1 | inflected | 10 | 10 | 10 | 467 | 4,666 | 0 | 10 |
-| B k=3 | inflected | 10 | 10 | 10 | 876 | 8,765 | 9 | 10 |
+| B k=1 | inflected | 10 | 9 | 9 | 422 | 4,222 | 0 | 9 |
+| B k=3 | inflected | 10 | 9 | 9 | 468 | 4,680 | 1 | 9 |
 | A flat file | paraphrase | 20 | - | 20 | 22,957 | 459,140 | 1,580 | 20 |
-| B k=1 | paraphrase | 20 | 18 | 18 | 417 | 8,348 | 1 | 19 |
-| B k=3 | paraphrase | 20 | 18 | 18 | 824 | 16,472 | 19 | 19 |
+| B k=1 | paraphrase | 20 | 17 | 17 | 376 | 7,518 | 0 | 17 |
+| B k=3 | paraphrase | 20 | 17 | 17 | 441 | 8,814 | 3 | 17 |
 | A flat file | unrelated (20) | 20 | - | - | 22,957 | 459,140 | 1,600 | 20 |
 | B k=1 | unrelated (20) | 20 | - | - | 21 | 429 | 1 | 1 |
 | B k=3 | unrelated (20) | 20 | - | - | 21 | 429 | 1 | 1 |
@@ -51,17 +51,19 @@ Bytes injected is the size of what the agent would read. For B it is the stdout 
 | A flat file | unrelated near (8) | 8 | - | - | 22,957 | 183,656 | 640 | 8 |
 | B k=1 and k=3 | unrelated near (8) | 8 | - | - | 54 | 429 | 1 | 1 |
 
-Across all 60 queries, A injected 1,377,420 bytes (22,957 each). B with `--k 1` injected 18,059 bytes (301 each, about 76 times less). B with `--k 3` injected 33,094 bytes (552 each, about 42 times less).
+Across all 60 queries, A injected 1,377,420 bytes (22,957 each). B with `--k 1` injected 16,785 bytes (280 each, about 82 times less). B with `--k 3` injected 20,402 bytes (340 each, about 67 times less).
 
 Recall in one line each:
 
 | | exact | inflected | paraphrase | all 40 |
 | --- | ---: | ---: | ---: | ---: |
-| Instinct recall@1 | 10/10 | 10/10 | 18/20 | 38/40 (95%) |
-| Instinct recall@3 | 10/10 | 10/10 | 18/20 | 38/40 (95%) |
+| Instinct recall@1 | 10/10 | 9/10 | 17/20 | 36/40 (90%) |
+| Instinct recall@3 | 10/10 | 9/10 | 17/20 | 36/40 (90%) |
 | Flat file, lesson present | 10/10 | 10/10 | 20/20 | 40/40 |
 
 These numbers are from the version that folds word forms in the trigger match (tests, testing and tested all count as test). The first run of this bench, before that change, scored recall@1 9/10 inflected, 13/20 paraphrase and 32/40 overall, with 232 bytes per query at `--k 1`. Exact wording and the unrelated queries did not change. The synonym groups and rare-word gate (see below) then took paraphrase recall@1 to 18/20 and overall to 38/40, and moved the neighbours in the stale-lesson row.
+
+Since 0.3.4, recall stays silent when the best match is weak or not clearly ahead of the next one (PR #88). On this bench that gives up 2 first-ranked hits (38 to 36 of 40) and removes the last wrong lesson on matching questions. On a blind set of 80 new questions (holdout4: 40 paraphrased, 40 with no matching lesson), it cut wrong deliveries from 18 to 5 while correct-first went from 33 to 31.
 
 Per-query rows are in [results-queries.tsv](results-queries.tsv).
 
