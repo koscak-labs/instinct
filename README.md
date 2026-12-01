@@ -12,6 +12,30 @@
 
 **Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
 
+<p align="center">
+  <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
+</p>
+
+**Install**
+
+```sh
+# Claude Code
+/plugin marketplace add koscak-labs/instinct
+/plugin install instinct@koscak-labs
+
+# everything else
+cargo install --locked instinct-cli
+```
+
+Prebuilt binaries and other agents: [Install](#install).
+
+| | | |
+| --- | --- | --- |
+| **About 92x fewer bytes per prompt** than the same lessons in a CLAUDE.md | **Killed shells fell from 8.4 a day to 0.3** with tripwires, 57 days on our own machine | **Hooks answer in about 12 ms** at 2,000 lessons |
+| [Memory-file bench](bench/flat-file/README.md) | [Field report](docs/field-report.md) | [PR #59](https://github.com/koscak-labs/instinct/pull/59) |
+
+⭐ Star it if your agent should stop repeating your corrections.
+
 You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
 
 Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, it saves the fix as a short lesson in a file on your machine. Before its next decision, any agent that reads that file gets the one lesson that fits, or nothing. Before a command a lesson is about, Claude Code and Codex get it as a warning. Lessons that keep getting marked wrong stop coming back.
