@@ -1141,6 +1141,14 @@ pub fn comparison_json(r: &Report) -> String {
     )
 }
 
+/// How the report names its window: `last 7d`, or `all recorded time` for `--since all`.
+fn since_label(v: &str) -> String {
+    match v.trim() {
+        "all" => "all recorded time".to_string(),
+        d => format!("last {d}"),
+    }
+}
+
 /// `instinct outcomes [TRANSCRIPTS...] [--since 7d] [--apply] [--json]`.
 pub fn run(store: &Path, a: &Args) -> Result<String, String> {
     let since_secs = parse_since(a.opt("since").filter(|v| !v.is_empty()).unwrap_or("7d"))?;
@@ -1155,7 +1163,7 @@ pub fn run(store: &Path, a: &Args) -> Result<String, String> {
     let opts = Options { since: now.saturating_sub(since_secs), now, transcripts: named };
     let report = evaluate(store, &opts);
     let applied = a.flag("apply").then(|| apply(store, &report));
-    let label = format!("last {}", a.opt("since").filter(|v| !v.is_empty()).unwrap_or("7d"));
+    let label = since_label(a.opt("since").filter(|v| !v.is_empty()).unwrap_or("7d"));
     Ok(if a.flag("json") { render_json(&report, applied.as_ref()) } else { render_text(&report, &label, applied.as_ref()) })
 }
 
@@ -1308,6 +1316,15 @@ mod tests {
         assert_eq!((c.guard_held.tools, c.guard_held.errors), (8, 3));
         assert_eq!(c.prompt_delivered.correction_rate(), Some(0.25));
         assert_eq!(c.guard_held.error_rate(), Some(0.375));
+    }
+
+    #[test]
+    fn since_all_reads_as_all_recorded_time() {
+        assert_eq!(since_label("all"), "all recorded time");
+        assert_eq!(since_label("7d"), "last 7d");
+        let text = render_text(&Report::default(), &since_label("all"), None);
+        assert!(text.contains("instinct outcomes: all recorded time,"), "{text}");
+        assert!(!text.contains("last all"), "{text}");
     }
 
     #[test]
