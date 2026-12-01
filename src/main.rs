@@ -17,6 +17,7 @@ mod outcomes;
 mod meter;
 mod eval;
 mod mine;
+mod starter;
 mod rehearsal;
 mod trust;
 use rehearsal::StandingInstruction;
@@ -1132,8 +1133,17 @@ fn op_bank(path: &PathBuf, b: BankIn) -> Result<String, String> {
 
 /// Same write with another origin. `instinct mine --apply` banks as "mined", which the engine recalls only after a hit.
 fn op_bank_as(path: &PathBuf, b: BankIn, source: &str) -> Result<String, String> {
-    let mut d0 = bank_discovery(b, &eligibility::env_scope())?;
+    op_bank_in(path, b, source, &eligibility::env_scope())
+}
+
+/// `instinct starter --apply` banks as "community" with an empty scope context, so the pack is portable.
+/// A community lesson is not a candidate: it ships reviewed with public evidence, so it can be delivered at once.
+fn op_bank_in(path: &PathBuf, b: BankIn, source: &str, context: &eligibility::Scope) -> Result<String, String> {
+    let mut d0 = bank_discovery(b, context)?;
     d0.meta.source = source.into();
+    if source == "community" {
+        d0.meta.state = "community".into();
+    }
     let id = d0.id.clone();
     let _lock = journal::identity_lock(path)?;
     if let Some(existing) = load(path)?.iter().find(|d| d.id == id) {
@@ -2391,6 +2401,9 @@ everyday
   mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--apply] [--json]
                            find lesson candidates in past Claude Code and Codex sessions;
                            a dry run unless --apply. Mining finds candidates; you decide what to bank
+  starter [--apply] [--json] [--store PATH]
+                           the community tripwire pack: lessons for classic agent disasters (rm -rf on
+                           an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   demo [SITUATION]         a short tour in a temporary bank
   skill [--guide]          print the agent skill
 
@@ -2451,6 +2464,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "import" {
         return audit::run_import(&argv[1..]);
+    }
+    if cmd == "starter" {
+        return starter::run(&argv[1..]);
     }
     if cmd == "mine" {
         return mine::run(&argv[1..]);
