@@ -1602,6 +1602,7 @@ fn recall_once_per_session(
     methods.retain(|d| !seen.contains(&d.id));
     methods.truncate(1);
     let (text, ids) = render_recall(&methods);
+    let text = if ids.is_empty() { text } else { format!("{SELECT_FOR_TASK}\n{text}") };
     if let Some(t) = timer {
         t.finish(ids.len(), text.len());
     }
@@ -1717,6 +1718,7 @@ fn decision_context(
     Ok(out)
 }
 
+const SELECT_FOR_TASK: &str = "Select only the methods applicable to the current request. Use none if none apply.";
 fn decision_packet(methods: &[Discovery]) -> Json {
     let experiences = methods
         .iter()
@@ -1772,6 +1774,7 @@ fn decision_packet(methods: &[Discovery]) -> Json {
         .collect();
     Json::Obj(vec![
         ("version".into(), Json::Num(1.0)),
+        ("selection_instruction".into(), Json::Str(SELECT_FOR_TASK.into())),
         ("experiences".into(), Json::Arr(experiences)),
     ])
 }
@@ -1940,13 +1943,13 @@ fn json_out(v: &Json) -> String {
 
 fn tool_schema() -> &'static str {
     r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
-{"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task in plain words as q. Returns the lessons that fit; act on those marked proven in use and check the evidence of the rest. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
+{"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
 
 /// Sent in the MCP `initialize` result so an agent that only has the tools still knows the loop.
-const MCP_INSTRUCTIONS: &str = "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task in plain words. Act on lessons marked proven in use; check the evidence of the others. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note.";
+const MCP_INSTRUCTIONS: &str = "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note.";
 
 /// MCP prompts, shown as /mcp__instinct__NAME in Claude Code and /NAME in Gemini CLI: (name, description, text).
 const PROMPTS: [(&str, &str, &str); 6] = [

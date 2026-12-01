@@ -141,6 +141,7 @@ fn mcp_initialize_tools_and_prompts() {
     assert_eq!(r.len(), 5);
     assert!(r[0].contains("\"instructions\":\"Instinct is a local memory"), "{}", r[0]);
     assert!(r[0].contains("proven in use") && r[0].contains("instinct_bank") && r[0].contains("paid_off"), "{}", r[0]);
+    assert!(r[0].contains("Select the methods that apply") && r[0].contains("Use none"), "{}", r[0]);
     assert!(r[0].contains("\"prompts\":{}") && r[0].contains("\"tools\":{}"), "{}", r[0]);
     for t in ["instinct_bank", "instinct_recall", "instinct_feedback", "instinct_list"] {
         assert!(r[1].contains(t), "{}", r[1]);

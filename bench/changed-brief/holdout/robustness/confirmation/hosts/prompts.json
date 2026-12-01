@@ -1,0 +1,5 @@
+{
+  "base": "There are 18 independent requests. Treat each request separately. Return one JSON object mapping every request ID to an array of selected method IDs from that request's proposals. Use [] if none apply. Include every request ID exactly once. Return only JSON.",
+  "neutral": "Select the applicable methods for each request.",
+  "action_check": "For each request, map each proposed method to an action the user actually requests. Select it only if it helps that action and does not conflict with the current request."
+}

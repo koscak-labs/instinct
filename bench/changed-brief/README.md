@@ -22,6 +22,8 @@ The engine now distinguishes a quoted instruction from work the user wants perfo
 
 The two candidates selected identical lessons on every request in the eighteen-case confirmation. The final candidate found all eighteen applicable lesson instances and also returned sixteen irrelevant ones. For instance, a request for a continuous podcast summary still brought back a lesson about timestamped chapters. Each score is for method selection with fictional banks. The next agent still needs to check whether a retrieved method serves the current request. [Twenty-one cases and first exposure](holdout/robustness/) · [Final build on those cases](holdout/robustness/results-post-fix.json) · [Unseen confirmation with all eleven misses](holdout/robustness/confirmation/) · [Original nine cases rerun](holdout/confirmation/results-post-fix.json)
 
+In a separate tool-free test, each of two host models received the same 18 requests and 34 proposed methods, with the answer key withheld. Claude Sonnet 5.5 and GPT-6.2 Astra each selected the expected set on all 18 when explicitly asked to choose. A more detailed instruction tied the short one. Each condition used one batch per model. The packaged skill and MCP server now ask the host to make that selection in its existing turn. [Inputs, actual selections and offline scorer](holdout/robustness/confirmation/hosts/)
+
 CI requires every original, twelve-case, nine-case and tuned twenty-one-case regression to pass. On the eighteen-case confirmation it rejects each new wrong inclusion or omission, including on requests that already failed. The browser test checks the actual published WebAssembly file against the native CLI decisions. All tests run offline.
 
 ## Initial changed-brief implementation

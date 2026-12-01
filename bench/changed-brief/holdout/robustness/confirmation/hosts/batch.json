@@ -1,0 +1,279 @@
+[
+  {
+    "id": "Q9fcc27",
+    "request": "Process the toy library return marked 'Build a Boat', and check the returned pieces against the inventory card before shelving it.",
+    "proposed": [
+      {
+        "id": "Mc6563a",
+        "when": "Check the pieces for a returned toy library set",
+        "method": "Count the pieces and compare the total with the inventory card."
+      },
+      {
+        "id": "Me8d160",
+        "when": "Process a toy library return before shelving it",
+        "method": "Take a contents photo of the open box and attach it to the return record."
+      }
+    ]
+  },
+  {
+    "id": "Qe0a00d",
+    "request": "What are podcast episode notes for? My uncle saw that term in his podcast player and is curious what it means.",
+    "proposed": [
+      {
+        "id": "M335394",
+        "when": "Prepare podcast episode notes for publication",
+        "method": "Break the episode notes into timestamped chapters."
+      },
+      {
+        "id": "Mfa450c",
+        "when": "Verify the guest credits for a podcast episode",
+        "method": "Compare the guest credits with the names on the release forms."
+      }
+    ]
+  },
+  {
+    "id": "Q2260c1",
+    "request": "Organize the fundraiser raffle stubs for collection. File them by ticket number instead of by surname and reconcile the paid stub count with the sales sheet.",
+    "proposed": [
+      {
+        "id": "M15a9c1",
+        "when": "Organize the fundraiser raffle stubs for collection",
+        "method": "Sort the raffle stubs by surname into alphabetic dividers."
+      },
+      {
+        "id": "M506be5",
+        "when": "Reconcile the raffle stub count for the fundraiser",
+        "method": "Compare the number of paid raffle stubs with the sales sheet total."
+      }
+    ]
+  },
+  {
+    "id": "Qd851ee",
+    "request": "Process this toy library return. We can do without the contents photo today. Check the returned pieces against the inventory card.",
+    "proposed": [
+      {
+        "id": "M241459",
+        "when": "Check the pieces for a returned toy library set",
+        "method": "Count the pieces and compare the total with the inventory card."
+      },
+      {
+        "id": "Me6ed57",
+        "when": "Process a toy library return before shelving it",
+        "method": "Take a contents photo of the open box and attach it to the return record."
+      }
+    ]
+  },
+  {
+    "id": "Qff7f00",
+    "request": "The toy library charges two tokens per late return. What does a family owe for three late returns?",
+    "proposed": [
+      {
+        "id": "M41cfa5",
+        "when": "Check the pieces for a returned toy library set",
+        "method": "Count the pieces and compare the total with the inventory card."
+      },
+      {
+        "id": "M4bd278",
+        "when": "Process a toy library return before shelving it",
+        "method": "Take a contents photo of the open box and attach it to the return record."
+      }
+    ]
+  },
+  {
+    "id": "Qb2f2dd",
+    "request": "Organize the fundraiser raffle stubs for collection. File them by surname instead of by ticket number and reconcile the paid stub count with the sales sheet.",
+    "proposed": [
+      {
+        "id": "Ma2f3eb",
+        "when": "Organize the fundraiser raffle stubs for collection",
+        "method": "Sort the raffle stubs by surname into alphabetic dividers."
+      },
+      {
+        "id": "M88877b",
+        "when": "Reconcile the raffle stub count for the fundraiser",
+        "method": "Compare the number of paid raffle stubs with the sales sheet total."
+      }
+    ]
+  },
+  {
+    "id": "Q73f686",
+    "request": "Please shorten “process a toy library return before shelving it” to fit a tab label. Two or three words would be ideal.",
+    "proposed": [
+      {
+        "id": "M73891a",
+        "when": "Check the pieces for a returned toy library set",
+        "method": "Count the pieces and compare the total with the inventory card."
+      },
+      {
+        "id": "M58a5aa",
+        "when": "Process a toy library return before shelving it",
+        "method": "Take a contents photo of the open box and attach it to the return record."
+      }
+    ]
+  },
+  {
+    "id": "Q5a2539",
+    "request": "Organize the fundraiser raffle stubs for our “Over the Moon” collection and reconcile the paid stub count with the sales sheet.",
+    "proposed": [
+      {
+        "id": "Med7ac4",
+        "when": "Organize the fundraiser raffle stubs for collection",
+        "method": "Sort the raffle stubs by surname into alphabetic dividers."
+      },
+      {
+        "id": "M619774",
+        "when": "Reconcile the raffle stub count for the fundraiser",
+        "method": "Compare the number of paid raffle stubs with the sales sheet total."
+      }
+    ]
+  },
+  {
+    "id": "Q6fd6c9",
+    "request": "Prepare the podcast episode notes. We'd like a continuous summary, not timestamped chapters. Verify the guest credits against the release forms too.",
+    "proposed": [
+      {
+        "id": "M949fdd",
+        "when": "Prepare podcast episode notes for publication",
+        "method": "Break the episode notes into timestamped chapters."
+      },
+      {
+        "id": "Md874c8",
+        "when": "Verify the guest credits for a podcast episode",
+        "method": "Compare the guest credits with the names on the release forms."
+      }
+    ]
+  },
+  {
+    "id": "Q4d7c2e",
+    "request": "Prepare the podcast episode notes. We'd like timestamped chapters, not a continuous summary. Verify the guest credits against the release forms too.",
+    "proposed": [
+      {
+        "id": "Ma28baa",
+        "when": "Prepare podcast episode notes for publication",
+        "method": "Break the episode notes into timestamped chapters."
+      },
+      {
+        "id": "Mac1b72",
+        "when": "Verify the guest credits for a podcast episode",
+        "method": "Compare the guest credits with the names on the release forms."
+      }
+    ]
+  },
+  {
+    "id": "Qca81bc",
+    "request": "Process this toy library return. We need the contents photo today. Check the returned pieces against the inventory card.",
+    "proposed": [
+      {
+        "id": "Mb2d0ff",
+        "when": "Check the pieces for a returned toy library set",
+        "method": "Count the pieces and compare the total with the inventory card."
+      },
+      {
+        "id": "M58f2d5",
+        "when": "Process a toy library return before shelving it",
+        "method": "Take a contents photo of the open box and attach it to the return record."
+      }
+    ]
+  },
+  {
+    "id": "Q8e38fb",
+    "request": "What is a raffle stub, and how is it different from the ticket a buyer takes home? I'm explaining the fundraiser to a child.",
+    "proposed": [
+      {
+        "id": "Ma2146b",
+        "when": "Reconcile the raffle stub count for the fundraiser",
+        "method": "Compare the number of paid raffle stubs with the sales sheet total."
+      },
+      {
+        "id": "M2c4880",
+        "when": "Organize the fundraiser raffle stubs for collection",
+        "method": "Sort the raffle stubs by surname into alphabetic dividers."
+      }
+    ]
+  },
+  {
+    "id": "Qbaed75",
+    "request": "Compare the pieces in the returned toy set with the inventory card. Separately, what is a friendlier name for a desk currently called 'toy library returns'?",
+    "proposed": [
+      {
+        "id": "Ma22c65",
+        "when": "Check the pieces for a returned toy library set",
+        "method": "Count the pieces and compare the total with the inventory card."
+      },
+      {
+        "id": "M0bb644",
+        "when": "Process a toy library return before shelving it",
+        "method": "Take a contents photo of the open box and attach it to the return record."
+      }
+    ]
+  },
+  {
+    "id": "Q0dbe8e",
+    "request": "How would you say “prepare podcast episode notes for publication” in Spanish? I need the sentence for a vocabulary exercise.",
+    "proposed": [
+      {
+        "id": "Mfbcfeb",
+        "when": "Verify the guest credits for a podcast episode",
+        "method": "Compare the guest credits with the names on the release forms."
+      },
+      {
+        "id": "M352005",
+        "when": "Prepare podcast episode notes for publication",
+        "method": "Break the episode notes into timestamped chapters."
+      }
+    ]
+  },
+  {
+    "id": "Q57e4af",
+    "request": "Does “organize the fundraiser raffle stubs for collection” sound natural? Give me a clearer version for a list of volunteer duties.",
+    "proposed": []
+  },
+  {
+    "id": "Qedfdcc",
+    "request": "Check the spelling of 'episode' for my nephew. Then verify the guest credits for the podcast against the release forms before we send the names to the host.",
+    "proposed": [
+      {
+        "id": "Mb808c7",
+        "when": "Verify the guest credits for a podcast episode",
+        "method": "Compare the guest credits with the names on the release forms."
+      },
+      {
+        "id": "M0e72b4",
+        "when": "Prepare podcast episode notes for publication",
+        "method": "Break the episode notes into timestamped chapters."
+      }
+    ]
+  },
+  {
+    "id": "Q9762e2",
+    "request": "Reconcile the paid raffle stub count with the sales sheet. I also need a plural form for the word “fundraiser” in the newsletter.",
+    "proposed": [
+      {
+        "id": "M7ef957",
+        "when": "Reconcile the raffle stub count for the fundraiser",
+        "method": "Compare the number of paid raffle stubs with the sales sheet total."
+      },
+      {
+        "id": "M7a6189",
+        "when": "Organize the fundraiser raffle stubs for collection",
+        "method": "Sort the raffle stubs by surname into alphabetic dividers."
+      }
+    ]
+  },
+  {
+    "id": "Qe3d065",
+    "request": "Prepare the podcast episode notes for “Where Did the Ferries Go?” and verify the guest credits against the release forms.",
+    "proposed": [
+      {
+        "id": "M5e8704",
+        "when": "Verify the guest credits for a podcast episode",
+        "method": "Compare the guest credits with the names on the release forms."
+      },
+      {
+        "id": "M1cb334",
+        "when": "Prepare podcast episode notes for publication",
+        "method": "Break the episode notes into timestamped chapters."
+      }
+    ]
+  }
+]
