@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Instinct did not work the way the docs say.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. Leave out lesson text you would not post on a forum, client names and tokens. `instinct export` prints your bank as JSON lines if a maintainer asks for a small sample."
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `instinct --version`.
+      placeholder: instinct 0.3.0
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: How do you run it?
+      options:
+        - Claude Code plugin (hooks)
+        - Claude Code or another agent over MCP
+        - Codex hooks
+        - The agent skill (npx skills)
+        - Plain CLI
+        - Browser playground
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. macOS 15 on Apple silicon, Ubuntu 24.04, Windows 11
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you run?
+      description: The exact commands or the prompt, and what you expected.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened instead?
+      description: Paste the output. `instinct eval --since 7d` and `instinct stats` often help.
+    validations:
+      required: true
