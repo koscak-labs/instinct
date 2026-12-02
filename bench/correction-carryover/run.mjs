@@ -25,7 +25,7 @@ async function save() {
   await rename(name + '.tmp', name);
 }
 
-async function native(store, args, stdin = '') {
+async function native(store, args, stdin) {
   const proc = exec(engine, [...args, '--store', store], {
     ...limits, cwd: scratch, env: { INSTINCT_TEAM: '0', INSTINCT_STARTER: '0' }
   });

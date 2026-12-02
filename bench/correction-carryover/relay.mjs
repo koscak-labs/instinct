@@ -92,7 +92,8 @@ const jsonl = text => text.trim().split('\n').filter(Boolean).map(s => JSON.pars
 async function call(cmd, args, stdin, extraEnv = {}) {
   const cwd = await mkdtemp(join(dir, 'chat-'));
   const child = exec(cmd, args, { cwd, env: {...env, ...extraEnv}, timeout: 100000, maxBuffer: 8 * 1024 * 1024 });
-  child.child.stdin.end(stdin);
+  if (stdin) child.child.stdin.end(stdin);
+  else child.child.stdin.end();
   return (await child).stdout;
 }
 const command = (bank, trace) => [bridge, engine, join(dir, bank), join(dir, trace)];
