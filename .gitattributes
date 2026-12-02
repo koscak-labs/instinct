@@ -1,0 +1,2 @@
+# Tests read these docs with include_str! and split on "\n", so they keep LF line endings on every platform.
+skills/instinct/references/*.md text eol=lf
