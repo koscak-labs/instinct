@@ -13,6 +13,7 @@ mod doctor;
 mod brief;
 mod brief_action;
 mod concepts;
+mod unicode_words;
 #[allow(dead_code)]
 mod consolidation;
 mod guard;
@@ -424,10 +425,7 @@ const RRF_K: f32 = 60.0;
 
 /// Lowercase alphanumeric/underscore words of >= 2 chars — keeps code identifiers (snake_case) whole.
 fn tokens(s: &str) -> Vec<String> {
-    s.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .filter(|w| w.chars().count() >= 2)
-        .map(|w| w.to_lowercase())
-        .collect()
+    unicode_words::tokens(s)
 }
 
 /// Okapi BM25 (k1=1.2, b=0.75) of `query` against each document.
@@ -454,7 +452,8 @@ fn bm25(query: &str, docs: &[String]) -> Vec<f32> {
     for doc in docs {
         let mut length = 0usize;
         let mut counts = HashMap::new();
-        for word in doc.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+        let normalized = unicode_words::normalized(doc);
+        for word in normalized.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
             if word.chars().nth(1).is_none() {
                 continue;
             }
@@ -1477,8 +1476,14 @@ fn common_anchors(all: &[Discovery]) -> HashSet<String> {
 /// banked without tags. Fewer than two distinctive words cannot satisfy the two-word trigger, so no tag.
 fn title_tag(title: &str) -> String {
     let mut words: Vec<String> = Vec::new();
-    for w in tokens(title) {
-        if is_anchor_word(&w) && !words.iter().any(|x| fold_word(x) == fold_word(&w)) {
+    // Tags are stored user-facing text: retain the legacy spelling and deduplication.
+    let stored_fold = |w: &str| {
+        let once = fold_once(w);
+        if once.len() < w.len() && w.ends_with('s') { fold_once(&once) } else { once }
+    };
+    for w in title.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| w.chars().count() >= 2).map(str::to_lowercase) {
+        if is_anchor_word(&w) && !words.iter().any(|x| stored_fold(x) == stored_fold(&w)) {
             words.push(w);
         }
     }
@@ -1492,8 +1497,10 @@ fn title_tag(title: &str) -> String {
 /// Folds common English word forms onto one key, so "tests", "testing" and "tested" all match
 /// "test", "running" matches "runs" and "updated" matches "update". Both sides of a trigger match go
 /// through this, so the rule only has to be consistent, not linguistically exact. A plural folds a
-/// second time so "warnings" and "warning" share a key. Non-ASCII words are left alone.
+/// second time so "warnings" and "warning" share a key. Latin accents are normalized first.
 fn fold_word(w: &str) -> String {
+    let normalized = unicode_words::normalized(w);
+    let w = normalized.as_ref();
     let once = fold_once(w);
     if once.len() < w.len() && w.ends_with('s') {
         fold_once(&once)
@@ -3418,10 +3425,11 @@ mod fold_tests {
     }
 
     #[test]
-    fn short_and_non_ascii_words_stay() {
-        for w in ["status", "class", "bonus", "analysis", "string", "zażółć"] {
+    fn short_words_stay_and_latin_accents_normalize() {
+        for w in ["status", "class", "bonus", "analysis", "string", "проект", "日本語"] {
             assert_eq!(fold_word(w), w, "{w}");
         }
+        assert_eq!(fold_word("zażółć"), "zazolc");
     }
 
     #[test]

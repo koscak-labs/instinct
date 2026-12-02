@@ -58,6 +58,7 @@ AAC # let mut file = fs::File::open(path).ok()?
 AAC # let mut buf = vec![0u8; 65536]
 AAC # let mut h = seed()
 AAC # let mut total = 0u64
+AAC # let mut encoding = super::unicode_words::BankEncoding::default()
 AAC # let mut tail: Vec<u8> = Vec::new()
 AGA # for _ in 0..u64::MAX
 AAC # let mut got = 0usize
@@ -71,6 +72,7 @@ TAC # break
 TTT # end
 AAC # got += n
 TTT # end
+AAC # encoding.feed(&buf[..got])
 AAC # let whole = got - got % 32
 AAC # feed(&mut h, &buf[..whole])
 AAC # total += got as u64
@@ -79,7 +81,11 @@ AAC # tail = buf[whole..got].to_vec()
 TAC # break
 TTT # end
 TTT # end
-AAC # let (a, b) = finish(h, &tail, total)
+AAC # let (mut a, b) = finish(h, &tail, total)
+# Lexical normalization revision 2: preserve contextual non-Latin lowercase; ASCII snapshot bytes stay identical.
+CAA # if encoding.unicode
+AAC # a ^= 0x554E49434F444532
+TTT # end
 AAC # let (w, t, body) = super::lex_weights()
 TAC # Some(Key { len: total, a, b, weights: [w as u8, t as u8, body as u8, super::concepts::enabled() as u8] })
 TTT # end
