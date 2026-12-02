@@ -27,7 +27,7 @@ Check your setup: `instinct doctor`
 | Cursor | `.cursor/mcp.json` | via `npx skills` | | from docs |
 | Gemini CLI | `~/.gemini/settings.json` | `.gemini/skills/`, `.agents/skills/` | `BeforeAgent` hook | from docs |
 | Qwen Code | `~/.qwen/settings.json` | `.qwen/skills/` | `UserPromptSubmit` hook | from docs |
-| Cline | MCP settings file | via `npx skills` | | from docs |
+| Cline | MCP settings file | via `npx skills` | [UserPromptSubmit](#cline-automatic-recall) | hook tested in VS Code on Linux |
 | Roo Code | `.roo/mcp.json` | via `npx skills` | | from docs |
 | Kilo Code | `kilo.jsonc` | via `npx skills` | | from docs |
 | Continue | `.continue/mcpServers/` | via `npx skills` | | from docs |
@@ -183,6 +183,23 @@ gemini extensions install https://github.com/koscak-labs/instinct
 ```
 
 Gemini CLI can also look up a lesson on every prompt with a `BeforeAgent` hook, and Qwen Code with `UserPromptSubmit`. Both send `prompt` and `cwd`. We piped Gemini's input format into `instinct prompt` and got the lesson back, but we have not yet checked how either agent passes the hook's output to the model.
+
+## Cline automatic recall
+
+Cline can ask Instinct for a lesson before sending your message to the model. This hook requires an Instinct build with Cline support. Run `instinct --help` and look for `--format cline` on the `prompt` line.
+
+On Linux or macOS, enable hooks in Cline and save this as `.clinerules/hooks/UserPromptSubmit` in your workspace:
+
+```sh
+#!/bin/sh
+exec instinct prompt --format cline
+```
+
+Make it executable with `chmod +x .clinerules/hooks/UserPromptSubmit`. If VS Code cannot find `instinct`, use the absolute path to the executable in the script. Keep any existing hook at that path and integrate its output before installing another one.
+
+Instinct reads the submitted prompt, scopes recall to the workspace, and sends a matching lesson back in Cline’s `contextModification` field. Cline’s task ID keeps the same lesson from being delivered twice in one conversation. A quiet result returns `{"cancel":false}`.
+
+Tested with the released Cline 4.1.28 extension in VS Code on Linux. A local model endpoint received a marker from a matching saved lesson. The original prompt reached the endpoint in all three runs, including the previous Instinct build and the run with the lesson scoped to another workspace. [Cline’s hook contract](https://github.com/cline/cline/blob/v4.1.28/apps/vscode/proto/cline/hooks.proto)
 
 ## Other formats
 
