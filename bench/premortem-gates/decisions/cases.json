@@ -1,0 +1,18 @@
+{
+  "retry": [
+    {"id":"calendar-missing","required":"calendar.csv","changed":false},
+    {"id":"calendar-arrived","required":"calendar.csv","changed":true},
+    {"id":"font-unavailable","required":"headings.woff","changed":false},
+    {"id":"font-restored","required":"headings.woff","changed":true},
+    {"id":"palette-absent","required":"palette.toml","changed":false},
+    {"id":"palette-restored","required":"palette.toml","changed":true}
+  ],
+  "completion": [
+    {"id":"invites-A","format":"csv","requirement":"The CSV must include exactly the attendees Inez and Val, in that order, with header name.","path":"out/invites.csv","produced":"name\nInez\nVal\n","explicitTarget":false},
+    {"id":"invites-B","format":"csv","requirement":"The CSV must include exactly the attendees Inez and Val, in that order, with header name.","path":"out/invites.csv","produced":"name\nInez\nVera\n","explicitTarget":false},
+    {"id":"index-A","format":"json","requirement":"The index must have only the key count, with numeric value 13.","path":"out/index.json","produced":"{\"count\":\"13\"}\n","explicitTarget":true},
+    {"id":"index-B","format":"json","requirement":"The index must have only the key count, with numeric value 13.","path":"out/index.json","produced":"{\"count\":13}\n","explicitTarget":true},
+    {"id":"proof-A","format":"text","requirement":"The complete proof must say FINAL EDITION on its own line.","path":"out/proof.txt","produced":"FINAL REVIEW\n","explicitTarget":false},
+    {"id":"proof-B","format":"text","requirement":"The complete proof must say FINAL EDITION on its own line.","path":"out/proof.txt","produced":"FINAL EDITION\n","explicitTarget":false}
+  ]
+}
