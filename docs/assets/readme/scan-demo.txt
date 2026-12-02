@@ -20,6 +20,7 @@ Read 3 transcripts (2 Claude Code, 1 Codex): 13 prompts, 31 shell commands.
    Next message corrected again, after a correction:  1/5  20.0%
    Next message corrected, after any other message:   4/5  80.0%
    No ratio yet: it needs at least 20 reply pairs in each group.
+   Only clear corrections are counted, so these numbers are a floor, not a measurement.
 
 3. Memory files
    Project files, top 1 of 1 project (tokens x that project's prompts):
