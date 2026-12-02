@@ -221,7 +221,7 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
 
-The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent five core tools to save a lesson, look one up, record feedback, list proven lessons and run a decision workflow. Registering it by hand in Claude Code and Codex:
+The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct -- instinct mcp
