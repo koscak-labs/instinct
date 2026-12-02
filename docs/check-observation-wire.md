@@ -12,7 +12,7 @@ Inventory observation is implemented on Unix. On macOS only, the fixed operating
 instinct check observe --root /absolute/staging/root --input policy.json
 ```
 
-Only this native CLI command grants read-only access to the exact root for this invocation. Validate the raw root spelling before filesystem path normalization: reject dot/dot-dot components, repeated separators and trailing separators (except `/` itself on Unix). This prevents trailing `/` or `/.` from resolving a final symlink before metadata inspection. `--root` is required and absolute; it is not read from JSON, environment, cwd, a lesson or pack. No observation MCP tool or implicit hook path is enabled in this increment. Existing `check validate|run|explain` syntax/semantics stay unchanged.
+Only this native CLI command grants read-only access to the exact root for this invocation. Validate the raw root spelling before filesystem path normalization: reject dot/dot-dot components, repeated separators and trailing separators on non-root paths. A filesystem root with no parent (such as `/`, `C:\`, or a Windows verbatim/UNC root) may retain its single final separator; doubled final separators remain invalid. This prevents trailing `/` or `/.` from resolving a final symlink before metadata inspection. `--root` is required and absolute; it is not read from JSON, environment, cwd, a lesson or pack. No observation MCP tool or implicit hook path is enabled in this increment. Existing `check validate|run|explain` syntax/semantics stay unchanged.
 
 Policy envelope (only these keys):
 
