@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/instinct.jpg" alt="Instinct by Koščák Labs. Give your AI better instincts." width="100%"></a>
+  <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
 
 <p align="center">
@@ -13,6 +13,8 @@
 # Instinct
 
 **在你的 agent 对一个空变量执行 `rm -rf`、或执行 `git push --force` 之前先提醒它，并且只交给它当下用得上的那一条经验，而不是整个 CLAUDE.md。一份记下哪些做法有效的本地记忆，你用的每个 agent 都能共用。**
+
+Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
