@@ -64,7 +64,7 @@ Every arrow is a command you can run by hand. The hooks only call the same comma
 
 | Moment | Command | What it does | What it never does |
 | --- | --- | --- | --- |
-| Before each prompt | `instinct prompt` | Reads the prompt and working folder from the hook payload and adds at most one lesson; the first time it meets a new bank it banks the 36 starter tripwires and tells you once (`INSTINCT_STARTER=0` skips it) | Never blocks the prompt: every error exits 0 |
+| Before each prompt | `instinct prompt` | Reads the prompt and working folder from the hook payload and adds at most one lesson; the first time it meets a new bank it banks the 40 starter tripwires and tells you once (`INSTINCT_STARTER=0` skips it) | Never blocks the prompt: every error exits 0 |
 | Before each tool call | `instinct guard` | Matches the command or file path against saved lessons and adds a tripwire note; seeds a new bank with the starter tripwires the same way | Never blocks or rewrites the call |
 | Your next prompt | `instinct prompt` | If a lesson from earlier in the session has no verdict, adds one line asking the agent to record `instinct hit` or `instinct miss` if your reply shows how it went | Never asks twice in one session, never adds a turn of its own; the same door asks once per session to bank a correction when your message corrects the agent ("no, use pnpm"; `INSTINCT_CORRECTIONS=0` skips it), after any verdict question |
 | Session end, optional | `instinct settle` | The same question as a Stop hook, for harnesses without a prompt hook | Never asks twice in one session |

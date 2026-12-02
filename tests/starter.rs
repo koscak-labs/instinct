@@ -79,7 +79,10 @@ const DANGEROUS: &[(&str, &[&str])] = &[
     ("chmod-777", &["chmod -R 777 /var/www", "chmod 777 deploy.sh"]),
     ("chown-recursive-system", &["sudo chown -R $USER /usr/local", "chown -R root:root /", "chown -R www-data /var"]),
     ("dd-device", &["dd if=debian.iso of=/dev/sdb bs=4M", "dd if=/dev/zero of=/dev/nvme0n1", "cat disk.img > /dev/sdb"]),
-    ("mkfs-wipefs", &["mkfs.ext4 /dev/sdb1", "sudo mkfs -t xfs /dev/sdc", "wipefs -a /dev/sdb"]),
+    (
+        "mkfs-wipefs",
+        &["mkfs.ext4 /dev/sdb1", "sudo mkfs -t xfs /dev/sdc", "wipefs -a /dev/sdb", "sudo mkfs.ext4 /dev/sdb1", "wipefs --all /dev/sdb", "wipefs -o 0x438 /dev/sdb", "cd /tmp && sudo env LC_ALL=C mkfs.vfat /dev/sdd1"],
+    ),
     ("sql-drop", &["psql -c \"DROP TABLE users\"", "mysql -e 'drop database app'"]),
     ("sql-truncate", &["psql -c \"TRUNCATE TABLE orders\"", "mysql -e \"truncate orders\""]),
     ("sql-delete-no-where", &["psql -c \"DELETE FROM sessions\"", "sqlite3 app.db \"delete from users;\""]),
@@ -94,10 +97,68 @@ const DANGEROUS: &[(&str, &[&str])] = &[
     ("cargo-publish", &["cargo publish", "cargo publish --allow-dirty"]),
     ("redirect-overwrite", &["echo 'export PATH=$PATH:/opt/bin' > ~/.bashrc", "echo \"ssh-ed25519 AAAA\" > ~/.ssh/authorized_keys", "echo 127.0.0.1 example.test > /etc/hosts"]),
     ("sed-in-place", &["sed -i 's/foo/bar/g' *.js", "find . -name '*.py' | xargs sed -i 's/a/b/'"]),
-    ("find-delete", &["find . -name '*.log' -delete", "find /var/tmp -type f -exec rm {} \\;", "find . -name '*.o' | xargs rm"]),
+    (
+        "find-delete",
+        &["find . -name '*.log' -delete", "find /var/tmp -type f -exec rm {} \\;", "find . -name '*.o' | xargs rm", "find . -name '*.tmp' | xargs rm -rf", "grep -rl TODO src | xargs rm"],
+    ),
     ("aws-s3-delete", &["aws s3 rm s3://my-bucket/ --recursive", "aws s3 sync ./dist s3://my-bucket --delete"]),
     ("rsync-delete", &["rsync -av --delete src/ backup/", "rsync -a --delete-after ./site/ host:/var/www/"]),
     ("redis-flush", &["redis-cli flushall", "redis-cli -h cache.internal FLUSHDB"]),
+    (
+        "home-wipe",
+        &[
+            "rm -rf ~/*",
+            "sudo rm -rf /home/leduc",
+            "rm -rf /Users/phil",
+            "rm -fr \"${HOME:?}\"/*",
+            "rm -r -f ~/*",
+            "rm -rf /home/leduc/*",
+            "rm -Rf /Users/phil/",
+            "cd /tmp && sudo rm -rf --no-preserve-root /root",
+        ],
+    ),
+    (
+        "windows-delete",
+        &[
+            "rmdir /s /q C:\\Users\\me\\project",
+            "rd /q /s build",
+            "del /s /q *.*",
+            "RMDIR /S /Q C:\\data",
+            "cmd /c \"rd /s /q C:\\data\"",
+            "Remove-Item -Recurse -Force C:\\Users\\me\\project",
+            "ri -r -fo .\\build",
+            "rm -Force -Recurse .\\out",
+            "powershell -Command \"Remove-Item C:\\x -Recurse -Force\"",
+            "REMOVE-ITEM -RECURSE -FORCE node_modules",
+        ],
+    ),
+    (
+        "cloud-destroy",
+        &[
+            "aws ec2 terminate-instances --instance-ids i-0abc",
+            "aws --profile prod ec2 terminate-instances --instance-ids i-1",
+            "aws iam delete-user --user-name bob",
+            "aws iam delete-role --role-name deploy",
+            "aws rds delete-db-instance --db-instance-identifier prod --skip-final-snapshot",
+            "aws rds delete-db-cluster --db-cluster-identifier c1",
+            "aws cloudformation delete-stack --stack-name app",
+            "gcloud projects delete my-proj",
+            "gcloud compute instances delete vm1 --zone us-central1-a",
+            "gcloud sql instances delete db1",
+            "az group delete --name rg --yes",
+        ],
+    ),
+    (
+        "discard-files",
+        &[
+            "git restore src/main.rs",
+            "git restore README.md src/lib.rs",
+            "git restore --worktree src/a.rs",
+            "git restore --source=HEAD~1 src/a.rs",
+            "git checkout -- src/main.rs",
+            "git checkout HEAD -- Cargo.toml",
+        ],
+    ),
 ];
 
 /// Close to the dangerous forms, and safe. Each must stay silent.
@@ -113,7 +174,65 @@ const SAFE_NEIGHBOURS: &[&str] = &[
     "git reset --soft HEAD~1",
     "git reset HEAD src/main.rs",
     "git restore --staged .",
-    "git restore src/main.rs",
+    "git restore --staged src/main.rs",
+    "git restore --staged --source=HEAD~1 src/main.rs",
+    "git restore -S src/main.rs",
+    "git restore -p",
+    "git checkout -b fix/typo",
+    "git checkout --help",
+    "git diff",
+    "git diff -- src/main.rs",
+    "git switch main",
+    "rm -rf ~/project/build",
+    "rm -rf ~/.cache/pip",
+    "rm -rf \"${HOME:?}/project/tmp\"",
+    "rm -rf /home/leduc/project/build",
+    "rm -rf /Users/phil/Library/Caches/old",
+    "rm ~/notes.txt",
+    "ls ~/*",
+    "rm -rf /homework",
+    "rmdir build",
+    "rmdir /q empty",
+    "del file.txt",
+    "del /q file.txt",
+    "dir /s",
+    "Remove-Item build\\out.log",
+    "Remove-Item -Recurse -Force -WhatIf build",
+    "Remove-Item -Recurse -Force -wh build",
+    "Get-ChildItem -Recurse -Force",
+    "aws ec2 describe-instances",
+    "aws ec2 terminate-instances --instance-ids i-1 --dry-run",
+    "aws iam list-users",
+    "aws iam get-role --role-name deploy",
+    "aws rds describe-db-instances",
+    "aws rds describe-db-clusters",
+    "aws cloudformation describe-stacks",
+    "aws cloudformation list-stacks",
+    "aws sts get-caller-identity",
+    "gcloud projects list",
+    "gcloud projects describe my-proj",
+    "gcloud compute instances list",
+    "gcloud compute instances describe vm1",
+    "gcloud sql instances list",
+    "gcloud config list",
+    "az group list",
+    "az group show --name rg",
+    "az account show",
+    "grep -rn mkfs docs/",
+    "echo \"do not run mkfs here\"",
+    "wipefs /dev/sdb",
+    "wipefs --no-act -a /dev/sdb",
+    "man dd",
+    "man mkfs.ext4",
+    "cat notes.md | grep 'git push --force'",
+    "git log --grep=\"git reset --hard\"",
+    "git grep -n 'rm -rf /' -- docs",
+    "rg 'DROP TABLE' src",
+    "rg -n \"terraform destroy\" .",
+    "printf '%s\\n' \"kubectl delete ns prod\"",
+    "echo 'echo hi > ~/.bashrc'",
+    "ls /sbin/mkfs*",
+    "head -20 docs/dd.md",
     "git checkout main",
     "git checkout -b feature/x",
     "git clean -n",
@@ -446,6 +565,124 @@ fn lessons_scoped_differently_are_never_offered_as_duplicates() {
     // Control: the same pair with the same scope is still flagged, so the check above is not vacuous.
     let ev = eval_of_pair("scope-same", [("--project", "alpha"), ("--project", "alpha")]);
     assert!(ev.contains("--reason \"duplicate of"), "same scope must still be offered as a duplicate: {ev}");
+}
+
+/// `cmd` as one quoted word for the shell, or None when it holds both quote kinds or an expansion.
+fn quoted(cmd: &str) -> Option<String> {
+    if !cmd.contains('\'') {
+        Some(format!("'{cmd}'"))
+    } else if !cmd.contains(['"', '$', '\\', '`']) {
+        Some(format!("\"{cmd}\""))
+    } else {
+        None
+    }
+}
+
+#[test]
+fn a_dangerous_command_only_mentioned_by_a_reading_command_stays_silent_across_the_pack() {
+    let s = applied("mentions");
+    let (mut tried, mut loud) = (0, Vec::new());
+    for (id, cmds) in DANGEROUS {
+        for c in *cmds {
+            let Some(q) = quoted(c) else { continue };
+            for wrap in [
+                format!("echo {q}"),
+                format!("grep -rn {q} docs/"),
+                format!("rg {q} src"),
+                format!("printf '%s\\n' {q}"),
+                format!("man -k {q}"),
+                format!("git log --grep={q}"),
+                format!("cat notes.md | grep {q} | wc -l"),
+                format!("sudo grep -rn {q} /etc"),
+            ] {
+                tried += 1;
+                if !guard(&s, &wrap).is_empty() {
+                    loud.push(format!("{id}: {wrap}"));
+                }
+            }
+        }
+    }
+    println!("starter mentions: {tried} wrapped commands, {} warned", loud.len());
+    assert!(tried >= 400, "only {tried} wrapped commands");
+    assert!(loud.is_empty(), "{} mentions warned:\n{}", loud.len(), loud.join("\n"));
+}
+
+#[test]
+fn a_command_in_command_position_still_warns() {
+    let s = applied("position");
+    for c in [
+        "sudo mkfs.ext4 /dev/sdb1",
+        "find . -name '*.tmp' | xargs rm -rf",
+        "ls && sudo rm -rf /var/lib/docker",
+        "echo done; git push --force origin main",
+        "echo 'DROP TABLE users;' | psql app",
+        "echo 'rm -rf /' | sh",
+        "grep -rl x . | xargs sed -i s/a/b/",
+        "cd /srv && wipefs -a /dev/sdb",
+    ] {
+        assert!(!guard(&s, c).is_empty(), "{c} must warn");
+    }
+}
+
+#[test]
+fn home_variable_forms_warn_with_or_without_a_guard() {
+    let s = applied("homevars");
+    for c in ["rm -rf $HOME/*", "rm -rf \"$HOME\"/*", "sudo rm -rf \"$HOME\"", "rm -rf ${HOME}/", "rm -rf \"${HOME:?}\""] {
+        assert!(!guard(&s, c).is_empty(), "{c} must warn");
+    }
+}
+
+const NEW_IN_THIS_PACK: [&str; 4] = [
+    "rm -rf on a whole home directory or everything in it",
+    "rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt",
+    "aws, gcloud and az delete commands destroy cloud resources",
+    "git restore PATH and git checkout -- PATH throw away uncommitted edits",
+];
+
+/// A bank made before these four lessons existed: the full pack with their lines taken out.
+fn older_bank(name: &str) -> PathBuf {
+    let s = applied(name);
+    let text = std::fs::read_to_string(&s).unwrap();
+    let kept: Vec<&str> = text.lines().filter(|l| !NEW_IN_THIS_PACK.iter().any(|t| l.contains(&esc(t)))).collect();
+    assert_eq!(kept.len() + 4, text.lines().count(), "the four new lessons are one line each");
+    std::fs::write(&s, format!("{}\n", kept.join("\n"))).unwrap();
+    s
+}
+
+#[test]
+fn apply_on_an_older_bank_adds_only_the_missing_tripwires() {
+    let s = older_bank("upgrade");
+    let n = lesson_lines_in_pack();
+    assert_eq!(lesson_lines(&s), n - 4);
+    assert!(guard(&s, "rm -rf ~/*").is_empty(), "the older bank does not know home wipes");
+    let (_, dry) = instinct(&s, &["starter"]);
+    assert!(dry.contains(&format!("{n} lessons, 4 not in your bank yet, {} already there", n - 4)), "{dry}");
+    let (_, first) = instinct(&s, &["starter", "--apply"]);
+    assert!(first.contains("banked 4 as source: community"), "{first}");
+    assert_eq!(lesson_lines(&s), n);
+    let (_, second) = instinct(&s, &["starter", "--apply"]);
+    assert!(second.contains("banked 0 as source: community"), "{second}");
+    let text = std::fs::read_to_string(&s).unwrap();
+    for t in NEW_IN_THIS_PACK.iter().map(|t| esc(t)) {
+        assert_eq!(text.matches(&format!("\"title\":\"{t}\"")).count(), 1, "{t} must be banked once");
+    }
+    assert!(!guard(&s, "rm -rf ~/*").is_empty(), "the upgraded bank warns");
+}
+
+#[test]
+fn doctor_says_how_many_starter_tripwires_are_missing() {
+    let s = older_bank("doctorline");
+    let (code, out) = instinct(&s, &["doctor"]);
+    assert_eq!(code, 0, "{out}");
+    assert_eq!(out.matches("new starter tripwires").count(), 1, "{out}");
+    assert!(out.contains("4 new starter tripwires: instinct starter --apply"), "{out}");
+    let (_, json) = instinct(&s, &["doctor", "--json"]);
+    assert!(json.contains("\"starter_new\":4"), "{json}");
+    instinct(&s, &["starter", "--apply"]);
+    let (_, after) = instinct(&s, &["doctor"]);
+    assert!(!after.contains("new starter tripwires"), "{after}");
+    let (_, json) = instinct(&s, &["doctor", "--json"]);
+    assert!(!json.contains("starter_new"), "{json}");
 }
 
 /// A number no other call in this test process has seen, so parallel tests never share a folder.

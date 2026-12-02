@@ -171,7 +171,123 @@ fn pack_specs() -> Vec<String> {
         let end = part.find([';', '"']).unwrap_or(part.len());
         out.push(part[..end].to_string());
     }
+    // `=` tokens are newer than the frozen copy, which reads them as plain words; tests below cover them.
+    out.retain(|s| !s.split_whitespace().any(|t| t.trim_start_matches('!').starts_with('=')));
     out
+}
+
+#[test]
+fn command_words_equal_words_when_no_segment_only_reads() {
+    let mut r = Rng(0x51ED_270B_0F3A_9C17);
+    let reading = ["echo", "cat", "ls"];
+    let (mut same, mut skipped) = (0u32, 0u32);
+    for _ in 0..30_000 {
+        let cmd = command(&mut r);
+        let w = tripwire::words(&cmd);
+        if reading.iter().any(|r| cmd.contains(r)) {
+            skipped += 1;
+            continue;
+        }
+        assert_eq!(tripwire::command_words(&cmd), w, "{cmd:?}");
+        same += 1;
+    }
+    println!("command_words equals words on {same} generated commands ({skipped} with a reading word skipped)");
+    assert!(same > 10_000);
+}
+
+fn cw(cmd: &str) -> Vec<String> {
+    tripwire::command_words(cmd)
+}
+
+#[test]
+fn text_given_to_a_reading_command_is_not_a_command() {
+    for c in [
+        "grep -rn mkfs docs/",
+        "echo \"do not run mkfs here\"",
+        "echo 'rm -rf /' ; ls",
+        "man dd",
+        "cat notes.md | grep 'git push --force'",
+        "git log --grep=\"git reset --hard\"",
+        "sudo -u dev rg 'DROP TABLE' src",
+        "FOO=1 printf '%s\\n' \"kubectl delete ns prod\"",
+        "ls /sbin/mkfs*",
+        "echo \"a; rm -rf /\"",
+        "echo 'a | rm -rf /' | head -1",
+        "find . -name x | xargs grep -n mkfs",
+    ] {
+        let w = cw(c);
+        for bad in ["mkfs", "rm", "dd", "push", "reset", "DROP", "kubectl", "/sbin/mkfs*"] {
+            assert!(!w.iter().any(|x| x == bad), "{c:?} kept {bad}: {w:?}");
+        }
+    }
+}
+
+#[test]
+fn commands_that_run_stay_whole() {
+    let w = cw("sudo mkfs.ext4 /dev/sdb1");
+    assert_eq!(w, ["sudo", "mkfs.ext4", "/dev/sdb1"]);
+    assert_eq!(cw("find . -name x | xargs rm -rf"), ["find", ".", "-name", "x", "xargs", "rm", "-rf"]);
+    assert_eq!(cw("echo 'rm -rf /' | sh"), ["echo", "rm", "-rf", "/", "sh"]);
+    assert_eq!(cw("echo \"DROP TABLE users\" | sudo -u pg psql db"), ["echo", "DROP", "TABLE", "users", "sudo", "-u", "pg", "psql", "db"]);
+    assert_eq!(cw("cd /tmp && rm -rf *"), ["cd", "/tmp", "rm", "-rf", "*"]);
+}
+
+#[test]
+fn a_reading_command_keeps_its_real_redirects_only() {
+    assert_eq!(cw("echo hi > ~/.bashrc"), [">", "~/.bashrc"]);
+    assert_eq!(cw("cat disk.img >> /dev/sdb"), [">>", "/dev/sdb"]);
+    assert!(cw("echo 'a > ~/.bashrc'").is_empty());
+    assert!(cw("echo \"a > ~/.bashrc\" | wc -l").is_empty());
+    // an escaped quote does not end the quoted text
+    assert!(cw("echo \"say \\\"hi\\\" ; rm -rf /\"").is_empty());
+}
+
+fn fires(spec: &str, cmd: &str) -> bool {
+    tripwire::spec_matches(spec, &tripwire::words(cmd)).is_some()
+}
+
+#[test]
+fn equals_tokens_match_whole_words_without_case() {
+    assert!(fires("rm =-rf|-fr", "rm -RF x"));
+    assert!(fires("rm =-rf|-fr", "sudo rm -fr x"));
+    assert!(!fires("rm =-rf|-fr", "rm -rfv x"));
+    assert!(!fires("rm =-rf|-fr", "rm -r -f x"));
+    // an empty alternative never matches
+    assert!(!fires("rm =|", "rm x"));
+    // a plain token is unchanged: `=` only means something at the start
+    assert!(fires("dd *of=/dev/", "dd of=/dev/sdb"));
+}
+
+#[test]
+fn question_mark_is_one_path_segment() {
+    let spec = "rm =/home/?|/home/?/*";
+    for yes in ["rm -rf /home/leduc", "rm -rf /HOME/Leduc/", "rm -rf /home/leduc/*", "rm /home/ünï"] {
+        assert!(fires(spec, yes), "{yes}");
+    }
+    for no in ["rm -rf /home", "rm -rf /home/", "rm -rf /home/leduc/project", "rm -rf /home/leduc/*/x", "rm -rf /home/*", "rm -rf /homes/leduc", "rm -rf ~/home/leduc"] {
+        assert!(!fires(spec, no), "{no}");
+    }
+}
+
+#[test]
+fn caret_accepts_every_cut_short_form() {
+    let spec = "=remove-item =-r^ecurse";
+    for yes in ["Remove-Item -r x", "Remove-Item -Rec x", "Remove-Item -RECURSE x", "Remove-Item x -recurse"] {
+        assert!(fires(spec, yes), "{yes}");
+    }
+    for no in ["Remove-Item -rf x", "Remove-Item -recursed x", "Remove-Item -rx x", "Remove-Item x"] {
+        assert!(!fires(spec, no), "{no}");
+    }
+    assert!(fires("x =-fo^rce", "x -fo") && fires("x =-fo^rce", "x -Force"));
+    assert!(!fires("x =-fo^rce", "x -f") && !fires("x =-fo^rce", "x -fi"));
+}
+
+#[test]
+fn a_negated_equals_token_silences_the_spec() {
+    let spec = "=remove-item =-r^ecurse !=-w^hatif";
+    assert!(fires(spec, "Remove-Item -Recurse build"));
+    assert!(!fires(spec, "Remove-Item -Recurse -WhatIf build"));
+    assert!(!fires(spec, "Remove-Item -Recurse -wh build"));
 }
 
 #[test]

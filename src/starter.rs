@@ -11,6 +11,10 @@
 //!           are case-sensitive (`-D` is not `-d`), a keyword of letters only (`where`, `flushall`) is not
 //!   *text   a word containing `text` (`*$` is any word with a variable in it)
 //!   !word   or `!*text`: the command must NOT contain it (`delete from !where`)
+//!   =pat    a whole word, any case. `a|b` lists alternatives, `?` is one path segment (`=/home/?` is `/home/leduc`
+//!           but not `/home/leduc/src`), `^` lets the word be cut short (`=-r^ecurse` is `-r`, `-rec`, `-recurse`)
+//! Text that a reading command only prints is not a command: segments of grep, rg, echo, printf, man, cat, less, head,
+//! tail, wc, ls, `git log` and `git grep` are dropped (their own `>` redirects stay), unless piped into a shell or a SQL client.
 //! Several `cmd:` tags on one lesson are alternatives; the one with the most positive tokens wins.
 //! Prose recall ignores `cmd:` lessons in `guard`, and `cmd:` tags are inert everywhere else.
 //! Sibling access goes through `super::` because the playground compiles main.rs as a submodule.
@@ -85,6 +89,17 @@ fn bank_in(l: &Lesson) -> BankIn {
 /// The id the lesson has once banked: unscoped, so the same on every machine.
 fn bank_id(l: &Lesson) -> Result<String, String> {
     bank_discovery(bank_in(l), &eligibility::Scope::default()).map(|d| d.id)
+}
+
+/// How many lessons of the pack a bank does not hold yet, given the ids of the lessons it holds.
+pub fn new_in(present: &HashSet<String>) -> Result<usize, String> {
+    let mut n = 0;
+    for l in &pack()? {
+        if !present.contains(&bank_id(l)?) {
+            n += 1;
+        }
+    }
+    Ok(n)
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
@@ -255,6 +270,25 @@ pub fn cmd_specs(d: &Discovery) -> Vec<String> {
     tripwire::cmd_specs(&d.tags)
 }
 
+/// The `cmd:` matchers a banked lesson is judged by. A lesson banked from the starter pack uses the pack's
+/// current tags, so a matcher fix reaches banks made by an older version (the lesson id does not change).
+fn current_tags(d: &Discovery) -> &str {
+    static PACK_TAGS: std::sync::OnceLock<HashMap<String, String>> = std::sync::OnceLock::new();
+    if d.meta.source != "community" {
+        return &d.tags;
+    }
+    let tags = PACK_TAGS.get_or_init(|| {
+        let mut m = HashMap::new();
+        for l in pack().unwrap_or_default() {
+            if let Ok(id) = bank_id(&l) {
+                m.insert(id, l.tags);
+            }
+        }
+        m
+    });
+    tags.get(&d.id).map_or(d.tags.as_str(), |t| t.as_str())
+}
+
 /// The best deliverable `cmd:` lesson for a `tool_bash <command>` situation, or None.
 pub fn guard_pick(
     path: &PathBuf,
@@ -263,7 +297,7 @@ pub fn guard_pick(
     seen: &[String],
 ) -> Option<Discovery> {
     let command = situation.strip_prefix("tool_bash ")?;
-    let w = tripwire::words(command);
+    let w = tripwire::command_words(command);
     let now = now_secs();
     let all = load_scoped_for_cmd(path, scope, now).ok()?;
     let quiet = quiet_ids(path);
@@ -275,7 +309,7 @@ pub fn guard_pick(
         {
             continue;
         }
-        if let Some(n) = tripwire::best_match(&d.tags, &w) {
+        if let Some(n) = tripwire::best_match(current_tags(d), &w) {
             if best.is_none_or(|(_, b)| n > b) {
                 best = Some((i, n));
             }
@@ -290,6 +324,20 @@ mod tests {
 
     fn m(spec: &str, cmd: &str) -> bool {
         tripwire::spec_matches(spec, &tripwire::words(cmd)).is_some()
+    }
+
+    #[test]
+    fn a_pack_lesson_banked_with_older_tags_is_judged_by_the_current_ones() {
+        let l = pack().unwrap().into_iter().find(|l| l.pack_id == "mkfs-wipefs").unwrap();
+        let mut d = bank_discovery(bank_in(&l), &eligibility::Scope::default()).unwrap();
+        d.meta.source = "community".into();
+        d.tags = "tool_bash;cmd:wipefs".into();
+        assert_eq!(current_tags(&d), l.tags);
+        assert!(tripwire::best_match(current_tags(&d), &tripwire::command_words("wipefs /dev/sdb")).is_none());
+        assert!(tripwire::best_match(current_tags(&d), &tripwire::command_words("wipefs -a /dev/sdb")).is_some());
+        // a lesson of the user's own, even with the same id, keeps its own tags
+        d.meta.source = "banked".into();
+        assert_eq!(current_tags(&d), "tool_bash;cmd:wipefs");
     }
 
     #[test]

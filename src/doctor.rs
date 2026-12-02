@@ -54,6 +54,8 @@ struct Bank {
     lessons: Option<usize>,
     error: bool,
     writable: bool,
+    /// Starter tripwires the bank does not hold yet; None when the bank is missing or unreadable.
+    starter_new: Option<usize>,
 }
 
 // ------------------------------------------------------------------ reading config files without printing them
@@ -283,18 +285,23 @@ fn folder_writable(bank: &Path) -> bool {
 
 fn inspect_bank(path: Option<&Path>) -> Bank {
     let Some(p) = path else {
-        return Bank { path: None, exists: false, lessons: None, error: false, writable: false };
+        return Bank { path: None, exists: false, lessons: None, error: false, writable: false, starter_new: None };
     };
     let exists = p.exists();
+    let mut starter_new = None;
     let (lessons, error) = if exists {
         match load_plain(&p.to_path_buf()) {
-            Ok(v) => (Some(v.len()), false),
+            Ok(v) => {
+                let ids: HashSet<String> = v.iter().map(|d| d.id.clone()).collect();
+                starter_new = super::starter::new_in(&ids).ok();
+                (Some(v.len()), false)
+            }
             Err(_) => (None, true),
         }
     } else {
         (Some(0), false)
     };
-    Bank { path: Some(p.to_path_buf()), exists, lessons, error, writable: folder_writable(p) }
+    Bank { path: Some(p.to_path_buf()), exists, lessons, error, writable: folder_writable(p), starter_new }
 }
 
 /// Last run of each hook: the newest of the meter line (`ts kind ...`) and the sessions line carrying
@@ -489,7 +496,7 @@ fn render_json(
         format!(",\"team\":{{\"path\":{},\"lessons\":{}}}", jstr(&p.display().to_string()), n.map_or("null".into(), |n| n.to_string()))
     });
     format!(
-        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
+        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
         jstr(env!("CARGO_PKG_VERSION")),
         exe_s,
         pb.found.is_some(),
@@ -500,6 +507,7 @@ fn render_json(
         lessons,
         !bank.error,
         bank.writable,
+        bank.starter_new.filter(|&n| n > 0).map_or(String::new(), |n| format!(",\"starter_new\":{n}")),
         team_j,
         act(prompt),
         act(guard),
@@ -544,6 +552,9 @@ fn render_text(
                 p.display(),
                 if bank.writable { "writable" } else { "not writable" }
             ));
+            if let Some(n) = bank.starter_new.filter(|&n| n > 0) {
+                o.push_str(&format!("starter   {n} new starter tripwires: instinct starter --apply\n"));
+            }
         }
     }
     if let Some((p, n)) = team {

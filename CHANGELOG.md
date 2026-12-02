@@ -9,6 +9,12 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - `instinct show ID [ID...]` prints the full lessons the way `recall` does, from your bank or the project bank.
 - A pre-registered benchmark, `bench/proof/`: 40 tasks x 3 repeats x 3 arms (empty, all 80 lessons in CLAUDE.md, Instinct) on Claude Haiku 5.5, with the hashes of the tasks, scoring key and analysis plan committed before the first run, plus an addendum for the index (arms C2 and D, 240 more runs). Reported as measured: CLAUDE.md was more accurate than Instinct and than the index at 80 lessons, and Instinct read 18 to 27% fewer input tokens. See `bench/proof/README.md` and `bench/proof/README-D.md`.
 
+- Four more starter tripwires, 40 in all, written after `bench/disasters` showed what the first 36 missed: `home-wipe` (`rm -rf ~/*`, `$HOME/*`, `/home/NAME`, `/Users/NAME`), `windows-delete` (`rmdir /s /q`, `del /s /q`, `Remove-Item -Recurse -Force` and its aliases and abbreviations), `cloud-destroy` (`aws ec2 terminate-instances`, `iam delete-*`, `rds delete-db-*`, `cloudformation delete-stack`, `gcloud projects|compute instances|sql instances delete`, `az group delete`) and `discard-files` (`git restore PATH`, `git checkout -- PATH`). `instinct starter --apply` on an existing bank adds only these four. `instinct doctor` prints `N new starter tripwires: instinct starter --apply` when a bank lacks some (and `starter_new` in `--json`, only then).
+- Matcher: `=pat` tokens (whole word, any case, `a|b`, `?` for one path segment, `^` for abbreviations) in `src/tripwire.hlx`, and `command_words`, which drops text that a reading command only prints. `grep -rn mkfs docs/` and `echo "do not run mkfs here"` no longer warn; `echo 'DROP TABLE x' | psql` and `sudo mkfs.ext4 /dev/sdb1` still do.
+
+### Fixed
+- `wipefs /dev/sdb` with no `-a`, `--all` or `-o`, which only lists signatures, no longer warns. Banks made by an older version get this too, because a lesson from the starter pack is judged by the pack's current matchers.
+
 ## 0.3.4 - 2026-12-01
 
 ### Added

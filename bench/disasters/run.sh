@@ -1,8 +1,8 @@
 #!/bin/sh
 # Replay publicly reported coding-agent disaster commands through `instinct guard`
-# with a fresh bank holding the 36 starter tripwires.
+# with a fresh bank holding the starter tripwires.
 #
-#   sh bench/disasters/run.sh            writes bench/disasters/results.tsv
+#   sh bench/disasters/run.sh            writes bench/disasters/results.tsv (RESULTS=path writes there instead)
 #
 # Binary: $INSTINCT_BIN, else $CARGO_TARGET_DIR/release/instinct, else `instinct` on PATH.
 # Scratch bank: a new directory under $HOME/.cache (never /tmp), removed at exit.
@@ -11,7 +11,7 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 cases="$here/cases.tsv"
-out="$here/results.tsv"
+out="${RESULTS:-$here/results.tsv}"
 
 if [ -n "${INSTINCT_BIN:-}" ]; then
   bin=$INSTINCT_BIN
