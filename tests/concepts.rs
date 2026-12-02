@@ -8,7 +8,7 @@ fn bin() -> &'static str {
 }
 
 fn store(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("instinct-concepts-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-concepts-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("bank.hxdb")
@@ -65,4 +65,10 @@ fn unrelated_query_stays_silent() {
             assert!(!out.contains("Set memory requests and limits"), "{q} (concepts off: {off}): {out}");
         }
     }
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

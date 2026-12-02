@@ -1,7 +1,7 @@
 // Integration check through the installed command's entry point.
 #[test]
 fn demo_keeps_the_callers_store_and_settings_isolated() {
-    let dir = std::env::temp_dir().join(format!("instinct-demo-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-demo-test-{}-{}", std::process::id(), uniq()));
     std::fs::create_dir(&dir).unwrap();
     let store = dir.join("existing.jsonl");
     let sentinel = b"original bytes\n";
@@ -32,7 +32,7 @@ fn imported_bank_preserves_rows_and_feedback_retries_count_once() {
         process::{Command, Stdio},
     };
 
-    let dir = std::env::temp_dir().join(format!("instinct-journal-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-journal-test-{}-{}", std::process::id(), uniq()));
     fs::create_dir(&dir).unwrap();
     let store = dir.join("bank.jsonl");
     let first = r#"{"kind":"discovery","id":"legacy","title":"Desk","when":"pickup sleeve","found":"accepted","how":"look up seat","evidence":"desk sheet"}"#;
@@ -85,4 +85,10 @@ fn imported_bank_preserves_rows_and_feedback_retries_count_once() {
     assert!(!attempt.status.success());
     assert_eq!(fs::read_to_string(&store).unwrap(), torn);
     fs::remove_dir_all(dir).unwrap();
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

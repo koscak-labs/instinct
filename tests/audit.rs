@@ -5,7 +5,7 @@ use std::process::Command;
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/CLAUDE.md");
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("instinct-audit-test-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("instinct-audit-test-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -132,4 +132,10 @@ fn missing_and_empty_files() {
     let (code, out, _) = run(&["audit", none.to_str().unwrap()], None);
     assert_eq!(code, 0);
     assert!(out.contains("0 rules in 1 sections") && out.contains("nothing to measure"), "{out}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

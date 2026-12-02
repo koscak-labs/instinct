@@ -8,7 +8,7 @@ fn bin() -> &'static str {
 }
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("instinct-usability-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("instinct-usability-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -171,4 +171,10 @@ fn mcp_bank_then_recall_on_the_default_store() {
     assert!(r[0].contains("banked") && r[0].contains("\"isError\":false"), "{}", r[0]);
     assert!(r[1].contains("raise the memory limit"), "{}", r[1]);
     assert!(home.join(".local/share/instinct/bank.hxdb").is_file());
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
