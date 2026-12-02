@@ -43,4 +43,6 @@ cargo build --offline --locked --bin instinct --target-dir target
 INSTINCT_TEST_BIN="$PWD/target/debug/instinct" node --test tests/helix-db.test.mjs
 ```
 
+Every Helix source (`.hlx`) and its generated Rust export carries its own pin: a `<file>.sha256` next to it (for example `src/tripwire.rs.sha256`) holding the `sha256sum` line for that file. `tools/check-pins.sh` verifies all pins and fails on any Helix source or export without one; CI runs it. After you edit or re-export a file, run `tools/pin.sh src/tripwire.hlx src/tripwire.rs` to refresh just those pins. Because each file has its own pin, two pull requests conflict only when they change the same Helix file.
+
 Open a pull request with the behavior you changed, the exact command you ran and the observed result. Runtime changes can be reviewed here independently of the full compiler. Maintainers can carry accepted changes upstream. Instinct, the workbench and the embedded DB runtime in this distribution are Apache-2.0. [License](LICENSE)

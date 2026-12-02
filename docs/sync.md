@@ -37,7 +37,7 @@ Limit: two machines that independently record a hit or miss without an outcome i
 - **Verified before written.** Both banks are read first. An hxdb file is checked record by record (key, checksum, escaping); a JSONL file must be rows of JSON objects with a string `kind`. Any failure, in either file, rejects the whole operation and writes nothing. A torn tail is a failure.
 - **Idempotent.** Pulling again adds nothing and leaves the file byte-for-byte unchanged.
 - **Commutative.** After `A <- B` and `B <- A` both banks hold the same set of events, so they fold to the same strengths, hits and misses. It is the same set-of-lines rule the team bank uses.
-- **Append only.** New events go through the journal's own write path (`journal::append_many`: the identity lock, the torn-tail check, one sync, and for hxdb a byte-for-byte check of each new record). History is never rewritten or reordered. A crash leaves a prefix of the new events; the next pull finishes the job.
+- **Append only.** New events go through the journal's own write path (`journal::append_many`: the identity lock, the torn-tail check, one sync, and for hxdb a byte-for-byte check of each new record). History is never rewritten or reordered. See "Crash behaviour" below.
 - **Concurrent writers.** `pull` holds the destination's identity lock (the one `hit`, `miss` and `bank` take) from the diff to the last append, so a writer cannot slip a duplicate in between.
 - **Index snapshot.** The snapshot is keyed by the file's state, so the next read after a pull rebuilds it as it does after any bank change.
 
@@ -51,6 +51,17 @@ An outcome that both machines recorded with the same id but a different timestam
 
 ## How it is built
 
-The diff and merge live in `src/sync.hlx` and export to `src/sync.rs` with the pinned toolchain (see the export commands in [helix-showcase.md](helix-showcase.md)); the manifest in `helix-exports.sha256` covers both. `src/main.rs` carries only the command wiring. Batched appends were added to `src/journal.hlx` and `src/helix_db.hlx` (`append_many`), because a sync of thousands of events with one fsync each took over 20 s on a real disk. A single `append` now calls `append_many` with one event.
+The diff and merge live in `src/sync.hlx` and export to `src/sync.rs` with the pinned toolchain (see the export commands in [helix-showcase.md](helix-showcase.md)); `tools/check-pins.sh` pins both files. `src/main.rs` carries only the command wiring. Batched appends were added to `src/journal.hlx` and `src/helix_db.hlx` (`append_many`), because a sync of thousands of events with one fsync each took over 20 s on a real disk. A single `append` now calls `append_many` with one event.
 
 Measured on a 2,000 + 2,000 lesson pair (3,000 events pulled, a debug build, NVMe disk): 0.22 to 0.30 s for every combination of jsonl and hxdb.
+
+## Crash behaviour
+
+A batch is not atomic. `append_many` writes the new events one after another under one lock and syncs once at the end, so:
+
+- Another reader or writer that honors the bank's lock never sees a half-written batch while the writer is alive.
+- If the writer stops part-way (killed process, full disk, failed hxdb write check), the bank can hold a prefix of the batch: whole events, each with its own checksum in an hxdb file. Nothing marks the prefix as incomplete, so it reads as ordinary events. Running the same pull again adds only the missing ones (covered by `pulling_twice_adds_nothing`, not by a kill test).
+- A power loss or kernel crash during the write can leave a torn final record, exactly as it can for a single `append`. An hxdb bank with a torn record is refused with "restore a verified copy". A JSONL bank gets a broken last line, which a later `sync` refuses to read. Because one sync covers the whole batch, durability after power loss is per batch, not per event as with a single append.
+- JSONL events carry no checksum; only hxdb records do.
+
+Files written this way have the same bytes as the same events appended one by one (`append_bytes_tests` in `src/main.rs` pins single-event output to what the previous release wrote), so an older binary reads them. That test compares bytes. A spot check also ran the origin/main binary (0.3.6) on a jsonl and an hxdb bank filled by `sync pull`: it read all four discoveries in both. That check was run by hand, not in CI.

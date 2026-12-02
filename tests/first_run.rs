@@ -328,3 +328,88 @@ fn other_commands_never_seed() {
         assert!(!b.bank().exists(), "{args:?} must not create a bank");
     }
 }
+
+#[test]
+fn cline_recall_uses_the_active_workspace_harness_and_task() {
+    let b = Fresh::new("cline-recall");
+    let workspace = b.root.join("cobalt");
+    let other = b.root.join("other");
+    std::fs::create_dir(&workspace).unwrap();
+    std::fs::create_dir(&other).unwrap();
+    let query = "Why does the cobalt orchard conveyor slip?";
+    let bank = b.run(b.cmd(&[
+        "bank", "--title", "Cobalt orchard conveyor slips", "--when", query,
+        "--found", "Encoder signal reversed.", "--how", "Check the \"ORCHID-473\" marker.",
+        "--evidence", "Synthetic calibration.", "--project", workspace.to_str().unwrap(),
+        "--applicability-harness", "cline", "--applicability-version", "4.1.28",
+    ]), "");
+    assert!(bank.status.success(), "{}", String::from_utf8_lossy(&bank.stderr));
+    let event = |task: &str, version: &str| format!(
+        r#"{{"hookName":"UserPromptSubmit","clineVersion":"{version}","taskId":"{task}","workspaceRoots":["{}","{}"],"userPromptSubmit":{{"prompt":"{query}"}}}}"#,
+        esc(other.to_str().unwrap()), esc(workspace.to_str().unwrap())
+    );
+    let prompt = |cwd: &Path, event: &str| {
+        let mut cmd = b.cmd(&["prompt"]);
+        cmd.current_dir(cwd);
+        let o = b.run(cmd, event);
+        assert!(o.status.success());
+        text(&o)
+    };
+    let good = event("task-a", "4.1.28");
+    let quiet = "{\"cancel\":false}\n";
+    assert_eq!(prompt(&other, &good), quiet);
+    assert_eq!(prompt(&b.root, &good), quiet);
+    assert_eq!(prompt(&workspace, &event("task-a", "4.0.0")), quiet);
+    let first = prompt(&workspace, &good);
+    assert!(first.starts_with(r#"{"cancel":false,"contextModification":""#), "{first}");
+    assert!(first.contains(r#"Check the \"ORCHID-473\" marker."#), "{first}");
+    assert!(!prompt(&workspace, &good).contains("ORCHID-473"));
+    assert!(prompt(&workspace, &event("task-b", "4.1.28")).contains("ORCHID-473"));
+}
+
+#[test]
+fn cline_empty_unrelated_or_invalid_input_leaves_the_prompt_alone() {
+    let b = Fresh::new("cline-quiet");
+    for event in [
+        r#"{"userPromptSubmit":{"prompt":"hello there"}}"#,
+        r#"{"userPromptSubmit":{"prompt":42}}"#,
+        r#"{"hookName":"TaskStart","userPromptSubmit":{"prompt":"skip"}}"#,
+        r#"{"prompt":"a different harness sent this"}"#,
+        r#"{"userPromptSubmit":{"prompt":"skip"},"workspaceRoots":["relative"]}"#,
+        "bad json",
+    ] {
+        let mut c = b.cmd(&["prompt", "--format", "cline"]);
+        c.env("INSTINCT_STARTER", "0");
+        let o = b.run(c, event);
+        assert!(o.status.success());
+        assert_eq!(text(&o), "{\"cancel\":false}\n", "{event}");
+    }
+}
+
+#[test]
+fn cline_without_a_workspace_cannot_load_the_launchers_team_bank() {
+    let b = Fresh::new("cline-no-root");
+    let workspace = b.root.join("cobalt");
+    std::fs::create_dir_all(workspace.join(".git")).unwrap();
+    let mut init = b.cmd(&["team", "init"]);
+    init.current_dir(&workspace);
+    assert!(b.run(init, "").status.success());
+    let mut bank = b.cmd(&[
+        "bank", "--team", "--title", "Cobalt orchard conveyor slips",
+        "--when", "Why does the cobalt orchard conveyor slip?", "--found", "Encoder reversed.",
+        "--how", "Check the ORCHID-473 marker.", "--evidence", "Synthetic calibration.",
+    ]);
+    bank.current_dir(&workspace);
+    let o = b.run(bank, "");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let event = |roots: &str| format!(
+        r#"{{"workspaceRoots":{roots},"userPromptSubmit":{{"prompt":"Why does the cobalt orchard conveyor slip?"}}}}"#
+    );
+    let run = |roots: &str| {
+        let mut cmd = b.cmd(&["prompt", "--format", "cline"]);
+        cmd.current_dir(&workspace).env("INSTINCT_STARTER", "0");
+        text(&b.run(cmd, &event(roots)))
+    };
+    assert!(run(&format!(r#"["{}"]"#, esc(workspace.to_str().unwrap()))).contains("ORCHID-473"));
+    assert_eq!(run("[]"), "{\"cancel\":false}\n");
+}

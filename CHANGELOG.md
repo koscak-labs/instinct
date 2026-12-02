@@ -5,9 +5,34 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
+- `instinct sync pull --from PATH`, `sync push --to PATH`, `sync status --with PATH`: local file-level sync between two banks, hxdb or jsonl in any mix. Appends only the events the destination lacks (an outcome id counts once, other lines as a multiset), verifies every record first and writes nothing if any is corrupt, and is idempotent and commutative. No network. The diff and merge are in `src/sync.hlx`; `journal` and `helix_db` gain a batched `append_many`. See [docs/sync.md](docs/sync.md).
+- [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
+
+### Changed
+- Lexical recall normalizes Latin-1 and Latin Extended-A accents, including decomposed Latin marks, so accented and accentless queries can share retrieval keys. Stored text, generated tags and exact scope matching stay unchanged. Non-Latin text retains Unicode word-level lowercasing. Existing Unicode snapshots rebuild; ordinary ASCII snapshots retain their bytes. No language-specific suffix rules are added.
+
+## 0.3.6 - 2026-12-03
+
+### Added
+- Decision workflows: `instinct guide [MODE]` runs one of ten workflows (`start`, `options`, `challenge`, `explain`, `rehearse`, `transfer`, `verify`, `retry`, `handoff`, `debrief`), the recipes `prepare`, `investigate` and `review`, or `guide run --steps a,b,c` for one to ten distinct workflows in your order. `--example NAME` runs a built-in fictional case (10 topics, 100 examples in all) that opens no bank and needs no home directory. Without `--example` it reads the current bank through the existing scoped recall and records nothing; feedback stays a separate command. `verify` compares the expected and observed text exactly, `debrief` returns a lesson draft, and a transfer is reported as a hypothesis to test.
+- `instinct guidebook` prints one self-contained HTML field guide of the example results (no bank is read), and the skill gains `skills/instinct/references/workflows.md`.
+- `instinct_guide`: a read-only MCP tool for the same workflows, annotated `readOnlyHint`. `tools/list` now holds six tools (bank, check, feedback, guide, list, recall), asserted by a test; the existing tool schemas are unchanged.
+- MCP setup for Windsurf, Warp and Crush in `docs/connect.md`, `AGENTS.md` and the README, checked against each tool's official docs (not run live). `instinct doctor` now also reports Windsurf (`~/.codeium/windsurf/mcp_config.json`, `~/.config/devin/mcp_config.json`) and Warp (`~/.warp/.mcp.json`), read-only; `--json` gains two harness entries.
 - `instinct check compose --input FILE|-`: compile up to 16 supplied checks into a conjunction for the existing evaluator, with isolated fact names, all required conditions, and intersected scope constraints. No evaluation, observation or authorization is performed by composition.
 - `instinct check detach --lesson ID --store BANK`: explicitly withdraw an attached policy using an append-only revocation. Future checked hits refuse until reattachment; past observations and ordinary feedback remain unchanged. Older check readers fail closed on the new record.
-- `instinct sync pull --from PATH`, `sync push --to PATH`, `sync status --with PATH`: local file-level sync between two banks, hxdb or jsonl in any mix. Appends only the events the destination lacks (an outcome id counts once, other lines as a multiset), verifies every record first and writes nothing if any is corrupt, and is idempotent and commutative. No network. The diff and merge are in `src/sync.hlx`; `journal` and `helix_db` gain a batched `append_many`. See [docs/sync.md](docs/sync.md).
+- CI step in the `verify` job that compiles the pure check kernel to WebAssembly and compares its responses with the native CLI (`bench/capability/wasm_parity.rs`): 101 comparisons, 0 mismatches on development cases. It shows both runtimes agree on those inputs, not independent correctness.
+- `bench/capability/reuse.rs`: a development benchmark of reusing the result of an identical supplied-fact check request. It records the decision not to add a production cache from that benchmark alone.
+- `bench/recovery/`: a pre-registered benchmark of whether a nudge after a correction helps the next attempt, with its first blind run. The result is inconclusive by its own rule (only 24% of runs failed first) and showed no sign that any nudge helps, so no such nudge is shipped.
+- Internal only, no command or hook output: `last_turn` reads bounded facts about the agent's previous turn from a supplied transcript path (`docs/last-turn-facts.md`).
+
+### Changed
+- No Python remains in the repository: the eight CI bench verifiers are now Node 22 `.mjs` files next to the originals, with the same arguments, stdout and exit codes, and `candidate.yml` calls `node`. On the same inputs their output matched the Python scripts byte for byte.
+- The skill's correction step now says to revisit the person's last request when they say "that's still wrong", and points to the decision workflows.
+- Timing tests no longer fail on a busy machine: the team-bank test compares against a user bank measured moments apart (1.5x + 10 ms) and the detector debug-build limit for the long message is 5 ms. The release limits are unchanged.
+
+### Fixed
+- `instinct check attach` on Windows: it refused every policy with "--root must not end with a separator", so check attachment never worked there in 0.3.5. The observation root now accepts a filesystem root such as `C:\`; doubled trailing separators are still refused, and checked hits still refuse on Windows. Attach is now covered by a test that runs on every platform.
 
 ## 0.3.5 - 2026-12-02
 

@@ -210,3 +210,38 @@ fn uniq() -> usize {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
+
+#[test]
+fn checking_a_handoff_uses_normal_recall_without_recording_a_delivery() {
+    let home = dir("expected-recall");
+    let store = home.join("bank.hxdb");
+    let run = |args: &[&str]| {
+        let mut c = cmd(&home, args);
+        c.env("INSTINCT_STORE", &store).env("INSTINCT_TEAM", "0").env_remove("INSTINCT_OLLAMA");
+        out(&mut c)
+    };
+    let mut args = BANK.to_vec();
+    args.extend(["--project", "juniper"]);
+    let (code, receipt, err) = run(&args);
+    assert_eq!(code, 0, "{err}");
+    let id = receipt.split_whitespace().nth(1).unwrap();
+    let probe = ["probe", "--q", "pytest hangs on teardown", "--project", "juniper", "--expect"];
+    let check = |tail: &[&str]| run(&[&probe[..], tail].concat());
+
+    let (code, selected, err) = check(&[id]);
+    assert_eq!(code, 0, "{err}");
+    assert_eq!(selected.trim(), format!("matched {id} at rank 1 of 1"));
+    let (code, stdout, err) = check(&["in-missing"]);
+    assert_ne!(code, 0);
+    assert!(stdout.is_empty() && err.contains("selected 1 other") && !err.contains(id));
+    let (code, stdout, err) = run(&["probe", "--q", "pytest hangs on teardown", "--project", "harbor", "--expect", id]);
+    assert_ne!(code, 0);
+    assert!(stdout.is_empty() && err.contains("returned no lessons"));
+    for tail in [&[][..], &[id, "--k", "0"], &[id, "--k", "bad"], &[id, "--projec", "harbor"], &[id, "--project", "harbor"]] {
+        assert_ne!(check(tail).0, 0);
+    }
+    assert_ne!(run(&["probe", "--expect", id]).0, 0);
+    assert!(!home.join("bank.hxdb.meter").exists());
+    assert!(!home.join("bank.hxdb.sessions").exists());
+    std::fs::remove_dir_all(home).unwrap();
+}

@@ -41,6 +41,9 @@ Pick the route your harness supports.
 | Codex, MCP only | `codex mcp add instinct -- instinct mcp` |
 | Gemini CLI extension | `gemini extensions install https://github.com/koscak-labs/instinct` |
 | Cursor, VS Code, any MCP client | register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
+| Windsurf | add the `mcpServers` JSON to `~/.codeium/windsurf/mcp_config.json` or `~/.config/devin/mcp_config.json` (Cascade: Open MCP config file) |
+| Warp | add the `mcpServers` JSON to `~/.warp/.mcp.json` |
+| Crush | add `mcp add instinct --command instinct --args mcp` to `~/.config/crush/crushrc` |
 | 70+ other agents, skill only | `npx skills add koscak-labs/instinct --skill instinct` |
 | Any agent with a shell | paste the block from [docs/connect.md](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into AGENTS.md |
 

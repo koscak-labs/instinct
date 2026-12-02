@@ -167,52 +167,62 @@ pub(super) fn key(path: &Path) -> Option<Key> {
     // hlx:60
     let mut total = 0u64;
     // hlx:61
-    let mut tail: Vec<u8> = Vec::new();
+    let mut encoding = super::unicode_words::BankEncoding::default();
     // hlx:62
+    let mut tail: Vec<u8> = Vec::new();
+    // hlx:63
     for _ in 0..u64::MAX {
-        // hlx:63
-        let mut got = 0usize;
         // hlx:64
+        let mut got = 0usize;
+        // hlx:65
         for _ in 0..buf.len() {
-            // hlx:65
+            // hlx:66
             if got == buf.len() {
-                // hlx:66
-                break;
                 // hlx:67
-            }
-            // hlx:68
-            let n = file.read(&mut buf[got..]).ok()?;
-            // hlx:69
-            if n == 0 {
-                // hlx:70
                 break;
-                // hlx:71
+                // hlx:68
             }
-            // hlx:72
-            got += n;
+            // hlx:69
+            let n = file.read(&mut buf[got..]).ok()?;
+            // hlx:70
+            if n == 0 {
+                // hlx:71
+                break;
+                // hlx:72
+            }
             // hlx:73
+            got += n;
+            // hlx:74
         }
-        // hlx:74
-        let whole = got - got % 32;
         // hlx:75
-        feed(&mut h, &buf[..whole]);
+        encoding.feed(&buf[..got]);
         // hlx:76
-        total += got as u64;
+        let whole = got - got % 32;
         // hlx:77
+        feed(&mut h, &buf[..whole]);
+        // hlx:78
+        total += got as u64;
+        // hlx:79
         if got < buf.len() {
-            // hlx:78
-            tail = buf[whole..got].to_vec();
-            // hlx:79
-            break;
             // hlx:80
+            tail = buf[whole..got].to_vec();
+            // hlx:81
+            break;
+            // hlx:82
         }
-        // hlx:81
+        // hlx:83
     }
-    // hlx:82
-    let (a, b) = finish(h, &tail, total);
-    // hlx:83
-    let (w, t, body) = super::lex_weights();
     // hlx:84
+    let (mut a, b) = finish(h, &tail, total);
+    // hlx:86
+    if encoding.unicode {
+        // hlx:87
+        a ^= 0x554E49434F444532;
+        // hlx:88
+    }
+    // hlx:89
+    let (w, t, body) = super::lex_weights();
+    // hlx:90
     Some(Key {
         len: total,
         a,
@@ -224,63 +234,63 @@ pub(super) fn key(path: &Path) -> Option<Key> {
             super::concepts::enabled() as u8,
         ],
     })
-    // hlx:85
-}
-// hlx:87
-fn idx_path(path: &Path) -> PathBuf {
-    // hlx:88
-    let mut s = path.as_os_str().to_owned();
-    // hlx:89
-    s.push(".idx");
-    // hlx:90
-    PathBuf::from(s)
     // hlx:91
 }
 // hlx:93
-fn put_u32(o: &mut Vec<u8>, v: u32) {
+fn idx_path(path: &Path) -> PathBuf {
     // hlx:94
-    o.extend_from_slice(&v.to_le_bytes())
+    let mut s = path.as_os_str().to_owned();
     // hlx:95
-}
-// hlx:96
-fn put_u64(o: &mut Vec<u8>, v: u64) {
+    s.push(".idx");
+    // hlx:96
+    PathBuf::from(s)
     // hlx:97
-    o.extend_from_slice(&v.to_le_bytes())
-    // hlx:98
 }
 // hlx:99
-fn put_str(o: &mut Vec<u8>, s: &str) {
+fn put_u32(o: &mut Vec<u8>, v: u32) {
     // hlx:100
-    put_u32(o, s.len() as u32);
+    o.extend_from_slice(&v.to_le_bytes())
     // hlx:101
-    o.extend_from_slice(s.as_bytes())
-    // hlx:102
 }
-// hlx:104
-fn header(key: &Key) -> Vec<u8> {
-    // hlx:105
-    let mut o = b"INSTIDX2".to_vec();
+// hlx:102
+fn put_u64(o: &mut Vec<u8>, v: u64) {
+    // hlx:103
+    o.extend_from_slice(&v.to_le_bytes())
+    // hlx:104
+}
+// hlx:105
+fn put_str(o: &mut Vec<u8>, s: &str) {
     // hlx:106
-    put_str(&mut o, env!("CARGO_PKG_VERSION"));
+    put_u32(o, s.len() as u32);
     // hlx:107
-    put_u64(&mut o, key.len);
+    o.extend_from_slice(s.as_bytes())
     // hlx:108
-    put_u64(&mut o, key.a);
-    // hlx:109
-    put_u64(&mut o, key.b);
-    // hlx:110
-    o.extend_from_slice(&key.weights);
-    // hlx:111
-    o
-    // hlx:112
 }
-// hlx:114
-fn put_entry(o: &mut Vec<u8>, d: &Discovery) {
+// hlx:110
+fn header(key: &Key) -> Vec<u8> {
+    // hlx:111
+    let mut o = b"INSTIDX2".to_vec();
+    // hlx:112
+    put_str(&mut o, env!("CARGO_PKG_VERSION"));
+    // hlx:113
+    put_u64(&mut o, key.len);
+    // hlx:114
+    put_u64(&mut o, key.a);
     // hlx:115
-    let at = o.len();
+    put_u64(&mut o, key.b);
     // hlx:116
-    put_u32(o, 0);
+    o.extend_from_slice(&key.weights);
     // hlx:117
+    o
+    // hlx:118
+}
+// hlx:120
+fn put_entry(o: &mut Vec<u8>, d: &Discovery) {
+    // hlx:121
+    let at = o.len();
+    // hlx:122
+    put_u32(o, 0);
+    // hlx:123
     for s in [
         &d.meta.source,
         &d.meta.state,
@@ -291,13 +301,13 @@ fn put_entry(o: &mut Vec<u8>, d: &Discovery) {
         &d.meta.version,
         &d.meta.machine,
     ] {
-        // hlx:118
+        // hlx:124
         put_str(o, s);
-        // hlx:119
+        // hlx:125
     }
-    // hlx:120
+    // hlx:126
     put_u64(o, d.meta.valid_until);
-    // hlx:121
+    // hlx:127
     for s in [
         &d.id,
         &d.title,
@@ -308,280 +318,280 @@ fn put_entry(o: &mut Vec<u8>, d: &Discovery) {
         &d.reconsider,
         &d.tags,
     ] {
-        // hlx:122
+        // hlx:128
         put_str(o, s);
-        // hlx:123
-    }
-    // hlx:124
-    put_u64(o, d.ts);
-    // hlx:125
-    put_u32(o, d.hits);
-    // hlx:126
-    put_u32(o, d.misses);
-    // hlx:127
-    put_u32(o, d.embedding.len() as u32);
-    // hlx:128
-    for f in &d.embedding {
         // hlx:129
-        put_u32(o, f.to_bits());
-        // hlx:130
     }
+    // hlx:130
+    put_u64(o, d.ts);
     // hlx:131
-    if let Some(s) = &d.standing {
-        // hlx:132
-        o.push(1);
-        // hlx:133
-        put_str(o, &s.text);
-        // hlx:134
-        put_str(o, &s.reference);
+    put_u32(o, d.hits);
+    // hlx:132
+    put_u32(o, d.misses);
+    // hlx:133
+    put_u32(o, d.embedding.len() as u32);
+    // hlx:134
+    for f in &d.embedding {
         // hlx:135
-    } else {
+        put_u32(o, f.to_bits());
         // hlx:136
+    }
+    // hlx:137
+    if let Some(s) = &d.standing {
+        // hlx:138
+        o.push(1);
+        // hlx:139
+        put_str(o, &s.text);
+        // hlx:140
+        put_str(o, &s.reference);
+        // hlx:141
+    } else {
+        // hlx:142
         o.push(0);
-        // hlx:137
+        // hlx:143
     }
-    // hlx:138
-    let len = (o.len() - at - 4) as u32;
-    // hlx:139
-    o[at..at + 4].copy_from_slice(&len.to_le_bytes());
-    // hlx:140
-}
-// hlx:143
-fn encode(key: &Key, all: &[Discovery]) -> Vec<u8> {
     // hlx:144
-    let mut o = header(key);
+    let len = (o.len() - at - 4) as u32;
     // hlx:145
-    put_u32(&mut o, all.len() as u32);
+    o[at..at + 4].copy_from_slice(&len.to_le_bytes());
     // hlx:146
-    for d in all {
-        // hlx:147
-        put_entry(&mut o, d);
-        // hlx:148
-    }
-    // hlx:149
-    let mut lens: Vec<u32> = Vec::with_capacity(all.len());
+}
+// hlx:149
+fn encode(key: &Key, all: &[Discovery]) -> Vec<u8> {
     // hlx:150
-    let mut vocab: BTreeMap<String, Vec<(u32, u32)>> = BTreeMap::new();
+    let mut o = header(key);
     // hlx:151
-    for (i, d) in all.iter().enumerate() {
-        // hlx:152
-        let words = super::tokens(&d.lex_text());
-        // hlx:153
-        lens.push(words.len() as u32);
-        // hlx:154
-        let mut counts: HashMap<String, u32> = HashMap::new();
-        // hlx:155
-        for w in words {
-            // hlx:156
-            *counts.entry(w).or_insert(0) += 1;
-            // hlx:157
-        }
-        // hlx:158
-        for (w, tf) in counts {
-            // hlx:159
-            vocab.entry(w).or_default().push((i as u32, tf));
-            // hlx:160
-        }
-        // hlx:161
-    }
-    // hlx:162
-    for l in &lens {
-        // hlx:163
-        put_u32(&mut o, *l);
-        // hlx:164
-    }
-    // hlx:165
-    let mut blob: Vec<u8> = Vec::new();
-    // hlx:166
-    let mut voff: Vec<u32> = vec![0];
-    // hlx:167
-    let mut poff: Vec<u32> = vec![0];
-    // hlx:168
-    let mut pdoc: Vec<u32> = Vec::new();
-    // hlx:169
-    let mut ptf: Vec<u32> = Vec::new();
-    // hlx:170
-    for (w, list) in &vocab {
-        // hlx:171
-        blob.extend_from_slice(w.as_bytes());
-        // hlx:172
-        voff.push(blob.len() as u32);
-        // hlx:173
-        for &(doc, tf) in list {
-            // hlx:174
-            pdoc.push(doc);
-            // hlx:175
-            ptf.push(tf);
-            // hlx:176
-        }
-        // hlx:177
-        poff.push(pdoc.len() as u32);
-        // hlx:178
-    }
-    // hlx:179
-    put_u32(&mut o, vocab.len() as u32);
-    // hlx:180
-    for v in &voff {
-        // hlx:181
-        put_u32(&mut o, *v);
-        // hlx:182
-    }
-    // hlx:183
-    o.extend_from_slice(&blob);
-    // hlx:184
-    for v in poff.iter().chain(pdoc.iter()).chain(ptf.iter()) {
-        // hlx:185
-        put_u32(&mut o, *v);
-        // hlx:186
-    }
-    // hlx:187
-    let mut per: Vec<Vec<String>> = Vec::with_capacity(all.len());
-    // hlx:188
-    let mut avocab: BTreeMap<String, u32> = BTreeMap::new();
-    // hlx:189
+    put_u32(&mut o, all.len() as u32);
+    // hlx:152
     for d in all {
-        // hlx:190
-        let mut seen = super::anchors(&d.when);
-        // hlx:191
-        seen.extend(super::anchors(&d.title));
-        // hlx:192
-        for t in d.tags.split(';') {
-            // hlx:193
-            seen.extend(super::anchors(t));
-            // hlx:194
-        }
-        // hlx:195
-        let mut v: Vec<String> = seen.into_iter().collect();
-        // hlx:196
-        v.sort();
-        // hlx:197
-        for a in &v {
-            // hlx:198
-            avocab.entry(a.clone()).or_insert(0);
-            // hlx:199
-        }
-        // hlx:200
-        per.push(v);
-        // hlx:201
+        // hlx:153
+        put_entry(&mut o, d);
+        // hlx:154
     }
-    // hlx:202
+    // hlx:155
+    let mut lens: Vec<u32> = Vec::with_capacity(all.len());
+    // hlx:156
+    let mut vocab: BTreeMap<String, Vec<(u32, u32)>> = BTreeMap::new();
+    // hlx:157
+    for (i, d) in all.iter().enumerate() {
+        // hlx:158
+        let words = super::tokens(&d.lex_text());
+        // hlx:159
+        lens.push(words.len() as u32);
+        // hlx:160
+        let mut counts: HashMap<String, u32> = HashMap::new();
+        // hlx:161
+        for w in words {
+            // hlx:162
+            *counts.entry(w).or_insert(0) += 1;
+            // hlx:163
+        }
+        // hlx:164
+        for (w, tf) in counts {
+            // hlx:165
+            vocab.entry(w).or_default().push((i as u32, tf));
+            // hlx:166
+        }
+        // hlx:167
+    }
+    // hlx:168
+    for l in &lens {
+        // hlx:169
+        put_u32(&mut o, *l);
+        // hlx:170
+    }
+    // hlx:171
+    let mut blob: Vec<u8> = Vec::new();
+    // hlx:172
+    let mut voff: Vec<u32> = vec![0];
+    // hlx:173
+    let mut poff: Vec<u32> = vec![0];
+    // hlx:174
+    let mut pdoc: Vec<u32> = Vec::new();
+    // hlx:175
+    let mut ptf: Vec<u32> = Vec::new();
+    // hlx:176
+    for (w, list) in &vocab {
+        // hlx:177
+        blob.extend_from_slice(w.as_bytes());
+        // hlx:178
+        voff.push(blob.len() as u32);
+        // hlx:179
+        for &(doc, tf) in list {
+            // hlx:180
+            pdoc.push(doc);
+            // hlx:181
+            ptf.push(tf);
+            // hlx:182
+        }
+        // hlx:183
+        poff.push(pdoc.len() as u32);
+        // hlx:184
+    }
+    // hlx:185
+    put_u32(&mut o, vocab.len() as u32);
+    // hlx:186
+    for v in &voff {
+        // hlx:187
+        put_u32(&mut o, *v);
+        // hlx:188
+    }
+    // hlx:189
+    o.extend_from_slice(&blob);
+    // hlx:190
+    for v in poff.iter().chain(pdoc.iter()).chain(ptf.iter()) {
+        // hlx:191
+        put_u32(&mut o, *v);
+        // hlx:192
+    }
+    // hlx:193
+    let mut per: Vec<Vec<String>> = Vec::with_capacity(all.len());
+    // hlx:194
+    let mut avocab: BTreeMap<String, u32> = BTreeMap::new();
+    // hlx:195
+    for d in all {
+        // hlx:196
+        let mut seen = super::anchors(&d.when);
+        // hlx:197
+        seen.extend(super::anchors(&d.title));
+        // hlx:198
+        for t in d.tags.split(';') {
+            // hlx:199
+            seen.extend(super::anchors(t));
+            // hlx:200
+        }
+        // hlx:201
+        let mut v: Vec<String> = seen.into_iter().collect();
+        // hlx:202
+        v.sort();
+        // hlx:203
+        for a in &v {
+            // hlx:204
+            avocab.entry(a.clone()).or_insert(0);
+            // hlx:205
+        }
+        // hlx:206
+        per.push(v);
+        // hlx:207
+    }
+    // hlx:208
     let idmap: HashMap<&str, u32> = avocab
         .keys()
         .enumerate()
         .map(|(i, s)| (s.as_str(), i as u32))
         .collect();
-    // hlx:203
+    // hlx:209
     put_u32(&mut o, avocab.len() as u32);
-    // hlx:204
-    let mut ablob: Vec<u8> = Vec::new();
-    // hlx:205
-    let mut aoff: Vec<u32> = vec![0];
-    // hlx:206
-    for s in avocab.keys() {
-        // hlx:207
-        ablob.extend_from_slice(s.as_bytes());
-        // hlx:208
-        aoff.push(ablob.len() as u32);
-        // hlx:209
-    }
     // hlx:210
-    for v in &aoff {
-        // hlx:211
-        put_u32(&mut o, *v);
-        // hlx:212
+    let mut ablob: Vec<u8> = Vec::new();
+    // hlx:211
+    let mut aoff: Vec<u32> = vec![0];
+    // hlx:212
+    for s in avocab.keys() {
+        // hlx:213
+        ablob.extend_from_slice(s.as_bytes());
+        // hlx:214
+        aoff.push(ablob.len() as u32);
+        // hlx:215
     }
-    // hlx:213
-    o.extend_from_slice(&ablob);
-    // hlx:214
-    let mut aloff: Vec<u32> = vec![0];
-    // hlx:215
-    let mut aids: Vec<u32> = Vec::new();
     // hlx:216
-    for v in &per {
+    for v in &aoff {
         // hlx:217
-        for a in v {
-            // hlx:218
-            aids.push(idmap[a.as_str()]);
-            // hlx:219
-        }
-        // hlx:220
-        aloff.push(aids.len() as u32);
-        // hlx:221
-    }
-    // hlx:222
-    for v in aloff.iter().chain(aids.iter()) {
-        // hlx:223
         put_u32(&mut o, *v);
-        // hlx:224
+        // hlx:218
     }
-    // hlx:225
-    let (a, b) = mix(&o);
-    // hlx:226
-    put_u64(&mut o, a);
-    // hlx:227
-    put_u64(&mut o, b);
+    // hlx:219
+    o.extend_from_slice(&ablob);
+    // hlx:220
+    let mut aloff: Vec<u32> = vec![0];
+    // hlx:221
+    let mut aids: Vec<u32> = Vec::new();
+    // hlx:222
+    for v in &per {
+        // hlx:223
+        for a in v {
+            // hlx:224
+            aids.push(idmap[a.as_str()]);
+            // hlx:225
+        }
+        // hlx:226
+        aloff.push(aids.len() as u32);
+        // hlx:227
+    }
     // hlx:228
-    o
-    // hlx:229
-}
-// hlx:232
-fn check(buf: &[u8], key: &Key) -> Option<usize> {
+    for v in aloff.iter().chain(aids.iter()) {
+        // hlx:229
+        put_u32(&mut o, *v);
+        // hlx:230
+    }
+    // hlx:231
+    let (a, b) = mix(&o);
+    // hlx:232
+    put_u64(&mut o, a);
     // hlx:233
-    let n = buf.len().checked_sub(16)?;
+    put_u64(&mut o, b);
     // hlx:234
-    let (a, b) = mix(&buf[..n]);
+    o
     // hlx:235
-    if buf[n..n + 8] != a.to_le_bytes() || buf[n + 8..] != b.to_le_bytes() {
-        // hlx:236
-        return None;
-        // hlx:237
-    }
-    // hlx:238
-    let h = header(key);
-    // hlx:239
-    if buf.get(..h.len()) != Some(&h[..]) {
-        // hlx:240
-        return None;
-        // hlx:241
-    }
-    // hlx:242
-    Some(n)
-    // hlx:243
 }
-// hlx:246
-pub(super) fn store(path: &Path, key: &Key, all: &[Discovery]) {
-    // hlx:247
-    if !enabled() {
-        // hlx:248
-        return;
-        // hlx:249
+// hlx:238
+fn check(buf: &[u8], key: &Key) -> Option<usize> {
+    // hlx:239
+    let n = buf.len().checked_sub(16)?;
+    // hlx:240
+    let (a, b) = mix(&buf[..n]);
+    // hlx:241
+    if buf[n..n + 8] != a.to_le_bytes() || buf[n + 8..] != b.to_le_bytes() {
+        // hlx:242
+        return None;
+        // hlx:243
     }
-    // hlx:250
+    // hlx:244
+    let h = header(key);
+    // hlx:245
+    if buf.get(..h.len()) != Some(&h[..]) {
+        // hlx:246
+        return None;
+        // hlx:247
+    }
+    // hlx:248
+    Some(n)
+    // hlx:249
+}
+// hlx:252
+pub(super) fn store(path: &Path, key: &Key, all: &[Discovery]) {
+    // hlx:253
+    if !enabled() {
+        // hlx:254
+        return;
+        // hlx:255
+    }
+    // hlx:256
     let target = idx_path(path);
-    // hlx:251
+    // hlx:257
     if fs::read(&target)
         .ok()
         .is_some_and(|b| check(&b, key).is_some())
     {
-        // hlx:252
+        // hlx:258
         return;
-        // hlx:253
+        // hlx:259
     }
-    // hlx:254
-    if key_now(path) != Some(*key) {
-        // hlx:255
-        return;
-        // hlx:256
-    }
-    // hlx:257
-    let bytes = encode(key, all);
-    // hlx:258
-    let mut tmp = target.as_os_str().to_owned();
-    // hlx:259
-    tmp.push(format!(".tmp{}", std::process::id()));
     // hlx:260
+    if key_now(path) != Some(*key) {
+        // hlx:261
+        return;
+        // hlx:262
+    }
+    // hlx:263
+    let bytes = encode(key, all);
+    // hlx:264
+    let mut tmp = target.as_os_str().to_owned();
+    // hlx:265
+    tmp.push(format!(".tmp{}", std::process::id()));
+    // hlx:266
     let tmp = PathBuf::from(tmp);
-    // hlx:261
+    // hlx:267
     let ok = super::journal::private_options()
         .create(true)
         .truncate(true)
@@ -590,84 +600,84 @@ pub(super) fn store(path: &Path, key: &Key, all: &[Discovery]) {
         .and_then(|mut f| f.write_all(&bytes))
         .and_then(|_| fs::rename(&tmp, &target))
         .is_ok();
-    // hlx:262
-    if !ok {
-        // hlx:263
-        let _ = fs::remove_file(&tmp);
-        // hlx:264
-    }
-    // hlx:265
-}
-// hlx:267
-fn key_now(path: &Path) -> Option<Key> {
     // hlx:268
-    key(path)
-    // hlx:269
+    if !ok {
+        // hlx:269
+        let _ = fs::remove_file(&tmp);
+        // hlx:270
+    }
+    // hlx:271
 }
-// hlx:271
+// hlx:273
+fn key_now(path: &Path) -> Option<Key> {
+    // hlx:274
+    key(path)
+    // hlx:275
+}
+// hlx:277
 struct Rd<'a> {
     b: &'a [u8],
     o: usize,
 }
-// hlx:272
-fn take<'a>(r: &mut Rd<'a>, n: usize) -> Option<&'a [u8]> {
-    // hlx:273
-    let e = r.o.checked_add(n)?;
-    // hlx:274
-    let s = r.b.get(r.o..e)?;
-    // hlx:275
-    r.o = e;
-    // hlx:276
-    Some(s)
-    // hlx:277
-}
 // hlx:278
-fn r_u32(r: &mut Rd) -> Option<u32> {
+fn take<'a>(r: &mut Rd<'a>, n: usize) -> Option<&'a [u8]> {
     // hlx:279
-    let s = take(r, 4)?;
+    let e = r.o.checked_add(n)?;
     // hlx:280
-    Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    let s = r.b.get(r.o..e)?;
     // hlx:281
-}
-// hlx:282
-fn r_u64(r: &mut Rd) -> Option<u64> {
+    r.o = e;
+    // hlx:282
+    Some(s)
     // hlx:283
+}
+// hlx:284
+fn r_u32(r: &mut Rd) -> Option<u32> {
+    // hlx:285
+    let s = take(r, 4)?;
+    // hlx:286
+    Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    // hlx:287
+}
+// hlx:288
+fn r_u64(r: &mut Rd) -> Option<u64> {
+    // hlx:289
     let s = take(r, 8)?;
-    // hlx:284
+    // hlx:290
     Some(u64::from_le_bytes([
         s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7],
     ]))
-    // hlx:285
+    // hlx:291
 }
-// hlx:286
+// hlx:292
 fn r_str(r: &mut Rd) -> Option<String> {
-    // hlx:287
-    let n = r_u32(r)? as usize;
-    // hlx:288
-    String::from_utf8(take(r, n)?.to_vec()).ok()
-    // hlx:289
-}
-// hlx:291
-fn r_meta(r: &mut Rd) -> Option<Meta> {
-    // hlx:292
-    let source = r_str(r)?;
     // hlx:293
-    let state = r_str(r)?;
+    let n = r_u32(r)? as usize;
     // hlx:294
-    let evidence_status = r_str(r)?;
+    String::from_utf8(take(r, n)?.to_vec()).ok()
     // hlx:295
-    let project = r_str(r)?;
-    // hlx:296
-    let persona = r_str(r)?;
-    // hlx:297
-    let harness = r_str(r)?;
+}
+// hlx:297
+fn r_meta(r: &mut Rd) -> Option<Meta> {
     // hlx:298
-    let version = r_str(r)?;
+    let source = r_str(r)?;
     // hlx:299
-    let machine = r_str(r)?;
+    let state = r_str(r)?;
     // hlx:300
-    let valid_until = r_u64(r)?;
+    let evidence_status = r_str(r)?;
     // hlx:301
+    let project = r_str(r)?;
+    // hlx:302
+    let persona = r_str(r)?;
+    // hlx:303
+    let harness = r_str(r)?;
+    // hlx:304
+    let version = r_str(r)?;
+    // hlx:305
+    let machine = r_str(r)?;
+    // hlx:306
+    let valid_until = r_u64(r)?;
+    // hlx:307
     Some(Meta {
         source,
         state,
@@ -679,42 +689,42 @@ fn r_meta(r: &mut Rd) -> Option<Meta> {
         machine,
         valid_until,
     })
-    // hlx:302
-}
-// hlx:304
-fn r_rest(r: &mut Rd, meta: Meta) -> Option<Discovery> {
-    // hlx:305
-    let id = r_str(r)?;
-    // hlx:306
-    let title = r_str(r)?;
-    // hlx:307
-    let when = r_str(r)?;
     // hlx:308
-    let found = r_str(r)?;
-    // hlx:309
-    let how = r_str(r)?;
-    // hlx:310
-    let evidence = r_str(r)?;
+}
+// hlx:310
+fn r_rest(r: &mut Rd, meta: Meta) -> Option<Discovery> {
     // hlx:311
-    let reconsider = r_str(r)?;
+    let id = r_str(r)?;
     // hlx:312
-    let tags = r_str(r)?;
+    let title = r_str(r)?;
     // hlx:313
-    let ts = r_u64(r)?;
+    let when = r_str(r)?;
     // hlx:314
-    let hits = r_u32(r)?;
+    let found = r_str(r)?;
     // hlx:315
-    let misses = r_u32(r)?;
+    let how = r_str(r)?;
     // hlx:316
-    let dims = r_u32(r)? as usize;
+    let evidence = r_str(r)?;
     // hlx:317
-    let raw = take(r, dims.checked_mul(4)?)?;
+    let reconsider = r_str(r)?;
     // hlx:318
+    let tags = r_str(r)?;
+    // hlx:319
+    let ts = r_u64(r)?;
+    // hlx:320
+    let hits = r_u32(r)?;
+    // hlx:321
+    let misses = r_u32(r)?;
+    // hlx:322
+    let dims = r_u32(r)? as usize;
+    // hlx:323
+    let raw = take(r, dims.checked_mul(4)?)?;
+    // hlx:324
     let embedding: Vec<f32> = raw
         .chunks_exact(4)
         .map(|c| f32::from_bits(u32::from_le_bytes([c[0], c[1], c[2], c[3]])))
         .collect();
-    // hlx:319
+    // hlx:325
     let standing = if take(r, 1)?[0] == 1 {
         Some(StandingInstruction {
             text: r_str(r)?,
@@ -723,7 +733,7 @@ fn r_rest(r: &mut Rd, meta: Meta) -> Option<Discovery> {
     } else {
         None
     };
-    // hlx:320
+    // hlx:326
     Some(Discovery {
         id,
         ts,
@@ -741,9 +751,9 @@ fn r_rest(r: &mut Rd, meta: Meta) -> Option<Discovery> {
         standing,
         meta,
     })
-    // hlx:321
+    // hlx:327
 }
-// hlx:324
+// hlx:330
 pub(super) struct Index {
     buf: Vec<u8>,
     lens: usize,
@@ -759,199 +769,199 @@ pub(super) struct Index {
     aloff: usize,
     aids: usize,
 }
-// hlx:326
+// hlx:332
 fn word(buf: &[u8], at: usize) -> usize {
-    // hlx:327
+    // hlx:333
     u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]) as usize
-    // hlx:328
+    // hlx:334
 }
-// hlx:331
+// hlx:337
 pub(super) fn open(
     path: &Path,
     key: &Key,
     scope: &super::eligibility::Scope,
     now: u64,
 ) -> Option<(Vec<Discovery>, Vec<u32>, Index)> {
-    // hlx:332
+    // hlx:338
     if !enabled() {
-        // hlx:333
+        // hlx:339
         return None;
-        // hlx:334
+        // hlx:340
     }
-    // hlx:335
+    // hlx:341
     let buf = fs::read(idx_path(path)).ok()?;
-    // hlx:336
+    // hlx:342
     let end = check(&buf, key)?;
-    // hlx:337
+    // hlx:343
     let mut r = Rd {
         b: &buf[..end],
         o: header(key).len(),
     };
-    // hlx:338
-    let n = r_u32(&mut r)? as usize;
-    // hlx:339
-    if n > end / 64 {
-        // hlx:340
-        return None;
-        // hlx:341
-    }
-    // hlx:342
-    let mut all = Vec::with_capacity(n);
-    // hlx:343
-    let mut pos = Vec::with_capacity(n);
     // hlx:344
-    for _ in 0..n {
-        // hlx:345
-        let len = r_u32(&mut r)? as usize;
+    let n = r_u32(&mut r)? as usize;
+    // hlx:345
+    if n > end / 64 {
         // hlx:346
-        let stop = r.o.checked_add(len)?;
-        // hlx:347
-        if stop > end {
-            // hlx:348
-            return None;
-            // hlx:349
-        }
-        // hlx:350
-        let meta = r_meta(&mut r)?;
-        // hlx:351
-        if super::eligibility::scope_check(&meta, scope, now).is_ok() {
-            // hlx:352
-            pos.push(all.len() as u32);
-            // hlx:353
-            all.push(r_rest(&mut r, meta)?);
-            // hlx:354
-        } else {
-            // hlx:355
-            pos.push(u32::MAX);
-            // hlx:356
-            r.o = stop;
-            // hlx:357
-        }
-        // hlx:358
-        if r.o != stop {
-            // hlx:359
-            return None;
-            // hlx:360
-        }
-        // hlx:361
-    }
-    // hlx:362
-    let lens = r.o;
-    // hlx:363
-    take(&mut r, n.checked_mul(4)?)?;
-    // hlx:364
-    let vn = r_u32(&mut r)? as usize;
-    // hlx:365
-    let voff = r.o;
-    // hlx:366
-    take(&mut r, vn.checked_add(1)?.checked_mul(4)?)?;
-    // hlx:367
-    let blob = word(&buf, voff + vn * 4);
-    // hlx:368
-    let vblob = r.o;
-    // hlx:369
-    take(&mut r, blob)?;
-    // hlx:370
-    let poff = r.o;
-    // hlx:371
-    take(&mut r, vn.checked_add(1)?.checked_mul(4)?)?;
-    // hlx:372
-    let total = word(&buf, poff + vn * 4);
-    // hlx:373
-    let pdoc = r.o;
-    // hlx:374
-    take(&mut r, total.checked_mul(4)?)?;
-    // hlx:375
-    let ptf = r.o;
-    // hlx:376
-    take(&mut r, total.checked_mul(4)?)?;
-    // hlx:377
-    let avn = r_u32(&mut r)? as usize;
-    // hlx:378
-    let aoff = r.o;
-    // hlx:379
-    take(&mut r, avn.checked_add(1)?.checked_mul(4)?)?;
-    // hlx:380
-    let ablob_len = word(&buf, aoff + avn * 4);
-    // hlx:381
-    let ablob = r.o;
-    // hlx:382
-    take(&mut r, ablob_len)?;
-    // hlx:383
-    let aloff = r.o;
-    // hlx:384
-    take(&mut r, n.checked_add(1)?.checked_mul(4)?)?;
-    // hlx:385
-    let atotal = word(&buf, aloff + n * 4);
-    // hlx:386
-    let aids = r.o;
-    // hlx:387
-    take(&mut r, atotal.checked_mul(4)?)?;
-    // hlx:388
-    if r.o != end {
-        // hlx:389
         return None;
-        // hlx:390
+        // hlx:347
     }
+    // hlx:348
+    let mut all = Vec::with_capacity(n);
+    // hlx:349
+    let mut pos = Vec::with_capacity(n);
+    // hlx:350
+    for _ in 0..n {
+        // hlx:351
+        let len = r_u32(&mut r)? as usize;
+        // hlx:352
+        let stop = r.o.checked_add(len)?;
+        // hlx:353
+        if stop > end {
+            // hlx:354
+            return None;
+            // hlx:355
+        }
+        // hlx:356
+        let meta = r_meta(&mut r)?;
+        // hlx:357
+        if super::eligibility::scope_check(&meta, scope, now).is_ok() {
+            // hlx:358
+            pos.push(all.len() as u32);
+            // hlx:359
+            all.push(r_rest(&mut r, meta)?);
+            // hlx:360
+        } else {
+            // hlx:361
+            pos.push(u32::MAX);
+            // hlx:362
+            r.o = stop;
+            // hlx:363
+        }
+        // hlx:364
+        if r.o != stop {
+            // hlx:365
+            return None;
+            // hlx:366
+        }
+        // hlx:367
+    }
+    // hlx:368
+    let lens = r.o;
+    // hlx:369
+    take(&mut r, n.checked_mul(4)?)?;
+    // hlx:370
+    let vn = r_u32(&mut r)? as usize;
+    // hlx:371
+    let voff = r.o;
+    // hlx:372
+    take(&mut r, vn.checked_add(1)?.checked_mul(4)?)?;
+    // hlx:373
+    let blob = word(&buf, voff + vn * 4);
+    // hlx:374
+    let vblob = r.o;
+    // hlx:375
+    take(&mut r, blob)?;
+    // hlx:376
+    let poff = r.o;
+    // hlx:377
+    take(&mut r, vn.checked_add(1)?.checked_mul(4)?)?;
+    // hlx:378
+    let total = word(&buf, poff + vn * 4);
+    // hlx:379
+    let pdoc = r.o;
+    // hlx:380
+    take(&mut r, total.checked_mul(4)?)?;
+    // hlx:381
+    let ptf = r.o;
+    // hlx:382
+    take(&mut r, total.checked_mul(4)?)?;
+    // hlx:383
+    let avn = r_u32(&mut r)? as usize;
+    // hlx:384
+    let aoff = r.o;
+    // hlx:385
+    take(&mut r, avn.checked_add(1)?.checked_mul(4)?)?;
+    // hlx:386
+    let ablob_len = word(&buf, aoff + avn * 4);
+    // hlx:387
+    let ablob = r.o;
+    // hlx:388
+    take(&mut r, ablob_len)?;
+    // hlx:389
+    let aloff = r.o;
+    // hlx:390
+    take(&mut r, n.checked_add(1)?.checked_mul(4)?)?;
     // hlx:391
+    let atotal = word(&buf, aloff + n * 4);
+    // hlx:392
+    let aids = r.o;
+    // hlx:393
+    take(&mut r, atotal.checked_mul(4)?)?;
+    // hlx:394
+    if r.o != end {
+        // hlx:395
+        return None;
+        // hlx:396
+    }
+    // hlx:397
     for i in 0..vn {
-        // hlx:392
+        // hlx:398
         if word(&buf, voff + i * 4) > word(&buf, voff + i * 4 + 4)
             || word(&buf, voff + i * 4 + 4) > blob
             || word(&buf, poff + i * 4) > word(&buf, poff + i * 4 + 4)
             || word(&buf, poff + i * 4 + 4) > total
         {
-            // hlx:393
-            return None;
-            // hlx:394
-        }
-        // hlx:395
-    }
-    // hlx:396
-    for i in 0..total {
-        // hlx:397
-        if word(&buf, pdoc + i * 4) >= n {
-            // hlx:398
-            return None;
             // hlx:399
+            return None;
+            // hlx:400
         }
-        // hlx:400
+        // hlx:401
     }
-    // hlx:401
+    // hlx:402
+    for i in 0..total {
+        // hlx:403
+        if word(&buf, pdoc + i * 4) >= n {
+            // hlx:404
+            return None;
+            // hlx:405
+        }
+        // hlx:406
+    }
+    // hlx:407
     for i in 0..avn {
-        // hlx:402
+        // hlx:408
         if word(&buf, aoff + i * 4) > word(&buf, aoff + i * 4 + 4)
             || word(&buf, aoff + i * 4 + 4) > ablob_len
         {
-            // hlx:403
+            // hlx:409
             return None;
-            // hlx:404
+            // hlx:410
         }
-        // hlx:405
+        // hlx:411
     }
-    // hlx:406
+    // hlx:412
     for i in 0..n {
-        // hlx:407
+        // hlx:413
         if word(&buf, aloff + i * 4) > word(&buf, aloff + i * 4 + 4)
             || word(&buf, aloff + i * 4 + 4) > atotal
         {
-            // hlx:408
-            return None;
-            // hlx:409
-        }
-        // hlx:410
-    }
-    // hlx:411
-    for i in 0..atotal {
-        // hlx:412
-        if word(&buf, aids + i * 4) >= avn {
-            // hlx:413
-            return None;
             // hlx:414
+            return None;
+            // hlx:415
         }
-        // hlx:415
+        // hlx:416
     }
-    // hlx:416
+    // hlx:417
+    for i in 0..atotal {
+        // hlx:418
+        if word(&buf, aids + i * 4) >= avn {
+            // hlx:419
+            return None;
+            // hlx:420
+        }
+        // hlx:421
+    }
+    // hlx:422
     Some((
         all,
         pos,
@@ -971,142 +981,142 @@ pub(super) fn open(
             aids,
         },
     ))
-    // hlx:417
-}
-// hlx:421
-pub(super) fn scores(ix: &Index, pos: &[u32], count: usize, query: &str) -> Vec<f32> {
-    // hlx:422
-    let mut terms = super::tokens(query);
     // hlx:423
-    terms.sort();
-    // hlx:424
-    terms.dedup();
-    // hlx:425
-    if terms.is_empty() || count == 0 {
-        // hlx:426
-        return vec![0.0; count];
-        // hlx:427
-    }
+}
+// hlx:427
+pub(super) fn scores(ix: &Index, pos: &[u32], count: usize, query: &str) -> Vec<f32> {
     // hlx:428
-    let b = &ix.buf;
+    let mut terms = super::tokens(query);
     // hlx:429
-    let mut total_length = 0usize;
+    terms.sort();
     // hlx:430
-    for i in 0..pos.len() {
-        // hlx:431
-        if pos[i] != u32::MAX {
-            // hlx:432
-            total_length += word(b, ix.lens + i * 4);
-            // hlx:433
-        }
-        // hlx:434
+    terms.dedup();
+    // hlx:431
+    if terms.is_empty() || count == 0 {
+        // hlx:432
+        return vec![0.0; count];
+        // hlx:433
     }
+    // hlx:434
+    let b = &ix.buf;
     // hlx:435
-    let n = count as f32;
+    let mut total_length = 0usize;
     // hlx:436
-    let avgdl = (total_length as f32 / n).max(1.0);
-    // hlx:437
-    let mut out = vec![0.0f32; count];
-    // hlx:438
-    for term in &terms {
-        // hlx:439
-        let (mut lo, mut hi) = (0usize, ix.vn);
+    for i in 0..pos.len() {
+        // hlx:437
+        if pos[i] != u32::MAX {
+            // hlx:438
+            total_length += word(b, ix.lens + i * 4);
+            // hlx:439
+        }
         // hlx:440
+    }
+    // hlx:441
+    let n = count as f32;
+    // hlx:442
+    let avgdl = (total_length as f32 / n).max(1.0);
+    // hlx:443
+    let mut out = vec![0.0f32; count];
+    // hlx:444
+    for term in &terms {
+        // hlx:445
+        let (mut lo, mut hi) = (0usize, ix.vn);
+        // hlx:446
         for _ in 0..40 {
-            // hlx:441
+            // hlx:447
             if lo >= hi {
-                // hlx:442
+                // hlx:448
                 break;
-                // hlx:443
+                // hlx:449
             }
-            // hlx:444
+            // hlx:450
             let mid = (lo + hi) / 2;
-            // hlx:445
+            // hlx:451
             let word_at = &b
                 [ix.vblob + word(b, ix.voff + mid * 4)..ix.vblob + word(b, ix.voff + mid * 4 + 4)];
-            // hlx:446
+            // hlx:452
             if word_at < term.as_bytes() {
-                // hlx:447
+                // hlx:453
                 lo = mid + 1;
-                // hlx:448
+                // hlx:454
             } else {
-                // hlx:449
+                // hlx:455
                 hi = mid;
-                // hlx:450
+                // hlx:456
             }
-            // hlx:451
+            // hlx:457
         }
-        // hlx:452
+        // hlx:458
         if lo >= ix.vn
             || &b[ix.vblob + word(b, ix.voff + lo * 4)..ix.vblob + word(b, ix.voff + lo * 4 + 4)]
                 != term.as_bytes()
         {
-            // hlx:453
+            // hlx:459
             continue;
-            // hlx:454
+            // hlx:460
         }
-        // hlx:455
+        // hlx:461
         let (from, to) = (word(b, ix.poff + lo * 4), word(b, ix.poff + lo * 4 + 4));
-        // hlx:456
+        // hlx:462
         let df = (from..to)
             .filter(|&j| pos[word(b, ix.pdoc + j * 4)] != u32::MAX)
             .count() as f32;
-        // hlx:457
+        // hlx:463
         let idf = ((n - df + 0.5) / (df + 0.5) + 1.0).ln();
-        // hlx:458
+        // hlx:464
         for j in from..to {
-            // hlx:459
+            // hlx:465
             let doc = word(b, ix.pdoc + j * 4);
-            // hlx:460
+            // hlx:466
             if pos[doc] != u32::MAX {
-                // hlx:461
+                // hlx:467
                 let tf = word(b, ix.ptf + j * 4) as f32;
-                // hlx:462
+                // hlx:468
                 let length = word(b, ix.lens + doc * 4) as f32;
-                // hlx:463
+                // hlx:469
                 out[pos[doc] as usize] +=
                     idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * length / avgdl));
-                // hlx:464
+                // hlx:470
             }
-            // hlx:465
+            // hlx:471
         }
-        // hlx:466
+        // hlx:472
     }
-    // hlx:467
+    // hlx:473
     out
-    // hlx:468
+    // hlx:474
 }
-// hlx:471
+// hlx:477
 pub(super) fn common_anchors(
     ix: &Index,
     pos: &[u32],
     count: usize,
 ) -> std::collections::HashSet<String> {
-    // hlx:472
+    // hlx:478
     let b = &ix.buf;
-    // hlx:473
+    // hlx:479
     let mut df = vec![0usize; ix.avn];
-    // hlx:474
+    // hlx:480
     for doc in 0..pos.len() {
-        // hlx:475
+        // hlx:481
         if pos[doc] != u32::MAX {
-            // hlx:476
+            // hlx:482
             for j in word(b, ix.aloff + doc * 4)..word(b, ix.aloff + doc * 4 + 4) {
-                // hlx:477
+                // hlx:483
                 df[word(b, ix.aids + j * 4)] += 1;
-                // hlx:478
+                // hlx:484
             }
-            // hlx:479
+            // hlx:485
         }
-        // hlx:480
+        // hlx:486
     }
-    // hlx:481
+    // hlx:487
     let mut out = std::collections::HashSet::new();
-    // hlx:482
+    // hlx:488
     for (i, c) in df.iter().enumerate() {
-        // hlx:483
+        // hlx:489
         if c * 10 > count {
-            // hlx:484
+            // hlx:490
             out.insert(
                 String::from_utf8_lossy(
                     &b[ix.ablob + word(b, ix.aoff + i * 4)
@@ -1114,40 +1124,40 @@ pub(super) fn common_anchors(
                 )
                 .into_owned(),
             );
-            // hlx:485
+            // hlx:491
         }
-        // hlx:486
+        // hlx:492
     }
-    // hlx:487
-    out
-    // hlx:488
-}
-// hlx:491
-#[test]
-// hlx:492
-fn legacy_snapshot_with_a_valid_checksum_is_rejected() {
     // hlx:493
+    out
+    // hlx:494
+}
+// hlx:497
+#[test]
+// hlx:498
+fn legacy_snapshot_with_a_valid_checksum_is_rejected() {
+    // hlx:499
     let key = Key {
         len: 0,
         a: 10,
         b: 20,
         weights: [1, 2, 1, 1],
     };
-    // hlx:494
-    let current = encode(&key, &[]);
-    // hlx:495
-    let n = check(&current, &key).expect("current snapshot is valid");
-    // hlx:496
-    let mut previous = current[..n].to_vec();
-    // hlx:497
-    previous[..8].copy_from_slice(b"INSTIDX1");
-    // hlx:498
-    let (a, b) = mix(&previous);
-    // hlx:499
-    put_u64(&mut previous, a);
     // hlx:500
-    put_u64(&mut previous, b);
+    let current = encode(&key, &[]);
     // hlx:501
-    assert_eq!(check(&previous, &key), None);
+    let n = check(&current, &key).expect("current snapshot is valid");
     // hlx:502
+    let mut previous = current[..n].to_vec();
+    // hlx:503
+    previous[..8].copy_from_slice(b"INSTIDX1");
+    // hlx:504
+    let (a, b) = mix(&previous);
+    // hlx:505
+    put_u64(&mut previous, a);
+    // hlx:506
+    put_u64(&mut previous, b);
+    // hlx:507
+    assert_eq!(check(&previous, &key), None);
+    // hlx:508
 }

@@ -1,5 +1,21 @@
 # Instinct releases
 
+## 0.3.6
+
+**Check attachment now works on Windows, and Instinct can walk an agent through a decision.**
+
+- **Windows fix: `instinct check attach`.** In 0.3.5 it refused every policy on Windows with "--root must not end with a separator", so a lesson could not get a check there. It works now, and a test that runs on every platform covers it. Checked hits are still refused on Windows.
+- **Decision workflows.** `instinct guide` runs one of ten workflows: start, options, challenge, explain, rehearse, transfer, verify, retry, handoff and debrief. Three recipes chain them (`prepare`, `investigate`, `review`), and `guide run --steps` takes your own order.
+  - Try it with no setup: `instinct guide review --example spreadsheet`. The 100 built-in examples are fictional and need no bank.
+  - On your own task it reads your bank and writes nothing. Saving a lesson or recording a hit stays a separate step.
+  - `instinct guidebook > guide.html` writes an offline field guide of the examples.
+  - MCP clients get the same workflows as `instinct_guide`, a read-only tool. The server now lists six tools.
+  - We have not measured whether this changes anyone's results.
+- **Check detach.** `instinct check detach --lesson ID --store BANK` withdraws a check from a lesson without deleting any history. A checked hit after that is refused until you attach a check again. Older versions refuse the check file once it holds a detach, rather than ignoring it.
+- **Check composition.** `instinct check compose` joins up to 16 checks into one that passes only when every part passes. If any part is missing an assumption, the result is "abstain", not a pass.
+- **Windsurf, Warp and Crush.** MCP setup for all three is in `docs/connect.md`, `AGENTS.md` and the README, taken from each tool's own docs and not run live. `instinct doctor` now also reports Windsurf and Warp.
+- **No Python in the repo.** The eight verification scripts that CI runs are now Node scripts. On the same inputs their output matches the old Python scripts byte for byte. Installing or using Instinct is unchanged.
+
 ## 0.3.5
 
 **See what your agent got wrong last month, and catch more of it before it runs.**
