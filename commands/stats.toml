@@ -1,0 +1,10 @@
+description = "Show Instinct savings and the shareable one-line summary"
+prompt = """
+Stats:
+!{export INSTINCT_STORE="${INSTINCT_STORE:-$HOME/.local/share/instinct/bank.hxdb}"; instinct stats 2>&1 || true}
+
+Share line (last 7 days):
+!{export INSTINCT_STORE="${INSTINCT_STORE:-$HOME/.local/share/instinct/bank.hxdb}"; instinct stats --share 2>&1 || true}
+
+Show both blocks as printed. Add no numbers of your own. If the store is empty, say Instinct has no lessons yet and that /learn banks the first one.
+"""

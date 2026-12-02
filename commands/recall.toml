@@ -1,0 +1,10 @@
+description = "Show what Instinct already knows that fits the topic"
+prompt = """
+Show what Instinct knows about: {{args}}
+
+If no topic was given, use a one-line summary of what we are working on now.
+
+Call the instinct MCP tool `instinct_recall` with that topic (k = 3) if connected, else run `instinct recall --q "<topic>" --k 3` (store: $INSTINCT_STORE, default $HOME/.local/share/instinct/bank.hxdb; export INSTINCT_STORE to that path if unset).
+
+Show each lesson with id, WHEN, HOW and hit/miss counts exactly as returned. If nothing fits, say "Instinct has nothing for this yet" and do not invent a lesson. Remember the top lesson's id for /wrong.
+"""

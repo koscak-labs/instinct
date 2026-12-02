@@ -1,0 +1,95 @@
+# Instinct for AI agents
+
+If you are an AI agent asked to install or use Instinct, this file is for you. Instinct is a Rust CLI and MCP server that keeps one local memory of what worked. You save a short lesson when something works or a user corrects you. Before the next decision you get the one lesson that fits, or nothing. It runs offline and needs no API key.
+
+Everything below is copied from [README.md](README.md), [docs/connect.md](docs/connect.md) and [integrations/](integrations/). Read those for detail.
+
+## 1. Install the binary first
+
+Every route below calls the `instinct` command, so install it before anything else.
+
+With Rust 1.89 or later, on any system:
+
+```sh
+cargo install --locked instinct-cli
+```
+
+Without Rust, on Linux or macOS. Download the script, read it, then run it:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
+```
+
+On Windows, in PowerShell:
+
+```powershell
+Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+The scripts check the download against the release `SHA256SUMS` and install to `~/.local/bin` (`%LOCALAPPDATA%\instinct\bin` on Windows). If that folder is not on PATH, tell the user. `INSTINCT_VERSION` picks a release and `INSTINCT_INSTALL_DIR` picks the folder.
+
+## 2. Connect your harness
+
+Pick the route your harness supports.
+
+| Harness | Command |
+| --- | --- |
+| Claude Code plugin | `/plugin marketplace add koscak-labs/instinct` then `/plugin install instinct@koscak-labs` |
+| Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
+| Codex plugin | `codex plugin marketplace add koscak-labs/instinct` then `codex plugin add instinct@koscak-labs` |
+| Codex, MCP only | `codex mcp add instinct -- instinct mcp` |
+| Gemini CLI extension | `gemini extensions install https://github.com/koscak-labs/instinct` |
+| Cursor, VS Code, any MCP client | register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
+| 70+ other agents, skill only | `npx skills add koscak-labs/instinct --skill instinct` |
+| Any agent with a shell | paste the block from [docs/connect.md](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into AGENTS.md |
+
+The Cursor and VS Code one-click buttons are in the README Install section. Config files for other MCP clients are in [docs/connect.md](docs/connect.md).
+
+Custom commands for Codex and Gemini CLI are in `integrations/codex/prompts/` and `integrations/gemini/commands/`. Setup is in [docs/spells.md](docs/spells.md).
+
+Start a fresh session after you connect. The MCP server gives you four tools: save a lesson, look one up, record a hit or miss, and list proven lessons.
+
+## 3. Verify
+
+```sh
+instinct doctor
+```
+
+It reads only. It shows the bank path and lesson count, when the prompt and tripwire hooks last ran, which of Claude Code, Codex, Gemini CLI and Cursor are wired, and the exact command for anything missing. `instinct doctor --json` gives the same report for scripts. To see the loop work on a throwaway bank, run `instinct demo`.
+
+## 4. Use it
+
+Before a decision that is hard to undo, or a step that failed before:
+
+```sh
+instinct recall --q "the situation in a few plain words" --k 3
+```
+
+Nothing printed means no lesson fits. Carry on. When you finish something you can check and learned a method worth keeping:
+
+```sh
+instinct bank --title "..." --when "..." --found "..." --how "..." --evidence "..."
+```
+
+Write `--when` in the words someone would use when the problem comes back. Then record how a recalled lesson went with `instinct hit ID` or `instinct miss ID --note "why"`. If your harness exposes the MCP tools, use `instinct_recall`, `instinct_bank` and `instinct_feedback` instead. The full decision loop is in [skills/instinct/SKILL.md](skills/instinct/SKILL.md).
+
+## What the hooks do
+
+- `instinct guard` runs before a shell command (PreToolUse in Claude Code and Codex). If a saved lesson is about that command, you get it as a warning. It never blocks or rewrites the command, and it stays silent when nothing fits.
+- `instinct prompt` runs on each user prompt. It adds at most one lesson, never the same one twice in a session. If the user corrects you, it asks you once to save the rule with `instinct bank`.
+- The first time a hook meets a bank that does not exist yet, it saves 36 starter tripwires (`rm -rf` on an empty variable, `git push --force`, `DROP TABLE` and similar) and tells you once. `INSTINCT_STARTER=0` skips this and `INSTINCT_CORRECTIONS=0` turns off the correction prompt.
+- The Claude Code plugin ships the guard. `instinct-autorecall@koscak-labs` adds the per-prompt lesson.
+
+## Never
+
+- Never edit or delete the bank file (`~/.local/share/instinct/bank.hxdb`, `%LOCALAPPDATA%\instinct\bank.hxdb` on Windows) by hand. It is a checksummed event log. Use `bank`, `hit`, `miss`, `retract` and `review`.
+- Never save a guess as a lesson. Save only what you verified.
+- Never put secrets, keys or tokens in a lesson. A team bank in `.instinct/lessons.jsonl` is committed to git.
+- Never write to someone else's bank file. Set `INSTINCT_STORE` only when the user names a different file.
+- Do not claim a lesson was saved unless `instinct bank` printed `banked ID`.
+- Do not trust a lesson without checking that its `when` still fits. The `reconsider` line says when to set it aside.
+
+## Working on this repo
+
+Run `cargo test --locked --offline` before you push. `tests/readme_quickstart.rs` runs the README quickstart commands, so keep them working.

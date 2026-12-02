@@ -83,6 +83,13 @@ args = ["mcp"]
 INSTINCT_STORE = "/home/you/.local/share/instinct/bank.hxdb"
 ```
 
+Or install the plugin from this repo. Tested here with a fresh `CODEX_HOME` (Codex CLI 0.172.0): the plugin installs, and `codex mcp list` shows the server enabled. Codex reads the repo's `.claude-plugin/marketplace.json` as a legacy marketplace file, so no extra manifest is needed:
+
+```sh
+codex plugin marketplace add koscak-labs/instinct
+codex plugin add instinct@koscak-labs
+```
+
 Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit`.
 
 ## OpenCode
@@ -168,6 +175,12 @@ From each agent's docs, not tested here. These agents take the same JSON, and on
 | JetBrains Junie | `.junie/mcp/mcp.json` in the project, or `~/.junie/mcp/mcp.json` |
 | Kiro | `.kiro/settings/mcp.json` in the project, or `~/.kiro/settings/mcp.json` |
 | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows) |
+
+Gemini CLI can also install the repo as an extension. The root `gemini-extension.json` registers the MCP server, and the extension brings the skill from `skills/` and the five commands from `commands/*.toml` (copies of `integrations/gemini/commands/`). This follows the [extension reference](https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/reference.md) and has not been run in a live Gemini CLI yet:
+
+```sh
+gemini extensions install https://github.com/koscak-labs/instinct
+```
 
 Gemini CLI can also look up a lesson on every prompt with a `BeforeAgent` hook, and Qwen Code with `UserPromptSubmit`. Both send `prompt` and `cwd`. We piped Gemini's input format into `instinct prompt` and got the lesson back, but we have not yet checked how either agent passes the hook's output to the model.
 

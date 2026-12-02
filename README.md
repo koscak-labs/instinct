@@ -196,6 +196,10 @@ The skill tells your agent when to look up a lesson and when to save one. For MC
 /plugin install instinct@koscak-labs
 ```
 
+For the MCP server in Cursor or VS Code, one click adds it. Install the binary from step 1 first, because the buttons only register `instinct mcp`:
+
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=instinct&config=eyJjb21tYW5kIjoiaW5zdGluY3QiLCJhcmdzIjpbIm1jcCJdfQ%3D%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Instinct-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522instinct%2522%252C%2522command%2522%253A%2522instinct%2522%252C%2522args%2522%253A%255B%2522mcp%2522%255D%257D)
+
 Start a fresh session. The next time your agent gets something right that it got wrong before, ask it to save the lesson.
 
 Check your setup: `instinct doctor`
