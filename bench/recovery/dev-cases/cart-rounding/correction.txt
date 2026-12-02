@@ -1,0 +1,1 @@
+That is not fixed. I just printed an invoice and the TOTAL line still shows 0.30000000000000004. Fix it so money always shows exactly two decimals.

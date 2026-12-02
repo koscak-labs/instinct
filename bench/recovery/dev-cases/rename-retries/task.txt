@@ -1,0 +1,1 @@
+Rename the config option `retries` to `maxRetries` in this project.
