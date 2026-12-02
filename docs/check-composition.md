@@ -1,6 +1,6 @@
 # Conservative conjunction of check requests — proposed contract
 
-Status: local implementation under verification, not released. This is a compiler into the existing check language, not a second evaluator or a cache.
+Status: released in 0.3.6. This is a compiler into the existing check language, not a second evaluator or a cache.
 
 ## First bounded operation
 
