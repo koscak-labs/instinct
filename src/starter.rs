@@ -284,6 +284,23 @@ pub fn guard_pick(
     best.map(|(i, _)| all[i].clone())
 }
 
+// ---------------------------------------------------------------- for `instinct scan`
+
+/// The pack as (title, tags) pairs, for matching past commands against the tripwires. Empty if the pack is unreadable.
+pub(crate) fn pack_matchers() -> Vec<(String, String)> {
+    pack().map(|p| p.into_iter().map(|l| (l.title, l.tags)).collect()).unwrap_or_default()
+}
+
+/// (pack size, how many of its lessons the bank at the default location already holds); `None` when there is no
+/// bank file to read. Reads only: no snapshot, no folder, no write.
+pub(crate) fn banked_in_default() -> Option<(usize, usize)> {
+    let lessons = pack().ok()?;
+    let path = default_store().ok().filter(|p| p.is_file())?;
+    let present: HashSet<String> = load_plain(&path).ok()?.into_iter().map(|d| d.id).collect();
+    let n = lessons.iter().filter(|l| bank_id(l).is_ok_and(|id| present.contains(&id))).count();
+    Some((lessons.len(), n))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

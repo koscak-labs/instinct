@@ -119,7 +119,7 @@ fn opts(argv: &[String]) -> Result<Opts, String> {
 // ---------------------------------------------------------------- transcript model
 
 #[derive(Clone, Copy, PartialEq)]
-enum Kind {
+pub(crate) enum Kind {
     User,
     Assistant,
     ToolUse,
@@ -127,10 +127,10 @@ enum Kind {
 }
 
 #[derive(Clone)]
-struct Ev {
-    kind: Kind,
-    text: String,
-    cmd: String,
+pub(crate) struct Ev {
+    pub(crate) kind: Kind,
+    pub(crate) text: String,
+    pub(crate) cmd: String,
     err: bool,
     id: String,
     line: usize,
@@ -315,6 +315,12 @@ fn codex_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
 }
 
 fn read_events(path: &Path) -> Result<Vec<Ev>, String> {
+    read_events_with(path, false)
+}
+
+/// `lite` is for read-only reports (`instinct scan`): tool results are dropped, assistant text is cleared and
+/// nothing is redacted, because the caller only counts and redacts what it prints. Same parsers, a lot less work.
+pub(crate) fn read_events_with(path: &Path, lite: bool) -> Result<Vec<Ev>, String> {
     let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut reader = std::io::BufReader::new(file);
     let mut out = Vec::new();
@@ -339,6 +345,21 @@ fn read_events(path: &Path) -> Result<Vec<Ev>, String> {
             codex_events(&top, n, &mut out);
         } else {
             claude_events(&top, n, &mut out);
+        }
+        if lite {
+            let mut keep = from;
+            for i in from..out.len() {
+                if out[i].kind == Kind::ToolResult {
+                    continue;
+                }
+                if out[i].kind == Kind::Assistant {
+                    out[i].text.clear();
+                }
+                out.swap(keep, i);
+                keep += 1;
+            }
+            out.truncate(keep);
+            continue;
         }
         // Redact before anything clips the text: a clip through the middle of a key would leave half of it.
         for e in &mut out[from..] {
@@ -451,7 +472,7 @@ fn redact_token(tok: &str, prev: &[String], count: &mut usize) -> String {
 }
 
 /// Redacts credentials; returns the text and how many were replaced.
-fn redact(s: &str) -> (String, usize) {
+pub(crate) fn redact(s: &str) -> (String, usize) {
     let mut count = 0;
     let mut text = s.to_string();
     // PEM blocks, through the END line or the end of the text
@@ -507,7 +528,7 @@ fn env_dump(s: &str) -> bool {
 
 // ---------------------------------------------------------------- text helpers
 
-fn clip(s: &str, n: usize) -> String {
+pub(crate) fn clip(s: &str, n: usize) -> String {
     let flat = s.split_whitespace().collect::<Vec<_>>().join(" ");
     if flat.chars().count() <= n {
         flat
@@ -915,7 +936,7 @@ fn mine_events(evs: &[Ev], file: &str, min: f64, skips: &mut Skips) -> Vec<Lesso
 
 // ---------------------------------------------------------------- files
 
-fn collect(path: &Path, out: &mut Vec<PathBuf>, depth: usize) {
+pub(crate) fn collect(path: &Path, out: &mut Vec<PathBuf>, depth: usize) {
     if path.is_file() {
         if path.extension().is_some_and(|e| e == "jsonl") || depth == 0 {
             out.push(path.to_path_buf());

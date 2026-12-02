@@ -21,6 +21,7 @@ mod outcomes;
 mod meter;
 mod eval;
 mod mine;
+mod scan;
 mod starter;
 mod rehearsal;
 mod trust;
@@ -2688,6 +2689,9 @@ everyday
   mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--apply] [--json]
                            find lesson candidates in past Claude Code and Codex sessions;
                            a dry run unless --apply. Mining finds candidates; you decide what to bank
+  scan [--days 30] [--json] [--share]
+                           what your agent got wrong in the last 30 days and what Instinct would have caught;
+                           reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
@@ -2770,6 +2774,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);
+    }
+    if cmd == "scan" {
+        return scan::run(&argv[1..]);
     }
     if cmd == "mine" {
         return mine::run(&argv[1..]);
