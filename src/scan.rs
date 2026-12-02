@@ -467,10 +467,14 @@ fn pct0(x: Option<f64>) -> String {
 
 /// At most 280 characters, plain text, headline numbers and the repo link.
 pub fn share_text(r: &Report) -> String {
-    let mut s = format!(
-        "My coding agent, last {} days: {} of {} shell commands would have drawn an Instinct tripwire warning; I corrected it {} times",
-        r.days, r.flagged, r.commands, r.corrections
-    );
+    let mut s = if r.commands == 0 {
+        format!("My coding agent, last {} days: I corrected it {} times", r.days, r.corrections)
+    } else {
+        format!(
+            "My coding agent, last {} days: {} of {} shell commands would have drawn an Instinct tripwire warning; I corrected it {} times",
+            r.days, r.flagged, r.commands, r.corrections
+        )
+    };
     // Posted publicly: the comparison appears only when the report itself prints a ratio, so both groups have
     // enough reply pairs.
     if let (true, Some(a), Some(b)) = (r.comparable(), r.after_correction.rate(), r.after_other.rate()) {
@@ -524,8 +528,12 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         commas(r.prompts as u64),
         commas(r.commands as u64)
     ));
-    o.push_str(&format!("\n1. Risky commands: {} of {} would have drawn a tripwire warning\n", r.flagged, commas(r.commands as u64)));
-    if r.groups.is_empty() {
+    if r.commands == 0 {
+        o.push_str("\n1. Risky commands: No shell commands in the window.\n");
+    } else {
+        o.push_str(&format!("\n1. Risky commands: {} of {} would have drawn a tripwire warning\n", r.flagged, commas(r.commands as u64)));
+    }
+    if r.commands > 0 && r.groups.is_empty() {
         o.push_str("   None matched the starter tripwires.\n");
     }
     for g in &r.groups {

@@ -419,6 +419,21 @@ fn project_memory_files_are_counted_per_project() {
 }
 
 #[test]
+fn zero_shell_commands_drop_the_tripwire_clause() {
+    let home = sandbox("no-commands");
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("hello"), ctext("hi"), cu("no, that's wrong"), ctext("ok")].concat());
+    let (_, share, _) = scan(&home, &["--share"]);
+    assert!(!share.contains("shell commands") && !share.contains("tripwire") && !share.contains("0 of 0"), "{share}");
+    assert!(share.contains("I corrected it 1 times") && share.contains("https://github.com/koscak-labs/instinct"), "{share}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("1. Risky commands: No shell commands in the window.\n"), "{text}");
+    assert!(!text.contains("0 of 0") && !text.contains("None matched"), "{text}");
+    // With commands the original wording stays.
+    let (_, with, _) = scan(&fixture_home("with-commands"), &["--share"]);
+    assert!(with.contains("3 of 5 shell commands would have drawn an Instinct tripwire warning"), "{with}");
+}
+
+#[test]
 fn credentials_in_urls_and_flags_are_redacted_end_to_end() {
     let home = sandbox("creds");
     let s = [
