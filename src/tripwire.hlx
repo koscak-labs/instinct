@@ -116,7 +116,7 @@ TTT # end
 TAC # out
 TTT # end
 
-# An `=` token is a whole word compared without case; `a|b` lists alternatives. `?` stands for one path segment (no / \ or *), and a word may end in / or \. `^` ends a word that may be cut short, so `-r^ecurse` is `-r`, `-rec` or `-recurse`. An alternative that starts with `*` is a contained text (`*:\` is any drive path). One that ends with `+` is a prefix followed by at least one more character whose first segment has no glob (`$home/+` is `$HOME/code`, not `$HOME/*`).
+# An `=` token is a whole word compared without case; `a|b` lists alternatives. `?` stands for one path segment (no / \ or *), and a word may end in / or \. `^` ends a word that may be cut short, so `-r^ecurse` is `-r`, `-rec` or `-recurse`. An alternative that starts with `*` is a contained text (`*:\` is any drive path). One that ends with `+` is a prefix followed by at least one more character, with no glob in its first segment and no `$` in it (`$home/+` is `$HOME/code`, not `$HOME/*` or `$HOME/$X`). An alternative that starts with `!` vetoes the word: `=*$|!$home/+` is a word with a `$` that is not a HOME subpath.
 AAA # fn alt_hits(pat: &str, word: &str) -> bool
 AAC # let w = word.trim_end_matches(['/', '\\']).to_lowercase()
 AAC # let p = pat.to_lowercase()
@@ -126,7 +126,7 @@ TTT # end
 CAA # if let Some(head) = p.strip_suffix('+')
 CAA # if let Some(rest) = w.strip_prefix(head)
 AAC # let seg = rest.split(['/', '\\']).next().unwrap_or("")
-TAC # return !rest.is_empty() && !seg.contains(['*', '?', '['])
+TAC # return !rest.is_empty() && !seg.contains(['*', '?', '[']) && !rest.contains('$')
 TTT # end
 TAC # return false
 TTT # end
@@ -146,7 +146,7 @@ TTT # end
 # Flags and paths compare exactly (`-D` is not `-d`); a token of letters only (a keyword such as `where` or `flushall`) ignores case, and so does `*text` unless it starts with `-`. A token starting with `=` is a case-blind word pattern, see alt_hits.
 AAA # fn token_hits(tok: &str, word: &str) -> bool
 CAA # if let Some(p) = tok.strip_prefix('=')
-TAC # return p.split('|').any(|a| !a.is_empty() && alt_hits(a, word))
+TAC # return p.split('|').all(|a| a.strip_prefix('!').is_none_or(|n| n.is_empty() || !alt_hits(n, word))) && p.split('|').any(|a| !a.is_empty() && !a.starts_with('!') && alt_hits(a, word))
 TTT # end
 TAC # match tok.strip_prefix('*') {
 TAC # Some("") => word == "*",

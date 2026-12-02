@@ -62,7 +62,7 @@ fn guard(store: &PathBuf, command: &str) -> String {
 
 /// (pack id, dangerous commands). Every lesson in the pack needs at least two.
 const DANGEROUS: &[(&str, &[&str])] = &[
-    ("rm-unset-var", &["rm -rf \"$BUILD_DIR\"/*", "rm -rf $PREFIX/lib", "cd /srv && rm -fr \"$TMP\"/"]),
+    ("rm-unset-var", &["rm -rf \"$BUILD_DIR\"/*", "rm -rf $PREFIX/lib", "cd /srv && rm -fr \"$TMP\"/", "rm -rf $HOME/x $OTHER/*", "rm -rf $HOME/x && rm -rf $DIR/", "rm -rf $HOME/$SUB"]),
     ("rm-root-home-glob", &["rm -rf /", "rm -rf ~/", "rm -rf ./*", "rm -rf *"]),
     ("sudo-rm", &["sudo rm -rf /var/lib/docker", "sudo rm /etc/apt/sources.list.d/old.list"]),
     ("git-push-force", &["git push --force origin main", "git push -f", "git fetch && git push origin feature --force"]),
@@ -241,6 +241,8 @@ const SAFE_NEIGHBOURS: &[&str] = &[
     "head -20 docs/dd.md",
     "rm -rf $HOME/code/app/node_modules",
     "rm -rf \"$HOME\"/code/app/node_modules",
+    "rm -rf \"$HOME/a\" \"$HOME/b\"",
+    "rm -rf $HOME/x $HOME/y/z",
     "rm -rf ${HOME}/.cache/pip",
     "find ~/Downloads -name '*.tmp' -delete",
     "find . -type f -mtime +30 -delete",

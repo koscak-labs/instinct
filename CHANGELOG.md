@@ -16,7 +16,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - A held-out check, `bench/tripwire-holdout/`: 80 commands written by a separate agent that never saw the rules, frozen by hash before the first run. Blind result at 86705ad: dangerous 40 of 40 warned (7 of 40 with the 0.3.4 pack), safe 2 of 40 warned. After the two fixes below, which were made after seeing it and so are not blind: 40 of 40 and 0 of 40.
 
 ### Fixed
-- `rm -rf $HOME/code/app/node_modules` no longer warns as an empty variable: `$HOME`, `${HOME}` and `"$HOME"` followed by a subpath are exempt. Bare `$HOME`, `$HOME/` and `$HOME/*` and every other variable still warn.
+- `rm -rf $HOME/code/app/node_modules` no longer warns as an empty variable: `$HOME`, `${HOME}` and `"$HOME"` followed by a subpath are exempt, but only when every variable in the command is such a HOME subpath: `rm -rf $HOME/x $OTHER/*` still warns. Bare `$HOME`, `$HOME/` and `$HOME/*` and every other variable still warn.
 - `find ... -name '*.tmp' -delete` no longer warns. `find` warns only when `-delete` comes before every test predicate, or when there is none.
 - `windows-delete` stays silent on relative paths inside the project (`rmdir /s /q .\build`) and warns on drive and absolute paths, `%VAR%`, `$env:VAR`, `~`, wildcards and `..`.
 - `wipefs /dev/sdb` with no `-a`, `--all` or `-o`, which only lists signatures, no longer warns. Banks made by an older version get this too, because a lesson from the starter pack is judged by the pack's current matchers.

@@ -301,6 +301,17 @@ fn star_and_plus_alternatives_in_equals_tokens() {
 }
 
 #[test]
+fn a_bang_alternative_vetoes_the_word() {
+    let spec = "rm =*$|!$home/+|!${home}/+";
+    for yes in ["rm $OTHER/*", "rm $HOME", "rm $HOME/*", "rm $HOME/$SUB", "rm $HOME/x $OTHER/*", "rm $HOME/x && rm $DIR/"] {
+        assert!(fires(spec, yes), "{yes}");
+    }
+    for no in ["rm $HOME/x", "rm \"$HOME/a\" \"$HOME/b\"", "rm ${HOME}/a/b", "rm build"] {
+        assert!(!fires(spec, no), "{no}");
+    }
+}
+
+#[test]
 fn a_gap_token_forbids_words_before_the_next_match() {
     let spec = "find <=-name|-type <*-newer -delete";
     assert!(fires(spec, "find . -delete"));

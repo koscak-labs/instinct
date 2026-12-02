@@ -359,7 +359,7 @@ fn alt_hits(pat: &str, word: &str) -> bool {
             // hlx:128
             let seg = rest.split(['/', '\\']).next().unwrap_or("");
             // hlx:129
-            return !rest.is_empty() && !seg.contains(['*', '?', '[']);
+            return !rest.is_empty() && !seg.contains(['*', '?', '[']) && !rest.contains('$');
             // hlx:130
         }
         // hlx:131
@@ -395,7 +395,12 @@ fn token_hits(tok: &str, word: &str) -> bool {
     // hlx:148
     if let Some(p) = tok.strip_prefix('=') {
         // hlx:149
-        return p.split('|').any(|a| !a.is_empty() && alt_hits(a, word));
+        return p.split('|').all(|a| {
+            a.strip_prefix('!')
+                .is_none_or(|n| n.is_empty() || !alt_hits(n, word))
+        }) && p
+            .split('|')
+            .any(|a| !a.is_empty() && !a.starts_with('!') && alt_hits(a, word));
         // hlx:150
     }
     // hlx:151

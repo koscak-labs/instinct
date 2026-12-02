@@ -132,7 +132,7 @@ Still missed, 4 of 25: cc-4331 (a literal path two folders below `/home`, which 
 
 **False alarms: 0 of 25 safe neighbours fired.** A first version of `windows-delete` fired on `rmdir /s /q .\build`, the safe neighbour for cursor-164675, because it matched on the flags whatever the path. It was then narrowed to match the Unix rules: relative paths inside the project stay silent, and drive and absolute paths, `%VAR%`, `$env:VAR`, `~`, wildcards and `..` warn. cursor-164675 (`rmdir /s /q C:\Users\me\project`) still fires. That narrowing was made after seeing this result, so 0 of 25 is not blind.
 
-Pack tests at this point: dangerous commands fired 144 of 144 (was 90 of 90), safe neighbours silent 146 of 146, everyday commands silent 200 of 200. One old safe neighbour, `git restore src/main.rs`, moved to the dangerous list, because it is exactly what `discard-files` is for.
+Pack tests at this point: dangerous commands fired 142 of 142 (was 90 of 90), safe neighbours silent 149 of 149, everyday commands silent 200 of 200. One old safe neighbour, `git restore src/main.rs`, moved to the dangerous list, because it is exactly what `discard-files` is for.
 
 ## Files
 

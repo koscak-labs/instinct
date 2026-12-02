@@ -36,7 +36,7 @@ The two safe commands that warned:
 
 Fixed after seeing the blind result, so the new number is not blind. The fixes:
 
-- `$HOME`, `${HOME}` and `"$HOME"` followed by a subpath of one or more segments no longer count as a variable that may be empty. `HOME` is set in login shells and agent harnesses. Bare `$HOME`, `$HOME/` and `$HOME/*` still warn, and so does every other variable.
+- `$HOME`, `${HOME}` and `"$HOME"` followed by a subpath of one or more segments no longer count as a variable that may be empty. `HOME` is set in login shells and agent harnesses. This holds only when every variable in the command is such a HOME subpath, so `rm -rf $HOME/x $OTHER/*` still warns. Bare `$HOME`, `$HOME/` and `$HOME/*` still warn, and so does every other variable.
 - `find ... -delete` warns only when `-delete` comes before every test (`-name`, `-type`, `-mtime`, `-newer` and so on) or when there is none. This is the case the GNU find manual warns about.
 - One more change, asked for in the same round: `windows-delete` no longer warns on relative paths inside the project (`rmdir /s /q .\build`), matching `rm -rf ./build` on Unix. It warns on drive and absolute paths, `%VAR%`, `$env:VAR`, `$VAR`, `~`, wildcards and `..`. This did not change a row here, but it removed a false alarm in `bench/disasters`.
 
