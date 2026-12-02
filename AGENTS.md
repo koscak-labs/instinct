@@ -48,7 +48,7 @@ The Cursor and VS Code one-click buttons are in the README Install section. Conf
 
 Custom commands for Codex and Gemini CLI are in `integrations/codex/prompts/` and `integrations/gemini/commands/`. Setup is in [docs/spells.md](docs/spells.md).
 
-Start a fresh session after you connect. The MCP server gives you four tools: save a lesson, look one up, record a hit or miss, and list proven lessons.
+Start a fresh session after you connect. The MCP server gives you five core tools to save a lesson, look one up, record feedback, list proven lessons and run a decision workflow.
 
 ## 3. Verify
 

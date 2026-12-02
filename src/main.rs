@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
+mod guide;
 mod audit;
 mod doctor;
 mod brief;
@@ -2439,6 +2440,7 @@ fn json_out(v: &Json) -> String {
 fn tool_schema() -> &'static str {
     r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
+{"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"}},"additionalProperties":false}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."}},"required":["id","paid_off"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
@@ -2582,6 +2584,22 @@ fn mcp_call(
             .unwrap_or("")
             .to_string()
     };
+    let request_scope = || {
+            let mut scope = eligibility::env_scope();
+            for (key, dest) in [
+                ("project", &mut scope.project),
+                ("persona", &mut scope.persona),
+                ("harness", &mut scope.harness),
+                ("harness_version", &mut scope.version),
+                ("machine", &mut scope.machine),
+            ] {
+                let v = s(key);
+                if !v.is_empty() {
+                    *dest = v;
+                }
+            }
+            scope
+        };
     let out = match name {
         "instinct_bank" => op_bank(
             path,
@@ -2602,24 +2620,16 @@ fn mcp_call(
                     .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
+        "instinct_guide" => {
+            let empty = Json::Obj(vec![]);
+            guide::run(path, args.unwrap_or(&empty), &request_scope()).map(|v| json_out(&v))
+        }
         "instinct_recall" => {
             let k = args
                 .and_then(|a| a.get("k"))
                 .and_then(Json::as_f64)
                 .unwrap_or(5.0) as usize;
-            let mut scope = eligibility::env_scope();
-            for (key, dest) in [
-                ("project", &mut scope.project),
-                ("persona", &mut scope.persona),
-                ("harness", &mut scope.harness),
-                ("harness_version", &mut scope.version),
-                ("machine", &mut scope.machine),
-            ] {
-                let v = s(key);
-                if !v.is_empty() {
-                    *dest = v;
-                }
-            }
+            let scope = request_scope();
             let timer = meter::start(path, "mcp");
             return recall_index::recall(cache, path, &s("q"), k.clamp(1, 20), &scope).map(
                 |methods| {
@@ -2862,6 +2872,7 @@ maintenance
   default ID --project P (--instruction TEXT --source-ref REF | --clear)
   premortem --q CORRECTION  one previously successful check (JSON), or no output
   premortem --turn -        read {previous_task, correction} for a same-task retry
+  guide [MODE]             explore ten decision workflows. Try guide list or guide challenge --example website
   dream --q USUAL --changed EXCEPTION | decide --q SITUATION
   bank scope options: --project P --persona P --applicability-harness H --applicability-version V
                       --applicability-machine M --reconsider R
@@ -2925,7 +2936,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
-        "migrate", "export", "bank", "default", "dream", "decide", "premortem", "prompt", "recall", "show", "review", "hit", "miss",
+        "migrate", "export", "bank", "default", "dream", "decide", "guide", "premortem", "prompt", "recall", "show", "review", "hit", "miss",
         "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
     ];
     if !STORE_CMDS.contains(&cmd) {
@@ -3017,6 +3028,22 @@ fn run(argv: &[String]) -> Result<(), String> {
             premortem_turn(&path, &a.text("turn", &mut stdin_used)?, &eligibility::env_scope())?
         }
         "premortem" => premortem(&path, &a.text("q", &mut stdin_used)?, None, &eligibility::env_scope())?,
+        "guide" => {
+            if a.pos.len() > 1 {
+                return Err("supply one guide mode. Use guide list".into());
+            }
+            let mut fields = vec![("mode".into(), Json::Str(a.pos.first().cloned().unwrap_or_default()))];
+            for key in ["q", "example", "steps", "changed", "expected", "observed", "correction", "method", "test", "prediction", "exception"] {
+                if a.flag(key) {
+                    if a.opt(key) == Some("-") && stdin_used {
+                        return Err("only one guide input can come from stdin".into());
+                    }
+                    fields.push((key.into(), Json::Str(a.text(key, &mut stdin_used)?)));
+                }
+            }
+            let result = guide::run(&path, &Json::Obj(fields), &eligibility::env_scope())?;
+            if a.flag("json") {json_out(&result)} else {guide::display(&result)}
+        }
         "decide" => decision_context(
             &path,
             &a.text("q", &mut stdin_used)?,
