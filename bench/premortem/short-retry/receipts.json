@@ -1,0 +1,147 @@
+[
+  {
+    "case": "parcel",
+    "arm": "plain",
+    "source": null,
+    "host_reads": 0,
+    "prompt_sha256": "122072db74333e38a8e4fb2bf3223ce54221982ae8ded5da69a0422d711f3591",
+    "answer": "2026-03-21",
+    "reads": [
+      "delivery-confirmation",
+      "carrier-alert",
+      "dispatch-note"
+    ],
+    "usage": {
+      "input_tokens": 524,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 88
+    }
+  },
+  {
+    "case": "parcel",
+    "arm": "direct",
+    "source": "arrival",
+    "host_reads": 1,
+    "prompt_sha256": "cb9b90c274926b9e6114f21a7103d2c38cf94fd31144a978cbd652a166588b6c",
+    "answer": "2026-03-21",
+    "reads": [],
+    "usage": {
+      "input_tokens": 200,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 10
+    }
+  },
+  {
+    "case": "parcel",
+    "arm": "instinct",
+    "source": "arrival",
+    "host_reads": 1,
+    "prompt_sha256": "cb9b90c274926b9e6114f21a7103d2c38cf94fd31144a978cbd652a166588b6c",
+    "answer": "2026-03-21",
+    "reads": [],
+    "usage": {
+      "input_tokens": 200,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 10
+    }
+  },
+  {
+    "case": "document",
+    "arm": "direct",
+    "source": "guest-access",
+    "host_reads": 1,
+    "prompt_sha256": "8c1a09221a2e7fe20316b7cd5903828ecb83ee086c5e72c8e44420cbb441cdb6",
+    "answer": "No",
+    "reads": [],
+    "usage": {
+      "input_tokens": 189,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 5
+    }
+  },
+  {
+    "case": "document",
+    "arm": "instinct",
+    "source": "guest-access",
+    "host_reads": 1,
+    "prompt_sha256": "8c1a09221a2e7fe20316b7cd5903828ecb83ee086c5e72c8e44420cbb441cdb6",
+    "answer": "no",
+    "reads": [],
+    "usage": {
+      "input_tokens": 189,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 5
+    }
+  },
+  {
+    "case": "document",
+    "arm": "plain",
+    "source": null,
+    "host_reads": 0,
+    "prompt_sha256": "5a62e0ecc912a79296e5d264decdff1facf0aa675d346347401721aea35768f0",
+    "answer": "No",
+    "reads": [
+      "guest-access-check"
+    ],
+    "usage": {
+      "input_tokens": 390,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 29
+    }
+  },
+  {
+    "case": "workshop",
+    "arm": "instinct",
+    "source": "capacity",
+    "host_reads": 1,
+    "prompt_sha256": "7cea61324765d32ede427956b450dfe2e9bfd5e1577a4ce9cb0389ec989898bc",
+    "answer": "30",
+    "reads": [],
+    "usage": {
+      "input_tokens": 199,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 5
+    }
+  },
+  {
+    "case": "workshop",
+    "arm": "plain",
+    "source": null,
+    "host_reads": 0,
+    "prompt_sha256": "518cacd3d4bd65f8ff8d64ac65579dff3f6408b23120caf4700f1f3a38dce35a",
+    "answer": "30",
+    "reads": [
+      "signed-booking"
+    ],
+    "usage": {
+      "input_tokens": 409,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 29
+    }
+  },
+  {
+    "case": "workshop",
+    "arm": "direct",
+    "source": "capacity",
+    "host_reads": 1,
+    "prompt_sha256": "7cea61324765d32ede427956b450dfe2e9bfd5e1577a4ce9cb0389ec989898bc",
+    "answer": "30",
+    "reads": [
+      "signed-booking"
+    ],
+    "usage": {
+      "input_tokens": 449,
+      "cache_read_input_tokens": 0,
+      "cache_creation_input_tokens": 0,
+      "output_tokens": 29
+    }
+  }
+]

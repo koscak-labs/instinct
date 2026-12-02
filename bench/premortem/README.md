@@ -46,3 +46,5 @@ The first warning block used the CLI packet at revision `4087311`; after peer re
 [Warning protocol](PROTOCOL.md) · [Evidence and repeat protocols](evidence/PROTOCOL.md) · [Optional host adapter](../../integrations/premortem/README.md)
 
 A [follow-up on a repeated redirect mistake](verified-repair/README.md) measured tokens through a verified repair, including retries.
+
+[Short retries with competing checks](short-retry/README.md) includes a runnable desktop example, three everyday agent tasks, and a reversed repeat.

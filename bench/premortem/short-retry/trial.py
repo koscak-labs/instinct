@@ -30,7 +30,7 @@ def run(args, jobs, spec, env, ids):
         elif arm == "instinct":
             request = json.dumps({"previous_task": task, "correction": correction, "bindings": bindings})
             result = subprocess.check_output([sys.executable, adapter, "--select-source", "--binary", binary],
-                                             input=request, env=env, text=True)
+                                             input=request, env=env, text=True, cwd=Path(env["INSTINCT_STORE"]).parent)
             source = json.loads(result)["source"] if result else None
         reads = 0
         if source:

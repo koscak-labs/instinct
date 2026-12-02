@@ -2094,16 +2094,86 @@ fn decision_context(
     Ok(out)
 }
 
+/// A short retry can refer to the current job without naming it. Never carry context
+/// through a new instruction, quoted text, or an ordinary acknowledgement.
+fn short_retry(text: &str) -> bool {
+    if text.len() > 96 {
+        return false;
+    }
+    let lower = text.trim().trim_end_matches(['.', '!']).to_ascii_lowercase().replace('’', "'");
+    let words = lower.trim().strip_prefix("no,").unwrap_or(&lower).trim();
+    matches!(words, "still wrong" | "that's still wrong" | "that is still wrong"
+        | "still incorrect" | "that's still incorrect" | "that is still incorrect")
+}
+
+/// Pick only when one applicability cue covers strictly more of the user's brief
+/// than every competing cue. Refuse an incomplete candidate set.
+fn retry_check(path: &PathBuf, task: &str, scope: &eligibility::Scope) -> Result<Option<Discovery>, String> {
+    const LIMIT: usize = 8;
+    if task.trim().is_empty() || task.len() > 2048 {
+        return Ok(None);
+    }
+    let mut methods = recall_methods(path, task, LIMIT + 1, scope)?;
+    if methods.len() > LIMIT {
+        return Ok(None);
+    }
+    let query = anchors(brief_action::action_text(task).as_ref());
+    let support: Vec<_> = methods.iter().map(|d| {
+        let mut cue = anchors(&d.when);
+        cue.retain(|a| query.contains(a));
+        cue
+    }).collect();
+    let winner = support.iter().enumerate().position(|(i, cue)| {
+        cue.len() >= 2 && support.iter().enumerate().all(|(j, other)| {
+            i == j || (cue.len() > other.len() && cue.is_superset(other))
+        })
+    });
+    Ok(winner.map(|i| methods.swap_remove(i)))
+}
+
+/// Parse two string fields without admitting nested data or duplicate fields.
+fn premortem_turn(path: &PathBuf, input: &str, scope: &eligibility::Scope) -> Result<String, String> {
+    let mut p = Parser { b: input.as_bytes(), i: 0 };
+    let (mut correction, mut previous_task) = (None, None);
+    p.eat(b'{')?;
+    for i in 0..2 {
+        if i > 0 {
+            p.eat(b',')?;
+        }
+        p.ws();
+        let key = p.string()?;
+        p.eat(b':')?;
+        p.ws();
+        let field = match key.as_str() {
+            "correction" => &mut correction,
+            "previous_task" => &mut previous_task,
+            _ => return Err("unrecognized premortem turn field".into()),
+        };
+        *field = Some(p.string()?);
+    }
+    p.eat(b'}')?;
+    p.ws();
+    if p.i != p.b.len() {
+        return Err("unexpected data after premortem turn".into());
+    }
+    let correction = correction.ok_or("turn requires correction")?;
+    let task = previous_task.ok_or("turn requires previous_task")?;
+    premortem(path, &correction, Some(&task), scope)
+}
+
 /// A short, opt-in preflight after a user correction. Keep the entire applicability boundary or abstain.
-fn premortem(path: &PathBuf, situation: &str, scope: &eligibility::Scope) -> Result<String, String> {
+fn premortem(path: &PathBuf, situation: &str, previous_task: Option<&str>, scope: &eligibility::Scope) -> Result<String, String> {
     if situation.trim().is_empty() {
-        return Err("premortem requires the user's correction via --q".into());
+        return Err("premortem requires the user's correction".into());
     }
-    if !corrections::correction(situation) {
-        return Ok(String::new());
-    }
-    let methods = recall_methods(path, situation, 1, scope)?;
-    let Some(d) = methods.first() else { return Ok(String::new()) };
+    let picked = if let Some(task) = previous_task.filter(|_| short_retry(situation)) {
+        retry_check(path, task, scope)?
+    } else if corrections::correction(situation) {
+        recall_methods(path, situation, 1, scope)?.into_iter().next()
+    } else {
+        None
+    };
+    let Some(d) = picked else { return Ok(String::new()) };
     if !d.proven_in_use() || d.how.trim().is_empty() || d.found.trim().is_empty() {
         return Ok(String::new());
     }
@@ -2786,6 +2856,7 @@ maintenance
   retract hit|miss ID | unsupersede ID | review ID --state quarantined --reason WHY --source-ref REF
   default ID --project P (--instruction TEXT --source-ref REF | --clear)
   premortem --q CORRECTION  one previously successful check (JSON), or no output
+  premortem --turn -        read {previous_task, correction} for a same-task retry
   dream --q USUAL --changed EXCEPTION | decide --q SITUATION
   bank scope options: --project P --persona P --applicability-harness H --applicability-version V
                       --applicability-machine M --reconsider R
@@ -2934,7 +3005,13 @@ fn run(argv: &[String]) -> Result<(), String> {
             &a.text("changed", &mut stdin_used)?,
             &eligibility::env_scope(),
         )?,
-        "premortem" => premortem(&path, &a.text("q", &mut stdin_used)?, &eligibility::env_scope())?,
+        "premortem" if a.flag("turn") => {
+            if a.flag("q") {
+                return Err("supply either --turn or --q".into());
+            }
+            premortem_turn(&path, &a.text("turn", &mut stdin_used)?, &eligibility::env_scope())?
+        }
+        "premortem" => premortem(&path, &a.text("q", &mut stdin_used)?, None, &eligibility::env_scope())?,
         "decide" => decision_context(
             &path,
             &a.text("q", &mut stdin_used)?,

@@ -61,11 +61,18 @@ def main():
             if not isinstance(data.get(field), dict):
                 raise ValueError(f"expected a {field} object")
         # stdin keeps the user's correction out of the process argument list.
-        cmd = [args.binary, "premortem", "--q", "-"]
+        if "previous_task" in data:
+            if not isinstance(data["previous_task"], str):
+                raise ValueError("expected a previous_task string")
+            payload = json.dumps({key: data[key] for key in ("previous_task", "correction")})
+            cmd = [args.binary, "premortem", "--turn", "-"]
+        else:
+            payload = data["correction"]
+            cmd = [args.binary, "premortem", "--q", "-"]
         for flag, value in vars(args).items():
             if flag not in ("binary", "select_source", "mismatch") and value is not None:
                 cmd.extend(["--" + flag.replace("_", "-"), value])
-        proc = subprocess.run(cmd, input=data["correction"], text=True, capture_output=True, check=True)
+        proc = subprocess.run(cmd, input=payload, text=True, capture_output=True, check=True)
         packet = json.loads(proc.stdout) if proc.stdout.strip() else {}
         if not isinstance(packet, dict):
             raise ValueError("invalid premortem output")

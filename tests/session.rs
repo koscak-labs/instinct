@@ -526,3 +526,20 @@ fn premortem_abstains_until_the_matching_check_has_paid_off() {
     assert_eq!(preflight(query, "museum-long"), (0, String::new()));
     std::fs::remove_dir_all(store.parent().unwrap()).unwrap();
 }
+
+#[test]
+fn premortem_context_requires_a_single_well_formed_user_turn() {
+    let store = store("premortem-turn");
+    for invalid in [
+        r#"{"previous_task":"first","previous_task":"second"}"#,
+        r#"{"previous_task":{},"correction":"still wrong"}"#,
+        r#"{"previous_task":"task","correction":"still wrong"} []"#,
+        r#"{"correction":"still wrong"}"#,
+    ] {
+        assert_eq!(run(Some(&store), &["premortem", "--turn", "-"], invalid).0, 2);
+    }
+    assert_eq!(run(Some(&store), &["premortem", "--q", "test", "--turn", "-"], "").0, 2);
+    let valid = r#"{"correction":"Still wrong!","previous_task":"Check the room \"Maple\"."}"#;
+    assert_eq!(run(Some(&store), &["premortem", "--turn", "-"], valid), (0, String::new()));
+    std::fs::remove_dir_all(store.parent().unwrap()).unwrap();
+}

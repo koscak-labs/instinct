@@ -73,6 +73,7 @@ jobs:
           mkdir -p dist/instinct/integrations
           cp -r integrations/premortem dist/instinct/integrations/
           PYTHONDONTWRITEBYTECODE=1 python3 dist/instinct/bench/premortem/evidence/replay.py --binary dist/instinct/instinct
+          PYTHONDONTWRITEBYTECODE=1 python3 dist/instinct/bench/premortem/short-retry/replay.py --require-pass --binary dist/instinct/instinct
           dist/instinct/instinct demo
           (cd dist && tar czf instinct-linux-x86_64.tar.gz instinct)
           (cd dist && sha256sum instinct-skill.zip instinct-linux-x86_64.tar.gz try-instinct.html instinct-test.html agent-handoff.mp4 > SHA256SUMS)
