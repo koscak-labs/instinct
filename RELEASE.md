@@ -1,5 +1,22 @@
 # Instinct releases
 
+## 0.3.5
+
+**See what your agent got wrong last month, and catch more of it before it runs.**
+
+- **`instinct scan`.** One read-only command goes through the last 30 days of your Claude Code and Codex sessions. It shows the shell commands a tripwire would have warned about, how often you corrected the agent, and what your CLAUDE.md and AGENTS.md files cost across those prompts. Nothing leaves the machine and nothing is written. `--share` prints a short summary with counts only. On our own workstation it read 1,310 sessions in under 40 seconds.
+- **40 starter tripwires, up from 36.** New: wiping a whole home folder, recursive deletes on Windows (`rmdir /s /q`, `Remove-Item -Recurse -Force`), destroying cloud resources (`aws ec2 terminate-instances`, `gcloud projects delete`, `az group delete` and more), and throwing away edits with `git restore PATH`. A separate agent wrote 80 test commands without seeing the rules. The pack warned on 40 of the 40 dangerous ones (0.3.4: 7 of 40) and on 2 of the 40 safe ones. Those two false alarms were then fixed, so the later 0 of 40 is not a blind result. [bench/tripwire-holdout](bench/tripwire-holdout/README.md). `instinct starter --apply` adds the four to an existing bank, and `instinct doctor` tells you when they are missing.
+- **Fewer false alarms.** A dangerous word that a reading command only prints (`grep -rn mkfs docs/`, `echo "DROP TABLE"`) no longer warns. Neither do `rm -rf $HOME/project/build`, `find . -name '*.tmp' -delete`, `rmdir /s /q .\build` or `wipefs` without `-a`.
+- **Public disasters, replayed.** We replayed 25 publicly reported coding-agent disasters through the tripwires, with the case list frozen by hash first. The 0.3.4 pack warned on 10 of the 12 cases whose source quotes the command, and on none of the 25 safe look-alikes. Every source, miss and reason is listed in [bench/disasters](bench/disasters/README.md).
+- **More corrections noticed.** "nope", "again?? i told you twice" and "why did you delete the tests" now count as corrections, and praise or a new task that says "no rush" still does not. On two blind sets of 100 corrections, it caught 61 → 77 and 32 → 79, with 1 and 0 false alarms per 100 other messages.
+- **Lessons that prove themselves (opt-in).** `instinct check` runs a bounded check that you attach to a lesson, over facts you supply. `hit --check` records a hit only when that check passes. MCP clients get the same checks as `instinct_check`. A check-verified hit is bound to the bank where the check was attached, so a copied check file is refused.
+- **Easier for agents to install.**
+  - `AGENTS.md` tells an agent how to install and verify Instinct.
+  - Gemini CLI: `gemini extensions install https://github.com/koscak-labs/instinct`.
+  - Codex: `codex plugin marketplace add koscak-labs/instinct`.
+  - Skills: `npx skills add koscak-labs/instinct`.
+  - The README has one-click Cursor and VS Code buttons.
+
 ## 0.3.4
 
 **It learns when you correct it, and it stays quiet when unsure.**

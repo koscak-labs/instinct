@@ -9,6 +9,8 @@ TAA #     let bank = root.join("absent.hxdb");
 TAA #     let output = Command::new(env!("CARGO_BIN_EXE_instinct")).args(["hit", "in-absent", "--check", "--trusted-staging", "--outcome-id", "one", "--root"]).arg(&root).arg("--store").arg(&bank).output().unwrap();
 TAA #     assert!(!output.status.success());
 TAA #     assert!(String::from_utf8_lossy(&output.stderr).contains("check-verified hits are not supported on this platform; nothing recorded"));
+TAA #     assert!(!String::from_utf8_lossy(&output.stderr).contains("instinct check attach"), "unsupported Windows hits must refuse before POSIX reattach guidance");
+TAA #     assert!(!String::from_utf8_lossy(&output.stderr).contains("bank binding"));
 TAA #     assert!(!bank.exists());
 TAA #     assert!(!root.join("absent.hxdb.lock").exists());
 TAA #     fs::remove_dir(&root).unwrap();

@@ -18,7 +18,7 @@
 Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
 <p align="center">
-  <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
+  <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 40 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
 </p>
 
 **Install**
@@ -132,7 +132,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
-An empty bank has nothing to say, so the hooks add the 36 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
+An empty bank has nothing to say, so the hooks add the 40 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
 
 ## Team memory
 
@@ -316,8 +316,10 @@ If a value starts with two dashes, attach it with an equals sign: `--found='--li
 
 ### What did your agent get wrong last month?
 
+<img src="docs/assets/readme/scan.svg" alt="Animated terminal: instinct scan is typed, then prints risky shell commands the starter tripwires would have caught (rm -rf on an unset variable, git push --force, curl | sh, DROP TABLE), how often the agent was corrected, and what CLAUDE.md costs; instinct scan --share then prints a 280-character summary. Run on a synthetic home folder." width="100%">
+
 `instinct scan` reads the Claude Code and Codex transcripts already on your machine (`--days 30` by default) and prints one report. It needs no bank, uses no network and writes nothing.
-It shows the shell commands the starter tripwires would have warned about, grouped by title with at most three redacted 60-character examples each. It counts how often you corrected the agent, and how often your next message was a correction again, compared with the same rate after any other message. It also estimates what your CLAUDE.md and AGENTS.md cost across the prompts in the window, in your user folders and in each project folder the sessions ran in (top 5 projects). The share text leaves the comparison out until each group has 20 reply pairs.
+It shows the shell commands the starter tripwires would have warned about, grouped by title with at most three redacted 60-character examples each. It counts how often you corrected the agent, and how often your next message was a correction again, compared with the same rate after any other message. It also estimates what your CLAUDE.md and AGENTS.md cost across the prompts in the window, in your user folders and in each project folder the sessions ran in (top 5 projects). The share text carries counts only. The detector counts clear corrections only, so the report calls its rates a floor.
 Your prompts and the agent's replies are only counted, never printed. `--json` gives the same numbers, and `--share` prints a summary of at most 280 characters that you can paste anywhere; nothing is uploaded.
 
 ## Use it from your own code

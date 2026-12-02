@@ -1,0 +1,9 @@
+{
+  "base": ["step"],
+  "levels": ["first", "second"],
+  "worlds": [
+    {"id":"one","relations":{"step":[["a","b"],["b","c"],["c","d"],["d","e"]],"first":[["a","c"],["b","d"],["c","e"]],"second":[["a","e"]]}},
+    {"id":"two","relations":{"step":[["p","q"],["q","r"],["r","s"],["s","t"],["s","u"]],"first":[["p","r"],["q","s"],["r","t"],["r","u"]],"second":[["p","t"],["p","u"]]}}
+  ],
+  "target":{"id":"three","relations":{"step":[["k","l"],["l","m"],["m","n"],["n","o"]]}}
+}

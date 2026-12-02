@@ -1,0 +1,1 @@
+{"levels":[{"name":"first","training_fits":1,"fitting_rules":1,"support_worlds":["one","two"],"rule":["step","step"],"status":"hypothesis","pairs":[["k","m"],["l","n"],["m","o"]]},{"name":"second","training_fits":1,"fitting_rules":1,"support_worlds":["one","two"],"rule":["first","first"],"status":"hypothesis","pairs":[["k","o"]]}]}

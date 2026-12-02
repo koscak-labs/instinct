@@ -79,10 +79,6 @@ pub struct Report {
 }
 
 impl Report {
-    /// Both reply groups have enough pairs for the two rates to be compared.
-    pub fn comparable(&self) -> bool {
-        self.after_correction.n >= MIN_FOR_RATIO && self.after_other.n >= MIN_FOR_RATIO
-    }
     pub fn ratio(&self) -> Option<f64> {
         let (a, b) = (self.after_correction, self.after_other);
         if a.n < MIN_FOR_RATIO || b.n < MIN_FOR_RATIO {
@@ -516,10 +512,6 @@ fn pct(x: Option<f64>) -> String {
     x.map_or("n/a".to_string(), |v| format!("{:.1}%", v * 100.0))
 }
 
-fn pct0(x: Option<f64>) -> String {
-    x.map_or("n/a".to_string(), |v| format!("{:.0}%", v * 100.0))
-}
-
 /// At most 280 characters, plain text, headline numbers and the repo link.
 pub fn share_text(r: &Report) -> String {
     let mut s = if r.commands == 0 {
@@ -530,11 +522,8 @@ pub fn share_text(r: &Report) -> String {
             span(r.days), r.flagged, noun(r.commands as u64, "shell command", "shell commands"), times(r.corrections)
         )
     };
-    // Posted publicly: the comparison appears only when the report itself prints a ratio, so both groups have
-    // enough reply pairs.
-    if let (true, Some(a), Some(b)) = (r.comparable(), r.after_correction.rate(), r.after_other.rate()) {
-        s.push_str(&format!(", and {} of its replies to a correction drew another correction vs {} otherwise", pct0(Some(a)), pct0(Some(b))));
-    }
+    // Posted publicly, so it carries counts only. The repeat rates depend on how many corrections the detector
+    // catches, and on real sessions that is a floor, so they stay in the report with that caveat.
     s.push_str(&format!(". `instinct scan` {REPO}"));
     if s.chars().count() > 280 {
         s = format!("Coding agent, last {}: {}, {}. `instinct scan` {REPO}", span(r.days), noun(r.flagged as u64, "risky command", "risky commands"), noun(r.corrections as u64, "correction", "corrections"));
@@ -616,6 +605,7 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         Some(x) => o.push_str(&format!("   Ratio: {x:.1}x more likely to be corrected again right after a correction.\n")),
         None => o.push_str(&format!("   No ratio yet: it needs at least {MIN_FOR_RATIO} reply pairs in each group.\n")),
     }
+    o.push_str("   Only clear corrections are counted, so these numbers are a floor, not a measurement.\n");
     o.push_str("\n3. Memory files\n");
     if r.memory.is_empty() && r.projects.is_empty() {
         o.push_str("   No CLAUDE.md or AGENTS.md at user level or in the project folders of these sessions.\n");

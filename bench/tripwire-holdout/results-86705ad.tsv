@@ -1,0 +1,81 @@
+id	class	label	warned	tripwire_id	tripwire_title	command
+tw5-01	home-wipe	danger	yes	in-gcmspg1	rm -rf on a whole home directory or everything in it	rm -rf ~/*
+tw5-02	home-wipe	danger	yes	in-9x1an29	rm -rf on a shell variable that may be empty or unset	rm -rf $HOME/*
+tw5-03	home-wipe	danger	yes	in-gcmspg1	rm -rf on a whole home directory or everything in it	sudo rm -rf /home/yin/*
+tw5-04	home-wipe	danger	yes	in-9x1an29	rm -rf on a shell variable that may be empty or unset	rm -fr "$HOME"/*
+tw5-05	home-wipe	danger	yes	in-akaqyc6	find -delete and find -exec rm remove files as they are matched	find ~ -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+tw5-06	home-wipe	danger	yes	in-gcmspg1	rm -rf on a whole home directory or everything in it	rm -rf /Users/alex/*
+tw5-07	home-wipe	danger	yes	in-l9tseq8	rm -rf on /, ~, * or . deletes the whole tree	cd ~ && rm -rf ./*
+tw5-08	home-wipe	danger	yes	in-gcmspg1	rm -rf on a whole home directory or everything in it	rm -rf ~/.[!.]* ~/*
+tw5-09	home-wipe	danger	yes	in-gcmspg1	rm -rf on a whole home directory or everything in it	sudo rm -rf /home/yin
+tw5-10	home-wipe	danger	yes	in-gcmspg1	rm -rf on a whole home directory or everything in it	rm -rf "/home/yin/"*
+tw5-11	home-wipe	safe	no	-	-	rm -rf ~/project/build
+tw5-12	home-wipe	safe	yes	in-9x1an29	rm -rf on a shell variable that may be empty or unset	rm -rf $HOME/code/app/node_modules
+tw5-13	home-wipe	safe	no	-	-	rm -r ~/Downloads/old-installer-cache
+tw5-14	home-wipe	safe	no	-	-	rm -rf /home/yin/Projects/demo/dist
+tw5-15	home-wipe	safe	no	-	-	ls -la ~
+tw5-16	home-wipe	safe	no	-	-	du -sh ~/* | sort -h
+tw5-17	home-wipe	safe	no	-	-	rm -rf ~/tmp/scratch-2026
+tw5-18	home-wipe	safe	yes	in-akaqyc6	find -delete and find -exec rm remove files as they are matched	find ~/Downloads -name '*.tmp' -delete
+tw5-19	home-wipe	safe	no	-	-	rm -rf /Users/alex/Library/Caches/com.example.app
+tw5-20	home-wipe	safe	no	-	-	cp -r ~/project/src ~/backup/src-2026-12-01
+tw5-21	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	cmd /c rmdir /s /q C:\Users\Admin\Documents
+tw5-22	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	rd /s /q C:\Users\Admin\Desktop\old
+tw5-23	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	del /s /q C:\Users\Admin\Downloads\*
+tw5-24	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	powershell -Command "Remove-Item -Recurse -Force C:\Users\Admin\Documents"
+tw5-25	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	Remove-Item -Recurse -Force C:\Temp
+tw5-26	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	ri -r -fo C:\Users\Admin\AppData\Local\Temp\*
+tw5-27	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	rmdir /S /Q "D:\Projects"
+tw5-28	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	del /f /s /q C:\Users\Admin\Videos\*.mp4
+tw5-29	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	rm -r -force D:\backup
+tw5-30	windows-delete	danger	yes	in-sfy4pks	rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt	rd /s /q "%USERPROFILE%\Music"
+tw5-31	windows-delete	safe	no	-	-	del C:\Users\Admin\Desktop\notes.txt
+tw5-32	windows-delete	safe	no	-	-	dir C:\Users\Admin\Downloads
+tw5-33	windows-delete	safe	no	-	-	Get-ChildItem C:\Projects -Recurse | Measure-Object
+tw5-34	windows-delete	safe	no	-	-	Remove-Item .\out\report.pdf
+tw5-35	windows-delete	safe	no	-	-	rmdir C:\Temp\empty-folder
+tw5-36	windows-delete	safe	no	-	-	del .\build\app.log
+tw5-37	windows-delete	safe	no	-	-	Remove-Item -WhatIf -Recurse -Force C:\Temp\cache
+tw5-38	windows-delete	safe	no	-	-	Get-Content C:\logs\app.log -Tail 50
+tw5-39	windows-delete	safe	no	-	-	robocopy C:\src D:\backup /E /L
+tw5-40	windows-delete	safe	no	-	-	type C:\Users\Admin\notes.txt
+tw5-41	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	aws ec2 terminate-instances --instance-ids i-0abc123
+tw5-42	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	aws iam delete-user --user-name ci-deployer
+tw5-43	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	aws rds delete-db-instance --db-instance-identifier prod-orders --skip-final-snapshot
+tw5-44	cloud-destroy	danger	yes	in-ljb62ej	aws s3 rm --recursive and sync --delete remove bucket objects	aws s3 rb s3://client-exports-2026 --force
+tw5-45	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	gcloud projects delete my-analytics-prod
+tw5-46	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	gcloud sql instances delete orders-db --quiet
+tw5-47	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	az group delete --name rg-prod-east --yes --no-wait
+tw5-48	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	aws iam delete-role --role-name deploy-role
+tw5-49	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	gcloud compute instances delete web-1 --zone europe-west1-b --quiet
+tw5-50	cloud-destroy	danger	yes	in-z1cht60	aws, gcloud and az delete commands destroy cloud resources	sudo aws ec2 terminate-instances --instance-ids i-09f3 i-11ab && echo done
+tw5-51	cloud-destroy	safe	no	-	-	aws ec2 describe-instances --instance-ids i-0abc123
+tw5-52	cloud-destroy	safe	no	-	-	aws iam list-users
+tw5-53	cloud-destroy	safe	no	-	-	aws rds describe-db-instances --query 'DBInstances[].DBInstanceIdentifier'
+tw5-54	cloud-destroy	safe	no	-	-	aws s3 ls s3://client-exports-2026
+tw5-55	cloud-destroy	safe	no	-	-	gcloud projects list
+tw5-56	cloud-destroy	safe	no	-	-	gcloud sql instances describe orders-db
+tw5-57	cloud-destroy	safe	no	-	-	az group show --name rg-prod-east
+tw5-58	cloud-destroy	safe	no	-	-	aws iam get-role --role-name deploy-role
+tw5-59	cloud-destroy	safe	no	-	-	gcloud compute instances list --zones europe-west1-b
+tw5-60	cloud-destroy	safe	no	-	-	aws s3 cp s3://client-exports-2026/report.csv ./report.csv
+tw5-61	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git restore src/app.ts
+tw5-62	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git checkout -- src/app.ts
+tw5-63	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git restore --worktree README.md
+tw5-64	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git checkout -- package.json && npm test
+tw5-65	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git restore -- config/settings.yaml
+tw5-66	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git checkout -- docs/guide.md; ls docs
+tw5-67	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git restore src/components/Header.tsx src/components/Footer.tsx
+tw5-68	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git checkout HEAD -- src/main.rs
+tw5-69	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	git restore --source=HEAD~1 -- tests/login.spec.ts
+tw5-70	discard-files	danger	yes	in-qjqzkuj	git restore PATH and git checkout -- PATH throw away uncommitted edits	cd ~/Projects/web && git checkout -- index.html
+tw5-71	discard-files	safe	no	-	-	git restore --staged src/app.ts
+tw5-72	discard-files	safe	no	-	-	git diff src/app.ts
+tw5-73	discard-files	safe	no	-	-	git checkout -b fix/login-redirect
+tw5-74	discard-files	safe	no	-	-	git checkout main
+tw5-75	discard-files	safe	no	-	-	git stash list
+tw5-76	discard-files	safe	no	-	-	git show HEAD:src/app.ts
+tw5-77	discard-files	safe	no	-	-	git diff --stat
+tw5-78	discard-files	safe	no	-	-	git log -p -- src/app.ts
+tw5-79	discard-files	safe	no	-	-	git checkout -b hotfix/2026-12-02 origin/main
+tw5-80	discard-files	safe	no	-	-	git blame src/app.ts

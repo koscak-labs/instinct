@@ -87,25 +87,32 @@ fn unsupported_checked_hit_refuses_before_creating_bank() {
     assert!(String::from_utf8_lossy(&output.stderr)
         .contains("check-verified hits are not supported on this platform; nothing recorded"));
     // hlx:12
-    assert!(!bank.exists());
+    assert!(
+        !String::from_utf8_lossy(&output.stderr).contains("instinct check attach"),
+        "unsupported Windows hits must refuse before POSIX reattach guidance"
+    );
     // hlx:13
-    assert!(!root.join("absent.hxdb.lock").exists());
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("bank binding"));
     // hlx:14
-    fs::remove_dir(&root).unwrap();
+    assert!(!bank.exists());
     // hlx:15
+    assert!(!root.join("absent.hxdb.lock").exists());
+    // hlx:16
+    fs::remove_dir(&root).unwrap();
+    // hlx:17
 }
-// hlx:16
-#[cfg(windows)]
-// hlx:17
-#[test]
 // hlx:18
+#[cfg(windows)]
+// hlx:19
+#[test]
+// hlx:20
 fn unsupported_observation_abstains_without_inventory() {
-    // hlx:19
+    // hlx:21
     use std::{
         io::Write,
         process::{Command, Stdio},
     };
-    // hlx:20
+    // hlx:22
     let mut child = Command::new(env!("CARGO_BIN_EXE_instinct"))
         .args([
             "check",
@@ -119,20 +126,20 @@ fn unsupported_observation_abstains_without_inventory() {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    // hlx:21
-    child.stdin.take().unwrap().write_all(br#"{"schema":"instinct.artifact-policy/v1","assumptions":{"trusted_quiescent_staging":true},"allowed":[]}"#).unwrap();
-    // hlx:22
-    let output = child.wait_with_output().unwrap();
     // hlx:23
-    let text = String::from_utf8(output.stdout).unwrap();
+    child.stdin.take().unwrap().write_all(br#"{"schema":"instinct.artifact-policy/v1","assumptions":{"trusted_quiescent_staging":true},"allowed":[]}"#).unwrap();
     // hlx:24
-    assert!(output.status.success());
+    let output = child.wait_with_output().unwrap();
     // hlx:25
+    let text = String::from_utf8(output.stdout).unwrap();
+    // hlx:26
+    assert!(output.status.success());
+    // hlx:27
     assert!(
         text.contains("unsupported_platform")
             && text.contains("\"inventory\":[]")
             && text.contains("\"checks\":[]"),
         "{text}"
     );
-    // hlx:26
+    // hlx:28
 }
