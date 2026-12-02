@@ -8,6 +8,9 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
 - [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
 
+### Changed
+- Lexical recall normalizes Latin-1 and Latin Extended-A accents, including decomposed Latin marks, so accented and accentless queries can share retrieval keys. Stored text, generated tags and exact scope matching stay unchanged. Non-Latin text retains Unicode word-level lowercasing. Existing Unicode snapshots rebuild; ordinary ASCII snapshots retain their bytes. No language-specific suffix rules are added.
+
 ## 0.3.6 - 2026-12-03
 
 ### Added
