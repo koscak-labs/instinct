@@ -1,0 +1,1 @@
+Prices are floats, so totals show values like 0.30000000000000004. Make the cart total come out rounded to cents.

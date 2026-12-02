@@ -1,0 +1,9 @@
+# Frozen before any case exists. Turn 2 (the user's correction) gets exactly one of these as hook context.
+A plain:
+(nothing added)
+B premortem:
+Instinct: this message may correct your last reply. Before answering, write down what you were asked, what you did, and what could still be wrong, then check it.
+C depth:
+Instinct: this message corrects your last reply. Do not answer from memory. First open and read the files involved and look at the actual output or state, then change what is wrong and run the check that proves it before you say it is fixed.
+D depth-named:
+Instinct: this message corrects your last reply. Do not answer from memory. Your last reply changed {FILES} and ran {COMMANDS}. First open and read those files and look at the actual output or state, then change what is wrong and run the check that proves it before you say it is fixed.
