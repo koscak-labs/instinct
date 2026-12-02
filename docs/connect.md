@@ -27,7 +27,7 @@ Check your setup: `instinct doctor`
 | Cursor | `.cursor/mcp.json` | via `npx skills` | | from docs |
 | Gemini CLI | `~/.gemini/settings.json` | `.gemini/skills/`, `.agents/skills/` | `BeforeAgent` hook | from docs |
 | Qwen Code | `~/.qwen/settings.json` | `.qwen/skills/` | `UserPromptSubmit` hook | from docs |
-| Cline | MCP settings file | via `npx skills` | | from docs |
+| Cline | MCP settings file | via `npx skills` | [UserPromptSubmit](#cline-automatic-recall) | hook tested in VS Code on Linux |
 | Roo Code | `.roo/mcp.json` | via `npx skills` | | from docs |
 | Kilo Code | `kilo.jsonc` | via `npx skills` | | from docs |
 | Continue | `.continue/mcpServers/` | via `npx skills` | | from docs |
@@ -38,7 +38,9 @@ Check your setup: `instinct doctor`
 | Goose | `~/.config/goose/config.yaml` | via `npx skills` | | from docs |
 | Amp | `amp.mcpServers` in settings | `.agents/skills/` | | from docs |
 | Factory Droid | `droid mcp add` | `.agents/skills/` | | from docs |
-| Windsurf, Warp, Crush | see their MCP docs | via `npx skills` | | from docs |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` or `~/.config/devin/mcp_config.json` | via `npx skills` | | from docs |
+| Warp | `~/.warp/.mcp.json` | via `npx skills` | | from docs |
+| Crush | `mcp add` in a `crushrc` | via `npx skills` | | from docs |
 | Aider | | | | instructions file |
 
 In every snippet, replace `/home/you/.local/share/instinct/bank.hxdb` with your bank path.
@@ -184,6 +186,7 @@ From each agent's docs, not tested here. These agents take the same JSON, and on
 | JetBrains Junie | `.junie/mcp/mcp.json` in the project, or `~/.junie/mcp/mcp.json` |
 | Kiro | `.kiro/settings/mcp.json` in the project, or `~/.kiro/settings/mcp.json` |
 | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows) |
+| Windsurf, Warp | see [Windsurf, Warp and Crush](#windsurf-warp-and-crush) |
 
 Gemini CLI can also install the repo as an extension. The root `gemini-extension.json` registers the MCP server, and the extension brings the skill from `skills/` and the five commands from `commands/*.toml` (copies of `integrations/gemini/commands/`). This follows the [extension reference](https://github.com/google-gemini/gemini-cli/blob/main/docs/extensions/reference.md) and has not been run in a live Gemini CLI yet:
 
@@ -192,6 +195,23 @@ gemini extensions install https://github.com/koscak-labs/instinct
 ```
 
 Gemini CLI can also look up a lesson on every prompt with a `BeforeAgent` hook, and Qwen Code with `UserPromptSubmit`. Both send `prompt` and `cwd`. We piped Gemini's input format into `instinct prompt` and got the lesson back, but we have not yet checked how either agent passes the hook's output to the model.
+
+## Cline automatic recall
+
+Cline can ask Instinct for a lesson before sending your message to the model. This hook requires an Instinct build with Cline support. Run `instinct --help` and look for `--format cline` on the `prompt` line.
+
+On Linux or macOS, enable hooks in Cline and save this as `.clinerules/hooks/UserPromptSubmit` in your workspace:
+
+```sh
+#!/bin/sh
+exec instinct prompt --format cline
+```
+
+Make it executable with `chmod +x .clinerules/hooks/UserPromptSubmit`. If VS Code cannot find `instinct`, use the absolute path to the executable in the script. Keep any existing hook at that path and integrate its output before installing another one.
+
+Instinct reads the submitted prompt, scopes recall to the workspace, and sends a matching lesson back in Cline’s `contextModification` field. Cline’s task ID keeps the same lesson from being delivered twice in one conversation. A quiet result returns `{"cancel":false}`.
+
+Tested with the released Cline 4.1.28 extension in VS Code on Linux. A local model endpoint received a marker from a matching saved lesson. The original prompt reached the endpoint in all three runs, including the previous Instinct build and the run with the lesson scoped to another workspace. [Cline’s hook contract](https://github.com/cline/cline/blob/v4.1.28/apps/vscode/proto/cline/hooks.proto)
 
 ## Other formats
 
@@ -248,7 +268,46 @@ extensions:
 droid mcp add instinct "instinct mcp" --env INSTINCT_STORE=/home/you/.local/share/instinct/bank.hxdb
 ```
 
-**Windsurf, Warp and Crush** load MCP servers too, but their config formats changed recently and we have not confirmed them. Use `npx skills add` for the skill, and follow their MCP docs with `instinct` as the command and `mcp` as the argument.
+## Windsurf, Warp and Crush
+
+Checked against each tool's official docs on 2026-12-02. None of the three was installed where this was written, so none has been run live. If you use one, a note on [issue #25](https://github.com/koscak-labs/instinct/issues/25) with what you saw is welcome. `instinct doctor` looks for an `instinct` entry in the Windsurf and Warp files below (read-only); it does not read Crush's `crushrc`, which is a shell script. Use `npx skills add` for the skill.
+
+**Windsurf**, the same `mcpServers` JSON as above. The [Cascade MCP page](https://docs.devin.ai/windsurf/plugins/cascade/mcp) says Cascade opens `~/.config/devin/mcp_config.json` (`$XDG_CONFIG_HOME/devin/mcp_config.json` when that is set, `%AppData%/devin/mcp_config.json` on Windows), and that the editor's own MCP discovery reads `~/.codeium/windsurf/mcp_config.json` (`~/.codeium/windsurf-next/mcp_config.json` for Next). The easiest route is **Open MCP config file** in Cascade's MCP menu, which opens the right file. The same page says the file handles `${env:NAME}` in `command`, `args` and `env`, so a bank path can come from your environment. A project can also keep `.devin/mcp_config.json` (shared) or `.devin/mcp_config.local.json` (not committed), per the [Windsurf MCP page](https://docs.windsurf.com/windsurf/cascade/mcp).
+
+```json
+{
+  "mcpServers": {
+    "instinct": {
+      "command": "instinct",
+      "args": ["mcp"],
+      "env": { "INSTINCT_STORE": "/home/you/.local/share/instinct/bank.hxdb" }
+    }
+  }
+}
+```
+
+**Warp**, in `~/.warp/.mcp.json` for every project, or `.warp/.mcp.json` at a project root. The [Warp MCP docs](https://docs.warp.dev/agent-platform/capabilities/mcp) show the same `mcpServers` shape with `command`, `args` and `env`, and say configurations copied from other MCP clients can be pasted in: **Settings**, **Agents**, **MCP servers**, then **+ Add**. Warp starts its own global servers by default, and a project-scoped server needs your approval once.
+
+```json
+{
+  "mcpServers": {
+    "instinct": {
+      "command": "instinct",
+      "args": ["mcp"],
+      "env": { "INSTINCT_STORE": "/home/you/.local/share/instinct/bank.hxdb" }
+    }
+  }
+}
+```
+
+**Crush** does not take a JSON file for this. Its [README](https://github.com/charmbracelet/crush#mcps) configures servers with `mcp add` in a `crushrc`, which is Bash with Crush builtins. Put it in `./.crushrc` (project), `./crushrc`, or `~/.config/crush/crushrc` (`%USERPROFILE%\.config\crush\crushrc` on Windows), checked in that order. The README's stdio example passes `--command`, `--args` and `--env NAME value`; it calls the old JSON format deprecated.
+
+```bash
+# ~/.config/crush/crushrc
+mcp add instinct --command instinct --args mcp --env INSTINCT_STORE /home/you/.local/share/instinct/bank.hxdb
+```
+
+Crush treats a `crushrc` as trusted code and runs it in a full shell, so review a project's `.crushrc` before you start Crush there.
 
 ## Tripwires
 

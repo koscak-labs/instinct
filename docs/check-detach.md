@@ -1,6 +1,6 @@
-# Explicit check-policy withdrawal (post-0.3.5 proposal)
+# Explicit check-policy withdrawal
 
-Status: local implementation under verification, not released. Based on integrated 0.3.5 candidate `754cbbee5c8f75180495111c26eeb9915a0b74b1`; this remains a separate post-0.3.5 change.
+Status: released in 0.3.6. Versions before 0.3.6 do not have `check detach` and refuse a check file that holds a revocation.
 
 ## User operation
 
