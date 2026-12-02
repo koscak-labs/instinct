@@ -30,6 +30,8 @@ instinct hit in-ux8hsjq --note 'offline run passed'
 
 Recall prints the lesson, and an unrelated question prints nothing. A hit raises the lesson's strength, and after repeated misses it stops being suggested. `instinct demo` runs a short offline story in a throwaway bank.
 
+Run `instinct guide list` for decision workflows and examples. Try `instinct guide review --example spreadsheet` to compare a real-world kind of mismatch, draft a lesson and prepare a handoff using sample data.
+
 ## Connect an agent
 
 - **Any of 79 agents:** `npx skills add koscak-labs/instinct --skill instinct`, or print the skill with `instinct skill`.

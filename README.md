@@ -91,6 +91,10 @@ Strength goes from 0.50 to 0.67. Two misses silence a lesson with no hits. This 
 
 When you are done, run `unset INSTINCT_STORE` so the next commands use your real bank (`~/.local/share/instinct/bank.hxdb`) instead of the throwaway one.
 
+## Try a decision workflow
+
+Run `instinct guide review --example spreadsheet` to see an agent catch a postal code that lost its leading zeros, draft a lesson and hand the check to the next agent. For your own task, try `instinct guide prepare --q "Check the shared document for a guest"`. To take the interactive guide onto a phone or laptop, run `instinct guidebook > instinct-guidebook.html` and open the file in a browser. The same workflows are available from MCP or as a skill in ordinary chat. [Explore the ten workflows and ten examples](skills/instinct/references/workflows.md)
+
 ## What it saves your agents
 
 | | What we measured | Details |
@@ -217,7 +221,7 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
 
-The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent four tools: save a lesson, look one up, record a hit or miss, and list proven lessons. Registering it by hand in Claude Code and Codex:
+The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct -- instinct mcp

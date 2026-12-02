@@ -6,7 +6,7 @@ The bank is created on first use at `$XDG_DATA_HOME/instinct/bank.hxdb`, else `~
 
 1. **Plugin.** Claude Code installs the skill and the MCP server in two commands.
 2. **Skill folder.** `npx skills add koscak-labs/instinct --skill instinct` installs the skill into [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md). The skill runs `instinct` for the agent, so the command must be on its PATH.
-3. **MCP server.** `instinct mcp` speaks MCP over stdio and gives the agent four tools: save a lesson, look one up, record a hit or miss, and list proven lessons.
+3. **MCP server.** `instinct mcp` speaks MCP over stdio and gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
 4. **Instructions file.** Paste the snippet at the end of this page into `AGENTS.md` or your agent's own rules file. This works with any agent that can run shell commands.
 
 Each entry below says whether we tested it on Linux on 2026-12-01 or took it from the agent's own documentation. If something here is out of date, or your agent is missing, [open a "Connect another agent" issue](https://github.com/koscak-labs/instinct/issues/new?template=connect-agent.yml) with the config that worked.

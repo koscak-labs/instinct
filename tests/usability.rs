@@ -90,6 +90,38 @@ fn usage_prints_without_a_store() {
 }
 
 #[test]
+fn mcp_tools_list_has_exactly_the_six_tools_and_guide_is_read_only() {
+    let home = dir("mcp-tool-names");
+    let r = mcp_session(&home, &[r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#]);
+    let mut names: Vec<_> = r[0]
+        .split(r#""name":"instinct_"#)
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap().to_string())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["bank", "check", "feedback", "guide", "list", "recall"], "{}", r[0]);
+    let guide = r[0].split(r#""name":"instinct_guide""#).nth(1).unwrap();
+    let guide = guide.split(r#"{"name":"#).next().unwrap();
+    assert!(guide.contains(r#""readOnlyHint":true"#), "{guide}");
+}
+
+#[test]
+fn guide_examples_work_before_a_bank_or_home_exists() {
+    let cwd = dir("guide-without-home");
+    let (code, text, error) = out(cmd(&cwd, &["guide", "review", "--example", "spreadsheet"])
+        .env_remove("HOME").env_remove("USERPROFILE").env_remove("LOCALAPPDATA")
+        .env_remove("XDG_DATA_HOME").env_remove("INSTINCT_STORE"));
+    assert_eq!(code, 0, "{error}");
+    assert!(text.contains("00501") && text.contains("mismatch"), "{text}");
+    assert!(!cwd.join(".instinct").exists());
+    let (code, book, error) = out(cmd(&cwd, &["guidebook"]).env_remove("HOME").env_remove("INSTINCT_STORE"));
+    assert_eq!(code, 0, "{error}");
+    assert!(book.starts_with("<!doctype html>"));
+    assert_eq!(book.matches(r#""source":"example""#).count(), 100);
+    assert!(!book.contains("__GUIDE_DATA__"));
+}
+
+#[test]
 fn audit_with_no_file_finds_the_memory_files_here() {
     let work = dir("audit");
     let (code, _, err) = out(&mut cmd(&work, &["audit"]));

@@ -486,3 +486,88 @@ fn uniq() -> usize {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
+
+#[test]
+fn guide_examples_are_read_only_and_cli_matches_mcp() {
+    let store = store("guide-examples");
+    let modes = ["start", "options", "challenge", "explain", "rehearse", "transfer", "verify", "retry", "handoff", "debrief"];
+    let examples = ["shared-document", "client-update", "spreadsheet", "event-booking", "website",
+                    "presentation", "coding", "research", "design", "podcast"];
+    let mut requests = String::new();
+    let mut packets = Vec::new();
+    for example in examples {
+        for mode in modes {
+            let (code, packet) = run(Some(&store), &["guide", mode, "--example", example, "--json"], "");
+            assert_eq!(code, 0, "{mode}/{example}");
+            assert!(packet.contains(r#""source":"example""#));
+            let id = packets.len();
+            requests.push_str(&format!(r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call","params":{{"name":"instinct_guide","arguments":{{"mode":"{mode}","example":"{example}"}}}}}}"#));
+            requests.push('\n');
+            packets.push(packet.trim_end().replace('\\', "\\\\").replace('"', "\\\""));
+        }
+    }
+    let (code, output) = run(Some(&store), &["mcp"], &requests);
+    assert_eq!(code, 0);
+    assert_eq!(output.lines().count(), packets.len());
+    for (response, packet) in output.lines().zip(packets) {
+        assert!(response.contains(&packet) && response.contains(r#""isError":false"#), "{response}");
+    }
+    assert!(!store.exists(), "using examples created a real bank");
+    std::fs::write(&store, b"not a valid bank").unwrap();
+    let (code, review) = run(Some(&store), &["guide","review","--example","spreadsheet","--json"], "");
+    assert_eq!(code,0);
+    assert!(review.contains(r#""current_comparison":{"status":"mismatch","expected":"00501","observed":"501"}"#));
+    assert_eq!(std::fs::read(&store).unwrap(), b"not a valid bank");
+    for recipe in ["prepare","investigate","review"] {
+        let (code, report) = run(Some(&store), &["guide",recipe,"--example","podcast","--json"], "");
+        assert_eq!(code,0);
+        assert_eq!(report.matches(r#""source":"example""#).count(),3);
+    }
+    std::fs::remove_dir_all(store.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn guide_live_decisions_change_with_the_brief_and_keep_feedback_explicit() {
+    let store = store("guide-live");
+    let do_run = |args: &[&str]| run(Some(&store), args, "");
+    let task = "draft weekly client update";
+    let (code, saved) = do_run(&["bank","--project","studio","--title","Weekly client update","--when",task,
+        "--found","The client approved the short draft.","--how","Lead with the next decision.",
+        "--evidence","Approved draft 7","--reconsider","A full audit needs an incident timeline."]);
+    assert_eq!(code, 0);
+    let id = saved.split_whitespace().nth(1).unwrap();
+    for event in ["approved-8","approved-9"] {
+        assert_eq!(do_run(&["hit",id,"--outcome-id",event]).0, 0);
+    }
+    let before = do_run(&["export"]);
+    let guide = |mode: &str, extra: &[&str]| {
+        let mut args = vec!["guide", mode,"--q",task,"--project","studio","--json"];
+        args.extend_from_slice(extra);
+        let (code, out) = do_run(&args);
+        assert_eq!(code,0,"{args:?}");
+        out
+    };
+    assert!(guide("start",&[]).contains(r#""proven":true"#));
+    assert!(guide("challenge",&[]).contains("incident timeline"));
+    assert!(guide("handoff",&[]).contains(r#""project":"studio""#));
+    assert!(guide("explain",&[]).contains("Approved draft 7"));
+    assert!(guide("rehearse",&["--changed","prepare a pottery glaze"]).contains(r#""retained":[],"dropped":[{"id":"#));
+    assert!(guide("transfer",&["--changed","prepare a pottery glaze","--prediction","Glaze covers the tile."]).contains(r#""status":"hypothesis""#));
+    assert!(guide("verify",&["--expected","00501"]).contains("awaiting_observation"));
+    assert!(guide("debrief",&["--method","Reopen the CSV","--expected","00501","--observed","501"]).contains(r#""lesson_draft":{"when":"#));
+    assert!(guide("retry",&["--correction","That's still wrong."]).contains(id));
+    let recipe = guide("run",&["--steps","challenge,start,handoff"]);
+    assert!(recipe.find(r#""mode":"challenge""#).unwrap() < recipe.find(r#""mode":"start""#).unwrap());
+    assert_eq!(recipe.matches(r#""source":"live""#).count(),3);
+    assert!(do_run(&["guide","start","--q",task,"--project","other","--json"]).1.contains("no_lesson"));
+    for args in [
+        vec!["guide","bogus","--q",task],
+        vec!["guide","rehearse","--q",task,"--changed",task],
+        vec!["guide","run","--steps","start,start","--q",task],
+        vec!["guide","start","--steps","verify","--q",task],
+        vec!["guide","start","--example","website","--q",task],
+        vec!["guide","verify","--expected","-","--observed","-","--q",task],
+    ] { assert_eq!(do_run(&args).0,2,"{args:?}"); }
+    assert_eq!(do_run(&["export"]),before);
+    std::fs::remove_dir_all(store.parent().unwrap()).unwrap();
+}
