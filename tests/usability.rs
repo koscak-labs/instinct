@@ -98,6 +98,11 @@ fn guide_examples_work_before_a_bank_or_home_exists() {
     assert_eq!(code, 0, "{error}");
     assert!(text.contains("00501") && text.contains("mismatch"), "{text}");
     assert!(!cwd.join(".instinct").exists());
+    let (code, book, error) = out(cmd(&cwd, &["guidebook"]).env_remove("HOME").env_remove("INSTINCT_STORE"));
+    assert_eq!(code, 0, "{error}");
+    assert!(book.starts_with("<!doctype html>"));
+    assert_eq!(book.matches(r#""source":"example""#).count(), 100);
+    assert!(!book.contains("__GUIDE_DATA__"));
 }
 
 #[test]

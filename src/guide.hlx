@@ -216,3 +216,23 @@ AAC # lines.extend(steps.iter().filter_map(Json::as_str).map(str::to_string))
 TTT # end
 TAC # lines.join("\n")
 TTT # end
+
+# A self-contained, offline field guide of native example results. No personal bank is available.
+AAA # pub(super) fn book() -> Result<String,String>
+AAC # let scope=eligibility::env_scope()
+AAC # let no_bank=||Err("the guidebook cannot read a bank".to_string())
+AAC # let mut data=match run(no_bank,&obj(vec![]),&scope)? {Json::Obj(fields)=>fields,_=>unreachable!()}
+AAC # let mut examples=Vec::new()
+AGA # for row in scenarios()?
+AAC # let name=field(&row,"name")
+AAC # let mut modes=Vec::new()
+AGA # for (mode,_) in MODES
+AAC # let report=run(no_bank,&obj(vec![("mode",txt(mode)),("example",txt(name))]),&scope)?
+AAC # modes.push((mode.to_string(),report))
+TTT # end
+AAC # examples.push((name.to_string(),Json::Obj(modes)))
+TTT # end
+AAC # data.push(("reports".into(),Json::Obj(examples)))
+AAC # let data=super::json_out(&Json::Obj(data)).replace('<',"\\u003c").replace('>',"\\u003e").replace('&',"\\u0026")
+TAC # Ok(include_str!("guidebook.html").replacen("__GUIDE_DATA__", &data, 1))
+TTT # end

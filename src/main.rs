@@ -2872,6 +2872,7 @@ maintenance
   default ID --project P (--instruction TEXT --source-ref REF | --clear)
   premortem --q CORRECTION  one previously successful check (JSON), or no output
   premortem --turn -        read {previous_task, correction} for a same-task retry
+  guidebook                print the self-contained HTML field guide
   guide [MODE]             explore ten decision workflows. Try guide list or guide challenge --example website
   dream --q USUAL --changed EXCEPTION | decide --q SITUATION
   bank scope options: --project P --persona P --applicability-harness H --applicability-version V
@@ -2899,6 +2900,13 @@ fn run(argv: &[String]) -> Result<(), String> {
             _ => return Err("usage: instinct skill [--guide]".into()),
         };
         print!("{content}");
+        return Ok(());
+    }
+    if cmd == "guidebook" {
+        if argv.len() != 1 {
+            return Err("usage: instinct guidebook > instinct-guidebook.html".into());
+        }
+        println!("{}", guide::book()?);
         return Ok(());
     }
     if cmd == "demo" {

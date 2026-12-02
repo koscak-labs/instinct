@@ -93,7 +93,7 @@ When you are done, run `unset INSTINCT_STORE` so the next commands use your real
 
 ## Try a decision workflow
 
-Run `instinct guide review --example spreadsheet` to see an agent catch a postal code that lost its leading zeros, draft a lesson and hand the check to the next agent. For your own task, try `instinct guide prepare --q "Check the shared document for a guest"`. The same workflows are available from MCP or as a skill in ordinary chat. [Explore the ten workflows and ten examples](skills/instinct/references/workflows.md)
+Run `instinct guide review --example spreadsheet` to see an agent catch a postal code that lost its leading zeros, draft a lesson and hand the check to the next agent. For your own task, try `instinct guide prepare --q "Check the shared document for a guest"`. To take the interactive guide onto a phone or laptop, run `instinct guidebook > instinct-guidebook.html` and open the file in a browser. The same workflows are available from MCP or as a skill in ordinary chat. [Explore the ten workflows and ten examples](skills/instinct/references/workflows.md)
 
 ## What it saves your agents
 

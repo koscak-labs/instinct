@@ -19,6 +19,8 @@ If someone says “try this with me,” pick the workflow closest to their quest
 
 For an ordinary chat, try the same exchange in your own words. “I exported my contacts. I expected 00501 and the reopened file shows 501. What did we learn?” A useful card says “When exporting postal codes, reopen the delivered file using the recipient’s import settings. Here that exposed missing leading zeros. Check again if the destination only accepts numbers.”
 
+To browse every walkthrough offline, run `instinct guidebook > instinct-guidebook.html` and open the file in a browser. On Windows PowerShell 5 use `instinct guidebook | Out-File -Encoding utf8 instinct-guidebook.html`. The file includes the fictional examples only. Use its copy buttons to take a result or an editable prompt to another chat.
+
 ## Use your own task
 
 ```sh

@@ -820,3 +820,49 @@ pub(super) fn display(packet: &Json) -> String {
     lines.join("\n")
     // hlx:218
 }
+// hlx:221
+pub(super) fn book() -> Result<String, String> {
+    // hlx:222
+    let scope = eligibility::env_scope();
+    // hlx:223
+    let no_bank = || Err("the guidebook cannot read a bank".to_string());
+    // hlx:224
+    let mut data = match run(no_bank, &obj(vec![]), &scope)? {
+        Json::Obj(fields) => fields,
+        _ => unreachable!(),
+    };
+    // hlx:225
+    let mut examples = Vec::new();
+    // hlx:226
+    for row in scenarios()? {
+        // hlx:227
+        let name = field(&row, "name");
+        // hlx:228
+        let mut modes = Vec::new();
+        // hlx:229
+        for (mode, _) in MODES {
+            // hlx:230
+            let report = run(
+                no_bank,
+                &obj(vec![("mode", txt(mode)), ("example", txt(name))]),
+                &scope,
+            )?;
+            // hlx:231
+            modes.push((mode.to_string(), report));
+            // hlx:232
+        }
+        // hlx:233
+        examples.push((name.to_string(), Json::Obj(modes)));
+        // hlx:234
+    }
+    // hlx:235
+    data.push(("reports".into(), Json::Obj(examples)));
+    // hlx:236
+    let data = super::json_out(&Json::Obj(data))
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026");
+    // hlx:237
+    Ok(include_str!("guidebook.html").replacen("__GUIDE_DATA__", &data, 1))
+    // hlx:238
+}
