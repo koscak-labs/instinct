@@ -10,11 +10,11 @@
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
 
-Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
-
 # Instinct
 
 **Instinct warns your agent before `rm -rf` on an empty variable or `git push --force`, and hands it the one lesson that fits instead of your whole CLAUDE.md. One local memory of what worked, shared by every agent you use.**
+
+Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
