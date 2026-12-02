@@ -300,3 +300,7 @@ When a recalled lesson helped, run `instinct hit ID`. When it was wrong, run `in
 ```
 
 The agent needs nothing else: the bank is at `~/.local/share/instinct/bank.hxdb` (`%LOCALAPPDATA%\instinct\bank.hxdb` on Windows). Set `INSTINCT_STORE` in the environment it runs commands in only to use a different file.
+
+### Experimental correction premortem
+
+A host can call `instinct premortem --q -` with the user's correction on stdin. The command returns one scoped, previously successful check or no output. Hosts with a fresh authorized record can select that evidence before the agent acts. In two small paired runs the token savings changed sign, so this is opt-in. [Host adapter](../integrations/premortem/README.md) · [Measured results](../bench/premortem/README.md)

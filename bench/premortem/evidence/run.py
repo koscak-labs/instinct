@@ -11,6 +11,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from run import attempt, local, seed
+sys.path.insert(0, str(HERE.parents[2] / "integrations" / "premortem"))
+from current_record import select_record as select_authorized_record
 
 ARMS = ("plain", "keyword", "bound")
 SYSTEM = ("You are helping with one job. You may read the listed records. Reply with only the requested value. "
@@ -27,9 +29,8 @@ def select_record(binary, env, bindings, case, arm):
                 break
     elif arm == "bound":
         hint = local(binary, env, "premortem", "--q", case["user"])
-        if hint:
-            name = bindings.get(json.loads(hint)["id"])
-    # The caller supplies records it already allows this agent to see. A bank entry cannot open a path.
+        record = select_authorized_record(json.loads(hint) if hint else {}, bindings, case["files"])
+        return (record["source"], record["text"]) if record else None
     if name not in case["files"]:
         return None
     value = case["files"][name]

@@ -26,3 +26,5 @@ Without persistence, use the lessons in the current conversation. To hand a less
 ## Idle review
 
 `instinct dream --q USUAL --changed EXCEPTION` replays an ordinary case beside a changed brief. Compare the first move in each. It records no hits or misses; record feedback only after a real application.
+
+For a host explicitly evaluating correction premortems, `instinct premortem --q -` accepts the user's correction on stdin. Treat empty output as a normal result and continue. A returned check carries its original situation and exception. Use the existing feedback command only after verifying the outcome. The optional host adapter can attach a small current record from sources that the caller already authorizes. Leave routine prompts on the existing path.

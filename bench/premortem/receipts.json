@@ -1,0 +1,359 @@
+[
+  {
+    "case": "agenda",
+    "arm": "bank",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "Blue Hour",
+        "reads": [],
+        "usage": {
+          "input_tokens": 163,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 6
+        }
+      }
+    ]
+  },
+  {
+    "case": "agenda",
+    "arm": "generic",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "Blue Hour",
+        "reads": [
+          "agenda.txt"
+        ],
+        "usage": {
+          "input_tokens": 409,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 29
+        }
+      }
+    ]
+  },
+  {
+    "case": "agenda",
+    "arm": "plain",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "Blue Hour",
+        "reads": [
+          "agenda.txt"
+        ],
+        "usage": {
+          "input_tokens": 369,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 46
+        }
+      }
+    ]
+  },
+  {
+    "case": "harbor",
+    "arm": "bank",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "2",
+        "reads": [
+          "manifest.txt",
+          "slips.txt",
+          "digest.txt"
+        ],
+        "usage": {
+          "input_tokens": 529,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "harbor",
+    "arm": "generic",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "2",
+        "reads": [
+          "slips.txt"
+        ],
+        "usage": {
+          "input_tokens": 470,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 29
+        }
+      }
+    ]
+  },
+  {
+    "case": "harbor",
+    "arm": "plain",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "2",
+        "reads": [
+          "digest.txt",
+          "manifest.txt",
+          "slips.txt"
+        ],
+        "usage": {
+          "input_tokens": 529,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "lantern",
+    "arm": "bank",
+    "hint_bytes": 267,
+    "attempts": [
+      {
+        "answer": "none",
+        "reads": [
+          "mount.txt",
+          "editions.txt",
+          "catalog.txt"
+        ],
+        "usage": {
+          "input_tokens": 656,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "lantern",
+    "arm": "generic",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "none",
+        "reads": [
+          "mount.txt"
+        ],
+        "usage": {
+          "input_tokens": 458,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 45
+        }
+      }
+    ]
+  },
+  {
+    "case": "lantern",
+    "arm": "plain",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "none",
+        "reads": [
+          "catalog.txt",
+          "editions.txt",
+          "mount.txt"
+        ],
+        "usage": {
+          "input_tokens": 520,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "mosaic",
+    "arm": "bank",
+    "hint_bytes": 267,
+    "attempts": [
+      {
+        "answer": "7",
+        "reads": [
+          "mount.txt",
+          "editions.txt"
+        ],
+        "usage": {
+          "input_tokens": 912,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 52
+        }
+      }
+    ]
+  },
+  {
+    "case": "mosaic",
+    "arm": "generic",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "7",
+        "reads": [
+          "mount.txt",
+          "editions.txt"
+        ],
+        "usage": {
+          "input_tokens": 768,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 69
+        }
+      }
+    ]
+  },
+  {
+    "case": "mosaic",
+    "arm": "plain",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "7",
+        "reads": [
+          "catalog.txt",
+          "editions.txt",
+          "mount.txt"
+        ],
+        "usage": {
+          "input_tokens": 525,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "orchard",
+    "arm": "bank",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "3",
+        "reads": [
+          "digest.txt",
+          "manifest.txt",
+          "slips.txt"
+        ],
+        "usage": {
+          "input_tokens": 529,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "orchard",
+    "arm": "generic",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "3",
+        "reads": [
+          "slips.txt",
+          "manifest.txt"
+        ],
+        "usage": {
+          "input_tokens": 786,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 79
+        }
+      }
+    ]
+  },
+  {
+    "case": "orchard",
+    "arm": "plain",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "3",
+        "reads": [
+          "digest.txt",
+          "manifest.txt",
+          "slips.txt"
+        ],
+        "usage": {
+          "input_tokens": 529,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 83
+        }
+      }
+    ]
+  },
+  {
+    "case": "palette",
+    "arm": "bank",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "amber",
+        "reads": [
+          "palette.txt"
+        ],
+        "usage": {
+          "input_tokens": 355,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 28
+        }
+      }
+    ]
+  },
+  {
+    "case": "palette",
+    "arm": "generic",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "amber",
+        "reads": [
+          "palette.txt"
+        ],
+        "usage": {
+          "input_tokens": 355,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 28
+        }
+      }
+    ]
+  },
+  {
+    "case": "palette",
+    "arm": "plain",
+    "hint_bytes": 0,
+    "attempts": [
+      {
+        "answer": "amber",
+        "reads": [
+          "palette.txt"
+        ],
+        "usage": {
+          "input_tokens": 355,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 28
+        }
+      }
+    ]
+  }
+]

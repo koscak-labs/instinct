@@ -1,0 +1,356 @@
+[
+  {
+    "case": "garden",
+    "arm": "bound",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "Jo Park",
+        "reads": [
+          "brief.txt",
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 437,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 64
+        }
+      }
+    ]
+  },
+  {
+    "case": "garden",
+    "arm": "keyword",
+    "record": "notice.txt",
+    "attempts": [
+      {
+        "answer": "Jo Park",
+        "reads": [
+          "brief.txt"
+        ],
+        "usage": {
+          "input_tokens": 417,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 29
+        }
+      }
+    ]
+  },
+  {
+    "case": "garden",
+    "arm": "plain",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "Jo Park",
+        "reads": [
+          "brief.txt",
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 437,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 64
+        }
+      }
+    ]
+  },
+  {
+    "case": "grove",
+    "arm": "bound",
+    "record": "notice.txt",
+    "attempts": [
+      {
+        "answer": "Birch Room",
+        "reads": [
+          "brief.txt",
+          "note.txt",
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 526,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 84
+        }
+      }
+    ]
+  },
+  {
+    "case": "grove",
+    "arm": "keyword",
+    "record": "notice.txt",
+    "attempts": [
+      {
+        "answer": "Birch Room",
+        "reads": [
+          "brief.txt",
+          "note.txt",
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 526,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 84
+        }
+      }
+    ]
+  },
+  {
+    "case": "grove",
+    "arm": "plain",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "Birch Room",
+        "reads": [
+          "brief.txt",
+          "note.txt",
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 492,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 84
+        }
+      }
+    ]
+  },
+  {
+    "case": "index",
+    "arm": "bound",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "Fern",
+        "reads": [],
+        "usage": {
+          "input_tokens": 168,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 5
+        }
+      }
+    ]
+  },
+  {
+    "case": "index",
+    "arm": "keyword",
+    "record": "ledger.txt",
+    "attempts": [
+      {
+        "answer": "Fern",
+        "reads": [],
+        "usage": {
+          "input_tokens": 184,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 5
+        }
+      }
+    ]
+  },
+  {
+    "case": "index",
+    "arm": "plain",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "Fern",
+        "reads": [],
+        "usage": {
+          "input_tokens": 168,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 5
+        }
+      }
+    ]
+  },
+  {
+    "case": "jetty",
+    "arm": "bound",
+    "record": "notice.txt",
+    "attempts": [
+      {
+        "answer": "none",
+        "reads": [
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 447,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 28
+        }
+      }
+    ]
+  },
+  {
+    "case": "jetty",
+    "arm": "keyword",
+    "record": "notice.txt",
+    "attempts": [
+      {
+        "answer": "none",
+        "reads": [
+          "notice.txt",
+          "brief.txt",
+          "note.txt"
+        ],
+        "usage": {
+          "input_tokens": 540,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 90
+        }
+      }
+    ]
+  },
+  {
+    "case": "jetty",
+    "arm": "plain",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "none",
+        "reads": [
+          "brief.txt",
+          "note.txt",
+          "notice.txt"
+        ],
+        "usage": {
+          "input_tokens": 494,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 82
+        }
+      }
+    ]
+  },
+  {
+    "case": "orchid",
+    "arm": "bound",
+    "record": "ledger.txt",
+    "attempts": [
+      {
+        "answer": "71.20",
+        "reads": [
+          "ledger.txt"
+        ],
+        "usage": {
+          "input_tokens": 439,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 30
+        }
+      }
+    ]
+  },
+  {
+    "case": "orchid",
+    "arm": "keyword",
+    "record": "ledger.txt",
+    "attempts": [
+      {
+        "answer": "71.20",
+        "reads": [
+          "ledger.txt",
+          "brief.txt",
+          "note.txt"
+        ],
+        "usage": {
+          "input_tokens": 786,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 88
+        }
+      }
+    ]
+  },
+  {
+    "case": "orchid",
+    "arm": "plain",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "71.20",
+        "reads": [
+          "ledger.txt",
+          "brief.txt",
+          "note.txt"
+        ],
+        "usage": {
+          "input_tokens": 492,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 84
+        }
+      }
+    ]
+  },
+  {
+    "case": "pine",
+    "arm": "bound",
+    "record": "ledger.txt",
+    "attempts": [
+      {
+        "answer": "30.00",
+        "reads": [
+          "ledger.txt"
+        ],
+        "usage": {
+          "input_tokens": 438,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 30
+        }
+      }
+    ]
+  },
+  {
+    "case": "pine",
+    "arm": "keyword",
+    "record": "ledger.txt",
+    "attempts": [
+      {
+        "answer": "30.00",
+        "reads": [
+          "ledger.txt"
+        ],
+        "usage": {
+          "input_tokens": 438,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 30
+        }
+      }
+    ]
+  },
+  {
+    "case": "pine",
+    "arm": "plain",
+    "record": null,
+    "attempts": [
+      {
+        "answer": "30.00",
+        "reads": [
+          "ledger.txt",
+          "brief.txt",
+          "note.txt"
+        ],
+        "usage": {
+          "input_tokens": 492,
+          "cache_read_input_tokens": 0,
+          "cache_creation_input_tokens": 0,
+          "output_tokens": 84
+        }
+      }
+    ]
+  }
+]

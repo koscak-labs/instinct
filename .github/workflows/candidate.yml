@@ -70,6 +70,9 @@ jobs:
           cp docs/test/agent-handoff.mp4 dist/agent-handoff.mp4
           cp -r docs src runtime tools examples skills tests CRATE.md Cargo.toml Cargo.lock README.md RELEASE.md CONTRIBUTING.md LICENSE NOTICE dist/instinct/
           cp -r bench/. dist/instinct/bench/
+          mkdir -p dist/instinct/integrations
+          cp -r integrations/premortem dist/instinct/integrations/
+          PYTHONDONTWRITEBYTECODE=1 python3 dist/instinct/bench/premortem/evidence/replay.py --binary dist/instinct/instinct
           dist/instinct/instinct demo
           (cd dist && tar czf instinct-linux-x86_64.tar.gz instinct)
           (cd dist && sha256sum instinct-skill.zip instinct-linux-x86_64.tar.gz try-instinct.html instinct-test.html agent-handoff.mp4 > SHA256SUMS)
