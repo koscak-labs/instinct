@@ -23,6 +23,8 @@ Read this when the loop in SKILL.md is not enough.
 
 Without persistence, use the lessons in the current conversation. To hand a lesson to another tool, give a short note: cue, first move, observed outcome, exception, and ask the receiving agent to check the new situation against it. A host that only runs subprocesses can call `instinct decide --q "..."` and read the `experiences` array.
 
+When a user wants a correction to carry into a fresh session, open the receiving harness on the same bank and project. Give it a new example with different facts and ask it to recall the method. Check that the recall call ran, that it returned the intended lesson, and that the agent applied the current facts. If the call never reached Instinct, check the host’s tool permissions. If it returned no lesson, inspect the saved cue and scope. Count a hit only after checking the resulting work.
+
 ## Idle review
 
 `instinct dream --q USUAL --changed EXCEPTION` replays an ordinary case beside a changed brief. Compare the first move in each. It records no hits or misses; record feedback only after a real application.

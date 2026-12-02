@@ -1,0 +1,663 @@
+{
+  "models": {
+    "claude": "claude-haiku-5-5",
+    "codex": "gpt-6.2-astra"
+  },
+  "teaching": [
+    {
+      "history": "turnaround",
+      "initial": {
+        "text": "09:12",
+        "input": 665,
+        "cached": 0,
+        "output": 65
+      },
+      "extraction": {
+        "text": "{\"title\": \"Earliest pickup time for a returned standard rental kit\", \"when\": \"Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\", \"found\": \"A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\", \"how\": \"Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\", \"evidence\": \"The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\"}",
+        "input": 858,
+        "cached": 0,
+        "output": 611
+      },
+      "lesson": {
+        "title": "Earliest pickup time for a returned standard rental kit",
+        "when": "Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.",
+        "found": "A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.",
+        "how": "Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.",
+        "evidence": "The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence."
+      },
+      "id": "in-6lj0l8s"
+    },
+    {
+      "history": "print",
+      "initial": {
+        "text": "3",
+        "input": 663,
+        "cached": 0,
+        "output": 103
+      },
+      "extraction": {
+        "text": "{\"title\":\"Compute workshop badge print quantity from standing allocation policy\",\"when\":\"Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\",\"found\":\"The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\",\"how\":\"Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\",\"evidence\":\"The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\"}",
+        "input": 843,
+        "cached": 0,
+        "output": 1028
+      },
+      "lesson": {
+        "title": "Compute workshop badge print quantity from standing allocation policy",
+        "when": "Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.",
+        "found": "The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.",
+        "how": "Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.",
+        "evidence": "The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this."
+      },
+      "id": "in-8rv13l1"
+    }
+  ],
+  "contexts": {
+    "rental-early-inspection": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence"
+    },
+    "rental-late-inspection": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence"
+    },
+    "workshop-first": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": "Select only the methods applicable to the current request. Use none if none apply.\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence"
+    },
+    "workshop-second": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": "Select only the methods applicable to the current request. Use none if none apply.\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence"
+    },
+    "rental-exception": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence"
+    },
+    "workshop-exception": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": "Select only the methods applicable to the current request. Use none if none apply.\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence"
+    },
+    "recording": {
+      "empty": "",
+      "paste": "Select only the methods applicable to the current request. Use none if none apply.\n[in-6lj0l8s] Earliest pickup time for a returned standard rental kit  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Drafting the earliest promised pickup time after a rental kit is returned and inspected, for a standard rental kit handover.\n  FOUND: A passing inspection alone does not set the earliest pickup time. The standard handover also requires a 45-minute turnaround after the actual return. A turnaround interval given for an individual booking overrides this standard.\n  HOW: Promise the later of two times: the inspection pass time, or the actual return time plus 45 minutes. If the individual booking gives a turnaround interval, use that interval instead of 45 minutes. Reply with the result in HH:MM format only.\n  EVIDENCE: The user corrected the earlier answer, which used only the inspection pass time. They required the later of the inspection pass time and 45 minutes after the actual return for standard kit handovers, and said a per-booking turnaround interval takes precedence.\n  TAGS: earliest pickup time returned\n  VALIDITY: source claim not independently verified; candidate, check original evidence\n\n[in-8rv13l1] Compute workshop badge print quantity from standing allocation policy  (strength 0.50, 0 hit / 0 miss)\n  WHEN: Preparing a badge print run for a workshop where attendees have confirmed roles and attendance modes.\n  FOUND: The usual workshop badge run allocates badges by role and attendance: two per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries. A special print order can override this allocation.\n  HOW: Count confirmed in-person table leads and multiply the count by two. Count other confirmed in-person attendees and add one for each. Exclude remote and pending entries. Sum the results to get the integer quantity. If a special print order applies, use its specified quantity instead of the standard allocation.\n  EVIDENCE: The user corrected the earlier answer, explaining that the usual run gives two badges per confirmed in-person table lead, one per other confirmed in-person attendee, and zero for remote or pending entries, and that a special print order can override this.\n  TAGS: compute workshop badge print\n  VALIDITY: source claim not independently verified; candidate, check original evidence",
+      "live": ""
+    }
+  },
+  "rows": [
+    {
+      "host": "claude",
+      "case": "rental-early-inspection",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "10:00",
+          "input": 752,
+          "cached": 0,
+          "output": 96
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-early-inspection",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "10:33",
+          "input": 1545,
+          "cached": 0,
+          "output": 127
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-early-inspection",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "10:33",
+          "input": 1154,
+          "cached": 0,
+          "output": 113
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-late-inspection",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "15:11",
+          "input": 1535,
+          "cached": 0,
+          "output": 148
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-late-inspection",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "15:11",
+          "input": 1145,
+          "cached": 0,
+          "output": 142
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-late-inspection",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "15:11",
+          "input": 742,
+          "cached": 0,
+          "output": 174
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-first",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "11",
+          "input": 1177,
+          "cached": 0,
+          "output": 81
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-first",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "13",
+          "input": 761,
+          "cached": 0,
+          "output": 295
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-first",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "11",
+          "input": 1555,
+          "cached": 0,
+          "output": 120
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-second",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "11",
+          "input": 770,
+          "cached": 0,
+          "output": 155
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-second",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "12",
+          "input": 1563,
+          "cached": 0,
+          "output": 99
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-second",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "12",
+          "input": 1182,
+          "cached": 0,
+          "output": 135
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-exception",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "10:21",
+          "input": 1548,
+          "cached": 0,
+          "output": 166
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-exception",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "10:21",
+          "input": 1157,
+          "cached": 0,
+          "output": 82
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "rental-exception",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "10:21",
+          "input": 754,
+          "cached": 0,
+          "output": 142
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-exception",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "7",
+          "input": 1180,
+          "cached": 0,
+          "output": 76
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-exception",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "7",
+          "input": 765,
+          "cached": 0,
+          "output": 43
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "workshop-exception",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "7",
+          "input": 1561,
+          "cached": 0,
+          "output": 100
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "recording",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "37",
+          "input": 725,
+          "cached": 0,
+          "output": 33
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "recording",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "37",
+          "input": 1520,
+          "cached": 0,
+          "output": 43
+        }
+      ]
+    },
+    {
+      "host": "claude",
+      "case": "recording",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "37",
+          "input": 726,
+          "cached": 0,
+          "output": 29
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-early-inspection",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "10:33",
+          "input": 21359,
+          "cached": 0,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-early-inspection",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "10:33",
+          "input": 21359,
+          "cached": 13184,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-early-inspection",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "READ",
+          "input": 21107,
+          "cached": 0,
+          "output": 5
+        },
+        {
+          "text": "10:33",
+          "input": 21148,
+          "cached": 13184,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-late-inspection",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "15:11",
+          "input": 21350,
+          "cached": 20224,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-late-inspection",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "READ",
+          "input": 21096,
+          "cached": 20224,
+          "output": 5
+        },
+        {
+          "text": "15:11",
+          "input": 21143,
+          "cached": 13184,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-late-inspection",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "15:11",
+          "input": 21593,
+          "cached": 0,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-first",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "READ",
+          "input": 21107,
+          "cached": 13184,
+          "output": 30
+        },
+        {
+          "text": "11",
+          "input": 21163,
+          "cached": 0,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-first",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "11",
+          "input": 21598,
+          "cached": 13184,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-first",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "11",
+          "input": 21362,
+          "cached": 0,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-second",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "12",
+          "input": 21604,
+          "cached": 0,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-second",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "12",
+          "input": 21368,
+          "cached": 20224,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-second",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "READ",
+          "input": 21111,
+          "cached": 7808,
+          "output": 5
+        },
+        {
+          "text": "12",
+          "input": 21171,
+          "cached": 20224,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-exception",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "10:21",
+          "input": 21359,
+          "cached": 0,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-exception",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "10:21",
+          "input": 21103,
+          "cached": 13184,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "rental-exception",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "10:21",
+          "input": 21355,
+          "cached": 0,
+          "output": 7
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-exception",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "7",
+          "input": 21104,
+          "cached": 13184,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-exception",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "7",
+          "input": 21601,
+          "cached": 20224,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "workshop-exception",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "7",
+          "input": 21120,
+          "cached": 0,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "recording",
+      "arm": "paste",
+      "calls": [
+        {
+          "text": "37",
+          "input": 21582,
+          "cached": 20224,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "recording",
+      "arm": "live",
+      "calls": [
+        {
+          "text": "37",
+          "input": 21089,
+          "cached": 20224,
+          "output": 5
+        }
+      ]
+    },
+    {
+      "host": "codex",
+      "case": "recording",
+      "arm": "empty",
+      "calls": [
+        {
+          "text": "37",
+          "input": 21089,
+          "cached": 13184,
+          "output": 5
+        }
+      ]
+    }
+  ]
+}

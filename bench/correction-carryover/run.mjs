@@ -6,11 +6,12 @@ import { homedir, tmpdir } from 'node:os';
 
 const exec = promisify(execFile);
 const fixture = JSON.parse(await readFile(new URL('fixtures.json', import.meta.url), 'utf8'));
-const [binary, destination] = process.argv.slice(2);
-if (!binary || !destination) throw Error('Usage: node run.mjs INSTINCT NEW_OUTPUT_DIRECTORY');
+const replay = process.argv[2] === '--replay';
+const [binary, destination] = process.argv.slice(replay ? 3 : 2);
+if (!binary || !destination) throw Error('Usage: node run.mjs INSTINCT NEW_OUTPUT_DIRECTORY or node run.mjs --replay INSTINCT TRIAL_JSON');
 const engine = resolve(binary);
 const output = resolve(destination);
-await mkdir(output); // a new run may never overwrite an old result
+if (!replay) await mkdir(output); // a new run may never overwrite an old result
 const scratch = await mkdtemp(join(tmpdir(), 'instinct-carry-'));
 const empty = join(scratch, 'empty.hxdb');
 const bank = join(scratch, 'learned.hxdb');
@@ -70,7 +71,42 @@ const system = 'Complete the work request below. Use prior experience only where
 const arms = ['empty', 'paste', 'live'];
 const keys = ['title', 'when', 'found', 'how', 'evidence'];
 
-try {
+async function renderContexts(teaching) {
+  const contexts = {};
+  const paste = 'Select only the methods applicable to the current request. Use none if none apply.\n' +
+    await native(bank, ['show', ...teaching.map(t => t.id)]);
+  for (const c of fixture.cases) {
+    const hook = store => native(store, ['prompt'], JSON.stringify({prompt: c.request}));
+    contexts[c.id] = { empty: await hook(empty), paste, live: await hook(bank) };
+  }
+  return contexts;
+}
+
+async function bankLesson(lesson) {
+  const receipt = await native(bank, ['bank', ...keys.flatMap(k => ['--' + k, lesson[k]])]);
+  const id = /^banked (in-[\w-]+)/.exec(receipt)?.[1];
+  if (!id) throw Error('Missing bank receipt');
+  return id;
+}
+
+async function replayContexts() {
+  const recorded = JSON.parse(await readFile(output, 'utf8'));
+  const seeded = [];
+  for (const t of recorded.teaching) seeded.push({ ...t, id: await bankLesson(t.lesson) });
+  const fresh = await renderContexts(seeded);
+  for (const c of fixture.cases) {
+    for (const arm of arms) {
+      let expected = recorded.contexts[c.id][arm];
+      for (const [i, t] of recorded.teaching.entries()) {
+        expected = expected.replaceAll('[' + t.id + ']', '[' + seeded[i].id + ']');
+      }
+      if (fresh[c.id][arm] !== expected) throw Error('Native replay mismatch for ' + c.id + '/' + arm);
+    }
+  }
+  console.log('Reproduced all 21 context packets from the extracted lessons.');
+}
+
+async function generate() {
   await mkdir(join(scratch, 'codex'));
   await symlink(join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'auth.json'), join(scratch, 'codex/auth.json'));
   for (const h of fixture.histories) {
@@ -85,18 +121,11 @@ try {
     if (Object.keys(lesson).length !== keys.length || keys.some(k => typeof lesson[k] !== 'string' || !lesson[k].trim())) {
       throw Error('Invalid extracted lesson');
     }
-    const receipt = await native(bank, ['bank', ...keys.flatMap(k => ['--' + k, lesson[k]])]);
-    const id = /^banked (in-[\w-]+)/.exec(receipt)?.[1];
-    if (!id) throw Error('Missing bank receipt');
+    const id = await bankLesson(lesson);
     result.teaching.push({ history: h.id, initial, extraction, lesson, id });
     await save();
   }
-  const paste = 'Select only the methods applicable to the current request. Use none if none apply.\n' +
-    await native(bank, ['show', ...result.teaching.map(t => t.id)]);
-  for (const c of fixture.cases) {
-    const hook = store => native(store, ['prompt'], JSON.stringify({prompt: c.request}));
-    result.contexts[c.id] = { empty: await hook(empty), paste, live: await hook(bank) };
-  }
+  result.contexts = await renderContexts(result.teaching);
   await save();
   // One decision at a time per harness; both see the same briefs and independent turns.
   const streams = await Promise.all(Object.keys(models).map(async (host, h) => {
@@ -126,6 +155,11 @@ try {
   }));
   result.rows = streams.flat();
   await save();
+}
+
+try {
+  if (replay) await replayContexts();
+  else await generate();
 } finally {
   await rm(scratch, { recursive: true, force: true });
 }

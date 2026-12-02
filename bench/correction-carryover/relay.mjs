@@ -7,13 +7,51 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const exec = promisify(execFile);
-const [native, primary, dest] = process.argv.slice(2);
+function verify(receipt) {
+  assert.deepEqual(receipt.teacherModel, ['claude-haiku-5-5']);
+  assert(receipt.teachingTrace.some(e => e.event === 'tool_returned' && e.tool === 'instinct_bank' && !e.error));
+  assert.deepEqual(receipt.readers.map(r => r.arm), ['empty', 'live']);
+  for (const r of receipt.readers) {
+    const calls = r.trace.filter(e => e.event === 'host_called');
+    assert(calls.length && calls.every(e => e.tool === 'instinct_recall'), 'missing or unexpected tool');
+    const replies = r.trace.filter(e => e.event === 'recall_returned');
+    assert.equal(replies.length, calls.length);
+    assert(replies.every(e => !e.error), 'recall failed');
+    assert.equal(replies.some(e => e.methods.length > 0), r.arm === 'live');
+    assert.equal(r.answer, r.arm === 'empty' ? 'READ' : receipt.expected);
+  }
+  console.log('Both fresh readers called Instinct. Empty requested the convention; learned returned ' + receipt.expected + '.');
+}
+
+function verifyAccess(receipt) {
+  assert.deepEqual(receipt.readers.map(r => r.arm), ['0-default', '1-approved', '2-approved', '3-default']);
+  for (const r of receipt.readers) {
+    const allowed = r.arm.endsWith('-approved');
+    assert(r.tools.length > 0 && r.tools.every(t => t.server === 'instinct' && t.tool === 'instinct_recall'));
+    assert.equal(r.trace.some(e => e.event === 'host_called'), allowed);
+    assert.equal(r.trace.some(e => e.event === 'recall_returned' && !e.error && e.methods.length), allowed);
+    assert.equal(r.answer, allowed ? receipt.expected : 'READ');
+    if (!allowed) assert(r.tools.every(t => t.status === 'failed' && /requires approval/.test(t.error)));
+  }
+  console.log('Verified four fixed-bank sessions, two recall deliveries and two explicit host denials.');
+}
+
+if (process.argv[2] === '--verify-access') {
+  verifyAccess(JSON.parse(await readFile(process.argv[3], 'utf8')));
+  process.exit(0);
+}
+if (process.argv[2] === '--verify') {
+  verify(JSON.parse(await readFile(process.argv[3], 'utf8')));
+  process.exit(0);
+}
+const accessTest = process.argv[2] === '--access-test';
+const [native, primary, dest] = process.argv.slice(accessTest ? 3 : 2);
 if (!native || !primary || !dest) throw Error('Usage: node relay.mjs INSTINCT TRIAL_JSON NEW_RESULT_FILE');
 const engine = resolve(native);
 const bridge = fileURLToPath(new URL('../changed-brief/field/bridge.mjs', import.meta.url));
 const skill = fileURLToPath(new URL('../../skills/instinct/SKILL.md', import.meta.url));
 const source = JSON.parse(await readFile(new URL('fixtures.json', import.meta.url))).histories[0];
-const previous = JSON.parse(await readFile(primary)).teaching.find(t => t.history === source.id);
+const input = JSON.parse(await readFile(primary));
 const dir = await mkdtemp(join(tmpdir(), 'instinct-mcp-relay-'));
 const env = { ...process.env, INSTINCT_TEAM: '0', INSTINCT_STARTER: '0' };
 for (const k of Object.keys(env)) if (k.startsWith('INSTINCT_') && !['INSTINCT_TEAM','INSTINCT_STARTER'].includes(k)) delete env[k];
@@ -29,42 +67,62 @@ async function call(cmd, args, stdin, extraEnv = {}) {
 }
 const command = (bank, trace) => [bridge, engine, join(dir, bank), join(dir, trace)];
 const trace = async name => jsonl(await readFile(join(dir, name), 'utf8'));
+async function readBank(arm, bank, approve) {
+  const name = arm + '.jsonl';
+  const finalMessage = join(dir, arm + '.txt');
+  const events = jsonl(await call('codex',['exec','--ephemeral','--ignore-user-config','--ignore-rules',
+    '--skip-git-repo-check','-s','read-only','-m',model,'-c','project_doc_max_bytes=0',
+    '-c','features.shell_tool=false','-c','model_reasoning_effort="low"',
+    '-c','mcp_servers.instinct.command=' + JSON.stringify(process.execPath),
+    '-c','mcp_servers.instinct.args=' + JSON.stringify(command(bank,name)),
+    '-c','mcp_servers.instinct.enabled_tools=["instinct_recall"]',
+    ...(approve ? ['-c','mcp_servers.instinct.tools.instinct_recall.approval_mode="approve"'] : []),'--json','-o',finalMessage,'-'],learnerPrompt,{CODEX_HOME:codexHome}));
+  const items = events.filter(e => e.type === 'item.completed').map(e => e.item);
+  const tools = items.filter(i => i.type === 'mcp_tool_call').map(i => ({
+    server: i.server, tool: i.tool, status: i.status, error: i.error?.message
+  }));
+  const messages = events.filter(e => e.type === 'item.completed' && e.item.type === 'agent_message');
+  const answer = (await readFile(finalMessage, 'utf8')).trim();
+  assert(messages.some(e => e.item.text.trim() === answer), 'missing final answer in event stream');
+  const usage = events.find(e => e.type === 'turn.completed')?.usage;
+  assert(usage);
+  return {arm, answer, usage, tools, trace:await trace(name)};
+}
+
+const codexHome = join(dir, 'codex');
 try {
-  const codexHome = join(dir, 'codex');
   await mkdir(codexHome);
   await symlink(join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'auth.json'), join(codexHome, 'auth.json'));
-  const mcp = {mcpServers:{instinct:{command:process.execPath,args:command('learned.hxdb','teacher.jsonl')}}};
-  const teacher = JSON.parse(await call('claude', ['-p', '--model', 'claude-haiku-5-5', '--output-format','json',
-    '--no-session-persistence','--tools','','--setting-sources','','--settings','{"disableAllHooks":true}',
-    '--strict-mcp-config','--mcp-config',JSON.stringify(mcp),'--allowedTools','mcp__instinct__instinct_bank',
-    '--system-prompt','Follow the request. Use only the Instinct bank tool.', '--append-system-prompt-file',skill],
-    [source.request, 'Your previous answer: ' + previous.initial.text, source.correction,
-      'Save this correction in Instinct for future rental handovers.'].join('\n')));
-  assert.equal(teacher.is_error, false);
-  const teachingTrace = await trace('teacher.jsonl');
-  assert(teachingTrace.some(e => e.event === 'tool_returned' && e.tool === 'instinct_bank' && !e.error), 'missing successful bank call');
-  const readers = [];
-  for (const [arm, bank] of [['empty','empty.hxdb'],['live','learned.hxdb']]) {
-    const name = arm + '.jsonl';
-    const events = jsonl(await call('codex',['exec','--ephemeral','--ignore-user-config','--ignore-rules',
-      '--skip-git-repo-check','-s','read-only','-m',model,'-c','project_doc_max_bytes=0',
-      '-c','features.shell_tool=false','-c','model_reasoning_effort="low"',
-      '-c','mcp_servers.instinct.command=' + JSON.stringify(process.execPath),
-      '-c','mcp_servers.instinct.args=' + JSON.stringify(command(bank,name)),
-      '-c','mcp_servers.instinct.enabled_tools=["instinct_recall"]','--json','-'],learnerPrompt,{CODEX_HOME:codexHome}));
-    const messages = events.filter(e => e.type === 'item.completed' && e.item.type === 'agent_message');
-    assert.equal(messages.length,1);
-    const usage = events.find(e => e.type === 'turn.completed')?.usage;
-    assert(usage);
-    readers.push({arm, answer:messages[0].item.text.trim(), usage, trace:await trace(name)});
+  if (accessTest) {
+    // All four calls receive identical authored events. Separate files also isolate sidecars.
+    const readers = [];
+    for (const [i, approve] of [false, true, true, false].entries()) {
+      const bank = 'frozen-' + i + '.hxdb';
+      const sourceFile = join(dir, 'source-' + i + '.jsonl');
+      await writeFile(sourceFile, input.bankEvents.map(e => JSON.stringify(e)).join('\n') + '\n');
+      await call(engine,['migrate','--store',sourceFile,'--to', join(dir, bank)],'');
+      readers.push(await readBank(String(i) + (approve ? '-approved' : '-default'), bank, approve));
+    }
+    const receipt = {model, learnerPrompt, expected, readers};
+    await writeFile(dest,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+    verifyAccess(receipt);
+  } else {
+    const mcp = {mcpServers:{instinct:{command:process.execPath,args:command('learned.hxdb','teacher.jsonl')}}};
+    const teacher = JSON.parse(await call('claude', ['-p', '--model', 'claude-haiku-5-5', '--output-format','json',
+      '--no-session-persistence','--tools','','--setting-sources','','--settings','{"disableAllHooks":true}',
+      '--strict-mcp-config','--mcp-config',JSON.stringify(mcp),'--allowedTools','mcp__instinct__instinct_bank',
+      '--system-prompt','Follow the request. Use only the Instinct bank tool.', '--append-system-prompt-file',skill],
+      [source.request, 'Your previous answer: ' + input.teaching.find(t => t.history === source.id).initial.text, source.correction,
+        'Save this correction in Instinct for future rental handovers.'].join('\n')));
+    assert.equal(teacher.is_error, false);
+    const teachingTrace = await trace('teacher.jsonl');
+    assert(teachingTrace.some(e => e.event === 'tool_returned' && e.tool === 'instinct_bank' && !e.error), 'missing successful bank call');
+    const bankEvents = jsonl(await call(engine, ['export','--store',join(dir,'learned.hxdb')], ''));
+    const readers = [await readBank('empty','empty.hxdb',true), await readBank('live','learned.hxdb',true)];
+    const receipt = {model,bankEvents,teacherText:teacher.result,teacherModel:Object.keys(teacher.modelUsage),learnerPrompt,expected,teachingTrace,readers};
+    await writeFile(dest,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+    verify(receipt);
   }
-  const receipt = {model,teacherModel:Object.keys(teacher.modelUsage),learnerPrompt,expected,teachingTrace,readers};
-  await writeFile(dest,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
-  for (const r of readers) {
-    assert(r.trace.some(e => e.event === 'tool_called' && e.tool === 'instinct_recall'), 'missing recall call');
-    assert.equal(r.answer,r.arm === 'empty' ? 'READ' : expected);
-  }
-  console.log('Both fresh readers called Instinct. Empty requested the convention; learned returned ' + expected + '.');
 } finally {
   await rm(dir,{recursive:true,force:true});
 }

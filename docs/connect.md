@@ -83,6 +83,15 @@ args = ["mcp"]
 INSTINCT_STORE = "/home/you/.local/share/instinct/bank.hxdb"
 ```
 
+For unattended Codex runs, a listed server can still require an approval the session cannot ask for. If you see `MCP tool call requires approval, but approval policy is never` and you want this agent to recall from the configured bank unattended, scope that permission to recall:
+
+```toml
+[mcp_servers.instinct.tools.instinct_recall]
+approval_mode = "approve"
+```
+
+Check it with a fresh task whose answer depends on a saved convention. Look for a completed `instinct_recall` call and check the returned answer. We tested the setting with Codex CLI 0.172.0 and an isolated bank. [Cross-session test and receipts](../bench/correction-carryover/README.md)
+
 Or install the plugin from this repo. Tested here with a fresh `CODEX_HOME` (Codex CLI 0.172.0): the plugin installs, and `codex mcp list` shows the server enabled. Codex reads the repo's `.claude-plugin/marketplace.json` as a legacy marketplace file, so no extra manifest is needed:
 
 ```sh
