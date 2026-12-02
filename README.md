@@ -28,17 +28,18 @@ Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP ag
 **Install**
 
 ```sh
-cargo install --locked instinct-cli
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
 ```
 
-Then, in Claude Code, add the plugin. It warns before risky shell commands from the first one, and serves your lessons over MCP:
+Then add the Claude Code plugin. It warns before risky shell commands from the first one, and serves your lessons over MCP:
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
 
-Prebuilt binaries and other agents: [Install](#install).
+Inside a Claude Code session, the same steps are `/plugin marketplace add koscak-labs/instinct` and `/plugin install instinct@koscak-labs`. Windows, Rust and other agents: [Install](#install).
 
 - **About 82x fewer bytes per prompt** than the same lessons in a CLAUDE.md. [Memory-file bench](bench/flat-file/README.md)
 - **Killed shells fell from 8.4 a day to 0.3** with tripwires, 57 days on our own machine. [Field report](docs/field-report.md)
@@ -58,7 +59,7 @@ It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode a
 
 ## See it in 30 seconds
 
-Install first with `cargo install --locked instinct-cli` (or a prebuilt binary, see [Install](#install)). Then save a lesson and describe a situation where it applies:
+Install first with the prebuilt binary above (or build it, see [Install](#install)). Then save a lesson and describe a situation where it applies:
 
 ```sh
 export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"   # a throwaway bank for this try-out; skip it to use your real one
@@ -152,18 +153,7 @@ Set `INSTINCT_TEAM=0` to read your own bank only. Details in [docs/connect.md](d
 
 ### 1. Install the `instinct` command
 
-Every route below calls this command, so install it first. With Rust 1.89 or later:
-
-```sh
-cargo install --locked instinct-cli
-instinct demo
-```
-
-`instinct demo` uses a throwaway bank and shows what a fresh agent gets for a familiar request and for an unrelated one.
-
-#### Without Rust
-
-Download the script, read it, then run it:
+Every route below calls this command, so install it first. On Linux or macOS, download the script, read it, then run it:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
@@ -177,6 +167,17 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 ```
 
 The script downloads the binary for your system from the latest release, checks it against the release's `SHA256SUMS` and refuses to install on a mismatch. It puts `instinct` in `~/.local/bin` (`%LOCALAPPDATA%\instinct\bin` on Windows), tells you if that folder is not on your PATH, and changes nothing else. Set `INSTINCT_VERSION=v0.3.0` to pick a release and `INSTINCT_INSTALL_DIR` to pick the folder.
+
+#### With Rust
+
+Rust 1.89 or later builds it from the GitHub release tag. crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version:
+
+```sh
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+instinct demo
+```
+
+`instinct demo` uses a throwaway bank and shows what a fresh agent gets for a familiar request and for an unrelated one.
 
 ### 2. Choose where your lessons live
 
@@ -197,12 +198,14 @@ For most agents, one command adds the skill. Run it in your project and pick you
 npx skills add koscak-labs/instinct --skill instinct
 ```
 
-The skill tells your agent when to look up a lesson and when to save one. For MCP, hooks or an `AGENTS.md` block instead, see the next section. In Claude Code you can also install everything at once:
+The skill tells your agent when to look up a lesson and when to save one. For MCP, hooks or an `AGENTS.md` block instead, see the next section. In Claude Code you can also install everything at once, from a shell:
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
+
+Or inside a session: `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`.
 
 For the MCP server in Cursor or VS Code, one click adds it. Install the binary from step 1 first, because the buttons only register `instinct mcp`:
 
@@ -223,7 +226,7 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | Prompt hook | Claude Code (tested), plus Codex, Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
 | Tool hook (tripwire) | Claude Code and Codex (payload-tested) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
-| Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` |
+| Claude Code plugin | Claude Code | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add ...`, then `/plugin install ...`) |
 
 The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
 
