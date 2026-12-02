@@ -142,3 +142,46 @@ claim, never when `stop_hook_active` is true, no model calls.
 
 First run reported as-is. Any change to the target rules, phrases or windows afterward is labeled post-hoc, and the
 first-run numbers stay in `RESULTS.md`.
+
+---
+
+# Addendum 2: verify-before-done v3, "learned targets only" (replay only; pre-registered before it ran)
+
+Written after the v2 results and before any v3 code ran. Nothing is added to the product unless v3 passes.
+
+## The rule
+
+Typed-message targets are ignored. Targets come only from corrections:
+
+- When a typed correction (`corrections::correction`) in project P names a target (same target kinds and the same
+  extraction as v2), the target becomes **learned for P** from that moment on. Kept per project, newest 12.
+- At a later claim in project P (completion phrase, in a turn that changed something, as in v2): fire when at least
+  one target is learned for P at that moment and no tool call since the last edit touched any of them (the v2
+  "touched" test). Message targets shown: the three newest learned.
+- Learning is simulated **chronologically across all replayed sessions**, in timestamp order. A target is learned only at
+  its correction, so a claim before that correction, in any session, cannot fire on it. This is the miss the rule learns
+  from. The session of the first correction gets no earlier fire.
+- **Project** is the miner's dominant-keyword topic of the session (the topic of each session in the private
+  `verify-recur.jsonl` family, computed the same way for every non-headless Claude Code session). Sessions with no
+  topic keyword (`other`) neither learn nor fire. The topic table is private and passed to the script as a file.
+
+## Scoring (same definitions as v2)
+
+Same 41 target episodes (b to e), same headless exclusion, same windows: recall is a decision point in
+`(start - 1800 s, start]`; false triggers are decision points outside every labeled window of any class, per 100
+non-headless sessions.
+
+## Bars (fixed now)
+
+| Measure | Bar |
+|---|---|
+| Recall at the claim | at least 20% of the 41 |
+| False triggers outside labeled episodes | at most 3 per 100 sessions |
+| Cost per call | at most 3 ms; measured only if it is built, which happens only if both quality bars pass |
+
+**Secondary, not a bar:** time-weighted catch. Active minutes of the caught episodes (the labeler's `active_s`)
+against the number of fires outside labeled windows ("extra fires"), and minutes per extra fire.
+
+Run once, first run reported as-is. If it passes, it is wired behind `INSTINCT_DONE_GATE=3` on the bank (the
+correction prompt creates a lesson tagged `verify-on`). If it misses, it is written up in `RESULTS.md` and nothing
+ships; PR #116 stays a draft as the record.
