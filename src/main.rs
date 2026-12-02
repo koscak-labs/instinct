@@ -622,6 +622,10 @@ impl Discovery {
         s
     }
     /// Laplace-smoothed payoff rate: 0.5 for a fresh entry, -> 1.0 as recalls keep paying off.
+    fn proven_in_use(&self) -> bool {
+        self.hits >= 2 && self.strength() >= 0.6
+    }
+
     fn strength(&self) -> f32 {
         eligibility::strength(self.hits, self.misses)
     }
@@ -2054,7 +2058,7 @@ fn render_entry(d: &Discovery) -> String {
 /// A lesson that already paid off twice (the `instinct instincts` bar) is an instinct: tell the agent to
 /// act on it instead of re-checking the original evidence every time.
 fn validity_text(d: &Discovery) -> String {
-    if d.hits >= 2 && d.strength() >= 0.6 {
+    if d.proven_in_use() {
         format!("{VALID_PROVEN_HEAD}{} hits, {}{VALID_PROVEN_TAIL}", d.hits, d.misses)
     } else {
         format!(
@@ -2081,6 +2085,31 @@ fn decision_context(
         t.finish(methods.len(), out.len());
     }
     Ok(out)
+}
+
+/// A short, opt-in preflight after a user correction. Keep the entire applicability boundary or abstain.
+fn premortem(path: &PathBuf, situation: &str, scope: &eligibility::Scope) -> Result<String, String> {
+    if situation.trim().is_empty() {
+        return Err("premortem requires the user's correction via --q".into());
+    }
+    if !corrections::correction(situation) {
+        return Ok(String::new());
+    }
+    let methods = recall_methods(path, situation, 1, scope)?;
+    let Some(d) = methods.first() else { return Ok(String::new()) };
+    if !d.proven_in_use() || d.how.trim().is_empty() || d.found.trim().is_empty() {
+        return Ok(String::new());
+    }
+    let mut fields = vec![
+        ("id".into(), Json::Str(d.id.clone())),
+        ("previous_observation".into(), Json::Str(d.found.clone())),
+        ("check".into(), Json::Str(d.how.clone())),
+    ];
+    if !d.reconsider.is_empty() {
+        fields.push(("reconsider_if".into(), Json::Str(d.reconsider.clone())));
+    }
+    let packet = json_out(&Json::Obj(fields));
+    Ok(if packet.len() <= 320 { packet } else { String::new() })
 }
 
 const SELECT_FOR_TASK: &str = "Select only the methods applicable to the current request. Use none if none apply.";
@@ -2122,7 +2151,7 @@ fn decision_packet(methods: &[Discovery]) -> Json {
                 ("hits".into(), Json::Num(d.hits.into())),
                 ("misses".into(), Json::Num(d.misses.into())),
                 // Same bar as `instinct instincts`: paid off twice, strength 0.6 or more. Hosts can act on it.
-                ("proven".into(), Json::Bool(d.hits >= 2 && d.strength() >= 0.6)),
+                ("proven".into(), Json::Bool(d.proven_in_use())),
                 (
                     "evidence_status".into(),
                     Json::Str(
@@ -2715,6 +2744,7 @@ maintenance
   export | migrate --to NEW.hxdb | reembed [--when]
   retract hit|miss ID | unsupersede ID | review ID --state quarantined --reason WHY --source-ref REF
   default ID --project P (--instruction TEXT --source-ref REF | --clear)
+  premortem --q CORRECTION  one previously successful check (JSON), or no output
   dream --q USUAL --changed EXCEPTION | decide --q SITUATION
   bank scope options: --project P --persona P --applicability-harness H --applicability-version V
                       --applicability-machine M --reconsider R
@@ -2775,7 +2805,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
-        "migrate", "export", "bank", "default", "dream", "decide", "prompt", "recall", "show", "review", "hit", "miss",
+        "migrate", "export", "bank", "default", "dream", "decide", "premortem", "prompt", "recall", "show", "review", "hit", "miss",
         "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
     ];
     if !STORE_CMDS.contains(&cmd) {
@@ -2860,6 +2890,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             &a.text("changed", &mut stdin_used)?,
             &eligibility::env_scope(),
         )?,
+        "premortem" => premortem(&path, &a.text("q", &mut stdin_used)?, &eligibility::env_scope())?,
         "decide" => decision_context(
             &path,
             &a.text("q", &mut stdin_used)?,

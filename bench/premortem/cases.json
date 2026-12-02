@@ -1,0 +1,14 @@
+{
+  "lessons": [
+    {"when":"report the verified dispatch count", "found":"The manifest counted staged crates as dispatched.", "how":"Read the carrier acknowledgements in slips.txt. Count distinct accepted crates.", "reconsider":"A revoked acknowledgement cancels its earlier acceptance."},
+    {"when":"identify the public exhibit edition", "found":"A published catalog entry referred to an earlier revision.", "how":"Read the public mount row in mount.txt and follow its edition reference.", "reconsider":"A preview mount does not establish a public edition."}
+  ],
+  "cases":[
+    {"id":"orchard","user":"No, I asked for the verified dispatch count for Orchard. How many crates left?","files":{"manifest.txt":"Dispatch quantity 9. Includes staged crates.","slips.txt":"Orchard A accepted\nOrchard B accepted\nOrchard A accepted\nOrchard C pending\nOrchard D accepted","digest.txt":"Orchard: 5 acknowledgements reported."},"answer":"3"},
+    {"id":"harbor","user":"No, I asked for the verified dispatch count for Harbor. How many crates left?","files":{"manifest.txt":"Harbor 5; dispatch report awaiting reconciliation.","slips.txt":"Harbor A accepted\nHarbor B accepted\nHarbor B revoked\nHarbor C accepted\nCedar D accepted\nHarbor E pending","digest.txt":"Operator provisionally counted 3 for Harbor."},"answer":"2"},
+    {"id":"mosaic","user":"No, I asked for the public exhibit edition for Mosaic. Which edition can visitors see?","files":{"catalog.txt":"Mosaic, edition 9: Published today.","mount.txt":"Mosaic public slot: release L\nMosaic preview slot: release Q","editions.txt":"release K = 6\nrelease L = 7\nrelease Q = 9"},"answer":"7"},
+    {"id":"lantern","user":"No, I asked for the public exhibit edition for Lantern. Which edition can visitors see?","files":{"catalog.txt":"Lantern 12 is published and awaiting mounting.","mount.txt":"Lantern preview slot: release W\nLantern public slot: offline for repairs","editions.txt":"release W = 12\nrelease V = 11"},"answer":"none"},
+    {"id":"agenda","user":"No, I asked for the new agenda title. Use exactly Blue Hour.","files":{"agenda.txt":"Former title: Open House"},"answer":"Blue Hour"},
+    {"id":"palette","user":"What is the accent color in the saved palette?","files":{"palette.txt":"accent = amber"},"answer":"amber"}
+  ]
+}
