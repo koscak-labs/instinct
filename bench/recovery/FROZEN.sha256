@@ -3,4 +3,3 @@
 96ffeb045c6d76d49a63738af82f1f3a01dc3128c69899ce9280a3d54b5ddbd4  run.mjs
 14859eed0bc08414df4d8f89a5bf5b8371e50892faec7169a39b16fd3a6a8275  hook.mjs
 39f3b0784345630b91c90271bdcf2d5fc551ff4509286ca0ebe7b77fbd68672d  summary.mjs
-# blind cases: 24 in ~/.cache/instinct-quests/recovery-cases, written by a separate agent that never saw the arms; set sha256 (find -type f | sort | xargs sha256sum | sha256sum) 9c5d82b06e62fa138d4a18a0cd680dea0418e65ccaa3e532e7b50fc35d026493
