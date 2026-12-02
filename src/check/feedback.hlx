@@ -12,6 +12,16 @@ TAA # pub(crate) fn fingerprint(d: &Discovery) -> String {
 TAA #     hash(&object(vec![("domain",s("instinct.lesson-check-binding/v1")),("id",s(&d.id)),("title",s(&d.title)),("when",s(&d.when)),("found",s(&d.found)),("how",s(&d.how)),("evidence",s(&d.evidence)),("reconsider",s(&d.reconsider)),("tags",s(&d.tags)),("scope",scope(d)),("source",s(&d.meta.source)),("valid_until",s(d.meta.valid_until.to_string()))]))
 TAA # }
 TAA # fn sidecar(path: &PathBuf) -> PathBuf { let mut p=path.as_os_str().to_owned(); p.push(".capabilities.hxdb"); PathBuf::from(p) }
+TAA # fn bank_binding(path: &PathBuf) -> Result<String,String> {
+TAA #     let canonical = std::fs::canonicalize(path).map_err(|_| "cannot resolve bank binding; nothing recorded")?;
+TAA #     let mut bytes = b"instinct.bank-location/v1\0".to_vec();
+TAA #     bytes.extend_from_slice(canonical.as_os_str().as_encoded_bytes());
+TAA #     Ok(digest::hex(&digest::sha256(&bytes)))
+TAA # }
+TAA # fn binding_refusal(path: &PathBuf, id: &str) -> String {
+TAA #     let quote = |v: &str| format!("'{}'", v.replace('\'', "'\\''"));
+TAA #     format!("bank binding differs or is missing; nothing recorded. Reattach with an explicitly approved policy on stdin: instinct check attach --lesson {} --store {} --input -", quote(id), quote(&path.to_string_lossy()))
+TAA # }
 TAA # fn strict(bytes: &[u8]) -> Result<Json,String> { json::parse(bytes)?; parse_json(std::str::from_utf8(bytes).map_err(|_|"invalid UTF-8")?) }
 TAA # fn canonical(v: &Json) -> Json { match v { Json::Obj(o)=>{let mut o:Vec<_>=o.iter().map(|(k,v)|(k.clone(),canonical(v))).collect();o.sort_by(|a,b|a.0.cmp(&b.0));Json::Obj(o)}, Json::Arr(a)=>Json::Arr(a.iter().map(canonical).collect()), other=>other.clone() } }
 TAA # fn canonical_policy(mut p: Json) -> Json { if let Json::Obj(o)=&mut p { for(k,v)in o.iter_mut(){if matches!(k.as_str(),"allowed"|"required"){if let Json::Arr(a)=v{a.sort_by(|x,y|x.as_str().cmp(&y.as_str()));}}} } canonical(&p) }
@@ -38,10 +48,10 @@ TAA #     while i<args.len(){let k=args[i].as_str();if !matches!(k,"--lesson"|"-
 TAA #     let id=*opts.get("--lesson").ok_or("attach requires --lesson")?;let path=PathBuf::from(opts.get("--store").ok_or("attach requires explicit --store")?);let input=*opts.get("--input").ok_or("attach requires --input")?;
 TAA #     let mut raw=Vec::new();if input=="-"{std::io::stdin().lock().take((json::MAX_BYTES+1)as u64).read_to_end(&mut raw).map_err(|_|"cannot read attachment input")?;}else{std::fs::File::open(input).map_err(|_|"cannot open attachment input")?.take((json::MAX_BYTES+1)as u64).read_to_end(&mut raw).map_err(|_|"cannot read attachment input")?;}
 TAA #     let _bank=journal::identity_lock(&path)?;let d=lesson(&path,id)?;let policy=valid_policy(&raw,&d)?;
-TAA #     let fp=fingerprint(&d);let ph=hash(&policy);let previous=attachment(&path,id)?;
-TAA #     if previous.as_ref().is_some_and(|a|text(a,"lesson_fingerprint")==fp&&text(a,"policy_sha256")==ph){return Ok(format!("check already attached to {id}"))}
+TAA #     let fp=fingerprint(&d);let ph=hash(&policy);let binding=bank_binding(&path)?;let previous=attachment(&path,id)?;
+TAA #     if previous.as_ref().is_some_and(|a|text(a,"bank_binding")==binding&&text(a,"lesson_fingerprint")==fp&&text(a,"policy_sha256")==ph){return Ok(format!("check already attached to {id}"))}
 TAA #     let revision=previous.as_ref().and_then(|a|a.get("revision")).and_then(Json::as_f64).unwrap_or(0.0)as u64+1;
-TAA #     let event=object(vec![("schema",s("instinct.check-attachment/v1")),("lesson_id",s(id)),("lesson_fingerprint",s(fp)),("policy_sha256",s(ph)),("revision",Json::Num(revision as f64)),("policy",policy)]);
+TAA #     let event=object(vec![("schema",s("instinct.check-attachment/v1")),("bank_binding",s(binding)),("lesson_id",s(id)),("lesson_fingerprint",s(fp)),("policy_sha256",s(ph)),("revision",Json::Num(revision as f64)),("policy",policy)]);
 TAA #     let p=sidecar(&path);let _side=journal::identity_lock(&p)?;append(&p,&json_out(&event))?;Ok(format!("check attached to {id}"))
 TAA # }
 TAA # fn verification_digest(v:&Json)->String {if let Json::Obj(o)=v{hash(&canonical(&Json::Obj(o.iter().filter(|(k,_)|k!="receipt_sha256").cloned().collect())))}else{String::new()}}
@@ -61,6 +71,7 @@ TAA #     if !trusted||root.is_empty()||key.trim().is_empty(){return Err("checke
 TAA #     let key=key.trim();let _lock=journal::identity_lock(path)?;let d=lesson(path,id)?;
 TAA #     eligibility::scope_check(&d.meta,&eligibility::env_scope(),now_secs()).map_err(|r|format!("check scope refused: {r}"))?;
 TAA #     let a=attachment(path,id)?.ok_or("lesson has no attached check; nothing recorded")?;
+TAA #     if text(&a,"bank_binding")!=bank_binding(path)? { return Err(binding_refusal(path,id)); }
 TAA #     let fp=fingerprint(&d);if text(&a,"lesson_fingerprint")!=fp{return Err("lesson changed since check attachment; reattach before verification".into())}
 TAA #     if let Some(prior)=d.outcomes.get(key){if *prior!=Some(true){return Err("outcome already has a conflicting verdict; nothing recorded".into())}return Ok(format!("outcome already recorded for {id}"))}
 TAA #     let policy=a.get("policy").ok_or("attachment policy missing")?;if hash(policy)!=text(&a,"policy_sha256"){return Err("attachment fingerprint mismatch".into())}

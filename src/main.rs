@@ -23,6 +23,8 @@ mod meter;
 mod eval;
 mod mine;
 mod scan;
+#[allow(dead_code)]
+mod last_turn;
 mod starter;
 mod rehearsal;
 mod trust;
@@ -2749,7 +2751,10 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     escape_json(&format!("{body}{extra}"))
                 )
             }
-            "tools/list" => format!("{{\"tools\":{}}}", tool_schema().replace('\n', "")),
+            "tools/list" => {
+                let existing = tool_schema().replace('\n', "");
+                format!("{{\"tools\":{},{}]}}", existing.trim_end_matches(']'), check::mcp::SCHEMA)
+            },
             "tools/call" => {
                 let p = msg.get("params");
                 let name = p
@@ -2757,7 +2762,11 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .and_then(Json::as_str)
                     .unwrap_or("");
                 let (text, picked, err) =
-                    match mcp_call(&mut cache, path, name, p.and_then(|p| p.get("arguments"))) {
+                    match if name == "instinct_check" {
+                        check::mcp::call_wire(&line)
+                    } else {
+                        mcp_call(&mut cache, path, name, p.and_then(|p| p.get("arguments")))
+                    } {
                         Ok((t, ids)) => (t, ids, false),
                         Err(e) => (e, Vec::new(), true),
                     };

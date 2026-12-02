@@ -1,0 +1,30 @@
+# Small explicit research-to-check demonstration, not held-out benefit evidence.
+TAA # #[path = "../../src/check/json.rs"]
+TAA # #[allow(dead_code)]
+TAA # mod json;
+TAA # use json::J;
+TAA # use std::{collections::BTreeSet,io::Write,process::{Command,Stdio}};
+TAA # fn field<'a>(v:&'a J,k:&str)->&'a J { if let J::Obj(o)=v { &o.iter().find(|(key,_)|key==k).expect("missing field").1 } else { panic!("expected object") } }
+TAA # fn arr(v:&J)->&[J] { if let J::Arr(a)=v {a} else {panic!("expected array")} }
+TAA # fn text(v:&J)->&str {if let J::Str(s)=v{s}else{panic!("expected string")}}
+TAA # fn quote(s:&str)->String {let mut out=String::from("\"");for c in s.chars(){match c{'"'=>out.push_str("\\\""),'\\'=>out.push_str("\\\\"),'\n'=>out.push_str("\\n"),'\r'=>out.push_str("\\r"),'\t'=>out.push_str("\\t"),c if c<' '=>out.push_str(&format!("\\u{:04x}",c as u32)),c=>out.push(c)}}out.push('"');out}
+TAA # fn pairs(v:&J)->BTreeSet<(String,String)> {arr(v).iter().map(|p|{let a=arr(p);assert_eq!(a.len(),2);(text(&a[0]).into(),text(&a[1]).into())}).collect()}
+TAA # fn encoded(set:&BTreeSet<(String,String)>)->String {format!("[{}]",set.iter().map(|(a,b)|quote(&format!("[{},{}]",quote(a),quote(b)))).collect::<Vec<_>>().join(","))}
+TAA # fn run(bin:&str,args:&[&str],input:&str)->String {let mut c=Command::new(bin);for(k,_)in std::env::vars_os(){if k.to_string_lossy().starts_with("INSTINCT_"){c.env_remove(k);}}static NEXT:std::sync::atomic::AtomicUsize=std::sync::atomic::AtomicUsize::new(0);let home=std::env::temp_dir().join(format!("instinct-bridge-{}-{}",std::process::id(),NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed)));std::fs::create_dir(&home).expect("fresh fixture directory");let mut child=c.args(args).env("HOME",&home).env("XDG_DATA_HOME",&home).env("LOCALAPPDATA",&home).env("INSTINCT_STORE",home.join("absent.hxdb")).env("INSTINCT_STARTER","0").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().expect("spawn");child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();let out=child.wait_with_output().unwrap();assert!(!home.join("absent.hxdb").exists(),"pure check wrote a bank");std::fs::remove_dir(&home).expect("pure check left no files");assert!(out.status.success(),"{}",String::from_utf8_lossy(&out.stderr));String::from_utf8(out.stdout).unwrap()}
+TAA # fn main() {
+TAA #     let args:Vec<String>=std::env::args().collect();assert_eq!(args.len(),2,"usage: intuition-bridge CHECK_BINARY");
+TAA #     let fixture=include_str!("intuition-bridge.json");let input=json::parse(fixture.as_bytes()).unwrap();
+TAA #     let prediction=json::parse(include_bytes!("intuition-hypothesis.json")).unwrap();
+TAA #     let level=arr(field(&prediction,"levels")).iter().find(|v|text(field(v,"name"))=="second").unwrap();assert_eq!(text(field(level,"status")),"hypothesis");let guessed=pairs(field(level,"pairs"));
+TAA #     // Independent target oracle: explicit four-step traversal, NOT the learned composition implementation.
+TAA #     let edges=pairs(field(field(field(&input,"target"),"relations"),"step"));let mut observed=BTreeSet::new();
+TAA #     for start in edges.iter().map(|(a,_)|a).collect::<BTreeSet<_>>() {let mut frontier=BTreeSet::from([start.clone()]);for _ in 0..4 {frontier=edges.iter().filter(|(a,_)|frontier.contains(a)).map(|(_,b)|b.clone()).collect();}for end in frontier {observed.insert((start.clone(),end));}}
+TAA #     assert!(!guessed.is_empty());
+TAA #     let broken=BTreeSet::new();
+TAA #     for (label,actual,complete,want) in [("observed target",&observed,true,"pass"),("hidden final stop",&broken,true,"fail"),("unmeasured target",&observed,false,"abstain")] {
+TAA #         let request=format!(r#"{{"check":{{"schema":"instinct.check/v1","id":"predicted-endpoints","revision":1,"inputs":{{"predicted":"set<string>","observed":"set<string>"}},"claim":{{"op":"eq","left":{{"fact":"predicted"}},"right":{{"fact":"observed"}}}},"required_conditions":["complete-target-measurement"]}},"facts":{{"predicted":{},"observed":{}}},"conditions":{{"complete-target-measurement":{complete}}}}}"#,encoded(&guessed),encoded(actual));
+TAA #         let wire=format!("{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{{\"name\":\"instinct_check\",\"arguments\":{{\"operation\":\"run\",\"request_json\":{}}}}}}}\n",quote(&request));
+TAA #         let response=run(&args[1],&["mcp"],&wire);let response=json::parse(response.trim().as_bytes()).unwrap();let result=field(&response,"result");let raw=text(field(&arr(field(result,"content"))[0],"text"));let checked=json::parse(raw.as_bytes()).unwrap();let got=text(field(&checked,"verdict"));assert_eq!(got,want);assert_eq!(text(field(&checked,"authorization")),"not_evaluated");println!("{label}: hypothesis -> {got}");
+TAA #     }
+TAA #     println!("PASS 3 controls; demonstration only, no cross-domain utility or learning gain claimed");
+TAA # }

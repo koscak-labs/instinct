@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const PACK: usize = 36;
+const PACK: usize = 40;
 const RM_RF: &str = "rm -rf \"$BUILD_DIR\"/*";
 
 fn bin() -> &'static str {
@@ -247,7 +247,7 @@ fn a_seeded_bank_gets_no_removal_advice_for_the_starter_tripwires() {
         let o = b.run(b.cmd(args), "");
         assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
         let out = text(&o);
-        assert!(out.contains("36"), "the eval saw the bank: {out}");
+        assert!(out.contains(&PACK.to_string()), "the eval saw the bank: {out}");
         assert!(!out.contains("--apply-quarantine"), "{out}");
         assert!(!out.contains("--state quarantined"), "{out}");
         assert!(!out.contains("say nearly the same thing"), "{out}");

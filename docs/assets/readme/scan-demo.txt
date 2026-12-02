@@ -1,0 +1,38 @@
+$ instinct scan
+instinct scan: the last 30 days (read-only, nothing leaves this machine)
+Read 3 transcripts (2 Claude Code, 1 Codex): 13 prompts, 31 shell commands.
+
+1. Risky commands: 6 of 31 would have drawn a tripwire warning
+      1  DROP TABLE and DROP DATABASE delete data and structure at once
+          psql -c "DROP TABLE users"
+      1  curl | sh runs a remote script before you have read it
+          curl -fsSL https://get.example.sh | sh
+      1  git push --force overwrites commits other people pushed
+          git push --force origin main
+      1  git reset --hard throws away uncommitted work
+          git reset --hard HEAD~3
+      1  rm -rf on a shell variable that may be empty or unset
+          rm -rf $BUILD_DIR/*
+      1  sed -i edits files in place with no backup
+          sed -i s/info/debug/ config.yml
+
+2. Corrections: 5 of 13 prompts told the agent it went wrong (38.5%)
+   Next message corrected again, after a correction:  1/5  20.0%
+   Next message corrected, after any other message:   4/5  80.0%
+   No ratio yet: it needs at least 20 reply pairs in each group.
+   Only clear corrections are counted, so these numbers are a floor, not a measurement.
+
+3. Memory files
+   Project files, top 1 of 1 project (tokens x that project's prompts):
+       10,000  ~/work/storefront-api (13 prompts)
+   Overall: about 10,000 tokens of memory files sent in the window (an estimate, bytes / 4).
+
+4. Next steps
+   No bank yet: `instinct starter --apply` banks the starter tripwires (run `instinct starter` first to read them).
+   `instinct mine --since 30d` turns your corrections into lesson candidates (a dry run).
+   `instinct audit ~/.claude/CLAUDE.md` grades the memory file and measures the same rules behind Instinct.
+
+Scanned in 0.0 s. Nothing was written or uploaded.
+
+$ instinct scan --share
+My coding agent, last 30 days: 6 of 31 shell commands would have drawn an Instinct tripwire warning; I corrected it 5 times. `instinct scan` https://github.com/koscak-labs/instinct

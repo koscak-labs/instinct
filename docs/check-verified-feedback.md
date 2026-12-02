@@ -27,6 +27,12 @@ CLI attachment requires explicit store for clarity in the first version; other c
 
 Use `<bank>.capabilities.hxdb` via existing private journal primitives, with a versioned attachment event containing lesson ID, immutable lesson-content fingerprint, exact scope, adapter/check revision, canonical policy and its digest. No plaintext secrets or root paths in normal display; sidecar remains private. Binding a changed lesson with a reused ID must invalidate the attachment. Duplicate identical attachment is idempotent; replacing policy is explicit new revision and changes its fingerprint.
 
+Attachments also carry `bank_binding`, a domain-separated SHA-256 of the canonical bank location. Copied sidecars and moved banks require an explicit `check attach` in the destination before a new verified hit; the refusal prints a reattach command accepting an approved policy on stdin. Relative and absolute spellings of the same location agree. A bank reached through a symlink binds to its canonical target: moving that target requires reattachment, while renaming the symlink does not change the binding. The sidecar is still located beside the supplied bank path, so an alias must also have its attachment sidecar available there. Older attachments without this field also require reattachment. Ordinary lesson reads and claimed feedback remain unchanged.
+
+A trusted local writer can edit the metadata; this binding is not authentication.
+Replacing a bank at the same path is not a new identity.
+The private location digest is not a secret-hiding guarantee and must not be published as anonymous data.
+
 Keep verified outcomes atomic in the existing bank's single `hit` journal event: add optional namespaced check receipt metadata only for the new path. This avoids separate receipt/hit writes. Older readers must still count that event as a hit but must not claim verification; no new legacy state enum. A validated attachment is a prerequisite, not a second transaction to commit alongside the hit.
 
 Acquire the existing bank identity lock for attachment and verified feedback, with a fixed lock order (bank before sidecar). Do not invoke existing `op_mark` while already holding its lock; factor only the common append helper if needed, preserving old behavior/output. Observation is bounded; holding the identity lock during observation prevents in-process attachment/lesson changes, not external filesystem mutation. Re-read attachment and lesson identity under the same lock before recording.

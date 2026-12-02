@@ -1,0 +1,84 @@
+# Read-only bounded last-turn facts. Internal API only; no hook output or automatic reads.
+TAA # use super::{Json,mine,scan};
+TAA # use super::check::json::{self,J};
+TAA # use std::{fs::File,io::{Read,Seek,SeekFrom},path::Path};
+TAA # pub(crate) const MAX_TAIL:usize=4*1024*1024;
+TAA # const CHUNK:usize=16*1024;
+TAA # const MAX_TOOLS:usize=1024;
+TAA # const MAX_ITEMS:usize=128;
+TAA # #[cfg(test)]
+TAA # #[path="last_turn_tests.rs"]
+TAA # mod tests;
+TAA # #[derive(Debug,Default,PartialEq)]
+TAA # pub(crate) struct Facts {
+TAA #     pub files_written:Vec<String>,
+TAA #     pub files_read:Vec<String>,
+TAA #     pub shell_reads:Vec<String>,
+TAA #     pub commands:Vec<String>,
+TAA #     pub tool_call_count:usize,
+TAA #     pub read_before_first_edit:bool,
+TAA #     pub wall_time_ms:Option<u64>,
+TAA #     pub bytes_read:usize,
+TAA # }
+TAA # fn text<'a>(v:&'a Json,key:&str)->&'a str{v.get(key).and_then(Json::as_str).unwrap_or("")}
+TAA # fn convert(v:J)->Json{match v{J::Null=>Json::Null,J::Bool(x)=>Json::Bool(x),J::Num(n)=>Json::Num(n.parse().unwrap_or(f64::NAN)),J::Str(s)=>Json::Str(s),J::Arr(a)=>Json::Arr(a.into_iter().map(convert).collect()),J::Obj(o)=>Json::Obj(o.into_iter().map(|(k,v)|(k,convert(v))).collect())}}
+TAA # fn parse(bytes:&[u8])->Option<Json>{json::parse(bytes).ok().map(convert)}
+TAA # fn excluded(v:&Json)->bool{matches!(v.get("isSidechain"),Some(Json::Bool(true)))||matches!(v.get("isMeta"),Some(Json::Bool(true)))||matches!(v.get("isCompactSummary"),Some(Json::Bool(true)))||matches!(v.get("isVisibleInTranscriptOnly"),Some(Json::Bool(true)))}
+TAA # fn assistant(v:&Json)->bool{text(v,"type")=="assistant"||(text(v,"type")=="response_item"&&v.get("payload").is_some_and(|p|matches!(text(p,"type"),"function_call"|"custom_tool_call")||(text(p,"type")=="message"&&text(p,"role")=="assistant")))}
+TAA # #[derive(Clone)] struct Call { name:String, input:Json }
+TAA # fn calls(v:&Json)->Option<Vec<Call>>{
+TAA #     let mut out=Vec::new();
+TAA #     if text(v,"type")=="assistant"{if let Some(Json::Arr(blocks))=v.get("message").and_then(|m|m.get("content")){for b in blocks{if text(b,"type")=="tool_use"{out.push(Call{name:text(b,"name").into(),input:b.get("input").cloned().unwrap_or(Json::Null)});}}}}
+TAA #     else if text(v,"type")=="response_item"{if let Some(p)=v.get("payload"){if text(p,"type")=="function_call"{let input=parse(text(p,"arguments").as_bytes())?;out.push(Call{name:text(p,"name").into(),input});}else if text(p,"type")=="custom_tool_call"{out.push(Call{name:text(p,"name").into(),input:Json::Str(text(p,"input").into())});}}}
+TAA #     Some(out)
+TAA # }
+TAA # fn add(out:&mut Vec<String>,value:&str)->Option<()>{if value.is_empty(){return Some(())}if value.len()>4096{return None}if !out.iter().any(|x|x==value){if out.len()>=MAX_ITEMS{return None}out.push(value.into());}Some(())}
+TAA # fn patch_files(raw:&str,out:&mut Vec<String>)->Option<()>{for line in raw.lines(){for prefix in ["*** Add File: ","*** Update File: ","*** Delete File: ","*** Move to: "]{if let Some(p)=line.strip_prefix(prefix){add(out,p)?;}}}Some(())}
+TAA # fn shell_paths(cmd:&str)->Vec<String>{
+TAA #     // This is a conservative simple-command recognizer, not a shell interpreter.
+TAA #     if cmd.len()>8192||cmd.chars().any(|c|matches!(c,';'|'|'|'&'|'('|')'|'<'|'>'|'`'|'$'|'\\'|'\n'|'\r'|'*'|'?'|'['|']'|'{'|'}'|'~')){return vec![]}
+TAA #     let mut words=Vec::new();let mut word=String::new();let mut quote=None;
+TAA #     for c in cmd.chars(){if let Some(q)=quote{if c==q{quote=None}else{word.push(c)}}else if c=='\''||c=='"'{quote=Some(c)}else if c.is_whitespace(){if !word.is_empty(){words.push(std::mem::take(&mut word));}}else{word.push(c)}}if quote.is_some(){return vec![]}if !word.is_empty(){words.push(word)}
+TAA #     let Some(program)=words.first().and_then(|w|w.rsplit('/').next())else{return vec![]};let args=&words[1..];
+TAA #     let mut i=0;let mut pattern=false;let mut paths=Vec::new();
+TAA #     if program=="sed"{if args.len()<3||args[0]!="-n"{return vec![]}let script=&args[1];if !script.ends_with('p')||script.len()<2||!script[..script.len()-1].chars().all(|c|c.is_ascii_digit()||c==','){return vec![]}i=2;}
+TAA #     else{if !matches!(program,"cat"|"head"|"tail"|"less"|"grep"|"rg"|"egrep"|"fgrep"|"zgrep")||!super::tripwire::command_words(cmd).is_empty(){return vec![]}}
+TAA #     while i<args.len(){let arg=&args[i];if arg=="--"{i+=1;for p in &args[i..]{if matches!(program,"grep"|"rg"|"egrep"|"fgrep"|"zgrep")&&!pattern{pattern=true}else if !p.is_empty()&&p!="-"{paths.push(p.clone())}}break}
+TAA #         if arg.starts_with('-'){let safe=match program{"cat"=>matches!(arg.as_str(),"-n"|"-b"|"-s"|"-v"|"-A"),"less"=>matches!(arg.as_str(),"-N"|"-F"|"-S"|"-R"),"head"|"tail"=>{if matches!(arg.as_str(),"-n"|"-c"){i+=1;if !args.get(i).is_some_and(|s|s.chars().all(|c|c.is_ascii_digit()||c=='+'||c=='-')){return vec![]}true}else{arg.len()>1&&arg[1..].chars().all(|c|c.is_ascii_digit())||matches!(arg.as_str(),"-q"|"-v")}},"grep"|"rg"|"egrep"|"fgrep"|"zgrep"=>matches!(arg.as_str(),"-n"|"-i"|"-v"|"-F"|"-E"|"-H"|"-h"|"-l"|"--line-number"),_=>false};if !safe{return vec![]}}
+TAA #         else if matches!(program,"grep"|"rg"|"egrep"|"fgrep"|"zgrep")&&!pattern{pattern=true}else if arg!="-"&&!arg.is_empty(){paths.push(arg.clone())}i+=1;}
+TAA #     if matches!(program,"grep"|"rg"|"egrep"|"fgrep"|"zgrep")&&!pattern{return vec![]}paths
+TAA # }
+TAA # fn summarize(calls:Vec<Call>,wall:Option<u64>,bytes:usize)->Option<Facts>{
+TAA #     let mut f=Facts{wall_time_ms:wall,bytes_read:bytes,..Facts::default()};let mut read=false;let mut edited=false;
+TAA #     for call in calls{f.tool_call_count+=1;if f.tool_call_count>MAX_TOOLS{return None}let name=call.name.rsplit(['.',':']).next().unwrap_or(&call.name);let input=&call.input;
+TAA #         if matches!(name,"Read"|"read_file"){let path=if text(input,"file_path").is_empty(){text(input,"path")}else{text(input,"file_path")};if !path.is_empty(){add(&mut f.files_read,path)?;read=true;}}
+TAA #         if matches!(name,"Edit"|"Write"|"MultiEdit"|"apply_patch"){if !edited{f.read_before_first_edit=read;edited=true;}if name=="apply_patch"{let raw=if let Json::Str(s)=input{s.as_str()}else{["patch","input"].iter().map(|k|text(input,k)).find(|x|!x.is_empty()).unwrap_or("")};patch_files(raw,&mut f.files_written)?;}else{let path=if text(input,"file_path").is_empty(){text(input,"path")}else{text(input,"file_path")};add(&mut f.files_written,path)?;}}
+TAA #         if matches!(name,"Bash"|"shell"|"shell_command"|"exec_command"){let cmd=match input.get("command").or_else(||input.get("cmd")){Some(Json::Str(s))=>s.as_str(),Some(Json::Arr(a))=>a.last().and_then(Json::as_str).unwrap_or(""),_=>""};if !cmd.is_empty(){for path in shell_paths(cmd){add(&mut f.shell_reads,&path)?;}let redacted=scan::redact_snippet(cmd);let clipped:String=redacted.chars().take(80).collect();add(&mut f.commands,&clipped)?;}}
+TAA #     }Some(f)
+TAA # }
+TAA # // Strict UTC timestamps, milliseconds; unsupported/missing timestamps remain unknown.
+TAA # fn timestamp(v:&Json)->Option<i64>{let s=text(v,"timestamp");let b=s.as_bytes();if b.len()<20||b[4]!=b'-'||b[7]!=b'-'||b[10]!=b'T'||b[13]!=b':'||b[16]!=b':'||*b.last()?!=b'Z'{return None}let n=|start:usize,len:usize|->Option<i64>{let bytes=b.get(start..start+len)?;if !bytes.iter().all(u8::is_ascii_digit){return None}std::str::from_utf8(bytes).ok()?.parse().ok()};let(mut y,m,d)=(n(0,4)?,n(5,2)?,n(8,2)?);let(h,min,sec)=(n(11,2)?,n(14,2)?,n(17,2)?);if !(1..=12).contains(&m)||h>23||min>59||sec>59{return None}let leap=y%4==0&&(y%100!=0||y%400==0);let mdays=match m{2=>if leap{29}else{28},4|6|9|11=>30,_=>31};if d<1||d>mdays{return None}let millis=if b.len()==20{0}else{if b[19]!=b'.'{return None}let frac=&b[20..b.len()-1];if frac.is_empty()||frac.len()>9||!frac.iter().all(u8::is_ascii_digit){return None}frac.iter().take(3).fold(0i64,|a,x|a*10+(x-b'0')as i64)*10i64.pow(3-frac.len().min(3)as u32)};y-=i64::from(m<=2);let era=y.div_euclid(400);let yo=y-era*400;let mp=m+if m>2{-3}else{9};let doy=(153*mp+2)/5+d-1;let days=era*146097+yo*365+yo/4-yo/100+doy-719468;Some((((days*24+h)*60+min)*60+sec)*1000+millis)}
+TAA # #[derive(Default)] struct Scan { calls_reverse:Vec<Vec<Call>>, tool_count:usize, saw_assistant:bool, trailing_users:usize, end:Option<i64>, prior:Option<i64>, clock_valid:bool, initialized:bool }
+TAA # impl Scan {
+TAA # fn line(&mut self,raw:&[u8],bytes:usize)->Option<Option<Facts>>{
+TAA #     if raw.iter().all(u8::is_ascii_whitespace){return Some(None)}let v=parse(raw)?;if excluded(&v){return Some(None)}
+TAA #     if mine::is_typed_user_record(&v){if self.saw_assistant{let wall=if self.clock_valid{timestamp(&v).zip(self.end).and_then(|(start,end)|if self.prior.is_some_and(|first|start>first){None}else{u64::try_from(end-start).ok()})}else{None};let calls=std::mem::take(&mut self.calls_reverse).into_iter().rev().flatten().collect();return Some(Some(summarize(calls,wall,bytes)?))}self.trailing_users+=1;if self.trailing_users>1{return None}return Some(None)}
+TAA #     if assistant(&v){self.saw_assistant=true;let ts=timestamp(&v);if !self.initialized{self.end=ts;self.clock_valid=ts.is_some();self.initialized=true;}else if ts.is_none()||ts.zip(self.prior).is_some_and(|(t,p)|t>p){self.clock_valid=false;}self.prior=ts;let c=calls(&v)?;self.tool_count=self.tool_count.checked_add(c.len())?;if self.tool_count>MAX_TOOLS{return None}if !c.is_empty(){self.calls_reverse.push(c);}}
+TAA #     Some(None)
+TAA # }
+TAA # }
+TAA # /// Explicit caller-granted file only. No directory discovery, no hook integration, no errors printed.
+TAA # pub(crate) fn from_event(event:&Json)->Option<Facts>{
+TAA #     if text(event,"hook_event_name")!="UserPromptSubmit"{return None}
+TAA #     let path=Path::new(event.get("transcript_path")?.as_str()?);
+TAA #     if !path.is_absolute(){return None}
+TAA #     extract(path)
+TAA # }
+TAA # pub(crate) fn extract(path:&Path)->Option<Facts>{
+TAA #     let metadata=std::fs::symlink_metadata(path).ok()?;if !metadata.is_file(){return None}let mut file=File::open(path).ok()?;let len=file.metadata().ok()?.len();let mut pos=len;let mut read=0usize;let mut pending=Vec::new();let mut state=Scan::default();
+TAA #     while pos>0&&read<MAX_TAIL{let take=(pos.min(CHUNK as u64)as usize).min(MAX_TAIL-read);pos-=take as u64;file.seek(SeekFrom::Start(pos)).ok()?;let mut block=vec![0;take];file.read_exact(&mut block).ok()?;read+=take;block.extend_from_slice(&pending);pending=block;let start=if pos==0{0}else{match pending.iter().position(|b|*b==b'\n'){Some(i)=>i+1,None=>{if pending.len()>json::MAX_BYTES{return None}continue}}};
+TAA #         let mut end=pending.len();if end>start&&pending[end-1]==b'\n'{end-=1;}
+TAA #         while end>start{let begin=pending[start..end].iter().rposition(|b|*b==b'\n').map_or(start,|i|start+i+1);if let Some(facts)=state.line(&pending[begin..end],read)?{return Some(facts)}if begin==start{break}end=begin-1;}
+TAA #         pending.truncate(start);if pos==0{break}
+TAA #     }None
+TAA # }

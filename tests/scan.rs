@@ -382,12 +382,15 @@ fn share_leaves_the_percentages_out_below_twenty_pairs() {
     write(&home.join(".claude/projects/p/s.jsonl"), &pairs_session(10, 40));
     let (_, share, _) = scan(&home, &["--share"]);
     assert!(!share.contains('%') && !share.contains(" vs "), "{share}");
-    // Both groups past 20: the clause is back and the report prints the ratio as well.
+    // Both groups past 20: the report prints the ratio, but the share text still carries counts only, because
+    // the rates depend on how many corrections the detector catches.
     let home = sandbox("share-30");
     write(&home.join(".claude/projects/p/s.jsonl"), &pairs_session(30, 30));
     let (_, share, _) = scan(&home, &["--share"]);
-    assert!(share.contains('%') && share.contains(" vs "), "{share}");
+    assert!(!share.contains('%') && !share.contains(" vs "), "{share}");
     assert!(share.chars().count() <= 280, "{share}");
+    let (_, report, _) = scan(&home, &[]);
+    assert!(report.contains("Ratio:") && report.contains("a floor"), "{report}");
 }
 
 #[test]

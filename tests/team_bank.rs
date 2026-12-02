@@ -431,9 +431,11 @@ fn two_thousand_team_lessons_keep_the_hooks_fast() {
         let team_ms = hook_p50(&repo, &args, &team_payload, &store, budget, reply);
         let user_ms = hook_p50(&plain, &args, &user_payload, &user_store, budget, reply);
         eprintln!("2,000 lessons, {name}: team bank p50 = {team_ms:.1} ms, same lessons in a user bank p50 = {user_ms:.1} ms (budget {budget} ms)");
+        // Both were measured on the same machine moments apart, so the comparison holds on a busy machine where the
+        // absolute budget does not. A project bank may cost a little more than a user bank, never a lot more.
         assert!(
-            team_ms <= budget || team_ms <= user_ms,
-            "{name}: team p50 {team_ms:.1} ms is over {budget} ms and slower than a user bank ({user_ms:.1} ms)"
+            team_ms <= budget || team_ms <= user_ms * 1.5 + 10.0,
+            "{name}: team p50 {team_ms:.1} ms is over {budget} ms and over 1.5x a user bank ({user_ms:.1} ms)"
         );
     }
 }

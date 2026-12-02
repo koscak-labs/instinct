@@ -4,7 +4,7 @@ description: Use before acting on a task that may repeat earlier work, such as a
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.3.4"
+  version: "0.3.5"
 ---
 
 # Instinct
@@ -29,6 +29,10 @@ For alternatives, a changed brief, a transfer hypothesis or a handoff, use the [
 2. Use a lesson marked `proven in use` directly when it fits. For a candidate, try the cheapest step that would distinguish it from a plausible alternative. Pick an observable signal, such as a passing check or the user accepting the revised format. The current brief takes precedence.
 3. When you learn the outcome of an actual reuse, record it once. Run `instinct hit ID --note "what helped"` or `instinct miss ID --note "what went wrong"`. With MCP use `instinct_feedback` with the returned `id`, a boolean `paid_off` and a `note`. When the outcome has a stable reference, pass it as `--outcome-id` or MCP `outcome_id`. Two agents reporting the same approved edit should reuse the same reference. A second, independently checked edit gets its own. Leave an inconclusive trial unscored.
 4. When someone says “that’s still wrong,” revisit their last request for this task. If one proven check fits, use it on the current result. If several fit, use the brief to resolve which outcome matters. Act on a specific correction immediately. If a real miss exposes a boundary, replace the broad lesson with a narrower one. With the CLI, quarantine the old entry using `instinct review ID --state quarantined --reason WHY --source-ref REF` and bank the corrected lesson under a new title. In chat, revise the card and carry forward the reason.
+
+## Check a concrete prediction when the tool is available
+
+If `instinct_check` is exposed, use it for an explicit predicate over current evidence—not to turn a guess into a fact. Keep pass, fail, missing evidence and authorization distinct. A supplied-fact pass alone earns no hit. See [check usage](references/checks.md) for a runnable example and the separately authorized staging-observation path. Older installations continue with ordinary recall and feedback.
 
 ## Keep one useful lesson
 
