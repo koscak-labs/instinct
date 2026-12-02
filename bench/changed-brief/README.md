@@ -55,8 +55,8 @@ Across six recorded writing attempts per condition, the unaided agents met the r
 From the repository root, build the binary as above and run the checks with Python 3. They create temporary Helix DB banks and run offline. The last command prints every decision on the independent test, including the five misses.
 
 ```sh
-python3 bench/changed-brief/verify.py target/release/instinct
-python3 bench/changed-brief/agents/verify.py --binary target/release/instinct
-python3 bench/changed-brief/holdout/run.py target/release/instinct --require-all
-python3 bench/changed-brief/holdout/run.py target/release/instinct --fixture bench/changed-brief/holdout/confirmation/cases.json
+node bench/changed-brief/verify.mjs target/release/instinct
+node bench/changed-brief/agents/verify.mjs --binary target/release/instinct
+node bench/changed-brief/holdout/run.mjs target/release/instinct --require-all
+node bench/changed-brief/holdout/run.mjs target/release/instinct --fixture bench/changed-brief/holdout/confirmation/cases.json
 ```

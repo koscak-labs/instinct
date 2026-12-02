@@ -17,6 +17,6 @@ The public candidate reproduced the three fields the agents saw in both ordinary
 From the repository root, regrade every saved response using Python’s standard library. The second command also creates a disposable bank, inserts the original public lesson, and checks the model-facing fields from three new native decisions. Both commands run offline.
 
 ```sh
-python3 bench/changed-brief/agents/verify.py
-python3 bench/changed-brief/agents/verify.py --binary target/release/instinct
+node bench/changed-brief/agents/verify.mjs
+node bench/changed-brief/agents/verify.mjs --binary target/release/instinct
 ```

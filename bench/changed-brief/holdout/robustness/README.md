@@ -32,7 +32,7 @@ The original #41 evaluation recorded 6/12 for its own stock comparator, 8/12 for
 Run the public holdout runner with both compiled binaries and the path to this fixture. Use the runner from commit `c1a29de56949642ce1922edabfbf64145e352d80` for the recorded comparison.
 
 ```sh
-python3 bench/changed-brief/holdout/run.py /path/to/candidate/instinct \
+node bench/changed-brief/holdout/run.mjs /path/to/candidate/instinct \
   --base /path/to/public-41/instinct --fixture /path/to/this/cases.json
 ```
 

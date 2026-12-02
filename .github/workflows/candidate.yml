@@ -22,7 +22,7 @@ jobs:
           cargo run --quiet --locked --offline --example helix-db -- examples/verified-recovery.hlx
       - run: node --test tests/preview.test.mjs
       - run: node --test --test-concurrency=1 tests/challenge-browser.mjs tests/instinct-test.mjs tests/studio-browser.mjs
-      - run: python3 bench/relay/verify.py
+      - run: node bench/relay/verify.mjs
       - name: Build standalone Linux executable
         env:
           RUSTFLAGS: -C target-feature=+crt-static
@@ -41,7 +41,7 @@ jobs:
       - name: Check that the release respects changed briefs
         run: |
           cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
-          python3 bench/changed-brief/verify.py "$cli"
+          node bench/changed-brief/verify.mjs "$cli"
           suite=bench/changed-brief/holdout
           check_playground() {
             for wasm in docs/playground/instinct_playground.wasm "$RUNNER_TEMP/browser-build/wasm32-unknown-unknown/release/instinct_playground.wasm"; do
@@ -49,16 +49,16 @@ jobs:
             done
           }
           for fixture in "$suite" "$suite/confirmation" "$suite/robustness"; do
-            python3 "$suite/run.py" "$cli" --fixture "$fixture/cases.json" --require-all > "$RUNNER_TEMP/decision-report.json"
+            node "$suite/run.mjs" "$cli" --fixture "$fixture/cases.json" --require-all > "$RUNNER_TEMP/decision-report.json"
             check_playground
           done
           fixture="$suite/robustness/confirmation"
-          python3 "$suite/run.py" "$cli" --fixture "$fixture/cases.json" --preserve "$fixture/results.json" > "$RUNNER_TEMP/decision-report.json"
+          node "$suite/run.mjs" "$cli" --fixture "$fixture/cases.json" --preserve "$fixture/results.json" > "$RUNNER_TEMP/decision-report.json"
           check_playground
-          python3 "$fixture/hosts/score.py" "$fixture/cases.json" > "$RUNNER_TEMP/host-report.json"
-          python3 "$fixture/hosts/prepare.py" "$fixture/cases.json" "$cli" --out "$RUNNER_TEMP/methods"
+          node "$fixture/hosts/score.mjs" "$fixture/cases.json" > "$RUNNER_TEMP/host-report.json"
+          node "$fixture/hosts/prepare.mjs" "$fixture/cases.json" "$cli" --out "$RUNNER_TEMP/methods"
           cmp "$fixture/hosts/batch.json" "$RUNNER_TEMP/methods/batch.json"
-          python3 bench/changed-brief/agents/verify.py --binary "$cli"
+          node bench/changed-brief/agents/verify.mjs --binary "$cli"
       - name: Exercise first-run experience and package the release
         run: |
           set -eu

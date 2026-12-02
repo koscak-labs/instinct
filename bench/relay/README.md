@@ -15,8 +15,8 @@ The usual-rules job requires a local fact. The prior event used yellow sleeves f
 From the repository root, the first command checks the saved outputs with Python’s standard library. The second also prints each sheet with Chromium, then checks the PDF page count, A4 size and printed words with Poppler. Supply your installed headless Chromium executable.
 
 ```sh
-python3 bench/relay/verify.py
-python3 bench/relay/verify.py --browser /path/to/chrome-headless-shell --pdf-dir /tmp/instinct-print
+node bench/relay/verify.mjs
+node bench/relay/verify.mjs --browser /path/to/chrome-headless-shell --pdf-dir /tmp/instinct-print
 ```
 
 [Expected names by seat](expected.json) and both briefs were committed before comparison at `4ca8300`. The HTML check compares each visible name field and seat field to that list. The PDF check also detects missing text at print time. The offline demo embeds the two PDFs from the live arm. PDF bytes can differ between new renders because the browser adds a timestamp. [Saved outputs and tool-call receipts](results/)
