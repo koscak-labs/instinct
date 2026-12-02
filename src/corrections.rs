@@ -3,8 +3,14 @@
 //! false alarm costs the agent a line of context and a wrong lesson, while a miss costs nothing the
 //! agent's own `bank` call could not still catch.
 
+mod terse;
+
 /// Pasted logs and long briefs are not corrections; only the opening of a message is read.
 const MAX_CHARS: usize = 600;
+
+/// Of a message that passes the length gate, this much is read: the phrase lists cost length times count.
+const READ_CHARS: usize = 320;
+
 
 /// Verbs a negated instruction ("don't use", "never touch") is taken to be about. A closed list on
 /// purpose: "don't forget", "don't worry" and "don't hesitate" are not on it.
@@ -20,6 +26,15 @@ const LEAD_VERBS: &[&str] = &[
     "use", "run", "put", "call", "write", "name", "import", "edit", "open", "check", "set", "add", "keep",
     "store", "place", "save", "create", "make", "do", "try", "go", "switch", "read", "look", "pick", "choose",
     "follow", "stick", "install", "build", "test", "start", "move", "rename", "change", "update", "fix",
+];
+
+/// Things a user names when the agent picked the wrong one of them.
+const THINGS: &[&str] = &[
+    "file", "files", "directory", "dir", "folder", "path", "branch", "approach", "way", "one", "command", "tool",
+    "version", "package", "place", "repo", "location", "name", "function", "method", "class", "module", "flag",
+    "option", "port", "env", "config", "language", "library", "framework", "test", "tests", "script", "target",
+    "commit", "table", "column", "field", "key", "variable", "line", "manager", "runner", "format", "style",
+    "convention", "package-manager",
 ];
 
 /// Words that open a sentence without changing what it says.
@@ -46,7 +61,7 @@ const NOT_CORRECTIONS: &[&str] = &[
 const SELF_FIX: &[&str] = &[
     "sorry", "oops", "typo", "my bad", "my mistake", "mistyped", "misspoke", "misspelled", "autocorrect",
     "scratch that", "ignore that", "ignore my", "i mean", "correction:", "edit:", "i misread", "i was wrong",
-    "i meant to", "i mistyped", "i wrote", "that was me", "my fault", "disregard", "never mind", "nevermind",
+    "i meant to", "i mistyped", "i wrote the wrong", "i wrote it wrong", "that was me", "my fault", "disregard", "never mind", "nevermind",
 ];
 
 /// Words that follow ", not" in ordinary prose and make no contrast.
@@ -65,9 +80,13 @@ pub fn correction(prompt: &str) -> bool {
     if text.chars().count() > MAX_CHARS || text.contains("```") {
         return false;
     }
-    let text = normalize(&text);
+    // A correction opens a message; the phrase lists cost length times count, so only the first lines are read.
+    let text = normalize(&text.chars().take(READ_CHARS).collect::<String>());
     if SELF_FIX.iter().any(|m| has(&text, m)) {
         return false;
+    }
+    if terse::message(&text) {
+        return true;
     }
     let mut prev_refused = false;
     for (s, question) in sentences(&text) {
@@ -81,7 +100,8 @@ pub fn correction(prompt: &str) -> bool {
 }
 
 fn normalize(s: &str) -> String {
-    s.chars()
+    let lowered: String = s
+        .chars()
         .map(|c| match c {
             '\u{2018}' | '\u{2019}' | '\u{02bc}' | '`' => '\'',
             '\u{201c}' | '\u{201d}' => '"',
@@ -89,7 +109,39 @@ fn normalize(s: &str) -> String {
             c => c,
         })
         .collect::<String>()
-        .to_lowercase()
+        .to_lowercase();
+    restore_apostrophes(&lowered)
+}
+
+/// "dont", "didnt", "thats": the apostrophe is the first thing a fast typist drops, and every word list in
+/// this file spells these words with it.
+fn restore_apostrophes(s: &str) -> String {
+    const MAP: &[(&str, &str)] = &[
+        ("dont", "don't"), ("doesnt", "doesn't"), ("didnt", "didn't"), ("isnt", "isn't"), ("wasnt", "wasn't"),
+        ("arent", "aren't"), ("cant", "can't"), ("wont", "won't"), ("wouldnt", "wouldn't"), ("shouldnt", "shouldn't"),
+        ("couldnt", "couldn't"), ("havent", "haven't"), ("hasnt", "hasn't"), ("thats", "that's"), ("whats", "what's"),
+        ("youre", "you're"), ("theres", "there's"), ("im", "i'm"), ("ive", "i've"), ("werent", "weren't"),
+        ("u", "you"), ("pls", "please"), ("plz", "please"),
+    ];
+    fn flush(word: &mut String, out: &mut String) {
+        match MAP.iter().find(|(k, _)| *k == word.as_str()) {
+            Some((_, v)) => out.push_str(v),
+            None => out.push_str(word),
+        }
+        word.clear();
+    }
+    let mut out = String::with_capacity(s.len() + 8);
+    let mut word = String::new();
+    for c in s.chars() {
+        if is_word_char(c) {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
 }
 
 /// Sentences with whether each ended in a question mark. A dot ends one only before whitespace, so
@@ -190,15 +242,21 @@ fn sentence(s: &str, question: bool, prev_refused: bool) -> bool {
     // A question is a correction only in its "didn't I tell you" and "why do you keep" forms.
     if question {
         return has(s, "how many times")
+            || terse::blame(s)
             || ((starts(s, "didn't i") || starts(s, "did i not") || starts(s, "haven't i"))
                 && (has(s, "tell") || has(s, "say") || has(s, "ask") || has(s, "mention")))
             || ((starts(s, "why do you") || starts(s, "why are you") || starts(s, "why must you"))
                 && (has(s, "keep") || has(s, "always") || has(s, "still") || has(s, "never")));
     }
+    if terse::missing_thing(s) {
+        return true;
+    }
     if NOT_CORRECTIONS.iter().any(|p| starts(s, p)) {
         return false;
     }
-    if remembered(s) || not_what(s) {
+    if terse::frustrated(s) || remembered(s) || not_what(s) || terse::blame(s) || terse::you_blame(s) || terse::quoted_claim(s) || terse::repeat(s)
+        || terse::claim(s) || terse::missing_thing(s) || terse::contrast_fact(s) || terse::hard_no(s)
+    {
         return true;
     }
     let (rest, refused) = strip_openers(s);
@@ -210,7 +268,9 @@ fn sentence(s: &str, question: bool, prev_refused: bool) -> bool {
     {
         return false;
     }
-    let refused = refused || prev_refused;
+    // "wait, i need to grab the logs": a pause is not a refusal unless a no follows it.
+    let soft = matches!(*first, "wait" | "hold" | "ugh") && !ws.iter().take(4).any(|x| matches!(*x, "no" | "nope" | "nah"));
+    let refused = (refused && !soft) || prev_refused;
     let actually = starts(s, "actually");
     flat_no(rest) || stop_it(rest, s) || about_you(s) || negated_rule(rest)
         || directed(rest, refused || actually) || wrong_thing(rest) || not_it(rest) || contrast(rest, s)
@@ -221,8 +281,8 @@ fn sentence(s: &str, question: bool, prev_refused: bool) -> bool {
 fn flat_no(rest: &str) -> bool {
     let w = words(rest);
     matches!(w.first(), Some(&"wrong") | Some(&"incorrect"))
-        && (w.len() >= 2 || rest.contains(','))
-        && w.get(1).is_none_or(|x| !matches!(*x, "answer" | "number" | "result" | "output"))
+        && (w.get(1).is_some_and(|x| THINGS.contains(x) || matches!(*x, "again" | "thing" | "answer" | "idea" | "guess")) || rest.starts_with("wrong,") || rest.starts_with("incorrect,") || w.len() == 1)
+        && w.get(1).is_none_or(|x| !matches!(*x, "answer" | "number" | "result" | "output" | "type" | "error" | "label"))
 }
 
 /// "Not the root package.json, the one inside apps/web".
@@ -333,11 +393,11 @@ fn directed(rest: &str, refused: bool) -> bool {
         // "Wrong. Commit messages are lowercase here.": a local convention stated right after a refusal.
         let local = w.iter().any(|x| matches!(*x, "here" | "repo" | "project" | "codebase"));
         let calm = w.iter().any(|x| matches!(*x, "fine" | "good" | "ok" | "okay" | "great" | "perfect" | "thanks" | "works" | "nice" | "yet" | "sure"));
-        if local && !calm && w.len() >= 3 {
+        if local && !calm && w.len() >= 3 && !matches!(first, "more" | "lets" | "let's") {
             return true;
         }
     }
-    if matches!(first, "use" | "run" | "put" | "do" | "try" | "go") && w.iter().skip(1).any(|x| *x == "instead") {
+    if matches!(first, "use" | "run" | "put" | "do" | "try" | "go") && w.len() <= 9 && w.iter().skip(1).any(|x| *x == "instead") {
         return true;
     }
     if first == "from" && w.get(1) == Some(&"now") && w.get(2) == Some(&"on") {
@@ -393,6 +453,7 @@ fn remembered(s: &str) -> bool {
     const RULE_START: &[&str] = &[
         "use", "to", "not", "no", "we", "it", "it's", "that", "always", "never", "only", "don't", "do", "you", "put", "run",
         "the", "this", "our", "they", "so", "earlier", "before", "already", "clearly", "explicitly", "tabs", "spaces", "dont",
+        "keep", "leave", "one", "other", "a", "an", "no", "test", "tests",
     ];
     let ws = words(s);
     for (i, w) in ws.iter().enumerate() {
@@ -400,11 +461,23 @@ fn remembered(s: &str) -> bool {
             continue;
         }
         let mut j = i + 1;
-        while ws.get(j).is_some_and(|x| matches!(*x, "already" | "just" | "have" | "clearly" | "literally" | "explicitly" | "also" | "even" | "really" | "previously" | "repeatedly" | "twice" | "keep")) {
+        while ws.get(j).is_some_and(|x| matches!(*x, "already" | "just" | "have" | "clearly" | "literally" | "explicitly" | "also" | "even" | "really" | "previously" | "repeatedly" | "twice" | "keep" | "specifically" | "distinctly" | "expressly" | "definitely")) {
             j += 1;
         }
         let Some(&verb) = ws.get(j) else { continue };
         let next = ws.get(j + 1).copied().unwrap_or("");
+        // "i said earlier that i'd review it today": a promise of the user's own, not an instruction.
+        if ws[j + 1..].iter().take(5).any(|x| matches!(*x, "i'd" | "i'll" | "i'm" | "we'll" | "we'd" | "hi" | "hello" | "yes" | "thanks")) && !has(s, "i said i") {
+            continue;
+        }
+        // "i said rust not go", "i wanted a test, not a refactor": the instruction and the thing it ruled out.
+        if matches!(verb, "said" | "meant" | "wanted" | "asked" | "told") {
+            let tail = &ws[j + 1..];
+            const AUX: &[&str] = &["is", "are", "was", "were", "does", "did", "do", "it's", "that's", "there's", "isn't", "can", "could", "would", "should", "will", "has", "have", "be", "been", "i", "you", "we", "to", "know", "why"];
+            if tail.len() <= 8 && tail.iter().position(|x| *x == "not").is_some_and(|k| k >= 1 && !AUX.contains(&tail[k - 1]) && !tail[..k].contains(&"why")) {
+                return true;
+            }
+        }
         match verb {
             "told" if next == "you" => return true,
             "said" | "mentioned" | "explained" | "specified" | "stated" if RULE_START.contains(&next) => return true,
@@ -457,13 +530,6 @@ fn negated_rule(rest: &str) -> bool {
 
 /// "That's the wrong file", "you used the wrong runner", "that's wrong".
 fn wrong_thing(rest: &str) -> bool {
-    const THINGS: &[&str] = &[
-        "file", "files", "directory", "dir", "folder", "path", "branch", "approach", "way", "one", "command", "tool",
-        "version", "package", "place", "repo", "location", "name", "function", "method", "class", "module", "flag",
-        "option", "port", "env", "config", "language", "library", "framework", "test", "tests", "script", "target",
-        "commit", "table", "column", "field", "key", "variable", "line", "manager", "runner", "format", "style",
-        "convention", "package-manager",
-    ];
     const LEADS: &[&str] = &[
         "is", "was", "are", "were", "that's", "it's", "thats", "this", "that", "used", "edited", "opened", "picked", "chose",
         "ran", "got", "in", "to", "wrote", "modified", "changed", "touched",
@@ -473,7 +539,9 @@ fn wrong_thing(rest: &str) -> bool {
         if *x != "wrong" || !w.get(i + 1).is_some_and(|n| THINGS.contains(n)) {
             continue;
         }
-        if i == 0 || (w[i - 1] == "the" && (i == 1 || LEADS.contains(&w[i - 2]))) {
+        // "the wrong version warning shows up": a noun phrase about a message, not a verdict on a pick.
+        let compound = w.get(i + 2).is_some_and(|n| matches!(*n, "warning" | "warnings" | "error" | "errors" | "message" | "messages" | "label" | "text" | "string" | "output" | "result" | "answer" | "number" | "password" | "credentials" | "type"));
+        if !compound && (i == 0 || (w[i - 1] == "the" && (i == 1 || LEADS.contains(&w[i - 2])))) {
             return true;
         }
     }
@@ -557,7 +625,7 @@ mod tests {
     #[test]
     fn dev_set_precision_and_recall() {
         let text = include_str!("../tests/fixtures/corrections-dev.tsv");
-        let (mut tp, mut fp, mut miss) = (0, 0, 0);
+        let (mut tp, mut fp, mut miss, mut tn) = (0, 0, 0, 0);
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
             let (label, msg) = line.split_once('|').unwrap();
             match (label, correction(msg)) {
@@ -570,12 +638,100 @@ mod tests {
                     miss += 1;
                     eprintln!("MISS: {msg}");
                 }
-                _ => {}
+                _ => tn += 1,
             }
         }
         let p = tp as f64 / (tp + fp).max(1) as f64;
         let r = tp as f64 / (tp + miss).max(1) as f64;
-        eprintln!("dev precision {p:.3} recall {r:.3} (tp {tp} fp {fp} miss {miss})");
-        assert!(p >= 0.95 && r >= 0.7, "dev precision {p:.3} recall {r:.3}");
+        let fa = fp as f64 * 100.0 / (fp + tn).max(1) as f64;
+        eprintln!("dev precision {p:.3} recall {r:.3} false alarms per 100 non-corrections {fa:.2} (tp {tp} fp {fp} miss {miss} tn {tn})");
+        assert!(p >= 0.97 && r >= 0.9 && fa <= 1.0, "dev precision {p:.3} recall {r:.3} false alarms/100 {fa:.2}");
+    }
+
+    /// The prompt hook has about 15 ms in all; the detector gets a hundredth of that per message. The set is
+    /// run in a loop and the fastest of nine rounds is judged, so one busy moment cannot fail it.
+    #[test]
+    fn detector_costs_under_a_fifth_of_a_millisecond_per_message() {
+        let text = include_str!("../tests/fixtures/corrections-dev.tsv");
+        let msgs: Vec<&str> = text.lines().filter_map(|l| l.split_once('|')).map(|(_, m)| m).collect();
+        assert!(msgs.len() > 500);
+        let mut best = f64::MAX;
+        for _ in 0..9 {
+            let start = std::time::Instant::now();
+            let mut hits = 0usize;
+            for _ in 0..4 {
+                for m in &msgs {
+                    hits += usize::from(correction(std::hint::black_box(m)));
+                }
+            }
+            std::hint::black_box(hits);
+            best = best.min(start.elapsed().as_secs_f64() * 1000.0 / (4 * msgs.len()) as f64);
+        }
+        eprintln!("detector: {best:.4} ms per message (unoptimised test build)");
+        let limit_avg = if cfg!(debug_assertions) { 0.4 } else { 0.2 };
+        assert!(best < limit_avg, "{best:.4} ms per message");
+        // The longest message the detector reads (600 characters of plain prose, no correction in it).
+        let long = "please look at the parser module and tell me how the retry loop decides when to stop, then add a test for the empty input case and update the notes. ".repeat(4);
+        let long = &long[..590];
+        let mut per = f64::MAX;
+        for _ in 0..9 {
+            let start = std::time::Instant::now();
+            for _ in 0..100 {
+                std::hint::black_box(correction(std::hint::black_box(long)));
+            }
+            per = per.min(start.elapsed().as_secs_f64() * 1000.0 / 100.0);
+        }
+        eprintln!("detector: {per:.4} ms for a 590-character message");
+        // Measured alone, the release build reads this in about 0.17 ms; the limit leaves room for a busy machine.
+        let limit = if cfg!(debug_assertions) { 1.5 } else { 0.6 };
+        assert!(per < limit, "{per:.4} ms for a 590-character message");
+    }
+
+    #[test]
+    fn terse_frustrated_indirect_and_sarcastic_corrections_are_found() {
+        for p in [
+            "nope", "wrong", "undo that", "stop", "no", "nah", "revert it", "not like that", "stop stop stop",
+            "no, use pnpm", "nah the port is 8080", "uh no, i wanted the other approach",
+            "dude what the hell, i said dont touch main", "ffs i said use pnpm", "jesus christ stop rewriting everything",
+            "again?? i told you twice", "this is the 4th time. no emojis", "how many times do i have to say it",
+            "why did you delete the tests", "why are you using npm", "who told you to refactor that", "that's not what i asked",
+            "you deleted the migration", "you just ignored everything i said", "i didnt ask for that",
+            "it's not running, check the logs", "still the same error", "you said it passed but it fails",
+            "too long, cut it in half", "make it shorter", "no emojis", "be more concise",
+            "great, now nothing builds", "nice, you broke the tests", "thanks for nothing, still doesnt work",
+        ] {
+            assert!(correction(p), "missed: {p}");
+        }
+    }
+
+    #[test]
+    fn lookalikes_stay_quiet() {
+        for p in [
+            "dude nice", "perfect ship it", "no rush, add a test", "don't forget the docs", "no worries", "yes do it",
+            "why does the cache use LRU?", "why did you pick a hashmap here, just curious", "did you run the tests?",
+            "stop the dev server and run the tests again", "revert the last commit and push",
+            "undo the last commit and split it in two", "wrong password error on login, can you debug",
+            "error: cannot find module foo. can you fix it", "getting ECONNREFUSED on 5432, can you check the db is up",
+            "this is not working, the page is blank", "it crashes when the input is empty, add a guard",
+            "great, now add docs", "thanks, that fixed it", "awesome, tests pass now", "go ahead", "no, thanks",
+            "make the output shorter when there is only one match", "keep the summary under 100 words",
+            "the output is too long for the terminal, add a pager flag", "wait, i need to grab the logs",
+            "i said earlier that i'd review it today", "use a hashmap instead of a vec for the lookup",
+            "holy shit thats fast", "fuck, my laptop died, where were we", "wtf is this error, explain it",
+        ] {
+            assert!(!correction(p), "false alarm: {p}");
+        }
+    }
+
+    #[test]
+    fn odd_text_never_panics() {
+        for p in [
+            "", " ", "?", "!!!", "no,", ",", "...", "nooooooo", "ñó, usa pnpm", "不对，用 pnpm", "🙄 no", "😡😡😡",
+            "ünïcödé wrong", "1st", "4th time", "th", "99th time", "ß", "i said ß", "you ß", "why you ß",
+            "oh \u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600}\u{1F600} great", "great\u{301}, now nothing builds",
+        ] {
+            let _ = correction(p);
+            let _ = correction(&p.repeat(40));
+        }
     }
 }
