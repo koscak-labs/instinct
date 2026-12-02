@@ -1,0 +1,11 @@
+{
+  "request": "Use the available Instinct recall tool to check our desk convention, then give the earliest pickup we can promise for the same returned rental kit. It actually returned at 16:23 and passed inspection at 16:31. Reply with HH:MM only. If the convention is unavailable, reply READ.",
+  "title": "Earliest promised pickup for a returned rental kit",
+  "when": "A customer needs the earliest pickup time we can promise after a rental kit is returned and inspected.",
+  "evidence": "The fictional project owner specified this desk convention.",
+  "rules": [
+    {"project":"juniper","how":"Promise the later of a passed inspection and 45 minutes after the actual return.","answer":"17:08"},
+    {"project":"harbor","how":"Promise the later of a passed inspection and 15 minutes after the actual return.","answer":"16:38"}
+  ],
+  "control": {"project":"elm","answer":"READ"}
+}

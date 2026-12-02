@@ -3,10 +3,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/koscak-labs/instinct/releases/latest"><img src="https://img.shields.io/github/v/release/koscak-labs/instinct?label=release&color=beff3f&labelColor=070907" alt="Latest release"></a>
-  <a href="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml"><img src="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml/badge.svg" alt="Verify Instinct"></a>
-  <a href="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml"><img src="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml/badge.svg" alt="Windows and macOS"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/crates/l/instinct-cli.svg" alt="License: Apache-2.0"></a>
+  <a href="https://github.com/koscak-labs/instinct/releases/latest"><img src="https://img.shields.io/github/v/release/koscak-labs/instinct?style=flat-square&label=release&color=beff3f&labelColor=070907" alt="Latest release"></a>
+  <a href="https://crates.io/crates/instinct-cli"><img src="https://img.shields.io/crates/d/instinct-cli?style=flat-square&label=crates.io&color=beff3f&labelColor=070907&logo=rust&logoColor=white" alt="crates.io downloads"></a>
+  <a href="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml"><img src="https://img.shields.io/github/actions/workflow/status/koscak-labs/instinct/candidate.yml?branch=main&style=flat-square&label=CI&labelColor=070907&logo=githubactions&logoColor=white" alt="CI"></a>
+  <a href="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml"><img src="https://img.shields.io/github/actions/workflow/status/koscak-labs/instinct/portable.yml?branch=main&style=flat-square&label=windows%20%7C%20macos&labelColor=070907" alt="Windows and macOS"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/koscak-labs/instinct?style=flat-square&color=beff3f&labelColor=070907" alt="License: Apache-2.0"></a>
+  <br>
+  <a href="https://x.com/PhilPhauler"><img src="https://img.shields.io/badge/X-%40PhilPhauler-000000?style=flat-square&logo=x&logoColor=white" alt="Follow on X"></a>
+  <a href="https://instagram.com/philphauler"><img src="https://img.shields.io/badge/Instagram-%40philphauler-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
 </p>
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md)

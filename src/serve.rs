@@ -103,7 +103,7 @@ pub fn run(a: &Args, path: &PathBuf) -> Result<(), String> {
     }
     if let Some(host) = a.opt("host") {
         if host != "127.0.0.1" {
-            return Err(format!("instinct serve binds 127.0.0.1 only in this version (got {host}). Public exposure needs the reviewed design in docs/remote-helix.md"));
+            return Err(format!("instinct serve binds 127.0.0.1 only in this version (got {host}). Public exposure needs a separate reviewed design"));
         }
     }
     let port = match a.opt("port") {

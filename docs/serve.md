@@ -2,7 +2,7 @@
 
 `instinct serve` exposes the same MCP tools as `instinct mcp`, over MCP Streamable HTTP (spec 2025-06-18), on the loopback interface only. It exists to let a local client that speaks HTTP reach your bank. It is a prototype.
 
-**Local use only.** In this version the server binds the IPv4 loopback address and refuses every other one (`--host` accepts only the loopback address itself). Do not put it behind a tunnel, a reverse proxy or a port forward. Reaching Instinct from a phone app needs a public endpoint, and that needs the design in [docs/remote-helix.md](remote-helix.md) to be reviewed first. This prototype does not implement that design: there is no TLS, no per-client credentials, no rate limit and no audit log.
+**Local use only.** In this version the server binds the IPv4 loopback address and refuses every other one (`--host` accepts only the loopback address itself). Do not put it behind a tunnel, a reverse proxy or a port forward. Reaching Instinct from a phone app needs a public endpoint, and that needs a separate reviewed design that does not exist yet. This prototype is not that design: there is no TLS, a single shared key (no per-client credentials), no rate limit and no audit log.
 
 ## Start
 
@@ -52,7 +52,7 @@ The key is compared in constant time. The server is stateless: it issues no `Mcp
 
 The tools are not reimplemented. `src/main.rs` has one function, `mcp_message`, that takes one JSON-RPC line and returns the reply line; the stdio loop and the HTTP server both call it, and a test checks that `initialize`, `tools/list` and a recall return byte-identical replies on both transports for the same bank.
 
-The HTTP framing (request-head parsing, the admit decision, the constant-time compare, the origin rule, response framing) is a Helix module, [src/serve_http.hlx](../src/serve_http.hlx), exported to `src/serve_http.rs` with the pinned compiler and `rustfmt` and checked in `docs/helix-exports.sha256`. [src/serve.rs](../src/serve.rs) is Rust: the listener, the threads, the socket deadlines and the key file. Helix has no sockets, threads or timeouts to express those.
+The HTTP framing (request-head parsing, the admit decision, the constant-time compare, the origin rule, response framing) is a Helix module, [src/serve_http.hlx](../src/serve_http.hlx), exported to `src/serve_http.rs` with the pinned compiler and `rustfmt`, each file pinned by `tools/check-pins.sh`. [src/serve.rs](../src/serve.rs) is Rust: the listener, the threads, the socket deadlines and the key file. Helix has no sockets, threads or timeouts to express those.
 
 ## Limits of the prototype
 

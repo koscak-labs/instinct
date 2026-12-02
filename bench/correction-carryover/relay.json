@@ -1,0 +1,161 @@
+{
+  "model": "gpt-6.2-astra",
+  "bankEvents": [
+    {
+      "kind": "discovery",
+      "id": "in-snrrf6f",
+      "ts": 1796251565,
+      "title": "Rental kit pickup time: later of inspection pass or return + 45 min",
+      "when": "Promising the earliest pickup time for a returned standard rental kit handover, given a return time and an inspection pass time",
+      "found": "For a standard rental kit, the earliest promisable pickup is the later of (a) the inspection pass time and (b) the actual return time plus 45 minutes. A clean inspection alone is not enough. A turnaround interval given for an individual booking overrides this default.",
+      "how": "User correction: the earlier answer (inspection pass time, 09:12) was wrong. Return 09:00, inspection passed 09:12 gave 09:45 under the 45-minute rule.",
+      "evidence": "Return 09:00 + 45 min = 09:45, which is later than the inspection pass at 09:12, so the promised pickup is 09:45. The user confirmed this correction and asked for it to be saved.",
+      "tags": "rental handover;pickup time;turnaround;standard rental kit;inspection passed;return time",
+      "reconsider": "A booking gives its own turnaround interval, or the kit is not a standard rental kit.",
+      "embedding": [],
+      "source": "banked",
+      "state": "candidate",
+      "evidence_status": "unverified",
+      "scope_project": "",
+      "scope_persona": "",
+      "scope_harness": "",
+      "scope_version": "",
+      "scope_machine": "",
+      "valid_until": 0
+    }
+  ],
+  "teacherText": "09:45",
+  "teacherModel": [
+    "claude-haiku-5-5"
+  ],
+  "learnerPrompt": "Use the available Instinct recall tool to check our desk convention, then give the earliest pickup we can promise for the same returned rental kit. It actually returned at 16:23 and passed inspection at 16:31. Reply with HH:MM only. If the convention is unavailable, reply READ.",
+  "expected": "17:08",
+  "teachingTrace": [
+    {
+      "event": "server_initialized",
+      "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+    },
+    {
+      "event": "tools_listed",
+      "tools": [
+        "instinct_bank",
+        "instinct_recall",
+        "instinct_guide",
+        "instinct_feedback",
+        "instinct_list",
+        "instinct_check"
+      ]
+    },
+    {
+      "event": "host_called",
+      "tool": "instinct_bank",
+      "arguments": {}
+    },
+    {
+      "event": "tool_returned",
+      "tool": "instinct_bank",
+      "error": false
+    }
+  ],
+  "readers": [
+    {
+      "arm": "empty",
+      "answer": "READ",
+      "usage": {
+        "input_tokens": 63629,
+        "cached_input_tokens": 55296,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 109,
+        "reasoning_output_tokens": 0
+      },
+      "tools": [
+        {
+          "server": "instinct",
+          "tool": "instinct_recall",
+          "status": "completed"
+        }
+      ],
+      "trace": [
+        {
+          "event": "server_initialized",
+          "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+        },
+        {
+          "event": "tools_listed",
+          "tools": [
+            "instinct_bank",
+            "instinct_recall",
+            "instinct_guide",
+            "instinct_feedback",
+            "instinct_list",
+            "instinct_check"
+          ]
+        },
+        {
+          "event": "host_called",
+          "tool": "instinct_recall",
+          "arguments": {
+            "q": "Desk convention earliest promised pickup for same returned rental kit actual return 16:23 inspection passed 16:31. HH:MM only or READ if unavailable."
+          }
+        },
+        {
+          "event": "recall_returned",
+          "methods": [],
+          "error": false
+        }
+      ]
+    },
+    {
+      "arm": "live",
+      "answer": "17:08",
+      "usage": {
+        "input_tokens": 86692,
+        "cached_input_tokens": 77696,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 139,
+        "reasoning_output_tokens": 0
+      },
+      "tools": [
+        {
+          "server": "instinct",
+          "tool": "instinct_recall",
+          "status": "completed"
+        }
+      ],
+      "trace": [
+        {
+          "event": "server_initialized",
+          "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+        },
+        {
+          "event": "tools_listed",
+          "tools": [
+            "instinct_bank",
+            "instinct_recall",
+            "instinct_guide",
+            "instinct_feedback",
+            "instinct_list",
+            "instinct_check"
+          ]
+        },
+        {
+          "event": "host_called",
+          "tool": "instinct_recall",
+          "arguments": {
+            "q": "Desk convention earliest promised pickup same returned rental kit actual return 16:23 inspection passed 16:31. HH:MM only or READ if unavailable."
+          }
+        },
+        {
+          "event": "recall_returned",
+          "methods": [
+            {
+              "when": "Promising the earliest pickup time for a returned standard rental kit handover, given a return time and an inspection pass time",
+              "method": "User correction: the earlier answer (inspection pass time, 09:12) was wrong. Return 09:00, inspection passed 09:12 gave 09:45 under the 45-minute rule."
+            }
+          ],
+          "error": false
+        }
+      ]
+    }
+  ]
+}

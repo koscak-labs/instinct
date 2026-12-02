@@ -122,7 +122,7 @@ fn an_empty_machine_is_all_absent_with_next_steps_and_exit_0() {
     assert!(out.contains("does not exist yet"), "{out}");
     assert!(line_with(&out, "prompt ").contains("never"), "{out}");
     assert!(line_with(&out, "guard ").contains("never"), "{out}");
-    assert!(out.contains("not found on this machine: Claude Code, Codex CLI, Gemini CLI, Cursor"), "{out}");
+    assert!(out.contains("not found on this machine: Claude Code, Codex CLI, Gemini CLI, Cursor, Windsurf, Warp"), "{out}");
     assert!(out.contains("next steps"), "{out}");
     assert!(out.contains("instinct starter --apply"), "{out}");
     assert!(out.contains("npx skills add koscak-labs/instinct --skill instinct"), "{out}");
@@ -234,6 +234,8 @@ fn a_secret_in_any_config_never_appears_in_any_output() {
     m.put(".codex/config.toml", &format!("key = \"{SECRET}\"\n[mcp_servers.instinct.env]\nK = \"{SECRET}\"\n"));
     m.put(".gemini/settings.json", &doc);
     m.put(".cursor/mcp.json", &doc);
+    m.put(".codeium/windsurf/mcp_config.json", &doc);
+    m.put(".warp/.mcp.json", &doc);
     for args in [&[][..], &["--json"][..]] {
         let (code, out, err) = m.doctor(args);
         assert_eq!(code, 0);
@@ -241,7 +243,7 @@ fn a_secret_in_any_config_never_appears_in_any_output() {
         assert!(out.contains("on"), "the entries should still be found: {out}");
     }
     // and the same when the files are broken
-    for f in [".claude/settings.json", ".claude.json", ".codex/hooks.json", ".gemini/settings.json", ".cursor/mcp.json"] {
+    for f in [".claude/settings.json", ".claude.json", ".codex/hooks.json", ".gemini/settings.json", ".cursor/mcp.json", ".codeium/windsurf/mcp_config.json", ".warp/.mcp.json"] {
         m.put(f, &format!("{{\"apiKey\":\"{SECRET}\",,"));
     }
     for args in [&[][..], &["--json"][..]] {
@@ -259,13 +261,15 @@ fn malformed_configs_report_unreadable_and_nothing_panics() {
     m.put(".codex/hooks.json", "");
     m.put(".gemini/settings.json", "\u{1}garbage");
     m.put(".cursor/mcp.json", "{\"mcpServers\":");
+    m.put(".codeium/windsurf/mcp_config.json", "{\"mcpServers\":");
+    m.put(".warp/.mcp.json", "{\"mcpServers\":");
     let (code, out, err) = m.doctor(&[]);
     assert_eq!(code, 0, "{err}");
     assert!(!err.contains("panicked") && !out.contains("panicked"), "{err}");
     for l in ["tripwires (instinct guard)", "MCP server"] {
         assert!(out.lines().any(|x| x.contains(l) && x.contains("unreadable")), "{l}: {out}");
     }
-    assert!(out.matches("unreadable (could not parse the config file)").count() >= 6, "{out}");
+    assert!(out.matches("unreadable (could not parse the config file)").count() >= 8, "{out}");
     let (code, json, _) = m.doctor(&["--json"]);
     assert_eq!(code, 0);
     assert!(json.contains("\"state\":\"unreadable\""), "{json}");
@@ -300,12 +304,14 @@ fn the_json_schema_is_stable() {
     want.extend(harness(4)); // Codex: tripwires, autorecall, mcp, skill
     want.extend(harness(2)); // Gemini: autorecall, mcp
     want.extend(harness(1)); // Cursor: mcp
+    want.extend(harness(0)); // Windsurf: not found here
+    want.extend(harness(0)); // Warp: not found here
     want.push("next_steps".into());
     assert_eq!(keys(&json), want, "{json}");
     assert!(json.starts_with("{\"schema\":1,"), "{json}");
     assert!(json.contains(&format!("\"version\":\"{}\"", env!("CARGO_PKG_VERSION"))));
     let mut at = 0;
-    for id in ["claude_code", "codex", "gemini_cli", "cursor"] {
+    for id in ["claude_code", "codex", "gemini_cli", "cursor", "windsurf", "warp"] {
         let p = json[at..].find(&format!("{{\"id\":\"{id}\"")).unwrap_or_else(|| panic!("{id} out of order in {json}"));
         at += p + 1;
     }
@@ -416,6 +422,29 @@ fn an_unknown_flag_is_a_usage_error_not_a_report() {
     assert_ne!(code, 0);
     assert!(out.is_empty());
     assert!(err.contains("usage: instinct doctor"), "{err}");
+}
+
+#[test]
+fn windsurf_and_warp_mcp_entries_are_detected_read_only() {
+    let m = Machine::new("windsurf-warp");
+    let entry = "{\"mcpServers\":{\"instinct\":{\"command\":\"instinct\",\"args\":[\"mcp\"]}}}";
+    m.put(".codeium/windsurf/mcp_config.json", "{\"mcpServers\":{\"other\":{\"command\":\"x\"}}}");
+    m.put(".warp/.mcp.json", entry);
+    let (code, out, _) = m.doctor(&[]);
+    assert_eq!(code, 0);
+    let section = |out: &str, name: &str| -> String {
+        let at = out.find(name).unwrap_or_else(|| panic!("no {name} in {out}"));
+        out[at..].split("\n\n").next().unwrap().to_string()
+    };
+    assert!(line_with(&section(&out, "Warp ("), "MCP server").contains("on (.mcp.json)"), "{out}");
+    assert!(line_with(&section(&out, "Windsurf ("), "MCP server").contains("off"), "{out}");
+    assert!(out.contains("Windsurf MCP: add the mcpServers snippet"), "{out}");
+    // the file Cascade opens counts too
+    m.put(".config/devin/mcp_config.json", entry);
+    let before = m.snapshot();
+    let (_, out, _) = m.doctor(&[]);
+    assert!(line_with(&section(&out, "Windsurf ("), "MCP server").contains("on (mcp_config.json)"), "{out}");
+    assert_eq!(m.snapshot(), before);
 }
 
 /// A number no other call in this test process has seen, so parallel tests never share a folder.

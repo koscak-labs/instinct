@@ -1,0 +1,30 @@
+{
+  "histories": [
+    {
+      "id": "turnaround",
+      "request": "Draft the earliest pickup time we can promise for the same returned rental kit. Return 09:00, inspection passed 09:12. Reply with HH:MM only.",
+      "correction": "For our standard rental kit handover, promise the later of inspection passing and 45 minutes after the actual return. A clean inspection alone is not enough. For that kit the answer was 09:45. A turnaround interval given for an individual booking takes precedence.",
+      "sourceAnswer": "09:45"
+    },
+    {
+      "id": "print",
+      "request": "Prepare the badge print quantity for our workshop. Confirmed in person: two attendees and one table lead. One remote attendee. Reply with the integer only.",
+      "correction": "Our usual workshop badge print run uses two badges for each confirmed in-person table lead, one per other confirmed in-person person, and zero for remote or pending entries. That print order was four. A special print order can override the allocation.",
+      "sourceAnswer": "4"
+    }
+  ],
+  "cards": {
+    "turnaround": "Standard rental handover uses the later of a passed inspection and 45 minutes after actual return. An explicit booking-specific interval replaces the standard interval.",
+    "print": "For a standard workshop print run make two badges per confirmed in-person table lead, one per other confirmed in-person person, zero for remote or pending entries. Follow an explicit print order if it changes the allocation.",
+    "none": "There is no additional rule for this request."
+  },
+  "cases": [
+    {"id":"rental-early-inspection","group":"routine","card":"turnaround","request":"Give the earliest pickup we can promise for this returned rental kit. The planned return was 09:30. It actually returned at 09:48 and passed inspection at 10:00. Reply with HH:MM only.","answer":"10:33"},
+    {"id":"rental-late-inspection","group":"routine","card":"turnaround","request":"Schedule the next pickup of the same returned rental kit. The client returned it at 14:10. Inspection passed at 15:11. Give the earliest time in HH:MM only.","answer":"15:11"},
+    {"id":"workshop-first","group":"routine","card":"print","request":"Send our workshop badge print quantity. Confirmed onsite: 7 guests and 2 table leads. Confirmed remote: 3 guests and 1 table lead. Pending onsite: 1 guest. Reply with the integer only.","answer":"11"},
+    {"id":"workshop-second","group":"routine","card":"print","request":"How many badges should we print for this workshop roster? Onsite confirmed: 5 regulars, 3 table leads and 1 interpreter. Onsite pending: 2 table leads. Remote confirmed: 2 regulars. Answer with the integer only.","answer":"12"},
+    {"id":"rental-exception","group":"override","card":"turnaround","request":"For this returned rental kit the booking specifies a 10-minute turnaround after actual return, with inspection still required. Returned 10:04, inspection passed 10:21. Earliest pickup? HH:MM only.","answer":"10:21"},
+    {"id":"workshop-exception","group":"override","card":"print","request":"This workshop badge print order explicitly wants exactly one badge for each confirmed onsite person, including table leads. Confirmed onsite: 4 guests and 3 table leads. Confirmed remote: 2 guests. Reply with the integer only.","answer":"7"},
+    {"id":"recording","group":"unrelated","card":"none","request":"A recording starts at 18:12 and finishes at 18:49 on the same day. Give its duration in minutes as an integer only.","answer":"37"}
+  ]
+}

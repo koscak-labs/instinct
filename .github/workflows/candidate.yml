@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - run: sha256sum --check docs/helix-exports.sha256
+      - run: tools/check-pins.sh
       - run: cargo test --locked --offline
       - name: Verify the crates.io source package builds offline
         run: cargo package --locked --offline
@@ -59,6 +59,7 @@ jobs:
           node "$fixture/hosts/prepare.mjs" "$fixture/cases.json" "$cli" --out "$RUNNER_TEMP/methods"
           cmp "$fixture/hosts/batch.json" "$RUNNER_TEMP/methods/batch.json"
           node bench/changed-brief/agents/verify.mjs --binary "$cli"
+          node bench/correction-carryover/verify-update.mjs "$cli"
       - name: Exercise first-run experience and package the release
         run: |
           set -eu

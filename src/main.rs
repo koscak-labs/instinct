@@ -13,6 +13,7 @@ mod doctor;
 mod brief;
 mod brief_action;
 mod concepts;
+mod unicode_words;
 #[allow(dead_code)]
 mod consolidation;
 mod guard;
@@ -429,10 +430,7 @@ const RRF_K: f32 = 60.0;
 
 /// Lowercase alphanumeric/underscore words of >= 2 chars — keeps code identifiers (snake_case) whole.
 fn tokens(s: &str) -> Vec<String> {
-    s.split(|c: char| !(c.is_alphanumeric() || c == '_'))
-        .filter(|w| w.chars().count() >= 2)
-        .map(|w| w.to_lowercase())
-        .collect()
+    unicode_words::tokens(s)
 }
 
 /// Okapi BM25 (k1=1.2, b=0.75) of `query` against each document.
@@ -459,7 +457,8 @@ fn bm25(query: &str, docs: &[String]) -> Vec<f32> {
     for doc in docs {
         let mut length = 0usize;
         let mut counts = HashMap::new();
-        for word in doc.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
+        let normalized = unicode_words::normalized(doc);
+        for word in normalized.split(|c: char| !(c.is_alphanumeric() || c == '_')) {
             if word.chars().nth(1).is_none() {
                 continue;
             }
@@ -1482,8 +1481,14 @@ fn common_anchors(all: &[Discovery]) -> HashSet<String> {
 /// banked without tags. Fewer than two distinctive words cannot satisfy the two-word trigger, so no tag.
 fn title_tag(title: &str) -> String {
     let mut words: Vec<String> = Vec::new();
-    for w in tokens(title) {
-        if is_anchor_word(&w) && !words.iter().any(|x| fold_word(x) == fold_word(&w)) {
+    // Tags are stored user-facing text: retain the legacy spelling and deduplication.
+    let stored_fold = |w: &str| {
+        let once = fold_once(w);
+        if once.len() < w.len() && w.ends_with('s') { fold_once(&once) } else { once }
+    };
+    for w in title.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+        .filter(|w| w.chars().count() >= 2).map(str::to_lowercase) {
+        if is_anchor_word(&w) && !words.iter().any(|x| stored_fold(x) == stored_fold(&w)) {
             words.push(w);
         }
     }
@@ -1497,8 +1502,10 @@ fn title_tag(title: &str) -> String {
 /// Folds common English word forms onto one key, so "tests", "testing" and "tested" all match
 /// "test", "running" matches "runs" and "updated" matches "update". Both sides of a trigger match go
 /// through this, so the rule only has to be consistent, not linguistically exact. A plural folds a
-/// second time so "warnings" and "warning" share a key. Non-ASCII words are left alone.
+/// second time so "warnings" and "warning" share a key. Latin accents are normalized first.
 fn fold_word(w: &str) -> String {
+    let normalized = unicode_words::normalized(w);
+    let w = normalized.as_ref();
     let once = fold_once(w);
     if once.len() < w.len() && w.ends_with('s') {
         fold_once(&once)
@@ -1955,6 +1962,37 @@ fn op_show(path: &PathBuf, ids: &[String]) -> Result<String, String> {
     Ok(out.join("\n\n"))
 }
 
+/// Cline launches the hook in its active workspace. A single reported root also
+/// identifies the workspace when the hook is invoked from another directory.
+fn cline_workspace(event: &Json) -> Result<Option<&str>, ()> {
+    match event.get("workspaceRoots") {
+        None => Ok(None),
+        Some(Json::Arr(roots)) if roots.is_empty() => Ok(None),
+        Some(Json::Arr(roots)) => {
+            let cwd = std::env::current_dir().ok();
+            roots.iter().filter_map(Json::as_str).find(|root| {
+                let path = Path::new(root);
+                path.is_absolute() && (roots.len() == 1 || same_dir(path, cwd.as_deref()))
+            }).map(Some).ok_or(())
+        }
+        _ => Err(()),
+    }
+}
+
+/// getcwd returns the resolved path (macOS reports /private/var for /var), so compare resolved paths.
+fn same_dir(root: &Path, cwd: Option<&Path>) -> bool {
+    let Some(cwd) = cwd else { return false };
+    root == cwd || matches!((root.canonicalize(), cwd.canonicalize()), (Ok(a), Ok(b)) if a == b)
+}
+
+fn cline_reply(text: &str) -> String {
+    if text.is_empty() {
+        r#"{"cancel":false}"#.into()
+    } else {
+        format!(r#"{{"cancel":false,"contextModification":"{}"}}"#, escape_json(text))
+    }
+}
+
 /// The hook recall (k=1) with session memory: a lesson already delivered in this session is skipped, so the
 /// same tokens never arrive twice. Without a session id it behaves exactly like a plain k=1 recall.
 fn recall_once_per_session(
@@ -2003,6 +2041,30 @@ fn op_recall_data(
     scope: &eligibility::Scope,
 ) -> Result<(String, Vec<String>), String> {
     Ok(render_recall(&recall_methods(path, q, k, scope)?))
+}
+
+/// Check the receiver's normal ranked selection without counting a delivery or recording feedback.
+fn probe_recall(path: &PathBuf, args: &Args, query: &str) -> Result<String, String> {
+    let mut keys = HashSet::new();
+    for (key, value) in &args.kv {
+        if !matches!(key.as_str(), "expect" | "q" | "k" | "store" | "project" | "persona" | "harness" | "harness-version" | "machine")
+            || value.trim().is_empty() || !keys.insert(key)
+        {
+            return Err("probe requires known, nonempty options supplied once".into());
+        }
+    }
+    let id = args.opt("expect").unwrap_or("");
+    if !args.pos.is_empty() || id.trim().is_empty() || query.trim().is_empty() {
+        return Err("probe needs --expect ID and a nonempty --q".into());
+    }
+    let k = args.opt("k").unwrap_or("5").parse::<usize>()
+        .ok().filter(|n| *n > 0).ok_or("probe needs a positive --k")?;
+    let selected = recall_methods(path, query, k, &eligibility::env_scope())?;
+    match selected.iter().position(|lesson| lesson.id == id) {
+        Some(i) => Ok(format!("matched {id} at rank {} of {}", i + 1, selected.len())),
+        None if selected.is_empty() => Err("expected lesson absent: recall returned no lessons".into()),
+        None => Err(format!("expected lesson absent: recall selected {} other lesson(s)", selected.len())),
+    }
 }
 
 fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
@@ -2822,6 +2884,8 @@ everyday
                            save a lesson; write WHEN in the words a future question will use
   recall --q QUESTION [--k 5]
                            the lessons that fit (a lesson marked proven has paid off in use)
+  probe --expect ID --q QUESTION [--k 5]
+                           check the receiving scope; exit 0 only if the expected lesson is selected
   show ID [ID...]          the full lesson(s), as recall prints them
   hit ID [--note N] [--outcome-id KEY]
                            a recalled lesson paid off; reuse KEY on a retry so one outcome counts once
@@ -2859,7 +2923,8 @@ hooks and agents
   mcp                      MCP server on stdio
   serve [--port N] [--allow-write]
                            MCP over HTTP on 127.0.0.1 only (prototype); first run `serve --init-key`, see docs/serve.md
-  prompt [--project P]     UserPromptSubmit hook: one fitting lesson per prompt
+  prompt [--project P] [--format cline|text]
+                           UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
                            pre-tool hook: warns when a saved lesson fits the command
   settle [--format claude|codex|text]
@@ -2947,7 +3012,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
-        "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "show", "review", "hit", "miss",
+        "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
         "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "outcomes",
     ];
     if !STORE_CMDS.contains(&cmd) {
@@ -3060,14 +3125,36 @@ fn run(argv: &[String]) -> Result<(), String> {
                 .read_to_string(&mut input)
                 .map_err(|e| e.to_string())?;
             let event = parse_json(&input)?;
-            let query = event.get("prompt").and_then(Json::as_str).unwrap_or("");
-            let cwd = event.get("cwd").and_then(Json::as_str);
+            let format = a.opt("format");
+            let cline = format == Some("cline") || event.get("userPromptSubmit").is_some();
+            let cline_json = cline && format != Some("text");
+            let (query, cwd, sid) = if cline {
+                let query = event.get("userPromptSubmit").and_then(|p| p.get("prompt")).and_then(Json::as_str);
+                let is_submit = event.get("hookName").is_none_or(|name| name.as_str() == Some("UserPromptSubmit"));
+                let (Some(query), Ok(root), true) = (query.filter(|q| !q.trim().is_empty()), cline_workspace(&event), is_submit) else {
+                    if cline_json {
+                        println!("{}", cline_reply(""));
+                    }
+                    return Ok(());
+                };
+                if root.is_none() {
+                    // Without a workspace, the launcher's cwd cannot identify a team bank.
+                    std::env::set_var("INSTINCT_TEAM", "0");
+                }
+                let task = event.get("taskId").and_then(Json::as_str).and_then(session::clean);
+                (query, root, task.and_then(|id| session::clean(&format!("cline:{id}"))))
+            } else {
+                let query = event.get("prompt").and_then(Json::as_str).unwrap_or("");
+                let cwd = event.get("cwd").and_then(Json::as_str);
+                let sid = event.get("session_id").and_then(Json::as_str).and_then(session::clean);
+                (query, cwd, sid)
+            };
             team::set_cwd(cwd);
-            let scope = eligibility::prompt_scope(a.opt("project"), cwd);
-            let sid = event
-                .get("session_id")
-                .and_then(Json::as_str)
-                .and_then(session::clean);
+            let mut scope = eligibility::prompt_scope(a.opt("project"), cwd);
+            if cline {
+                scope.harness = "cline".into();
+                scope.version = event.get("clineVersion").and_then(Json::as_str).unwrap_or("").into();
+            }
             // First run: a bank that does not exist yet gets the starter tripwires before this call is answered.
             let explicit = a.opt("store").is_some() || std::env::var_os("INSTINCT_STORE").is_some_and(|v| !v.is_empty());
             let seeded = starter::seed_first_run(&path, explicit);
@@ -3082,6 +3169,10 @@ fn run(argv: &[String]) -> Result<(), String> {
                         }
                     }
                 }
+            }
+            if cline_json {
+                println!("{}", cline_reply(&text));
+                return Ok(());
             }
             match seeded {
                 None => text,
@@ -3105,6 +3196,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         }
         "outcomes" => outcomes::run(&path, &a)?,
         "show" => op_show(&path, &a.pos)?,
+        "probe" => probe_recall(&path, &a, &a.text("q", &mut stdin_used)?)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(
             &path,
@@ -3194,6 +3286,9 @@ fn main() {
         // message: drain the payload and exit 0, leaving the note above on stderr.
         if argv.first().map(String::as_str) == Some("prompt") {
             let _ = std::io::copy(&mut std::io::stdin().take(1 << 20), &mut std::io::sink());
+            if Args::parse(&argv[1..]).opt("format") == Some("cline") {
+                println!("{}", cline_reply(""));
+            }
             process::exit(0);
         }
         process::exit(2);
@@ -3363,10 +3458,11 @@ mod fold_tests {
     }
 
     #[test]
-    fn short_and_non_ascii_words_stay() {
-        for w in ["status", "class", "bonus", "analysis", "string", "zażółć"] {
+    fn short_words_stay_and_latin_accents_normalize() {
+        for w in ["status", "class", "bonus", "analysis", "string", "проект", "日本語"] {
             assert_eq!(fold_word(w), w, "{w}");
         }
+        assert_eq!(fold_word("zażółć"), "zazolc");
     }
 
     #[test]
