@@ -169,7 +169,7 @@ fn text_report_has_the_four_sections_and_a_footer() {
     for h in ["1. Risky commands: 3 of 5", "2. Corrections: 3 of 7 prompts", "3. Memory files", "4. Next steps"] {
         assert!(out.contains(h), "missing {h:?} in\n{out}");
     }
-    assert!(out.contains("CLAUDE.md: about 100 tokens on every prompt"), "{out}");
+    assert!(out.contains("CLAUDE.md (user level): about 100 tokens on every prompt"), "{out}");
     // 100 tokens x 5 Claude Code prompts
     assert!(out.contains("about 500 tokens"), "{out}");
     assert!(out.contains("No ratio yet"), "{out}");
@@ -323,4 +323,118 @@ fn bad_arguments_fail_with_a_message() {
     let (code, out, _) = scan(&home, &["--help"]);
     assert_eq!(code, 0);
     assert!(out.contains("usage: instinct scan"));
+}
+
+// ---- review fixes: share threshold, project memory files, URL and flag credentials
+
+/// A Claude Code prompt line that records where the session ran.
+fn cuc(text: &str, cwd: &Path) -> String {
+    let cwd = cwd.display().to_string().replace('\\', "\\\\");
+    format!("{{\"type\":\"user\",\"cwd\":\"{cwd}\",\"message\":{{\"role\":\"user\",\"content\":\"{text}\"}}}}\n")
+}
+
+fn pairs_session(correction_pairs: usize, other_pairs: usize) -> String {
+    let mut s = String::new();
+    for _ in 0..correction_pairs {
+        s.push_str(&cu("no, that's wrong"));
+        s.push_str(&ctext("ok"));
+        s.push_str(&cu("fine, carry on"));
+        s.push_str(&ctext("ok"));
+    }
+    for _ in 0..other_pairs {
+        s.push_str(&cu("carry on"));
+        s.push_str(&ctext("ok"));
+        s.push_str(&cu("and then"));
+        s.push_str(&ctext("ok"));
+    }
+    s
+}
+
+#[test]
+fn share_leaves_the_percentages_out_below_twenty_pairs() {
+    // Below the threshold the report prints no ratio, so the share text carries no "X% vs Y%" either.
+    let home = fixture_home("share-small");
+    let (_, share, _) = scan(&home, &["--share"]);
+    assert!(!share.contains('%') && !share.contains(" vs "), "{share}");
+    assert!(share.contains("I corrected it 3 times"), "{share}");
+    let (_, json, _) = scan(&home, &["--json"]);
+    assert!(json.contains("\"ratio\":null"), "{json}");
+    assert!(!json.contains("\"share\":\"") || !json.split("\"share\":\"").nth(1).unwrap().contains(" vs "), "{json}");
+    // 10 correction replies and plenty of other replies: still under the threshold for one group.
+    let home = sandbox("share-10");
+    write(&home.join(".claude/projects/p/s.jsonl"), &pairs_session(10, 40));
+    let (_, share, _) = scan(&home, &["--share"]);
+    assert!(!share.contains('%') && !share.contains(" vs "), "{share}");
+    // Both groups past 20: the clause is back and the report prints the ratio as well.
+    let home = sandbox("share-30");
+    write(&home.join(".claude/projects/p/s.jsonl"), &pairs_session(30, 30));
+    let (_, share, _) = scan(&home, &["--share"]);
+    assert!(share.contains('%') && share.contains(" vs "), "{share}");
+    assert!(share.chars().count() <= 280, "{share}");
+}
+
+#[test]
+fn project_memory_files_are_counted_per_project() {
+    let home = sandbox("projects");
+    fs::create_dir_all(home.join(".claude")).unwrap();
+    fs::write(home.join(".claude/CLAUDE.md"), "u".repeat(400)).unwrap(); // user level: 100 tokens
+    fs::write(home.join("CLAUDE.md"), "h".repeat(40)).unwrap(); // also user level: 10 tokens
+    // Seven projects with one Claude Code prompt each; CLAUDE.md of 10 * i tokens.
+    for i in 1..=7u32 {
+        let dir = home.join(format!("proj{i}"));
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("CLAUDE.md"), "m".repeat(40 * i as usize)).unwrap();
+        write(&home.join(format!(".claude/projects/p{i}/s.jsonl")), &[cuc("hello", &dir), ctext("hi")].concat());
+    }
+    // proj7 also has an AGENTS.md (100 tokens) and a Codex session of 2 prompts there.
+    fs::write(home.join("proj7/AGENTS.md"), "a".repeat(400)).unwrap();
+    let cx = [
+        format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"s\",\"cwd\":\"{}\"}}}}\n", home.join("proj7").display()),
+        xu("one"),
+        xa("ok"),
+        xu("two"),
+    ]
+    .concat();
+    write(&home.join(".codex/sessions/2026/12/01/r.jsonl"), &cx);
+    // A folder that no longer exists, and the home folder itself (counted at user level), cost nothing extra.
+    write(&home.join(".claude/projects/gone/s.jsonl"), &[cuc("hello", &home.join("deleted-project")), ctext("hi")].concat());
+    write(&home.join(".claude/projects/home/s.jsonl"), &[cuc("hello", &home), ctext("hi")].concat());
+
+    let (code, out, err) = scan(&home, &["--json"]);
+    assert_eq!(code, 0, "{err}");
+    // 9 Claude Code prompts. User level: (100 + 10) x 9 = 990. Projects: 10+20+...+60 = 210, proj7 = 70 + 2 x 100 = 270.
+    assert!(out.contains("\"user_tokens_in_window\":990,"), "{out}");
+    assert!(out.contains("\"projects_with_memory\":7,"), "{out}");
+    assert!(out.contains("\"tokens_in_window\":1470}"), "overall = 990 + 210 + 270: {out}");
+    // Top 5 by total, paths shortened to ~.
+    let top = out.split("\"top_projects\":[").nth(1).unwrap().split("],\"tokens_in_window\"").next().unwrap();
+    let paths: Vec<&str> = top.split("\"path\":\"").skip(1).map(|p| p.split('"').next().unwrap()).collect();
+    assert_eq!(paths, ["~/proj7", "~/proj6", "~/proj5", "~/proj4", "~/proj3"], "{top}");
+    assert!(!out.contains(&home.display().to_string()), "full path leaked: {out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("top 5 of 7 projects"), "{text}");
+    assert!(text.contains("~/proj7 (3 prompts)") && !text.contains("~/proj2"), "{text}");
+    assert!(text.contains("Overall: about 1,470 tokens"), "{text}");
+    assert!(!text.contains(&home.display().to_string()), "full path leaked: {text}");
+}
+
+#[test]
+fn credentials_in_urls_and_flags_are_redacted_end_to_end() {
+    let home = sandbox("creds");
+    let s = [
+        cu("go"),
+        cbash("a", "git push --force https://alice:s3cr3tpw@github.com/o/r.git"),
+        cbash("b", "mysql -psupersecret -h db && git push --force"),
+        cbash("c", "git push --force --password=topsecret1"),
+        cbash("d", "PGPASSWORD=pgsecret1 psql -c 'DROP TABLE users'"),
+    ]
+    .concat();
+    write(&home.join(".claude/projects/p/s.jsonl"), &s);
+    let (_, out, _) = scan(&home, &["--json"]);
+    for secret in ["s3cr3tpw", "alice:", "supersecret", "topsecret1", "pgsecret1"] {
+        assert!(!out.contains(secret), "{secret} leaked:\n{out}");
+    }
+    for shown in ["https://***@github.com", "mysql -p*** -h db", "--password=***", "PGPASSWORD=*** psql"] {
+        assert!(out.contains(shown), "{shown} missing:\n{out}");
+    }
 }

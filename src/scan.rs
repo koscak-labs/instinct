@@ -67,10 +67,22 @@ pub struct Report {
     /// (file name, estimated tokens per prompt)
     pub memory: Vec<(String, usize)>,
     pub memory_tokens_in_window: u64,
+    /// Part of the total that comes from the user-level files alone.
+    pub memory_user_tokens: u64,
+    /// Prompts per working folder seen in the window: (folder, Claude Code prompts, Codex prompts).
+    pub folders: Vec<(PathBuf, u32, u32)>,
+    /// Projects with their own CLAUDE.md or AGENTS.md: (path shown with ~, tokens in the window, prompts).
+    pub projects: Vec<(String, u64, u32)>,
+    /// How many projects had memory files (the list above is cut to the top 5).
+    pub projects_with_memory: u32,
     pub starter: Option<(usize, usize)>,
 }
 
 impl Report {
+    /// Both reply groups have enough pairs for the two rates to be compared.
+    pub fn comparable(&self) -> bool {
+        self.after_correction.n >= MIN_FOR_RATIO && self.after_other.n >= MIN_FOR_RATIO
+    }
     pub fn ratio(&self) -> Option<f64> {
         let (a, b) = (self.after_correction, self.after_other);
         if a.n < MIN_FOR_RATIO || b.n < MIN_FOR_RATIO {
@@ -113,7 +125,7 @@ fn token_like(v: &str) -> bool {
 /// lets through on purpose (bare 16+ character hex, short `KEY=` values).
 pub fn redact_snippet(cmd: &str) -> String {
     let head: String = cmd.chars().take(2000).collect();
-    let first = mine::redact(&head).0.replace("[REDACTED]", "***");
+    let first = mine::redact(&url_userinfo(&head)).0.replace("[REDACTED]", "***");
     let mut out = String::with_capacity(first.len());
     for tok in first.split_inclusive(char::is_whitespace) {
         let word = tok.trim_end();
@@ -124,6 +136,28 @@ pub fn redact_snippet(cmd: &str) -> String {
     out
 }
 
+/// `scheme://user:pass@host` becomes `scheme://***@host`. The userinfo ends at the last `@` before the path,
+/// a quote or whitespace; only userinfo that has a `:` (a password) is replaced.
+fn url_userinfo(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find("://") {
+        let (head, tail) = rest.split_at(i + 3);
+        out.push_str(head);
+        let end = tail.find(|c: char| c.is_whitespace() || matches!(c, '/' | '?' | '#' | '"' | '\'' | '`')).unwrap_or(tail.len());
+        match tail[..end].rfind('@').filter(|at| tail[..*at].contains(':')) {
+            Some(at) => {
+                out.push_str("***");
+                out.push_str(&tail[at..end]);
+            }
+            None => out.push_str(&tail[..end]),
+        }
+        rest = &tail[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 fn redact_word(word: &str) -> String {
     let edge = |c: char| matches!(c, '"' | '\'' | '`' | ',' | ';' | '(' | ')' | '[' | ']' | '{' | '}');
     let core = word.trim_matches(edge);
@@ -131,6 +165,14 @@ fn redact_word(word: &str) -> String {
         return word.to_string();
     }
     let at = word.find(core).unwrap_or(0);
+    // mysql -psecret: the password is glued to the flag. Compiler flags that start with -p are left alone.
+    if let Some(rest) = core.strip_prefix("-p").filter(|r| !r.is_empty() && !r.starts_with('-')) {
+        const FLAGS: [&str; 6] = ["edantic", "thread", "ipe", "g", "ackage", "rofile"];
+        let name = core.trim_start_matches('-');
+        if !FLAGS.iter().any(|s| name.strip_prefix('p') == Some(*s)) && !rest.contains('=') {
+            return format!("{}-p***{}", &word[..at], &word[at + core.len()..]);
+        }
+    }
     let (lead, tail) = (&word[..at], &word[at + core.len()..]);
     if let Some((name, value)) = core.split_once('=') {
         let named = !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
@@ -226,6 +268,7 @@ fn shell_command(e: &mine::Ev, harness: Harness) -> Option<&str> {
 pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     let mut r = Report { days, ..Default::default() };
     let ms = matchers();
+    let mut folders: Vec<(PathBuf, u32, u32)> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
     for (root, harness) in roots {
         for path in files_in(root, *harness) {
@@ -244,11 +287,13 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
             }
             // (was the last user message a correction, has the agent acted since)
             let mut last: Option<(bool, bool)> = None;
+            let mut file_prompts = 0u32;
             for e in &evs {
                 match e.kind {
                     Kind::User => {
                         let corr = corrections::correction(&e.text);
                         r.prompts += 1;
+                        file_prompts += 1;
                         match harness {
                             Harness::Claude => r.claude_prompts += 1,
                             Harness::Codex => r.codex_prompts += 1,
@@ -289,7 +334,20 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                     Kind::ToolResult => {}
                 }
             }
+            if let Some(cwd) = file_cwd(&path) {
+                let i = folders.iter().position(|f| f.0 == cwd).unwrap_or_else(|| {
+                    folders.push((cwd, 0, 0));
+                    folders.len() - 1
+                });
+                match harness {
+                    Harness::Claude => folders[i].1 += file_prompts,
+                    Harness::Codex => folders[i].2 += file_prompts,
+                }
+            }
         }
+    }
+    for (cwd, claude, codex) in &folders {
+        r.folders.push((cwd.clone(), *claude, *codex));
     }
     groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
     r.groups = groups;
@@ -319,6 +377,43 @@ fn memory_files() -> Vec<(Harness, String, usize)> {
     out
 }
 
+/// The working folder a transcript was recorded in: Claude Code lines carry `cwd`, Codex puts it in the
+/// `session_meta` payload. Only the first lines are read.
+fn file_cwd(path: &Path) -> Option<PathBuf> {
+    let file = fs::File::open(path).ok()?;
+    let mut reader = std::io::BufReader::new(file);
+    let mut buf = Vec::new();
+    for _ in 0..60 {
+        buf.clear();
+        if reader.read_until(b'\n', &mut buf).ok()? == 0 {
+            break;
+        }
+        let line = String::from_utf8_lossy(&buf);
+        if !line.contains("\"cwd\"") {
+            continue;
+        }
+        let Ok(j) = parse_json(line.trim()) else { continue };
+        let found = j
+            .get("cwd")
+            .or_else(|| j.get("payload").and_then(|p| p.get("cwd")))
+            .and_then(Json::as_str)
+            .filter(|c| !c.is_empty());
+        if let Some(c) = found {
+            return Some(PathBuf::from(c));
+        }
+    }
+    None
+}
+
+/// `/home/me/proj` shown as `~/proj`.
+fn tilde(p: &Path, home: Option<&Path>) -> String {
+    match home.and_then(|h| p.strip_prefix(h).ok()) {
+        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => p.display().to_string(),
+    }
+}
+
 fn add_memory_cost(r: &mut Report) {
     for (harness, name, bytes) in memory_files() {
         let tokens = audit::tokens_of(bytes);
@@ -326,6 +421,26 @@ fn add_memory_cost(r: &mut Report) {
         r.memory_tokens_in_window += tokens as u64 * prompts as u64;
         r.memory.push((name, tokens));
     }
+    r.memory_user_tokens = r.memory_tokens_in_window;
+    // Project files: CLAUDE.md for the Claude Code prompts and AGENTS.md for the Codex prompts of each folder
+    // that still exists. The home folder itself is already counted above.
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
+    let mut projects: Vec<(String, u64, u32)> = Vec::new();
+    for (cwd, claude, codex) in &r.folders {
+        if !cwd.is_dir() || home.as_ref().is_some_and(|h| h == cwd) {
+            continue;
+        }
+        let size = |name: &str| fs::metadata(cwd.join(name)).ok().filter(|m| m.is_file()).map(|m| audit::tokens_of(m.len() as usize) as u64);
+        let total = size("CLAUDE.md").unwrap_or(0) * *claude as u64 + size("AGENTS.md").unwrap_or(0) * *codex as u64;
+        if total > 0 {
+            projects.push((tilde(cwd, home.as_deref()), total, claude + codex));
+        }
+    }
+    projects.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    r.projects_with_memory = projects.len() as u32;
+    r.memory_tokens_in_window += projects.iter().map(|p| p.1).sum::<u64>();
+    projects.truncate(5);
+    r.projects = projects;
 }
 
 // ---------------------------------------------------------------- output
@@ -356,7 +471,9 @@ pub fn share_text(r: &Report) -> String {
         "My coding agent, last {} days: {} of {} shell commands would have drawn an Instinct tripwire warning; I corrected it {} times",
         r.days, r.flagged, r.commands, r.corrections
     );
-    if let (Some(a), Some(b)) = (r.after_correction.rate(), r.after_other.rate()) {
+    // Posted publicly: the comparison appears only when the report itself prints a ratio, so both groups have
+    // enough reply pairs.
+    if let (true, Some(a), Some(b)) = (r.comparable(), r.after_correction.rate(), r.after_other.rate()) {
         s.push_str(&format!(", and {} of its replies to a correction drew another correction vs {} otherwise", pct0(Some(a)), pct0(Some(b))));
     }
     s.push_str(&format!(". `instinct scan` {REPO}"));
@@ -437,16 +554,32 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         None => o.push_str(&format!("   No ratio yet: it needs at least {MIN_FOR_RATIO} reply pairs in each group.\n")),
     }
     o.push_str("\n3. Memory files\n");
-    if r.memory.is_empty() {
-        o.push_str("   No CLAUDE.md or AGENTS.md at user level.\n");
+    if r.memory.is_empty() && r.projects.is_empty() {
+        o.push_str("   No CLAUDE.md or AGENTS.md at user level or in the project folders of these sessions.\n");
     } else {
         for (name, t) in &r.memory {
-            o.push_str(&format!("   {name}: about {} tokens on every prompt\n", commas(*t as u64)));
+            o.push_str(&format!("   {name} (user level): about {} tokens on every prompt\n", commas(*t as u64)));
+        }
+        if !r.memory.is_empty() {
+            o.push_str(&format!(
+                "   User-level files across the {} Claude Code and {} Codex prompts in the window: about {} tokens.\n",
+                commas(r.claude_prompts as u64),
+                commas(r.codex_prompts as u64),
+                commas(r.memory_user_tokens)
+            ));
+        }
+        if !r.projects.is_empty() {
+            o.push_str(&format!(
+                "   Project files, top {} of {} projects (tokens x that project's prompts):\n",
+                r.projects.len(),
+                r.projects_with_memory
+            ));
+            for (path, tokens, prompts) in &r.projects {
+                o.push_str(&format!("   {:>10}  {path} ({} prompts)\n", commas(*tokens), commas(*prompts as u64)));
+            }
         }
         o.push_str(&format!(
-            "   Across the {} Claude Code and {} Codex prompts in the window: about {} tokens (an estimate, bytes / 4).\n",
-            commas(r.claude_prompts as u64),
-            commas(r.codex_prompts as u64),
+            "   Overall: about {} tokens of memory files sent in the window (an estimate, bytes / 4).\n",
             commas(r.memory_tokens_in_window)
         ));
     }
@@ -477,13 +610,18 @@ pub fn render_json(r: &Report, secs: f64) -> String {
     let pairs = |p: Pairs| format!("{{\"replies\":{},\"repeated\":{},\"rate\":{}}}", p.n, p.repeated, f(p.rate()));
     let mem: Vec<String> =
         r.memory.iter().map(|(n, t)| format!("{{\"file\":\"{}\",\"tokens_per_prompt\":{t}}}", escape_json(n))).collect();
+    let proj: Vec<String> = r
+        .projects
+        .iter()
+        .map(|(p, t, n)| format!("{{\"path\":\"{}\",\"tokens_in_window\":{t},\"prompts\":{n}}}", escape_json(p)))
+        .collect();
     let next: Vec<String> = next_steps(r).iter().map(|l| format!("\"{}\"", escape_json(l))).collect();
     format!(
         "{{\"days\":{},\"files\":{{\"scanned\":{},\"claude_code\":{},\"codex\":{},\"skipped_old\":{},\"unreadable\":{}}},\
 \"prompts\":{},\"commands\":{},\
 \"risky\":{{\"flagged\":{},\"groups\":[{}]}},\
 \"corrections\":{{\"count\":{},\"after_correction\":{},\"after_other\":{},\"ratio\":{}}},\
-\"memory\":{{\"files\":[{}],\"tokens_in_window\":{}}},\
+\"memory\":{{\"files\":[{}],\"user_tokens_in_window\":{},\"projects_with_memory\":{},\"top_projects\":[{}],\"tokens_in_window\":{}}},\
 \"next\":[{}],\"share\":\"{}\",\"elapsed_ms\":{}}}",
         r.days,
         r.files,
@@ -500,6 +638,9 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         pairs(r.after_other),
         f(r.ratio()),
         mem.join(","),
+        r.memory_user_tokens,
+        r.projects_with_memory,
+        proj.join(","),
         r.memory_tokens_in_window,
         next.join(","),
         escape_json(&share_text(r)),
@@ -564,6 +705,31 @@ mod tests {
         assert_eq!(s, "echo ***");
         assert_eq!(redact_snippet("rm -rf ./target/debug/build-output"), "rm -rf ./target/debug/build-output");
         assert_eq!(redact_snippet("cargo build --release --locked"), "cargo build --release --locked");
+    }
+
+    #[test]
+    fn url_credentials_become_stars() {
+        assert_eq!(redact_snippet("git clone https://alice:s3cr3t@github.com/o/r.git"), "git clone https://***@github.com/o/r.git");
+        assert_eq!(redact_snippet("psql postgres://app:hunter22@db.internal:5432/prod"), "psql postgres://***@db.internal:5432/prod");
+        assert_eq!(redact_snippet("curl http://a:b@h1/x https://c:d@h2/y"), "curl http://***@h1/x https://***@h2/y");
+        assert_eq!(redact_snippet("curl 'https://u:p@host.test/a?b=c'"), "curl 'https://***@host.test/a?b=c'");
+        // a password containing @ ends at the last @ before the path
+        assert_eq!(redact_snippet("git fetch https://u:p@ss@host.test/r"), "git fetch https://***@host.test/r");
+        // no password: nothing to hide, left as it is
+        assert_eq!(redact_snippet("git clone ssh://git@github.com/o/r.git"), "git clone ssh://git@github.com/o/r.git");
+        assert_eq!(redact_snippet("curl https://example.com/a@b:c"), "curl https://example.com/a@b:c");
+    }
+
+    #[test]
+    fn password_flags_and_variables_become_stars() {
+        assert_eq!(redact_snippet("mysql -psupersecret -h db"), "mysql -p*** -h db");
+        assert_eq!(redact_snippet("mysql -u root --password=topsecret1 db"), "mysql -u root --password=*** db");
+        assert_eq!(redact_snippet("PGPASSWORD=pgsecret1 psql -c 'select 1'"), "PGPASSWORD=*** psql -c 'select 1'");
+        assert_eq!(redact_snippet("MYSQL_PWD=abcd1234 mysqldump db"), "MYSQL_PWD=*** mysqldump db");
+        // compiler flags and an ordinary -p with a separate argument are not passwords
+        assert_eq!(redact_snippet("gcc -pedantic -pthread -pipe -o a a.c"), "gcc -pedantic -pthread -pipe -o a a.c");
+        assert_eq!(redact_snippet("cargo test -p instinct-cli"), "cargo test -p instinct-cli");
+        assert_eq!(redact_snippet("mkdir -p a/b"), "mkdir -p a/b");
     }
 
     #[test]

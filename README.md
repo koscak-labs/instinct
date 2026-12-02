@@ -313,7 +313,7 @@ If a value starts with two dashes, attach it with an equals sign: `--found='--li
 ### What did your agent get wrong last month?
 
 `instinct scan` reads the Claude Code and Codex transcripts already on your machine (`--days 30` by default) and prints one report. It needs no bank, uses no network and writes nothing.
-It shows the shell commands the starter tripwires would have warned about, grouped by title with at most three redacted 60-character examples each. It counts how often you corrected the agent, and how often your next message was a correction again, compared with the same rate after any other message. It also estimates what your CLAUDE.md and AGENTS.md cost across the prompts in the window.
+It shows the shell commands the starter tripwires would have warned about, grouped by title with at most three redacted 60-character examples each. It counts how often you corrected the agent, and how often your next message was a correction again, compared with the same rate after any other message. It also estimates what your CLAUDE.md and AGENTS.md cost across the prompts in the window, in your user folders and in each project folder the sessions ran in (top 5 projects). The share text leaves the comparison out until each group has 20 reply pairs.
 Your prompts and the agent's replies are only counted, never printed. `--json` gives the same numbers, and `--share` prints a summary of at most 280 characters that you can paste anywhere; nothing is uploaded.
 
 ## Use it from your own code
