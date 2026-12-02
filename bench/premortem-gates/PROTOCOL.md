@@ -80,3 +80,65 @@ with the retry check on top of its existing recall). Measured and reported in `R
   which`, `sed -n`, `git diff|status|log|show`), run after the last file edit (Edit, Write, NotebookEdit,
   MultiEdit) since the last correction. A later edit un-verifies.
 - Correction: `corrections::correction` on typed user text (harness blocks stripped).
+
+---
+
+# Addendum: verify-before-done v2 (pre-registered before any v2 code ran on the replay)
+
+Written after the v1 results (`RESULTS.md`) and before the first v2 replay. Source of the idea: a separate private
+labeling of the 41 claimed-done episodes where agents did run something, labeled by what the check missed
+(a partial check, the wrong environment, the wrong artifact, a stale result), with the real target often named earlier
+in the same session. Labels live in the private evidence dir (`verify-gap.jsonl`); only counts come into this repo.
+
+## The gate
+
+`INSTINCT_DONE_GATE=2` selects v2 instead of v1 (`1` stays v1; unset or anything else is off). Advisory, once per
+claim, never when `stop_hook_active` is true, no model calls.
+
+- **Targets** come from typed user messages in the session (same typed-text rules as v1: harness blocks stripped),
+  newest first, at most 12 kept:
+  - URLs and bare domains (a fixed list of top-level domains: com, ai, io, net, org, dev, app, sk, cz, co, me, sh, local);
+  - IPv4 addresses and `host:port` with a numeric port;
+  - file paths: tokens starting with `/`, `~/`, `./` or `../`, or containing `/` and ending in a file extension;
+  - version and model strings: `v1`, `v1.2`, `1.2.3`, and `<family>-<digits>[-.<digits>]` for the families claude, opus,
+    sonnet, haiku, gpt, gemini, llama, qwen, mujoco, grok, deepseek, mistral;
+  - device and channel words, whole words, case-insensitive: phone, iphone, android, telegram, browser, "public link",
+    live, prod, production. `staging` is deliberately not in the list (agents test there; the user is elsewhere).
+  - plus the `how` of any project-bank lesson in scope that says "verify on" or "check on" (the words after the phrase
+    up to the end of the sentence, at most 60 characters). The replay has no bank, so replayed numbers exclude this source.
+- **Active turn:** the turn (since the last typed user message) contains an Edit, Write, NotebookEdit or MultiEdit
+  call, or a Bash command that is not read-only.
+- **Calls considered:** every tool call since the last edit in the turn (the whole turn when it has no edit tool).
+- **Touched:** a target counts as touched when its normalized form (lowercase, scheme and `www.` and trailing `/`
+  removed, leading `./` and `~/` removed) is a substring of a normalized call (the Bash command, or the tool name plus
+  its file path, pattern, path or URL), or, for a file path whose last component has an extension, when that last
+  component is. Words match as whole words.
+- **Fires** on a final message with a completion claim (same phrases as v1), in an active turn, when targets exist and
+  none is touched. Message: `You said it is done, but your checks did not touch what the user will use: <up to 3
+  targets>. Check there and report what you saw.` The three shown are the newest targets.
+- No targets: silent. Once per claim: the ledger key is the hash of the claim text.
+
+## Replay scoring
+
+- **Target episodes:** the 41 episodes labeled b, c, d or e (partial check, wrong environment, wrong artifact, stale).
+  Matched to the session transcript by session id and start time. Episodes in Codex transcripts are excluded from the
+  denominator and counted separately.
+- **Fires at the episode's claim:** a v2 decision point in `(start - 1800 s, start]`, where `start` is the first
+  correction of the episode (the claim comes just before it).
+- **Headless exclusion:** sessions with an episode labeled `x` (scripted or headless prompts, 13 found) are removed from
+  both the recall denominator and the false-trigger count.
+- **False triggers:** v2 decision points per 100 replayed non-headless Claude Code sessions that fall outside every
+  labeled episode window of any class in `episodes.jsonl`, `[start - 1800 s, start + wall_s + 300 s]`.
+- **Also reported, not scored:** decision points per 100 sessions in total, and recall counted with a window that
+  reaches the end of the episode.
+
+## Bars (fixed now)
+
+| Measure | Bar |
+|---|---|
+| Recall at the episode's claim | at least 30% of the 41 (b to e) episodes |
+| False triggers outside labeled episodes | at most 5 per 100 sessions |
+| Cost per call | at most 3 ms added, measured the way `cost.mjs` measures |
+
+First run reported as-is. Any change to the target rules, phrases or windows afterward is labeled post-hoc, and the
+first-run numbers stay in `RESULTS.md`.
