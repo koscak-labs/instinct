@@ -265,6 +265,242 @@ mod binding {
     // hlx:23
     #[test]
     // hlx:24
+    fn detach_preserves_history_blocks_future_checks_and_reattaches() {
+        let f = Fixture::new();
+        let id = f.bank("bank.jsonl");
+        assert!(f.attach("bank.jsonl", &id).status.success());
+        assert!(f.hit("bank.jsonl", &id).status.success());
+        let bank = fs::read(f.root.join("bank.jsonl")).unwrap();
+        let side = f.root.join("bank.jsonl.capabilities.hxdb");
+        let before = fs::read(&side).unwrap();
+        let args = ["check", "detach", "--store", "bank.jsonl", "--lesson", &id];
+        let detached = f.run(&args, "");
+        assert!(detached.status.success(), "{detached:?}");
+        let after = fs::read(&side).unwrap();
+        assert!(after.starts_with(&before) && after.len() > before.len());
+        assert_eq!(bank, fs::read(f.root.join("bank.jsonl")).unwrap());
+        assert!(!f.hit("bank.jsonl", &id).status.success());
+        assert!(f.run(&args, "").status.success());
+        assert_eq!(after, fs::read(&side).unwrap());
+        assert!(f
+            .run(
+                &[
+                    "hit",
+                    &id,
+                    "--store",
+                    "bank.jsonl",
+                    "--outcome-id",
+                    "plain-after-detach"
+                ],
+                ""
+            )
+            .status
+            .success());
+        assert!(f.attach("bank.jsonl", &id).status.success());
+        let checked = f.run(
+            &[
+                "hit",
+                &id,
+                "--store",
+                "bank.jsonl",
+                "--check",
+                "--root",
+                f.root.join("stage").to_str().unwrap(),
+                "--trusted-staging",
+                "--outcome-id",
+                "reattached",
+            ],
+            "",
+        );
+        assert!(checked.status.success(), "{checked:?}");
+        let export = f.run(&["export", "--store", side.to_str().unwrap()], "");
+        let text = String::from_utf8(export.stdout).unwrap();
+        assert_eq!(text.lines().count(), 3);
+        assert!(text.lines().last().unwrap().contains("\"revision\":3"));
+    }
+    // hlx:25
+    #[test]
+    // hlx:26
+    fn detach_requires_explicit_options_and_does_not_create_an_attachment() {
+        let f = Fixture::new();
+        let id = f.bank("bank.jsonl");
+        for args in [
+            vec!["check", "detach", "--lesson", &id],
+            vec!["check", "detach", "--store", "bank.jsonl"],
+            vec![
+                "check",
+                "detach",
+                "--store",
+                "bank.jsonl",
+                "--lesson",
+                &id,
+                "--root",
+                "/tmp",
+            ],
+        ] {
+            assert!(!f.run(&args, "").status.success());
+        }
+        assert!(f
+            .run(
+                &["check", "detach", "--store", "bank.jsonl", "--lesson", &id],
+                ""
+            )
+            .status
+            .success());
+        assert!(!f.root.join("bank.jsonl.capabilities.hxdb").exists());
+    }
+    // hlx:27
+    #[test]
+    // hlx:28
+    fn detach_rejects_foreign_binding_without_mutation() {
+        let f = Fixture::new();
+        let id = f.bank("a.jsonl");
+        assert_eq!(id, f.bank("b.jsonl"));
+        assert!(f.attach("a.jsonl", &id).status.success());
+        fs::copy(
+            f.root.join("a.jsonl.capabilities.hxdb"),
+            f.root.join("b.jsonl.capabilities.hxdb"),
+        )
+        .unwrap();
+        let side = f.root.join("b.jsonl.capabilities.hxdb");
+        let before = fs::read(&side).unwrap();
+        let out = f.run(
+            &["check", "detach", "--lesson", &id, "--store", "b.jsonl"],
+            "",
+        );
+        assert!(!out.status.success());
+        assert!(
+            String::from_utf8_lossy(&out.stdout).contains("bank binding"),
+            "{out:?}"
+        );
+        assert_eq!(before, fs::read(side).unwrap());
+    }
+    // hlx:29
+    #[test]
+    // hlx:30
+    fn detach_unknown_lesson_and_duplicate_options_write_no_sidecar() {
+        let f = Fixture::new();
+        let id = f.bank("bank.jsonl");
+        for args in [
+            vec![
+                "check",
+                "detach",
+                "--lesson",
+                "in-unknown",
+                "--store",
+                "bank.jsonl",
+            ],
+            vec![
+                "check",
+                "detach",
+                "--lesson",
+                &id,
+                "--lesson",
+                &id,
+                "--store",
+                "bank.jsonl",
+            ],
+            vec![
+                "check",
+                "detach",
+                "--lesson",
+                &id,
+                "--store",
+                "bank.jsonl",
+                "--store",
+                "bank.jsonl",
+            ],
+        ] {
+            assert!(!f.run(&args, "").status.success());
+        }
+        assert!(!f.root.join("bank.jsonl.capabilities.hxdb").exists());
+    }
+    // hlx:31
+    #[test]
+    // hlx:32
+    fn concurrent_detach_appends_one_revocation() {
+        let f = Fixture::new();
+        let id = f.bank("bank.jsonl");
+        assert!(f.attach("bank.jsonl", &id).status.success());
+        std::thread::scope(|scope| {
+            let jobs: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        f.run(
+                            &["check", "detach", "--lesson", &id, "--store", "bank.jsonl"],
+                            "",
+                        )
+                    })
+                })
+                .collect();
+            for job in jobs {
+                let out = job.join().unwrap();
+                assert!(out.status.success(), "{out:?}");
+            }
+        });
+        let export = f.run(
+            &[
+                "export",
+                "--store",
+                f.root
+                    .join("bank.jsonl.capabilities.hxdb")
+                    .to_str()
+                    .unwrap(),
+            ],
+            "",
+        );
+        assert!(export.status.success());
+        let text = String::from_utf8(export.stdout).unwrap();
+        assert_eq!(text.lines().count(), 2);
+        assert!(!f.hit("bank.jsonl", &id).status.success());
+    }
+    // hlx:33
+    #[test]
+    // hlx:34
+    fn revoking_one_lesson_keeps_another_attachment_active() {
+        let f = Fixture::new();
+        let id = f.bank("bank.jsonl");
+        let other = f.run(
+            &[
+                "bank",
+                "--store",
+                "bank.jsonl",
+                "--title",
+                "Other policy",
+                "--when",
+                "check a different staging inventory",
+                "--found",
+                "Names are bounded",
+                "--how",
+                "Compare approved names",
+                "--evidence",
+                "Synthetic",
+            ],
+            "",
+        );
+        assert!(other.status.success());
+        let other = String::from_utf8(other.stdout)
+            .unwrap()
+            .split_whitespace()
+            .nth(1)
+            .unwrap()
+            .to_owned();
+        assert_ne!(id, other);
+        assert!(f.attach("bank.jsonl", &id).status.success());
+        assert!(f.attach("bank.jsonl", &other).status.success());
+        assert!(f
+            .run(
+                &["check", "detach", "--store", "bank.jsonl", "--lesson", &id],
+                ""
+            )
+            .status
+            .success());
+        assert!(!f.hit("bank.jsonl", &id).status.success());
+        assert!(f.hit("bank.jsonl", &other).status.success());
+    }
+    // hlx:35
+    #[test]
+    // hlx:36
     fn missing_bank_binding_requires_reattach() {
         let f = Fixture::new();
         let id = f.bank("bank.jsonl");
@@ -291,7 +527,7 @@ mod binding {
             }
         }
         let source = f.root.join("legacy.jsonl"); // CLI migration accepts bank-shaped records; attachment reader tolerates the extra fixture kind.
-                                                  // hlx:25
+                                                  // hlx:37
         let result = result
             .lines()
             .map(|line| format!("{{\"kind\":\"fixture\",{}\n", &line[1..]))
@@ -316,5 +552,5 @@ mod binding {
         assert!(f.attach("bank.jsonl", &id).status.success());
         assert!(f.hit("bank.jsonl", &id).status.success());
     }
-    // hlx:26
+    // hlx:38
 }

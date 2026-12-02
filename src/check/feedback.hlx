@@ -40,7 +40,32 @@ TAA #     Ok(canonical_policy(p))
 TAA # }
 TAA # fn attachment(path:&PathBuf,id:&str)->Result<Option<Json>,String>{
 TAA #     let p=sidecar(path);if !p.exists(){return Ok(None)}
-TAA #     let mut found=None;for line in journal::read(&p)?.lines().filter(|l|!l.trim().is_empty()){let v=strict(line.as_bytes())?;if text(&v,"schema")!="instinct.check-attachment/v1"{return Err("unsupported attachment record".into())}if text(&v,"lesson_id")==id{found=Some(v)}}Ok(found)
+TAA #     let mut found=None;for line in journal::read(&p)?.lines().filter(|l|!l.trim().is_empty()){let v=strict(line.as_bytes())?;if !matches!(text(&v,"schema"),"instinct.check-attachment/v1"|"instinct.check-revocation/v1"){return Err("unsupported attachment record".into())}if text(&v,"schema")=="instinct.check-revocation/v1"{validate_revocation(&v)?;}if text(&v,"lesson_id")==id{found=Some(v)}}Ok(found)
+TAA # }
+TAA # fn validate_revocation(v:&Json)->Result<(),String>{
+TAA #     let Json::Obj(fields)=v else{return Err("invalid revocation record".into())};
+TAA #     let keys=["schema","bank_binding","lesson_id","revision"];
+TAA #     let binding=text(v,"bank_binding");let revision=v.get("revision").and_then(Json::as_f64).unwrap_or(0.0);
+TAA #     if fields.len()!=keys.len()||fields.iter().any(|(k,_)|!keys.contains(&k.as_str()))||text(v,"lesson_id").is_empty()||binding.len()!=64||!binding.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b))||!revision.is_finite()||revision<1.0||revision.fract()!=0.0||revision>2147483647.0{return Err("invalid revocation record".into())}
+TAA #     Ok(())
+TAA # }
+TAA # fn next_revision(previous: Option<&Json>) -> Result<u64,String> {
+TAA #     let Some(previous)=previous else{return Ok(1)};
+TAA #     let n=previous.get("revision").and_then(Json::as_f64).ok_or("attachment revision missing")?;
+TAA #     if !n.is_finite()||n<1.0||n.fract()!=0.0||n>=2147483647.0{return Err("attachment revision invalid or exhausted".into())}
+TAA #     Ok(n as u64+1)
+TAA # }
+TAA # pub fn detach_cli(args:&[String])->Result<String,String>{
+TAA #     let mut opts=std::collections::BTreeMap::new();let mut i=0;
+TAA #     while i<args.len(){let k=args[i].as_str();if !matches!(k,"--lesson"|"--store")||opts.contains_key(k){return Err("usage: check detach --lesson ID --store BANK".into())}i+=1;let v=args.get(i).ok_or("missing detach option value")?;if v.trim().is_empty(){return Err("empty detach option".into())}opts.insert(k,v.as_str());i+=1;}
+TAA #     let id=*opts.get("--lesson").ok_or("detach requires --lesson")?;let path=PathBuf::from(opts.get("--store").ok_or("detach requires explicit --store")?);
+TAA #     let _bank=journal::identity_lock(&path)?;let _=lesson(&path,id)?;
+TAA #     let Some(previous)=attachment(&path,id)?else{return Ok(format!("no check attached to {id}"))};
+TAA #     let binding=bank_binding(&path)?;if text(&previous,"bank_binding")!=binding{return Err(binding_refusal(&path,id))}
+TAA #     if text(&previous,"schema")=="instinct.check-revocation/v1"{return Ok(format!("check already detached from {id}"))}
+TAA #     let revision=next_revision(Some(&previous))?;
+TAA #     let event=object(vec![("schema",s("instinct.check-revocation/v1")),("bank_binding",s(binding)),("lesson_id",s(id)),("revision",Json::Num(revision as f64))]);
+TAA #     let p=sidecar(&path);let _side=journal::identity_lock(&p)?;append(&p,&json_out(&event))?;Ok(format!("check detached from {id}"))
 TAA # }
 TAA # pub fn attach_cli(args:&[String])->Result<String,String>{
 TAA #     let mut opts=std::collections::BTreeMap::new();let mut i=0;
@@ -49,10 +74,23 @@ TAA #     let id=*opts.get("--lesson").ok_or("attach requires --lesson")?;let pa
 TAA #     let mut raw=Vec::new();if input=="-"{std::io::stdin().lock().take((json::MAX_BYTES+1)as u64).read_to_end(&mut raw).map_err(|_|"cannot read attachment input")?;}else{std::fs::File::open(input).map_err(|_|"cannot open attachment input")?.take((json::MAX_BYTES+1)as u64).read_to_end(&mut raw).map_err(|_|"cannot read attachment input")?;}
 TAA #     let _bank=journal::identity_lock(&path)?;let d=lesson(&path,id)?;let policy=valid_policy(&raw,&d)?;
 TAA #     let fp=fingerprint(&d);let ph=hash(&policy);let binding=bank_binding(&path)?;let previous=attachment(&path,id)?;
-TAA #     if previous.as_ref().is_some_and(|a|text(a,"bank_binding")==binding&&text(a,"lesson_fingerprint")==fp&&text(a,"policy_sha256")==ph){return Ok(format!("check already attached to {id}"))}
-TAA #     let revision=previous.as_ref().and_then(|a|a.get("revision")).and_then(Json::as_f64).unwrap_or(0.0)as u64+1;
+TAA #     if previous.as_ref().is_some_and(|a|text(a,"schema")=="instinct.check-attachment/v1"&&text(a,"bank_binding")==binding&&text(a,"lesson_fingerprint")==fp&&text(a,"policy_sha256")==ph){return Ok(format!("check already attached to {id}"))}
+TAA #     let revision=next_revision(previous.as_ref())?;
 TAA #     let event=object(vec![("schema",s("instinct.check-attachment/v1")),("bank_binding",s(binding)),("lesson_id",s(id)),("lesson_fingerprint",s(fp)),("policy_sha256",s(ph)),("revision",Json::Num(revision as f64)),("policy",policy)]);
 TAA #     let p=sidecar(&path);let _side=journal::identity_lock(&p)?;append(&p,&json_out(&event))?;Ok(format!("check attached to {id}"))
+TAA # }
+TAA # #[cfg(test)]
+TAA # mod lifecycle_tests {
+TAA #     use super::*;
+TAA #     #[test]
+TAA #     fn revocation_shape_rejects_malformed_and_unknown_fields(){
+TAA #         let good=object(vec![("schema",s("instinct.check-revocation/v1")),("bank_binding",s("a".repeat(64))),("lesson_id",s("in-test")),("revision",Json::Num(2.0))]);
+TAA #         assert!(validate_revocation(&good).is_ok());
+TAA #         for (key,bad) in [("revision",Json::Num(0.0)),("revision",Json::Num(1.5)),("revision",Json::Num(2147483648.0)),("bank_binding",s("wrong")),("lesson_id",s(""))]{let mut v=good.clone();if let Json::Obj(fields)=&mut v{*fields.iter_mut().find(|(k,_)|k==key).unwrap()=(key.into(),bad);}assert!(validate_revocation(&v).is_err());}
+TAA #         let mut extra=good.clone();if let Json::Obj(fields)=&mut extra{fields.push(("ignored".into(),Json::Bool(true)));}assert!(validate_revocation(&extra).is_err());
+TAA #     }
+TAA #     #[test]
+TAA #     fn revision_limits_never_wrap_or_round(){assert_eq!(next_revision(None).unwrap(),1);for n in [0.0,-1.0,1.5,2147483647.0,f64::INFINITY]{assert!(next_revision(Some(&object(vec![("revision",Json::Num(n))]))).is_err());}assert_eq!(next_revision(Some(&object(vec![("revision",Json::Num(2147483646.0))]))).unwrap(),2147483647);}
 TAA # }
 TAA # fn verification_digest(v:&Json)->String {if let Json::Obj(o)=v{hash(&canonical(&Json::Obj(o.iter().filter(|(k,_)|k!="receipt_sha256").cloned().collect())))}else{String::new()}}
 TAA # pub(crate) fn metadata(v:&Json,id:&str,key:&str)->Option<String>{
@@ -72,6 +110,7 @@ TAA #     let key=key.trim();let _lock=journal::identity_lock(path)?;let d=lesso
 TAA #     eligibility::scope_check(&d.meta,&eligibility::env_scope(),now_secs()).map_err(|r|format!("check scope refused: {r}"))?;
 TAA #     let a=attachment(path,id)?.ok_or("lesson has no attached check; nothing recorded")?;
 TAA #     if text(&a,"bank_binding")!=bank_binding(path)? { return Err(binding_refusal(path,id)); }
+TAA #     if text(&a,"schema")=="instinct.check-revocation/v1"{return Err("check attachment was revoked; explicitly reattach before verification; nothing recorded".into())}
 TAA #     let fp=fingerprint(&d);if text(&a,"lesson_fingerprint")!=fp{return Err("lesson changed since check attachment; reattach before verification".into())}
 TAA #     if let Some(prior)=d.outcomes.get(key){if *prior!=Some(true){return Err("outcome already has a conflicting verdict; nothing recorded".into())}return Ok(format!("outcome already recorded for {id}"))}
 TAA #     let policy=a.get("policy").ok_or("attachment policy missing")?;if hash(policy)!=text(&a,"policy_sha256"){return Err("attachment fingerprint mismatch".into())}

@@ -40,4 +40,6 @@ When explicitly authorized to inspect a trusted, quiescent Unix staging tree, th
 
 An explicitly attached artifact policy can support `instinct hit ID --check --root ABS --trusted-staging --outcome-id KEY --store BANK`. This is a separate mutation and requires a real lesson, matching scope and attachment. The corresponding MCP feedback path requires an owner-configured server root; a request cannot grant itself access. Unsupported platforms refuse checked hits without recording anything.
 
+To explicitly withdraw a policy without deleting history, installations that support it provide `instinct check detach --lesson ID --store BANK`. This is a separate owner-requested mutation, not automatic cleanup: future checked hits refuse until explicit reattachment, while past observations and ordinary feedback remain. Older check readers fail closed on the revocation record; this command is not part of 0.3.5.
+
 Do not record a hit merely because a supplied-fact check passed. Ordinary feedback describes an actual reuse outcome; check-verified feedback comes only from the authorized observation path. Keep failed predictions and unknown outcomes distinct.
