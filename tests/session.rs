@@ -507,6 +507,7 @@ fn premortem_abstains_until_the_matching_check_has_paid_off() {
     let (code, out) = preflight(query, "museum");
     assert_eq!(code, 0);
     assert!(out.contains(id) && out.contains(check) && out.contains(boundary), "{out}");
+    assert!(out.contains(r#""when":"identify the public exhibit edition""#), "{out}");
     assert!(out.trim_end().len() <= 320);
     assert_eq!(preflight(query, "different-project"), (0, String::new()));
     assert_eq!(preflight("What is the public exhibit edition?", "museum"), (0, String::new()));

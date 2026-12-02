@@ -2109,6 +2109,7 @@ fn premortem(path: &PathBuf, situation: &str, scope: &eligibility::Scope) -> Res
     }
     let mut fields = vec![
         ("id".into(), Json::Str(d.id.clone())),
+        ("when".into(), Json::Str(d.when.clone())),
         ("previous_observation".into(), Json::Str(d.found.clone())),
         ("check".into(), Json::Str(d.how.clone())),
     ];

@@ -5,6 +5,7 @@ from itertools import permutations
 import json
 from pathlib import Path
 import tempfile
+import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -56,6 +57,7 @@ def main():
     parser.add_argument("--cli", default="claude")
     parser.add_argument("--model", default="gpt-6.2-astra")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--reverse-order", action="store_true", help="Reverse arm order within each case for replication.")
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     spec = json.loads((HERE / "cases.json").read_text())
@@ -63,14 +65,14 @@ def main():
         binary = args.binary.resolve()
         env, ids = seed(binary, Path(tmp) / "bank.hxdb", spec["lessons"])
         bindings = dict(zip(ids, spec["bindings"], strict=True))
-        tasks = [(case, arm) for case, order in zip(spec["cases"], permutations(ARMS), strict=True) for arm in order]
+        tasks = [(case, arm) for case, order in zip(spec["cases"], permutations(ARMS), strict=True) for arm in (reversed(order) if args.reverse_order else order)]
 
         def run(task):
             case, arm = task
             record = select_record(binary, env, bindings, case, arm)
             try:
                 receipt = run_case(args.cli, args.model, case, arm, record)
-            except (OSError, ValueError, RuntimeError) as err:
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as err:
                 receipt = {"case": case["id"], "arm": arm, "infrastructure_error": type(err).__name__}
             (args.out / f"{case['id']}-{arm}.json").write_text(json.dumps(receipt, indent=2) + "\n")
             print(case["id"], arm, len(receipt.get("attempts", [])), flush=True)
