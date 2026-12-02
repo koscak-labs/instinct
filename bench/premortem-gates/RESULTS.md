@@ -150,3 +150,33 @@ The brief asked to reuse the last-turn facts from #111 where they fit. They do n
 edit": `last_turn::Facts` keeps the files written and the commands as separate de-duplicated lists, so the order of
 edits and checks is lost, and it has no URL or search targets. The gate reads the same transcript tail with the
 existing typed-user rule (`mine::gate_events`) instead.
+
+---
+
+# Verify-before-done v3, "learned targets only": first run
+
+Rule and bars: `PROTOCOL.md`, addendum 2 (committed before the run). Replay only; nothing was added to the product.
+Run once with `replay-v3.mjs`. Targets are learned from typed corrections, per project (the miner's keyword topic),
+chronologically across all sessions. Same 41 episodes, same headless exclusion (955 sessions).
+
+| Measure | First run | Bar | Result |
+|---|---|---|---|
+| Fires at the episode's claim (recall) | 3 of 41 (7.3%) | at least 20% | **missed** |
+| False triggers outside labeled windows, per 100 sessions | 8.6 (82 points) | at most 3 | **missed** |
+| Cost | not measured | at most 3 ms | not built |
+
+What the replay had to work with: 169 of the 955 sessions carry a project topic (the rest have no topic keyword
+and neither learn nor fire); 18 typed corrections in them named a target, in 6 projects; 354 claims in changed turns
+had a topic; 122 fires in all (12.8 per 100 sessions).
+
+**Secondary, time-weighted catch:** the 3 caught episodes hold 16.7 active minutes; the gate spent 82 extra fires
+to get them, 0.2 minutes per extra fire.
+
+**Decision:** v3 missed both quality bars, so it is not built into the product (`INSTINCT_DONE_GATE=3` does not
+exist), and there is no correction-prompt lesson. The data point to a data problem more than a rule problem: only 18
+corrections named a target at all, so there was little to learn from, and the claims the learned targets then
+guarded were mostly ones the miner had not labeled as wrong. Not tested: whether a larger history would change this.
+PR #116 stays a draft as the record.
+
+Reproduce (needs the private evidence dir and a private `session-topics.json`):
+`node bench/premortem-gates/replay-v3.mjs --topics PATH --bin target/release/instinct`

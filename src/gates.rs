@@ -390,6 +390,9 @@ pub fn trace(files: &[String]) {
         for (line, _) in run_gate(&evs, None) {
             println!("{i}\tD\t{line}\t0");
         }
+        if std::env::var_os("GATES_V3").is_some() {
+            super::targets::v3_rows(&evs, i);
+        }
         for (line, _) in super::targets::run(&evs, None) {
             println!("{i}\tV\t{line}\t0");
         }

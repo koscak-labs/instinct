@@ -306,6 +306,49 @@ impl V2 {
     }
 }
 
+fn clean_field(s: &str, n: usize) -> String {
+    s.chars().take(n).map(|c| if c.is_control() { ' ' } else { c }).collect()
+}
+
+/// Replay support for v3 (`gates-trace` with `GATES_V3=1`): one `C` row per typed correction that names a target
+/// (`norm US word US base`, targets joined by RS) and one `K` row per completion claim in a turn that changed
+/// something (the lowercase calls since the last edit, joined by RS). The script does the chronological learning.
+/// Rows go to stdout of the private replay only.
+pub fn v3_rows(evs: &[mine::Ev], file: usize) {
+    let mut g = V2::default();
+    let mut pending: Option<(&str, usize)> = None;
+    let flush = |g: &V2, pending: Option<(&str, usize)>| {
+        if let Some((t, line)) = pending {
+            if g.active && claims_done(t) {
+                let calls: Vec<String> = g.calls.iter().take(60).map(|c| clean_field(c, 600)).collect();
+                println!("{file}\tK\t{line}\t{}", calls.join("\u{1e}"));
+            }
+        }
+    };
+    for e in evs {
+        match e.kind {
+            EvKind::User => {
+                flush(&g, pending.take());
+                if corrections::correction(&e.text) {
+                    let t = extract(&e.text);
+                    if !t.is_empty() {
+                        let rows: Vec<String> = t
+                            .iter()
+                            .map(|x| format!("{}\u{1f}{}\u{1f}{}", clean_field(&x.norm, 120), x.word as u8, clean_field(x.base.as_deref().unwrap_or(""), 120)))
+                            .collect();
+                        println!("{file}\tC\t{}\t{}", e.line, rows.join("\u{1e}"));
+                    }
+                }
+                g.user("");
+            }
+            EvKind::Assistant => pending = Some((&e.text, e.line)),
+            EvKind::ToolUse => g.call(e),
+            EvKind::ToolResult => {}
+        }
+    }
+    flush(&g, pending);
+}
+
 pub fn reason(shown: &[String]) -> String {
     format!("{DONE_V2_PREFIX}{}{DONE_V2_SUFFIX}", shown.join(", "))
 }
