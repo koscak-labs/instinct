@@ -621,11 +621,11 @@ impl Discovery {
         }
         s
     }
-    /// Laplace-smoothed payoff rate: 0.5 for a fresh entry, -> 1.0 as recalls keep paying off.
     fn proven_in_use(&self) -> bool {
         self.hits >= 2 && self.strength() >= 0.6
     }
 
+    /// Laplace-smoothed payoff rate: 0.5 for a fresh entry, -> 1.0 as recalls keep paying off.
     fn strength(&self) -> f32 {
         eligibility::strength(self.hits, self.misses)
     }

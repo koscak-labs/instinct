@@ -486,3 +486,42 @@ fn uniq() -> usize {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
+
+#[test]
+fn premortem_abstains_until_the_matching_check_has_paid_off() {
+    let store = store("premortem");
+    let query = "No, I asked for the public exhibit edition for Birch. Which edition can visitors see?";
+    let check = "Read the mount receipt.";
+    let boundary = "Skip preview mounts.";
+    let (code, saved) = run(Some(&store), &["bank", "--project", "museum", "--title", "Public exhibit edition",
+        "--when", "identify the public exhibit edition", "--found", "The catalog was stale.",
+        "--how", check, "--reconsider", boundary, "--evidence", "Checked two signs"], "");
+    assert_eq!(code, 0, "{saved}");
+    let id = saved.split_whitespace().nth(1).unwrap();
+    let preflight = |q, project| run(Some(&store), &["premortem", "--q", q, "--project", project], "");
+    for event in ["birch", "maple"] {
+        assert_eq!(preflight(query, "museum"), (0, String::new()));
+        assert_eq!(run(Some(&store), &["hit", id, "--outcome-id", event], "").0, 0);
+    }
+    let before = run(Some(&store), &["export"], "");
+    let (code, out) = preflight(query, "museum");
+    assert_eq!(code, 0);
+    assert!(out.contains(id) && out.contains(check) && out.contains(boundary), "{out}");
+    assert!(out.trim_end().len() <= 320);
+    assert_eq!(preflight(query, "different-project"), (0, String::new()));
+    assert_eq!(preflight("What is the public exhibit edition?", "museum"), (0, String::new()));
+    assert_eq!(preflight("", "museum").0, 2);
+    assert_eq!(run(Some(&store), &["export"], ""), before);
+    // A long exception must never be clipped to fit the hint budget.
+    let long = boundary.repeat(24);
+    let (code, saved) = run(Some(&store), &["bank", "--project", "museum-long", "--title", "Public exhibit edition",
+        "--when", "identify the public exhibit edition", "--found", "The catalog was stale.",
+        "--how", check, "--reconsider", &long, "--evidence", "Checked two signs"], "");
+    assert_eq!(code, 0, "{saved}");
+    let long_id = saved.split_whitespace().nth(1).unwrap();
+    for event in ["cedar", "larch"] {
+        assert_eq!(run(Some(&store), &["hit", long_id, "--outcome-id", event], "").0, 0);
+    }
+    assert_eq!(preflight(query, "museum-long"), (0, String::new()));
+    std::fs::remove_dir_all(store.parent().unwrap()).unwrap();
+}
