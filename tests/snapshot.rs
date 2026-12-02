@@ -34,7 +34,7 @@ fn run(store: &Path, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, 
 }
 
 fn temp(name: &str, file: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("instinct-snapshot-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-snapshot-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(file)
@@ -278,4 +278,10 @@ fn the_rare_word_gate_and_synonyms_match_the_cold_path() {
         }
     }
     assert!(idx(&store).exists());
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

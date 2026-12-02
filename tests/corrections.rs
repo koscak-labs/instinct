@@ -9,7 +9,7 @@ fn bin() -> &'static str {
 }
 
 fn store(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("instinct-corrections-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-corrections-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("bank.hxdb")
@@ -311,4 +311,10 @@ fn a_lesson_banked_from_the_template_is_delivered_only_in_its_own_project() {
     assert!(!other.contains(&id), "leaked into another project: {other}");
     let (_, none) = run(&s, &["prompt"], &prompt("d", LESSON_PROMPT));
     assert!(!none.contains(&id), "leaked without a cwd: {none}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

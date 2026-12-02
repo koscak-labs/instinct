@@ -8,7 +8,7 @@ fn fx(name: &str) -> String {
 }
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("instinct-mine-test-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("instinct-mine-test-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -17,7 +17,7 @@ fn dir(name: &str) -> PathBuf {
 fn run(args: &[&str], store: Option<&PathBuf>) -> (i32, String, String) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_instinct"));
     // never read or write the real default bank: point it at a private folder
-    let home = std::env::temp_dir().join(format!("instinct-mine-test-home-{}", std::process::id()));
+    let home = std::env::temp_dir().join(format!("instinct-mine-test-home-{}-{}", std::process::id(), uniq()));
     c.env_remove("INSTINCT_STORE").env_remove("INSTINCT_OLLAMA").env("XDG_DATA_HOME", &home).env("LOCALAPPDATA", &home).args(args);
     if let Some(s) = store {
         c.env("INSTINCT_STORE", s);
@@ -228,4 +228,10 @@ fn limit_ranks_by_confidence_and_counts_the_rest() {
     assert!(err.contains("--limit"), "{err}");
     let (_, help, _) = run(&["mine", "--help"], None);
     assert!(help.contains("Mining finds candidates; you decide what to bank."), "{help}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
