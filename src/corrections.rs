@@ -683,8 +683,9 @@ mod tests {
         }
         eprintln!("detector: {per:.4} ms for a 590-character message");
         // Measured alone, the release build reads this in about 0.17 ms (0.6 ms limit). The unoptimised test build
-        // needs about 1.4 ms at its fastest, so its limit is 3 ms: still far below what a quadratic slowdown would cost.
-        let limit = if cfg!(debug_assertions) { 3.0 } else { 0.6 };
+        // needs about 1.4 ms at its fastest and 2.4 ms on a heavily loaded machine, so its limit is 5 ms: still far below
+        // what a quadratic slowdown would cost on 590 characters.
+        let limit = if cfg!(debug_assertions) { 5.0 } else { 0.6 };
         assert!(per < limit, "{per:.4} ms for a 590-character message");
     }
 
