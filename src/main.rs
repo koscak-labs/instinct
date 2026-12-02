@@ -43,6 +43,8 @@ mod recall_index;
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
 mod snapshot;
+#[allow(dead_code)]
+mod sync;
 mod team;
 use journal::append;
 
@@ -2295,6 +2297,31 @@ fn op_review(
     Ok(format!("reviewed {id}: {state}; original preserved"))
 }
 
+/// `sync pull|push|status`: file-level bank sync, the diff and merge live in sync.hlx.
+fn op_sync(path: &PathBuf, a: &Args) -> Result<String, String> {
+    let other = |flag: &str| a.opt(flag).filter(|p| !p.starts_with("--")).map(PathBuf::from).ok_or(format!("usage: instinct sync pull --from PATH | push --to PATH | status --with PATH (missing --{flag})"));
+    let done = |verb: &str, to: &Path, r: sync::Report| {
+        let conflicts = if r.conflicts > 0 { format!("; {} outcome(s) kept local: the other side holds a different verdict for the same outcome id", r.conflicts) } else { String::new() };
+        format!("{verb} {} event(s) into {} ({} already there, {} read){conflicts}", r.added, to.display(), r.had, r.source)
+    };
+    match a.pos.first().map(String::as_str) {
+        Some("pull") => {
+            let from = other("from")?;
+            Ok(done("pulled", path, sync::pull(path, &from)?))
+        }
+        Some("push") => {
+            let to = other("to")?;
+            Ok(done("pushed", &to, sync::pull(&to, path)?))
+        }
+        Some("status") => {
+            let with = other("with")?;
+            let (lacking_here, lacking_there, conflicts) = sync::status(path, &with)?;
+            Ok(format!("this bank lacks {lacking_here} event(s) from {w}; {w} lacks {lacking_there} from this bank; {conflicts} conflicting outcome(s)", w = with.display()))
+        }
+        _ => Err("usage: instinct sync pull --from PATH | push --to PATH | status --with PATH".into()),
+    }
+}
+
 /// Instincts = discoveries that kept paying off: >= min_hits hits and strength >= 0.6. One reflex line each.
 fn op_instincts(path: &PathBuf, min_hits: u32) -> Result<String, String> {
     let scope = eligibility::env_scope();
@@ -2823,6 +2850,10 @@ everyday
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
                            `bank --team` writes there, hits and misses on those lessons follow;
                            INSTINCT_TEAM=0 turns the project bank off
+  sync pull --from PATH    append the events this bank lacks from another bank file (hxdb or jsonl);
+                           a corrupt source stops the pull before any write; pulling twice adds nothing
+  sync push --to PATH      the same, in the other direction
+  sync status --with PATH  how many events each side lacks; read-only
   demo [SITUATION]         a short tour in a temporary bank
   skill [--guide]          print the agent skill
 
@@ -2917,7 +2948,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "show", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes", "sync",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -3073,6 +3104,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
         }
         "outcomes" => outcomes::run(&path, &a)?,
+        "sync" => op_sync(&path, &a)?,
         "show" => op_show(&path, &a.pos)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(

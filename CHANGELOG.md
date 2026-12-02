@@ -7,6 +7,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ### Added
 - `instinct check compose --input FILE|-`: compile up to 16 supplied checks into a conjunction for the existing evaluator, with isolated fact names, all required conditions, and intersected scope constraints. No evaluation, observation or authorization is performed by composition.
 - `instinct check detach --lesson ID --store BANK`: explicitly withdraw an attached policy using an append-only revocation. Future checked hits refuse until reattachment; past observations and ordinary feedback remain unchanged. Older check readers fail closed on the new record.
+- `instinct sync pull --from PATH`, `sync push --to PATH`, `sync status --with PATH`: local file-level sync between two banks, hxdb or jsonl in any mix. Appends only the events the destination lacks (an outcome id counts once, other lines as a multiset), verifies every record first and writes nothing if any is corrupt, and is idempotent and commutative. No network. The diff and merge are in `src/sync.hlx`; `journal` and `helix_db` gain a batched `append_many`. See [docs/sync.md](docs/sync.md).
 
 ## 0.3.5 - 2026-12-02
 
