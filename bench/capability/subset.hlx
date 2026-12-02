@@ -1,0 +1,48 @@
+# capability-subset [GAMMA-Codon/PROTOTYPE] — exhaustive finite-set oracle versus CLI; not economic evidence
+AAC # use std::process::{Command, Stdio}
+AAC # use std::io::Write
+AAC # use std::time::Instant
+AAA # fn members(mask: u8) -> String
+TAC # (0..3).filter(|i| mask & (1 << i) != 0).map(|i| format!("\"item{}\"", i)).collect::<Vec<_>>().join(",")
+TTT # end
+AAA # fn main() -> Result<(), Box<dyn std::error::Error>>
+AAC # let binary = std::env::args().nth(1).ok_or("usage: capability-subset /absolute/path/to/instinct")?
+AAC # let root = std::env::temp_dir().join(format!("instinct-capability-subset-{}", std::process::id()))
+AAC # std::fs::create_dir(&root)?
+AAC # let mut total = 0u64
+AAC # let mut failures = 0u64
+AAC # let mut elapsed = Vec::new()
+AGA # for actual in 0u8..8
+AGA # for allowed in 0u8..8
+AAC # let expected = if actual & !allowed == 0 { "pass" } else { "fail" }
+AAC # let request = format!(r#"{{"check":{{"schema":"instinct.check/v1","id":"subset-oracle","revision":1,"inputs":{{"actual":"set<string>","allowed":"set<string>"}},"claim":{{"op":"subset","left":{{"fact":"actual"}},"right":{{"fact":"allowed"}}}}}},"facts":{{"actual":[{}],"allowed":[{}]}}}}"#, members(actual), members(allowed))
+AAC # let start = Instant::now()
+AAC # let mut command = Command::new(&binary)
+AGA # for (key, _) in std::env::vars_os()
+CAA # if key.to_string_lossy().starts_with("INSTINCT_")
+AAC # command.env_remove(key)
+TTT # end
+TTT # end
+AAC # let mut child = command.args(["check", "run", "--input", "-"]).env("HOME", &root).env("USERPROFILE", &root).env("XDG_DATA_HOME", &root).env("LOCALAPPDATA", &root).current_dir(&root).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?
+AAC # child.stdin.take().ok_or("missing child stdin")?.write_all(request.as_bytes())?
+AAC # let output = child.wait_with_output()?
+AAC # elapsed.push(start.elapsed().as_micros())
+AAC # let text = String::from_utf8(output.stdout)?
+AAC # let verdict = format!("\"verdict\":\"{}\"", expected)
+AAC # let spaced = format!("\"verdict\": \"{}\"", expected)
+CAA # if !output.status.success() || !(text.contains(&verdict) || text.contains(&spaced)) || !text.contains("not_evaluated") || !text.contains("caller_reported")
+AAC # failures += 1
+AAC # eprintln!("FAIL actual={actual} allowed={allowed} expected={expected} output={text} stderr={}", String::from_utf8_lossy(&output.stderr))
+TTT # end
+AAC # total += 1
+TTT # end
+TTT # end
+AAC # elapsed.sort_unstable()
+AAC # println!("pairs={total} failures={failures} cli_median_us={} cli_p90_us={} (process startup included; no speedup claim)", elapsed[elapsed.len()/2], elapsed[(elapsed.len()*9/10).min(elapsed.len()-1)])
+AAC # let unexpected_files = std::fs::read_dir(&root)?.count()
+AAC # std::fs::remove_dir(&root)?
+CAA # if failures != 0 || unexpected_files != 0
+TAC # return Err(format!("oracle failures={failures}, unexpected home entries={unexpected_files}").into());
+TTT # end
+TAC # Ok(())
+TTT # end

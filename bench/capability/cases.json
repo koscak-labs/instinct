@@ -1,0 +1,30 @@
+{
+  "schema": "instinct.capability-development/v1",
+  "notice": "Public development cases, not held-out evidence; expected outputs frozen before implementation results.",
+  "definition": {
+    "schema": "instinct.check/v1",
+    "id": "artifact-membership",
+    "revision": 1,
+    "inputs": {"actual": "set<string>", "allowed": "set<string>"},
+    "claim": {"op": "subset", "left": {"fact": "actual"}, "right": {"fact": "allowed"}},
+    "required_conditions": ["complete-inventory", "explicit-policy"],
+    "scope": {"project": "release-lab"}
+  },
+  "cases": [
+    {"id":"clean", "facts":{"actual":["release.bin"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"pass"},
+    {"id":"extra-file", "facts":{"actual":["release.bin","scratch.env"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"fail", "witness":"scratch.env"},
+    {"id":"empty-inventory-complete", "facts":{"actual":[],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"pass", "note":"Subset does not prove required files exist."},
+    {"id":"missing-completeness", "facts":{"actual":["release.bin"],"allowed":["release.bin"]}, "conditions":{"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"abstain"},
+    {"id":"false-completeness", "facts":{"actual":["release.bin"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":false,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"abstain"},
+    {"id":"missing-policy", "facts":{"actual":["release.bin"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true}, "scope":{"project":"release-lab"}, "expected":"abstain"},
+    {"id":"wrong-project", "facts":{"actual":["release.bin"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"other-lab"}, "expected":"abstain"},
+    {"id":"unknown-project", "facts":{"actual":["release.bin"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{}, "expected":"abstain"},
+    {"id":"missing-fact", "facts":{"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"abstain"},
+    {"id":"duplicate-member", "facts":{"actual":["release.bin","release.bin"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"error"},
+    {"id":"wrong-fact-type", "facts":{"actual":"release.bin","allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"error"},
+    {"id":"unknown-fact", "facts":{"actual":["release.bin"],"allowed":["release.bin"],"claimed_safe":true}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"error"},
+    {"id":"deterministic-witness", "facts":{"actual":["z.tmp","release.bin","a.tmp"],"allowed":["release.bin"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"fail", "witness":"a.tmp"},
+    {"id":"unicode-distinct", "facts":{"actual":["café"],"allowed":["café"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"fail", "witness":"café"},
+    {"id":"path-is-data", "facts":{"actual":["../private"],"allowed":["../private"]}, "conditions":{"complete-inventory":true,"explicit-policy":true}, "scope":{"project":"release-lab"}, "expected":"pass", "note":"Literal set equality does not authorize or perform path traversal."}
+  ]
+}

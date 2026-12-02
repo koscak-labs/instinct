@@ -1,0 +1,24 @@
+{
+  "schema": "instinct.capability-development-result/v1",
+  "base_commit": "b6b5577c00b61a0063299c64e57c5f0f8e07cbfc",
+  "candidate": "uncommitted isolated feat/capability-check-kernel working tree",
+  "contract_sha256": "c6225e981e31a1e846fbfb4e82cbcc4ecb1d59a9ba3d08f8811ba350f334f4da",
+  "fixtures_sha256": "e067c87ae387d9bad9bd6b0339ac23776c7ef4d727717685ffd279cc34f085b2",
+  "clarifications": "docs/check-contract-clarifications.md",
+  "gates": {
+    "frozen_development_cases": {"passed":15,"failed":0},
+    "exhaustive_three_element_subset_pairs": {"passed":64,"failed":0},
+    "independent_three_valued_all_any": {"passed":18,"failed":0},
+    "full_offline_suite": {"passed":229,"failed":0,"groups":18},
+    "independent_contract_suite": {"passed":56,"failed":0},
+    "packaged_crate_contract_suite": {"passed":56,"failed":0},
+    "cargo_package_build": {"exit_code":0,"files":129,"warnings":"Existing package allowlist omits evaluator, first_run, snapshot and usability suites; working-tree full suite includes them."},
+    "existing_wasm_compile": {"exit_code":0,"runtime_check_parity":"not yet exposed or tested"},
+    "helix_export_fingerprints": {"passed":34,"failed":0},
+    "oversized_scope_reproduction": {"before_bytes":180429,"after_bytes":183,"after_exit":2},
+    "missing_conditions_output_reproduction": {"before_bytes":76336,"after_bytes":183,"after_exit":2},
+    "long_exact_witness": {"member_bytes":5000,"after_result_bytes":5227,"exact":true}
+  },
+  "negative_controls": {"released_031_subset_failures":64,"released_031_contract_example":"fails: unknown check command"},
+  "limits": ["Public development fixtures, not held-out transfer evidence", "No filesystem observations or receipt persistence implemented yet", "No performance or economic multiplier claim", "Independent review follow-up found no remaining defects in reviewed pure-kernel scope; diagnostic display-control gap fixed and new unit tests pass; reviewer did not rerun suite", "Full M0/M1 roadmap not complete", "No commit, push or release performed"]
+}

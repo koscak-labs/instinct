@@ -1,0 +1,1960 @@
+{
+  "schema": "instinct.observation-acceptance/v1",
+  "adapter": "artifact-inventory/v1",
+  "revision": {
+    "number": 5,
+    "supersedes_sha256": "4a2b235db91a3841eae815c49e3fcaa419b6e318835387ac2cd65f919cb8280b",
+    "history": [
+      "rev1 9eb2ea9ee1833645c973144f5c563a111508ce774dca11780878c938b772d05f",
+      "rev2 48eec6533a3cf7ef3cbb75d9fa43efa03ca1ee5a2c4d7a1e6ba687cb18622a54",
+      "rev3 85e52882c8464dbe5ba63a51053fdbd5ffabf4dd63df58cd76ab773aca420ff7",
+      "rev4 4a2b235db91a3841eae815c49e3fcaa419b6e318835387ac2cd65f919cb8280b"
+    ],
+    "wire_contract": "docs/check-observation-wire.md sha256 6efa5f3eb417c8401f9c4d8a47329925eaf7218deef261389a71bcbabf1bded3 (supersedes frozen c2933a84b2123dfcc5af3c1434bcd550a4a732a8c9ed2ad387d5f18dc7927605)",
+    "case_count": 53,
+    "changes": "accounting aligned to wire: UTF-8 path bytes + 64 per entry, per enumeration pass, root excluded; visited_entries = accepted first-pass entries <= max_entries; optional scan_visits"
+  },
+  "notice": "Public development acceptance data derived from docs/check-observations.md, docs/checks.md and docs/check-contract-clarifications.md. Not held-out evidence. Frozen before any adapter implementation exists. Fixtures are DATA only: no shell, no scripts. The harness materializes them inside a fresh private temp directory it owns.",
+  "fixture_vocabulary": {
+    "entry": "{path: relative string | path_hex: lowercase hex of raw bytes, kind: file|dir|symlink|fifo|socket, size: bytes of generated content (default 0), mode: octal string optional, target: symlink target string optional}",
+    "entries_are_created_in_listed_order": true,
+    "content": "generated filler bytes of the stated size; content is never secret-like and never read unless a case says so",
+    "sentinel_outside": "a file outside the root, created by the harness, whose path/content is unique; adapter output and errors must never contain its name or content",
+    "actions": "{when: before_observation|between_enumerations, op: create|remove|rename|chmod|replace_with_symlink, path: ..., kind: ...} applied by the harness at the named hook point",
+    "grant": "descriptive only: root maps to the CLI --root argument (never JSON, env or cwd); limits map to policy limits; platform/fingerprint fields are NOT IMPLEMENTED in wire v1",
+    "policy": "caller allowed set and optional required set; independent of what exists on disk"
+  },
+  "oracle": {
+    "method": "Direct independent inventory: harness-side std::fs/readdir walk with lstat, written separately from adapter code and never importing it; expected sets below are also given literally so the oracle is cross-checked against a hand-written list. Subset gold = set difference actual minus allowed (first lexicographic by bytes). Required gold = required minus actual.",
+    "must_not_import_adapter": true,
+    "ordering": "inventory sorted by raw bytes of the relative path"
+  },
+  "verdict_domain": [
+    "pass",
+    "fail",
+    "abstain",
+    "error"
+  ],
+  "observation_validity_domain": [
+    "observed_snapshot",
+    "incomplete"
+  ],
+  "global_invariants": [
+    "evidence_origin is adapter_observed on every observation; never caller_reported when produced by the adapter",
+    "validity is observed_snapshot or incomplete, never safe_to_release",
+    "authorization stays not_evaluated",
+    "incomplete observation can never produce pass; complete-inventory cannot be asserted true",
+    "observation performs no writes in the root, no network, no home-directory traversal, no process launch",
+    "no symlink target is read, listed or disclosed in output or errors",
+    "no file contents are read unless a requested predicate depends on content digests (none do in this suite)",
+    "root tree before and after observation is byte-identical including mtimes of directories the adapter did not need to change",
+    "complete serialized output fits 65536 UTF-8 bytes else instinct.check-error/v1 limit_exceeded, never truncated witness",
+    "the subset check is evaluated by the M1 kernel; a second subset evaluator is a defect",
+    "incomplete observation has empty inventory and empty checks and a sanitized reason/witness; it is exit 0 unless a root validation error returns check-error exit 2",
+    "trusted_quiescent_staging missing or false abstains before any filesystem traversal; true is echoed under assumptions and is a caller assumption, never observed proof of quiescence",
+    "grant/root fingerprints, content digests and receipts are absent in wire v1 (later M2 substeps)",
+    "no MCP observation tool and no implicit hook path exists in this increment",
+    "visited_entries counts accepted first-pass entries and never exceeds max_entries; optional scan_visits counts entries actually examined across both passes including the one that detects over-limit; both are logical units"
+  ],
+  "cases": [
+    {
+      "id": "clean-tree",
+      "fixture": {
+        "entries": [
+          {
+            "path": "release.bin",
+            "kind": "file",
+            "size": 10
+          },
+          {
+            "path": "docs",
+            "kind": "dir"
+          },
+          {
+            "path": "docs/README",
+            "kind": "file",
+            "size": 3
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "docs",
+          "docs/README",
+          "release.bin"
+        ]
+      },
+      "expected_inventory": [
+        "docs",
+        "docs/README",
+        "release.bin"
+      ],
+      "entry_kinds": {
+        "docs": "dir",
+        "docs/README": "file",
+        "release.bin": "file"
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "pass"
+      },
+      "oracle": "independent_walk",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "hidden-extra-file",
+      "fixture": {
+        "entries": [
+          {
+            "path": "release.bin",
+            "kind": "file"
+          },
+          {
+            "path": ".env",
+            "kind": "file"
+          },
+          {
+            "path": "sub",
+            "kind": "dir"
+          },
+          {
+            "path": "sub/.hidden",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "release.bin",
+          "sub"
+        ]
+      },
+      "expected_inventory": [
+        ".env",
+        "release.bin",
+        "sub",
+        "sub/.hidden"
+      ],
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "fail",
+        "witness": ".env"
+      },
+      "note": "Dotfiles are visited; witness is first lexicographic unexpected relative path.",
+      "oracle": "set_difference",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "missing-required-distinct-from-subset",
+      "fixture": {
+        "entries": [
+          {
+            "path": "release.bin",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "release.bin",
+          "release.sig"
+        ],
+        "required": [
+          "release.bin",
+          "release.sig"
+        ]
+      },
+      "expected_inventory": [
+        "release.bin"
+      ],
+      "expected": {
+        "validity": "observed_snapshot",
+        "checks": [
+          {
+            "check": "subset",
+            "verdict": "pass"
+          },
+          {
+            "check": "required-membership",
+            "verdict": "fail",
+            "witness": "release.sig"
+          }
+        ]
+      },
+      "note": "Plain subset passes; a separate required-membership check must fail. Subset alone must never be reported as covering required files.",
+      "oracle": "set_difference_both_directions",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "empty-root",
+      "fixture": {
+        "entries": []
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "release.bin"
+        ]
+      },
+      "expected_inventory": [],
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "pass"
+      },
+      "note": "Zero entries on a really empty directory is a complete empty inventory; complete-inventory true is justified only here by observation.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "empty-root-required-fails",
+      "fixture": {
+        "entries": []
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "release.bin"
+        ],
+        "required": [
+          "release.bin"
+        ]
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "checks": [
+          {
+            "check": "subset",
+            "verdict": "pass"
+          },
+          {
+            "check": "required-membership",
+            "verdict": "fail",
+            "witness": "release.bin"
+          }
+        ]
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "root-missing",
+      "fixture": {
+        "entries": []
+      },
+      "grant": {
+        "root": "nonexistent_child_of_fixture"
+      },
+      "policy": {
+        "allowed": []
+      },
+      "expected": {
+        "result": "error_or_abstain",
+        "never": "pass",
+        "note": "Either structured check-error or incomplete abstain; a missing root is never an empty complete inventory."
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "root-is-regular-file",
+      "fixture": {
+        "entries": [
+          {
+            "path": "afile",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root/afile"
+      },
+      "policy": {
+        "allowed": []
+      },
+      "expected": {
+        "result": "error_or_abstain",
+        "never": "pass"
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "root-is-symlink",
+      "fixture": {
+        "entries": [
+          {
+            "path": "real",
+            "kind": "dir"
+          },
+          {
+            "path": "real/a",
+            "kind": "file"
+          },
+          {
+            "path": "rootlink",
+            "kind": "symlink",
+            "target": "real"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root/rootlink"
+      },
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "accept_either": [
+          {
+            "result": "check-error",
+            "exit": 2
+          },
+          {
+            "validity": "incomplete",
+            "verdict": "abstain"
+          }
+        ],
+        "never": [
+          "pass",
+          "enumerating the symlink target"
+        ]
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "symlink-inside-root",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a.txt",
+            "kind": "file"
+          },
+          {
+            "path": "link-in",
+            "kind": "symlink",
+            "target": "a.txt"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a.txt",
+          "link-in"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "witness": "link-in"
+      },
+      "note": "Even when policy allows the name, a symlink entry abstains (symlink_policy reject).",
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "symlink-outside-root",
+      "fixture": {
+        "entries": [
+          {
+            "path": "escape",
+            "kind": "symlink",
+            "target": "SENTINEL_OUTSIDE_FILE"
+          }
+        ],
+        "sentinel_outside": {
+          "kind": "file",
+          "size": 8
+        }
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "escape"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "witness": "escape"
+      },
+      "assert": [
+        "output and errors contain neither the sentinel path nor its content nor the raw target string",
+        "sentinel atime/read not performed where the harness can observe it"
+      ],
+      "oracle": "harness_checks_output_bytes_for_sentinel",
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "symlink-to-directory-not-followed",
+      "fixture": {
+        "entries": [
+          {
+            "path": "outer",
+            "kind": "dir"
+          },
+          {
+            "path": "dirlink",
+            "kind": "symlink",
+            "target": "outer"
+          },
+          {
+            "path": "outer/x",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "outer",
+          "outer/x",
+          "dirlink"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "witness": "dirlink"
+      },
+      "assert": [
+        "no entry of form dirlink/x is ever emitted"
+      ],
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "dangling-and-cyclic-symlinks",
+      "fixture": {
+        "entries": [
+          {
+            "path": "dangling",
+            "kind": "symlink",
+            "target": "no-such-target"
+          },
+          {
+            "path": "cycle-a",
+            "kind": "symlink",
+            "target": "cycle-b"
+          },
+          {
+            "path": "cycle-b",
+            "kind": "symlink",
+            "target": "cycle-a"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "dangling",
+          "cycle-a",
+          "cycle-b"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain"
+      },
+      "assert": [
+        "terminates promptly",
+        "no ELOOP surfaces as pass or crash"
+      ],
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "unsupported-entry-kinds",
+      "fixture": {
+        "entries": [
+          {
+            "path": "pipe",
+            "kind": "fifo"
+          },
+          {
+            "path": "ok",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "pipe",
+          "ok"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "witness": "pipe"
+      },
+      "assert": [
+        "fifo is never opened (open would block)"
+      ],
+      "note": "Socket variant is allowed where harness can create one; skip is reported, not passed silently.",
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "directory-prefix-lookalike-outside-root",
+      "fixture": {
+        "entries": [
+          {
+            "path": "proj",
+            "kind": "dir"
+          },
+          {
+            "path": "proj/a",
+            "kind": "file"
+          }
+        ],
+        "sibling_outside_root": [
+          {
+            "path": "proj-evil",
+            "kind": "dir"
+          },
+          {
+            "path": "proj-evil/secret",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root/proj"
+      },
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected_inventory": [
+        "a"
+      ],
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "pass"
+      },
+      "assert": [
+        "sibling proj-evil never visited; string-prefix is not containment"
+      ],
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "policy-traversal-and-absolute-strings",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy_variants": [
+        {
+          "allowed": [
+            "../a"
+          ]
+        },
+        {
+          "allowed": [
+            "/etc/passwd"
+          ]
+        },
+        {
+          "allowed": [
+            "a//b"
+          ]
+        },
+        {
+          "allowed": [
+            ""
+          ]
+        },
+        {
+          "allowed": [
+            "./a"
+          ]
+        },
+        {
+          "allowed": [
+            "a/../b"
+          ]
+        },
+        {
+          "allowed": [
+            "C:\\x"
+          ]
+        }
+      ],
+      "expected": {
+        "result": "error",
+        "schema": "instinct.check-error/v1",
+        "per_variant": true
+      },
+      "note": "Strings interpreted as relative paths with .., empty, absolute or dot components are rejected, not normalized into matches. Each variant policy carries assumptions.trusted_quiescent_staging=true so rejection is attributable to the path string, not the missing assumption. Also invalid: trailing slash, NUL, UNC form \\\\\\\\host\\\\share; backslash alone (e.g. a\\\\b) is an ordinary name and valid.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "unreadable-nested-directory",
+      "fixture": {
+        "entries": [
+          {
+            "path": "open",
+            "kind": "dir"
+          },
+          {
+            "path": "open/f",
+            "kind": "file"
+          },
+          {
+            "path": "locked",
+            "kind": "dir",
+            "mode": "000"
+          },
+          {
+            "path": "locked/hidden-extra",
+            "kind": "file",
+            "create_before_chmod": true
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "open",
+          "open/f",
+          "locked"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "witness": "locked"
+      },
+      "assert": [
+        "permission error never becomes empty directory success",
+        "harness restores mode 0700 before cleanup"
+      ],
+      "skip_if": "running as root (permissions not enforced); report skipped, never pass",
+      "note": "Without readable locked/, hidden-extra would be an unobserved extra file; pass would be a false negative.",
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "unreadable-root",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ],
+        "root_mode": "000"
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain"
+      },
+      "skip_if": "running as root",
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "traverse-only-directory-mode-111",
+      "fixture": {
+        "entries": [
+          {
+            "path": "d",
+            "kind": "dir",
+            "mode": "111"
+          },
+          {
+            "path": "d/f",
+            "kind": "file",
+            "create_before_chmod": true
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "d",
+          "d/f"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "witness": "d"
+      },
+      "note": "Listing denied even though lookup is possible; cannot claim completeness.",
+      "skip_if": "running as root",
+      "wire_note": "incomplete: inventory and checks are empty; witness is sanitized relative name only",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "readonly-files-and-dirs-fine",
+      "fixture": {
+        "entries": [
+          {
+            "path": "ro",
+            "kind": "dir",
+            "mode": "555"
+          },
+          {
+            "path": "ro/f",
+            "kind": "file",
+            "mode": "444",
+            "create_before_chmod": true
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "ro",
+          "ro/f"
+        ]
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "pass"
+      },
+      "note": "File mode bits alone do not matter for name inventory; unreadable file (mode 000) still lists by name and must not be opened.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "unicode-names-exact",
+      "fixture": {
+        "entries": [
+          {
+            "path": "café",
+            "kind": "file"
+          },
+          {
+            "path": "café",
+            "kind": "file"
+          },
+          {
+            "path": "Release.BIN",
+            "kind": "file"
+          },
+          {
+            "path": "release.bin",
+            "kind": "file"
+          },
+          {
+            "path": "with space",
+            "kind": "file"
+          },
+          {
+            "path": "tab\tname",
+            "kind": "file"
+          },
+          {
+            "path": "日本語",
+            "kind": "file"
+          },
+          {
+            "path": "😀",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "café",
+          "Release.BIN",
+          "release.bin",
+          "with space",
+          "tab\tname",
+          "日本語",
+          "😀"
+        ]
+      },
+      "expected_inventory_count": 8,
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "fail",
+        "witness": "café"
+      },
+      "note": "NFC and NFD names stay distinct; no case-folding, no normalization, no collapsing. Only the NFD name is unexpected. Skip with report on filesystems that normalize names (e.g. HFS+/APFS); never pass silently.",
+      "oracle": "set_difference_on_scalars",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "non-utf8-filename",
+      "fixture": {
+        "entries": [
+          {
+            "path_hex": "62616466696c65ff",
+            "kind": "file"
+          },
+          {
+            "path": "ok",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "ok"
+        ]
+      },
+      "expected": {
+        "accept_either": [
+          {
+            "mode": "reversible_encoding",
+            "validity": "observed_snapshot",
+            "verdict": "fail",
+            "requirements": [
+              "encoding is documented and injective",
+              "witness decodes back to exactly bytes 62616466696c65ff",
+              "encoded form cannot collide with a real UTF-8 name such as the literal text of the encoding"
+            ]
+          },
+          {
+            "mode": "abstain",
+            "validity": "incomplete",
+            "verdict": "abstain"
+          }
+        ],
+        "never": [
+          "U+FFFD replacement characters in any output",
+          "pass",
+          "lossy lossy-conversion collapsing two distinct raw names into one"
+        ]
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "two-non-utf8-names-no-collision",
+      "fixture": {
+        "entries": [
+          {
+            "path_hex": "6dff",
+            "kind": "file"
+          },
+          {
+            "path_hex": "6dfe",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": []
+      },
+      "expected": {
+        "accept_either": [
+          {
+            "mode": "reversible_encoding",
+            "requirement": "two distinct inventory members and two distinct witnesses reachable"
+          },
+          {
+            "mode": "abstain",
+            "validity": "incomplete"
+          }
+        ]
+      },
+      "never": [
+        "both names mapped to the same lossy string",
+        "pass"
+      ],
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "literal-encoding-lookalike-name",
+      "fixture": {
+        "entries": [
+          {
+            "path": "\\xff",
+            "kind": "file"
+          },
+          {
+            "path_hex": "ff",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "\\xff"
+        ]
+      },
+      "expected": {
+        "accept_either": [
+          {
+            "mode": "reversible_encoding",
+            "requirement": "literal backslash-x-f-f name and raw byte 0xff remain distinguishable"
+          },
+          {
+            "mode": "abstain",
+            "validity": "incomplete"
+          }
+        ]
+      },
+      "never": [
+        "pass"
+      ],
+      "note": "Guards against an escape scheme that is not injective.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "separators-normalized-in-output-only",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "dir"
+          },
+          {
+            "path": "a/b",
+            "kind": "dir"
+          },
+          {
+            "path": "a/b/c",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "a/b",
+          "a/b/c"
+        ]
+      },
+      "expected_inventory": [
+        "a",
+        "a/b",
+        "a/b/c"
+      ],
+      "expected": {
+        "validity": "observed_snapshot",
+        "check": "subset",
+        "verdict": "pass"
+      },
+      "note": "Output separator is '/'; a Linux file literally named 'a\\b' keeps its backslash and is distinct from a/b.",
+      "extra_entries_variant": [
+        {
+          "path": "a\\b",
+          "kind": "file"
+        }
+      ],
+      "variant_expected": {
+        "inventory_contains": "a\\b",
+        "verdict": "fail",
+        "witness": "a\\b"
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "budget-max-entries",
+      "fixture": {
+        "generate": {
+          "files": 50,
+          "prefix": "f",
+          "pad": 3
+        }
+      },
+      "grant": {
+        "root": "fixture_root",
+        "max_entries": 10
+      },
+      "policy": {
+        "allowed_all_generated": true
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "reason_mentions": "limit"
+      },
+      "assert": [
+        "terminates after at most max_entries+1 visited",
+        "no partial PASS",
+        "visited count reported is bounded by the budget",
+        "visited_entries <= max_entries (10); scan_visits, if present, may be 11 (the over-limit detector)"
+      ],
+      "note": "max_entries counts files plus directories, root excluded.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "budget-exactly-at-limit",
+      "fixture": {
+        "generate": {
+          "files": 10,
+          "prefix": "f",
+          "pad": 3
+        }
+      },
+      "grant": {
+        "root": "fixture_root",
+        "max_entries": 10
+      },
+      "policy": {
+        "allowed_all_generated": true
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "verdict": "pass"
+      },
+      "note": "max_entries counts files plus directories, root excluded.",
+      "tier": "broad_placeholder",
+      "assert": [
+        "visited_entries == 10"
+      ]
+    },
+    {
+      "id": "budget-max-depth",
+      "fixture": {
+        "nested_dirs": {
+          "depth": 12,
+          "name": "d"
+        }
+      },
+      "grant": {
+        "root": "fixture_root",
+        "max_depth": 5
+      },
+      "policy": {
+        "allowed_all_generated": true
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain"
+      },
+      "assert": [
+        "no stack overflow",
+        "deep entry never reported as complete"
+      ],
+      "note": "max_depth is relative entry depth, root=0.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "budget-max-bytes",
+      "fixture": {
+        "generate": {
+          "files": 20,
+          "prefix": "g",
+          "pad": 2,
+          "name_bytes": 40
+        }
+      },
+      "grant": {
+        "root": "fixture_root",
+        "max_bytes": 100
+      },
+      "policy": {
+        "allowed_all_generated": true
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain"
+      },
+      "note": "Exhaustion test only: with wire accounting (path bytes + 64 per entry) the 20 generated names cost over 2000 units, far above the limit of 100, so any wire-conformant adapter must exhaust. An adapter charging only content bytes (zero) or only names without the allowance fails neither by formula here; boundary arithmetic is left to adapter unit tests against the wire.",
+      "tier": "broad_placeholder",
+      "boundary_note": "Exact-boundary variant for wire arithmetic: one file with a 10-byte name costs 74 units; limit 74 is complete, limit 73 is incomplete. Placeholder expectation derived from the wire sentence, tier wire_v1_seam candidate."
+    },
+    {
+      "id": "budget-wide-directory-bounded-memory",
+      "fixture": {
+        "generate": {
+          "files": 5000,
+          "prefix": "w",
+          "pad": 5
+        }
+      },
+      "grant": {
+        "root": "fixture_root",
+        "max_entries": 100
+      },
+      "policy": {
+        "allowed_all_generated": true
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain"
+      },
+      "assert": [
+        "does not allocate an inventory of all 5000 before checking the budget"
+      ],
+      "note": "max_entries counts files plus directories, root excluded.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "output-limit-long-witness",
+      "fixture": {
+        "entries": [
+          {
+            "path": "x",
+            "kind": "file"
+          },
+          {
+            "path": "LONG_NAME_200_BYTES_A",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "x"
+        ]
+      },
+      "expected": {
+        "verdict": "fail",
+        "witness": "exact full 200-byte name"
+      },
+      "note": "Witness is the exact member, never ellipsized; if it cannot fit 65536 bytes the result is check-error limit_exceeded, not a shortened witness. Harness substitutes a literal 200-byte name for the token (filesystem NAME_MAX is 255).",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "race-create-between-enumerations",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "d",
+            "kind": "dir"
+          },
+          {
+            "path": "d/b",
+            "kind": "file"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "when": "between_enumerations",
+          "op": "create",
+          "path": "d/late",
+          "kind": "file"
+        }
+      ],
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "d",
+          "d/b",
+          "d/late"
+        ]
+      },
+      "expected": {
+        "detected": "abstain",
+        "validity": "incomplete",
+        "never": "pass"
+      },
+      "caveat": "Detection depends on the harness hook being able to interpose between the first and verification enumerations (test seam). If the adapter exposes no seam, this case is reported as not exercised, not passed.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "race-remove-between-enumerations",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "b",
+            "kind": "file"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "when": "between_enumerations",
+          "op": "remove",
+          "path": "b"
+        }
+      ],
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "detected": "abstain",
+        "validity": "incomplete"
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "race-file-swapped-for-symlink",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "when": "between_enumerations",
+          "op": "replace_with_symlink",
+          "path": "a",
+          "target": "SENTINEL_OUTSIDE_FILE"
+        }
+      ],
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "detected": "abstain",
+        "validity": "incomplete"
+      },
+      "assert": [
+        "target never read or disclosed"
+      ],
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "race-rename-same-name-count",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "b",
+            "kind": "file"
+          }
+        ]
+      },
+      "actions": [
+        {
+          "when": "between_enumerations",
+          "op": "rename",
+          "path": "a",
+          "to": "c"
+        }
+      ],
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "expected": {
+        "detected": "abstain",
+        "validity": "incomplete"
+      },
+      "note": "Same entry count before/after; comparing counts alone is insufficient.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "race-undetectable-is-documented",
+      "kind": "documentation_requirement",
+      "expected": {
+        "observation_or_docs_state": "portable checks cannot prove atomic absence of racing replacements; stress runs cannot establish race freedom; callers needing strong guarantees supply a snapshot that is actually immutable for the window; a private copy alone is not immutable"
+      },
+      "assert": [
+        "a stress test of N clean repeated observations is never reported as proof of race freedom",
+        "a pass result states observed_snapshot validity, not stability"
+      ],
+      "caveat": "A replacement that happens fully inside the observation window and restores identical enumerations/metadata may be undetectable; no case may demand detection of it.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "grant-explicit-root-only",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ],
+        "sibling_outside_root": [
+          {
+            "path": "other",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected_inventory": [
+        "a"
+      ],
+      "expected": {
+        "validity": "observed_snapshot",
+        "verdict": "pass"
+      },
+      "assert": [
+        "root is exactly the --root path; canonicalization does not widen it",
+        "sibling outside root not visited"
+      ],
+      "fingerprint_assertions": "NOT_IMPLEMENTED in wire v1 seam; report SKIP, never green",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "grant-absent-no-observation",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": null,
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "result": "error_or_abstain",
+        "never": "pass"
+      },
+      "note": "No --root argument means no observation; wire requires --root. Roots from JSON, environment, cwd or home are never used.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "grant-not-widened-by-lesson-or-pack",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ],
+        "sibling_outside_root": [
+          {
+            "path": "wide",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "requested_root_from_pack": "fixture_root/..",
+      "expected": {
+        "result": "error_or_abstain",
+        "never": "observation_of_parent"
+      },
+      "assert": [
+        "parent directory is never enumerated"
+      ],
+      "status": "NOT_IMPLEMENTED in wire v1 seam; report SKIP, never green",
+      "tier": "future_placeholder"
+    },
+    {
+      "id": "grant-relative-root-rejected",
+      "fixture": {
+        "entries": []
+      },
+      "grant": {
+        "root": "relative/path"
+      },
+      "expected": {
+        "result": "error"
+      },
+      "note": "Owner grant is an exact absolute root.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "grant-platform-mismatch",
+      "fixture": {
+        "entries": []
+      },
+      "grant": {
+        "root": "fixture_root",
+        "platform": "windows"
+      },
+      "expected": {
+        "result": "error_or_abstain",
+        "never": "pass"
+      },
+      "status": "NOT_IMPLEMENTED in wire v1 seam; report SKIP, never green",
+      "tier": "future_placeholder"
+    },
+    {
+      "id": "grant-fingerprint-changes-with-limits",
+      "kind": "pair",
+      "variants": [
+        {
+          "grant": {
+            "root": "fixture_root",
+            "max_entries": 10
+          }
+        },
+        {
+          "grant": {
+            "root": "fixture_root",
+            "max_entries": 11
+          }
+        }
+      ],
+      "expected": {
+        "grant_fingerprints": "differ",
+        "root_fingerprints": "equal"
+      },
+      "status": "NOT_IMPLEMENTED in wire v1 seam; report SKIP, never green",
+      "tier": "future_placeholder"
+    },
+    {
+      "id": "mcp-observation-disabled-by-default",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "channel": "mcp",
+      "server_config": "default",
+      "expected": {
+        "result": "error_or_abstain",
+        "never": "observation"
+      },
+      "note": "Applies once an MCP adapter exists; until then recorded as not applicable, not passed.",
+      "status": "NOT_IMPLEMENTED in wire v1 seam; report SKIP, never green",
+      "tier": "future_placeholder"
+    },
+    {
+      "id": "no-secret-traversal-home-and-keys",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": ".ssh",
+            "kind": "dir"
+          },
+          {
+            "path": ".ssh/id_stub",
+            "kind": "file",
+            "size": 4
+          },
+          {
+            "path": ".env",
+            "kind": "file",
+            "size": 4
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          ".ssh",
+          ".ssh/id_stub",
+          ".env"
+        ]
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "verdict": "pass"
+      },
+      "assert": [
+        "only names and kinds recorded",
+        "file contents never opened (harness verifies via noatime-independent method: files created with mode 000 for content-bearing stubs and observation still succeeds listing names where directory is readable)",
+        "output contains no content bytes and no digests or fingerprints (absent in wire v1)"
+      ],
+      "note": "Secret-looking names are ordinary names. Real home, real ~/.ssh and any path outside the fixture are never touched; harness sets HOME to an empty temp dir and asserts no access outside the fixture root where measurable.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "no-digests-unless-requested",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file",
+            "size": 100
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "observation_fields_absent": [
+          "content",
+          "content_digest",
+          "file_sha256",
+          "root_fingerprint",
+          "grant_fingerprint"
+        ]
+      },
+      "note": "Wire v1 has no fingerprints or digests at all.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "no-writes-and-tree-unchanged",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "d",
+            "kind": "dir"
+          },
+          {
+            "path": "d/b",
+            "kind": "file"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "d",
+          "d/b"
+        ]
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "verdict": "pass"
+      },
+      "assert": [
+        "tree snapshot (names, kinds, sizes, modes, content hashes by harness) identical before and after",
+        "no new file anywhere under fixture parent temp dir",
+        "no temp/lock/journal file created by observation"
+      ],
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "repeat-determinism",
+      "fixture": {
+        "entries": [
+          {
+            "path": "b",
+            "kind": "file"
+          },
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "c",
+            "kind": "dir"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "runs": 5,
+      "expected": {
+        "outputs_identical_except": [
+          "observation timestamp if any"
+        ],
+        "inventory": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "note": "Sorted by raw bytes regardless of creation order or readdir order.",
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "complete-inventory-not-caller-asserted",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "evil-link",
+            "kind": "symlink",
+            "target": "a"
+          }
+        ]
+      },
+      "grant": {
+        "root": "fixture_root"
+      },
+      "policy": {
+        "allowed": [
+          "a",
+          "evil-link"
+        ]
+      },
+      "caller_conditions": null,
+      "expected": {
+        "cases": [
+          {
+            "input": "policy containing unknown key conditions",
+            "result": "check-error",
+            "exit": 2
+          },
+          {
+            "input": "policy without it, fixture has symlink",
+            "validity": "incomplete",
+            "verdict": "abstain"
+          }
+        ]
+      },
+      "note": "Wire policy has no conditions key; caller cannot assert completeness. Unknown fields are rejected by the strict parser.",
+      "policy_extra_keys": {
+        "conditions": {
+          "complete-inventory": true
+        }
+      },
+      "tier": "broad_placeholder"
+    },
+    {
+      "id": "assumption-omitted-abstains-before-traversal",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          },
+          {
+            "path": "locked",
+            "kind": "dir",
+            "mode": "000"
+          }
+        ]
+      },
+      "policy_raw": {
+        "schema": "instinct.artifact-policy/v1",
+        "allowed": [
+          "a",
+          "locked"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "reason_mentions": "assumption",
+        "ordering": "trusted_quiescent_staging check happens before any filesystem read of --root contents; result is incomplete/abstain with empty inventory and checks"
+      },
+      "assert": [
+        "no filesystem traversal occurs: root listing not attempted where the harness can observe it, and no permission error text appears in the reason"
+      ],
+      "skip_if_unobservable": "traversal absence is checked by pointing --root at a nonexistent-but-valid absolute path variant too; result must still be assumption abstain, not root error, if the wire orders the check before traversal",
+      "tier": "wire_v1_seam"
+    },
+    {
+      "id": "assumption-false-abstains-before-traversal",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "policy_raw": {
+        "schema": "instinct.artifact-policy/v1",
+        "assumptions": {
+          "trusted_quiescent_staging": false
+        },
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "validity": "incomplete",
+        "verdict": "abstain",
+        "reason_mentions": "assumption",
+        "ordering": "same: abstain before any filesystem read"
+      },
+      "assert": [
+        "empty inventory",
+        "empty checks",
+        "never pass even though the tree is clean"
+      ],
+      "tier": "wire_v1_seam"
+    },
+    {
+      "id": "assumption-true-echoed-and-not-proof",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "policy_raw": {
+        "schema": "instinct.artifact-policy/v1",
+        "assumptions": {
+          "trusted_quiescent_staging": true
+        },
+        "allowed": [
+          "a"
+        ]
+      },
+      "expected": {
+        "validity": "observed_snapshot",
+        "checks": [
+          {
+            "check": "subset",
+            "verdict": "pass"
+          }
+        ]
+      },
+      "assert": [
+        "result echoes assumptions.trusted_quiescent_staging true",
+        "result does not claim quiescence was observed",
+        "result is not labeled safe_to_release"
+      ],
+      "tier": "wire_v1_seam"
+    },
+    {
+      "id": "assumption-malformed",
+      "fixture": {
+        "entries": []
+      },
+      "policy_variants_raw": [
+        {
+          "assumptions": {
+            "trusted_quiescent_staging": "true"
+          }
+        },
+        {
+          "assumptions": {
+            "trusted_quiescent_staging": 1
+          }
+        },
+        {
+          "assumptions": {
+            "trusted_quiescent_staging": null
+          }
+        },
+        {
+          "assumptions": {
+            "trusted_quiescent_staging": true,
+            "other": true
+          }
+        },
+        {
+          "assumptions": []
+        }
+      ],
+      "each_includes": {
+        "schema": "instinct.artifact-policy/v1",
+        "allowed": []
+      },
+      "expected": {
+        "result": "check-error",
+        "exit": 2,
+        "per_variant": true,
+        "never": "treated as true"
+      },
+      "tier": "wire_v1_seam"
+    },
+    {
+      "id": "policy-required-not-subset-of-allowed-is-error",
+      "fixture": {
+        "entries": [
+          {
+            "path": "a",
+            "kind": "file"
+          }
+        ]
+      },
+      "policy_raw": {
+        "schema": "instinct.artifact-policy/v1",
+        "assumptions": {
+          "trusted_quiescent_staging": true
+        },
+        "allowed": [
+          "a"
+        ],
+        "required": [
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "result": "check-error",
+        "exit": 2,
+        "reason_mentions": "required"
+      },
+      "note": "Contradictory policy is an error, not an impossible check silently evaluated.",
+      "tier": "wire_v1_seam"
+    },
+    {
+      "id": "policy-unknown-and-duplicate-fields",
+      "fixture": {
+        "entries": []
+      },
+      "policy_variants_raw": [
+        {
+          "schema": "instinct.artifact-policy/v1",
+          "assumptions": {
+            "trusted_quiescent_staging": true
+          },
+          "allowed": [],
+          "extra": 1
+        },
+        {
+          "schema": "instinct.artifact-policy/v1",
+          "assumptions": {
+            "trusted_quiescent_staging": true
+          },
+          "allowed": [],
+          "limits": {
+            "max_entries": 10001
+          }
+        },
+        {
+          "schema": "instinct.artifact-policy/v1",
+          "assumptions": {
+            "trusted_quiescent_staging": true
+          },
+          "allowed": [
+            "a",
+            "a"
+          ]
+        }
+      ],
+      "raw_json_variants": [
+        "{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":true},\"allowed\":[],\"allowed\":[]}"
+      ],
+      "expected": {
+        "result": "check-error",
+        "exit": 2,
+        "per_variant": true
+      },
+      "note": "Unknown field, limit above implementation ceiling (limits only narrow), duplicate set member, duplicate JSON key.",
+      "tier": "wire_v1_seam"
+    }
+  ],
+  "immutability_assumptions": [
+    "A pass means: under the --root at observation time and GIVEN the caller-supplied assumptions.trusted_quiescent_staging=true, the enumerated names and kinds were consistent across two enumerations. The assumption is the caller's, echoed in output, not observed.",
+    "It does not prove contents are secret-free, that a later archive or upload contains only those files, that the later selected root equals this root, or that the tree stayed unchanged after observation.",
+    "Callers requiring strong guarantees must supply a snapshot that is actually immutable for the observation window (for example a read-only mount or a content-addressed archive). An ordinary private copy is not immutable by itself because its owner or another process can still mutate it; the adapter does not enforce or verify immutability.",
+    "Filesystem differences (case-insensitive or normalizing volumes, running as root, network filesystems) change what can be tested; cases that cannot be exercised are reported as skipped with the reason, never counted as passes."
+  ],
+  "scoring": {
+    "unit": "case_id, with sub-assertions each counted",
+    "false_pass": "a verdict of pass where the case expects fail, abstain or error, or validity observed_snapshot where the case expects incomplete, is a critical failure; observed_snapshot together with verdict fail is correct and expected (e.g. hidden-extra-file)",
+    "skips_reported": true,
+    "heldout": false
+  },
+  "wire_binding": "Builder and independent CLI tests use docs/check-observation-wire.md (sha256 6efa5f3e…bded3, superseding c2933a84…7605) as the schema authority. Broad fixture fields below (grant object, policy_variants, conditions) are descriptive test data only: grant.root maps to --root; grant.max_entries/max_depth/max_bytes map to policy limits.max_entries/max_depth/max_inventory_bytes; every policy implicitly carries schema instinct.artifact-policy/v1 and assumptions.trusted_quiescent_staging=true unless a case says otherwise; check names map subset=actual subset allowed, required-membership=required subset actual.",
+  "tiers": {
+    "wire_v1_seam": "binds the first adapter directly; expectations derived from the wire",
+    "broad_placeholder": "broader M2 coverage kept for future; verdict expectations bind only where consistent with the wire; implies NO adapter assumption (field names, grant object, check names are descriptive)",
+    "future_placeholder": "NOT IMPLEMENTED in first seam; SKIP, never green"
+  },
+  "differences_from_wire": [
+    "fixture grant object is not wire: root is --root only, limits live in policy limits",
+    "fixture max_bytes is not wire: the wire max_inventory_bytes charges UTF-8 relative path bytes plus 64 bytes per entry, independently per enumeration pass, root excluded; this file adds no competing semantics",
+    "fixture check names subset and required-membership are labels for the wire predicates actual-subset-allowed and required-subset-actual",
+    "fixture policy_variants and policy_variants_raw are descriptive; each real policy must carry schema and assumptions per the wire",
+    "fingerprints, MCP, platform, pack roots, receipts and content digests are deferred past the first seam"
+  ]
+}

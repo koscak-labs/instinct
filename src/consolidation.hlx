@@ -8,6 +8,7 @@ GCC # pub ts: u64
 GCC # pub hit: bool
 GCC # pub key: String
 GCC # pub withdrawn: bool
+GCC # pub verification: (u8, String)
 TTT # end
 
 AAA # pub(super) fn retract(marks: &mut [Mark], hit: bool)
@@ -39,6 +40,8 @@ TAG # #[derive(Default)]
 GCA # struct Receipt
 GCC # seen: Verdict
 GCC # live: Verdict
+GCC # all_verified: Option<bool>
+GCC # had_verified: bool
 TTT # end
 
 # Two different targets without an intervening undo are ambiguous. Keep the
@@ -88,18 +91,20 @@ TTT # end
 TAC # resolved
 TTT # end
 
-AAA # pub(super) fn finish(all: &mut Vec<Discovery>, index: &HashMap<String,usize>, aliases: &HashMap<String,Option<String>>, retired: &HashSet<String>, history: HashMap<usize, Vec<Mark>>, mut observe: impl FnMut(&str, u64, bool))
+AAA # pub(super) fn finish(all: &mut Vec<Discovery>, index: &HashMap<String,usize>, aliases: &HashMap<String,Option<String>>, retired: &HashSet<String>, history: HashMap<usize, Vec<Mark>>, mut observe: impl FnMut(&str, u64, bool, u8))
 AAC # let roots = roots(all, index, aliases, retired)
 AAC # let mut receipts = HashMap::<(usize, String), Receipt>::new()
-AAC # let mut count = |d: &mut Discovery, ts: u64, hit: bool| { if hit { d.hits += 1; } else { d.misses += 1; } observe(&d.id, ts, hit); }
+AAC # let mut count = |d: &mut Discovery, ts: u64, hit: bool, verification: u8| { if hit { d.hits += 1; } else { d.misses += 1; } observe(&d.id, ts, hit, verification); }
 AGA # for (member, marks) in history
 TGT # Discard the per-member retry index. Rebuild it on the surviving lesson.
 AAC # all[member].outcomes.clear()
 AAC # let Some(root) = roots[member] else { continue }
 AGA # for mark in marks
+AAC # let had_verified = mark.verification.0 == 1
+AAC # let verified = had_verified && member == root && mark.verification.1 == super::check::feedback::fingerprint(&all[root]) && all[root].meta.state != "quarantined" && all[root].meta.evidence_status != "contradicted"
 CAA # if mark.key.is_empty()
 CAA # if !mark.withdrawn
-AAC # count(&mut all[root], mark.ts, mark.hit)
+AAC # count(&mut all[root], mark.ts, mark.hit, 0)
 TTT # end
 GAG # continue
 TTT # end
@@ -107,13 +112,16 @@ AAC # let receipt = receipts.entry((root,mark.key)).or_default()
 AAC # receipt.seen.observe(mark.hit, mark.ts)
 CAA # if !mark.withdrawn
 AAC # receipt.live.observe(mark.hit, mark.ts)
+AAC # receipt.all_verified = Some(receipt.all_verified.unwrap_or(true) && verified)
+AAC # receipt.had_verified |= had_verified
 TTT # end
 TTT # end
 TTT # end
 AGA # for ((root, key), receipt) in receipts
 AAC # let d = &mut all[root]
 CAA # if let Verdict::Agreed(hit, ts) = receipt.live
-AAC # count(d, ts, hit)
+AAC # let state = if receipt.all_verified == Some(true) { 1 } else if receipt.had_verified { 2 } else { 0 }
+AAC # count(d, ts, hit, state)
 TTT # end
 TGT # Even a withdrawn observation reserves its key against a delayed retry.
 AAC # let reserved = match receipt.live { Verdict::Absent => receipt.seen, verdict => verdict }

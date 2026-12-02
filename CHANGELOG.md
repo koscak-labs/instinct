@@ -9,6 +9,13 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - Lesson index, off by default: with `INSTINCT_INDEX=1` (or `instinct prompt --index`) the first prompt of a session also carries one block, the line "Instinct lessons: if one fits, run `instinct show ID` for the method" and then `ID | title | when` for each lesson recall could deliver (your bank and the project bank, in scope, not quiet, past the same eligibility gate as recall), strongest first, at most 6 KB. Later prompts are unchanged, and with the switch off the output is byte-identical. Once per session, recorded as an `I` line in `<store>.sessions` (ids only).
 - `instinct show ID [ID...]` prints the full lessons the way `recall` does, from your bank or the project bank.
 - A pre-registered benchmark, `bench/proof/`: 40 tasks x 3 repeats x 3 arms (empty, all 80 lessons in CLAUDE.md, Instinct) on Claude Haiku 5.5, with the hashes of the tasks, scoring key and analysis plan committed before the first run, plus an addendum for the index (arms C2 and D, 240 more runs). Reported as measured: CLAUDE.md was more accurate than Instinct and than the index at 80 lessons, and Instinct read 18 to 27% fewer input tokens. See `bench/proof/README.md` and `bench/proof/README-D.md`.
+- `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
+- `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.
+- `instinct check receipt|replay --input FILE|-`: canonical supplied-fact decision identity and recomputation, with bounded replay-envelope overhead. Hashes are not authentication or authorization; no receipt ledger is written by these commands.
+- `hit --check` (and MCP feedback `check:true`) apply to your own bank only: on a team lesson they refuse with "nothing recorded"; plain `hit` still records in the project bank.
+
+### Fixed
+- Observed checks recognize macOS's fixed `/var`, `/tmp`, and `/etc` system aliases above the named root without permitting arbitrary symlink ancestors. Windows check-verified feedback explicitly refuses before recording anything; pure checks and ordinary feedback are unchanged. Unix success tests and unsupported-platform refusal tests are separate.
 
 ## 0.3.4 - 2026-12-01
 
