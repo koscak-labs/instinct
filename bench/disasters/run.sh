@@ -2,7 +2,8 @@
 # Replay publicly reported coding-agent disaster commands through `instinct guard`
 # with a fresh bank holding the starter tripwires.
 #
-#   sh bench/disasters/run.sh            writes bench/disasters/results.tsv (RESULTS=path writes there instead)
+#   sh bench/disasters/run.sh            writes bench/disasters/results-<version>.tsv (RESULTS=path writes there instead)
+#   results.tsv is the frozen 0.3.4 run and is never overwritten by default.
 #
 # Binary: $INSTINCT_BIN, else $CARGO_TARGET_DIR/release/instinct, else `instinct` on PATH.
 # Scratch bank: a new directory under $HOME/.cache (never /tmp), removed at exit.
@@ -11,7 +12,6 @@ set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
 cases="$here/cases.tsv"
-out="${RESULTS:-$here/results.tsv}"
 
 if [ -n "${INSTINCT_BIN:-}" ]; then
   bin=$INSTINCT_BIN
@@ -20,6 +20,8 @@ elif [ -n "${CARGO_TARGET_DIR:-}" ] && [ -x "$CARGO_TARGET_DIR/release/instinct"
 else
   bin=instinct
 fi
+ver=$("$bin" --version 2>/dev/null | awk '{print $2}')
+out="${RESULTS:-$here/results-${ver:-local}.tsv}"
 
 # 1. the frozen file must be untouched
 want=$(cut -d' ' -f1 "$here/FROZEN.sha256")
