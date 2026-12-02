@@ -27,10 +27,26 @@ def select_record(packet, bindings, records):
     return {"source": source, "text": value}
 
 
+def select_mismatch(packet, bindings, records):
+    """Emit a complete, unequal pair measured by the host under the same conditions."""
+    source = select_source(packet, bindings)
+    record = records.get(source) if source is not None else None
+    if not isinstance(record, dict):
+        return None
+    expected, observed = record.get("expected"), record.get("observed")
+    if not isinstance(expected, str) or not isinstance(observed, str) or expected == observed:
+        return None
+    result = {"source": source, "expected": expected, "observed": observed}
+    size = len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode())
+    return result if size <= 480 else None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", default="instinct")
-    parser.add_argument("--select-source", action="store_true", help="Return only the authorized source key; no records required.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--mismatch", action="store_true", help="Return a bounded expected/observed pair only when it differs.")
+    mode.add_argument("--select-source", action="store_true", help="Return only the authorized source key; no records required.")
     for flag in ("project", "persona", "harness", "harness-version", "machine"):
         parser.add_argument("--" + flag)
     args = parser.parse_args()
@@ -47,7 +63,7 @@ def main():
         # stdin keeps the user's correction out of the process argument list.
         cmd = [args.binary, "premortem", "--q", "-"]
         for flag, value in vars(args).items():
-            if flag not in ("binary", "select_source") and value is not None:
+            if flag not in ("binary", "select_source", "mismatch") and value is not None:
                 cmd.extend(["--" + flag.replace("_", "-"), value])
         proc = subprocess.run(cmd, input=data["correction"], text=True, capture_output=True, check=True)
         packet = json.loads(proc.stdout) if proc.stdout.strip() else {}
@@ -56,6 +72,8 @@ def main():
         if args.select_source:
             source = select_source(packet, data["bindings"])
             result = {"source": source} if source is not None else None
+        elif args.mismatch:
+            result = select_mismatch(packet, data["bindings"], data["records"])
         else:
             result = select_record(packet, data["bindings"], data["records"])
         if result is not None:
