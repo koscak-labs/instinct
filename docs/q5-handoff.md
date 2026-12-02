@@ -39,7 +39,7 @@ done
 for round in 1 2 3; do
   rustfmt --edition 2021 src/check/*.rs tests/check_*.rs bench/capability/subset.rs src/consolidation.rs
 done
-sha256sum --check docs/helix-exports.sha256
+tools/check-pins.sh
 ```
 
 Repeated rustfmt rounds are needed because formatting the module root visits child modules and relocates generated marker comments. The fingerprint manifest records final bytes, not a claim that different compiler versions are equivalent.
