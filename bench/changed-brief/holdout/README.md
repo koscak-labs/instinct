@@ -22,7 +22,7 @@ From this directory, run the two CLI builds against the frozen fixture. Python 3
 
 ```sh
 sha256sum -c SHA256SUMS
-python3 run.py /path/to/candidate/instinct --base /path/to/stock/instinct
+node run.mjs /path/to/candidate/instinct --base /path/to/stock/instinct
 ```
 
 Add `--require-all` to exit with status 1 when the candidate misses any case. The receipt includes both binary hashes because both builds report version 0.2.1. The fixture measures lesson selection on twelve hand-written prompts. It does not measure an agent's final answer, time saved, or expected accuracy on other tasks. Reusing these prompts after tuning makes them regression cases.

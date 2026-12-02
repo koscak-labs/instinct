@@ -16,8 +16,8 @@ The expected methods were all present among these proposals, so screening alone 
 The [original 18-case fixture](../cases.json) includes the held-back labels. Its digest is recorded in [source.json](source.json). The first command checks the recorded responses against the frozen prompts and case labels. The second reconstructs the model-visible input and the scorer’s ID mapping in a new directory using a local compiled Instinct binary. It creates a separate temporary bank for each fictional setting.
 
 ```sh
-python3 score.py ../cases.json
-python3 prepare.py ../cases.json /path/to/instinct --out rebuilt
+node score.mjs ../cases.json
+node prepare.mjs ../cases.json /path/to/instinct --out rebuilt
 cmp batch.json rebuilt/batch.json
 cmp decoder.json rebuilt/decoder.json
 ```

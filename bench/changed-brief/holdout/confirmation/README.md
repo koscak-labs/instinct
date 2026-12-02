@@ -2,7 +2,7 @@
 
 These nine fictional requests cover two everyday settings. Their wording and expected lesson sets were frozen after the first twelve cases had been scored and before the next engine edit. The evaluator shared the SHA-256 digest with the implementer and withheld the requests until the second candidate binary was built.
 
-The original [test runner](../run.py) creates a temporary native bank for each setting. A response passes only when it selects exactly the expected lessons. This includes a request with two parts, where just one part benefits from a lesson. Every decision is read-only and the runner checks the bank contents after each setting.
+The original [test runner](../run.mjs) creates a temporary native bank for each setting. A response passes only when it selects exactly the expected lessons. This includes a request with two parts, where just one part benefits from a lesson. Every decision is read-only and the runner checks the bank contents after each setting.
 
 | Request | Stock CLI | Final candidate |
 |---|---:|---:|
@@ -20,5 +20,5 @@ The subsequent hardening change passed all nine after these cases had been discl
 Run the following command from the holdout directory.
 
 ```sh
-python3 run.py /path/to/candidate/instinct --base /path/to/stock/instinct --fixture confirmation/cases.json
+node run.mjs /path/to/candidate/instinct --base /path/to/stock/instinct --fixture confirmation/cases.json
 ```

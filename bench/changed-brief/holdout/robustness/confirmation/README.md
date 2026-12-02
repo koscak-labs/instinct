@@ -23,10 +23,10 @@ For example, the podcast producer requested a continuous summary and explicitly 
 From the repository root, use the public runner with the binaries being compared and the location of this confirmation's cases. The recorded runner comes from commit `c1a29de56949642ce1922edabfbf64145e352d80`.
 
 ```sh
-python3 bench/changed-brief/holdout/run.py /path/to/final/instinct \
+node bench/changed-brief/holdout/run.mjs /path/to/final/instinct \
   --base /path/to/public-41/instinct --fixture /path/to/this/cases.json
 
-python3 bench/changed-brief/holdout/run.py /path/to/final/instinct \
+node bench/changed-brief/holdout/run.mjs /path/to/final/instinct \
   --base /path/to/first/instinct --fixture /path/to/this/cases.json
 ```
 
