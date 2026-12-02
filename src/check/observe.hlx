@@ -776,7 +776,14 @@ TAA #     #[test]
 TAA #     fn non_utf8_name_abstains() {
 TAA #         use std::os::unix::ffi::OsStrExt;
 TAA #         let r = tmp();
-TAA #         std::fs::write(r.join(std::ffi::OsStr::from_bytes(b"bad\xff")), b"x").unwrap();
+TAA #         if let Err(e) = std::fs::write(r.join(std::ffi::OsStr::from_bytes(b"bad\xff")), b"x") {
+TAA #             if cfg!(target_os = "macos") && e.raw_os_error() == Some(92) {
+TAA #                 eprintln!("SKIP non-UTF-8 fixture: this macOS filesystem rejects the name (EILSEQ); observation not exercised");
+TAA #                 std::fs::remove_dir(&r).unwrap();
+TAA #                 return;
+TAA #             }
+TAA #             panic!("cannot create raw-name fixture: {e}");
+TAA #         }
 TAA #         let (o, e) = run(&r, &pol("[]", "[]", ""));
 TAA #         assert!(!e && o.contains("non_utf8_name") && o.contains("\"validity\":\"incomplete\""), "{o}");
 TAA #     }

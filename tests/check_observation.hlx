@@ -364,8 +364,18 @@ TAG # }
 TAG # fn put_dir(root: &Path, rel: &str) {
 TAG #     std::fs::create_dir_all(root.join(rel)).unwrap();
 TAG # }
-TAG # fn put_raw_file(root: &Path, name: &[u8]) {
-TAG #     std::fs::write(root.join(OsStr::from_bytes(name)), b"raw").unwrap();
+TAG # fn raw_fixture_created(result: std::io::Result<()>) -> bool {
+TAG #     match result {
+TAG #         Ok(()) => true,
+TAG #         Err(e) if cfg!(target_os = "macos") && e.raw_os_error() == Some(92) => {
+TAG #             eprintln!("SKIP non-UTF-8 fixture: this macOS filesystem rejects the name (EILSEQ); observation not exercised for this case");
+TAG #             false
+TAG #         }
+TAG #         Err(e) => panic!("cannot create raw-name fixture: {e}"),
+TAG #     }
+TAG # }
+TAG # fn put_raw_file(root: &Path, name: &[u8]) -> bool {
+TAG #     raw_fixture_created(std::fs::write(root.join(OsStr::from_bytes(name)), b"raw"))
 TAG # }
 TAG # // ---------------------------------------------------------------- policy builder
 TAG # #[derive(Clone)]
@@ -843,7 +853,8 @@ TAG #     // a tree that would make a real traversal incomplete: reaching exit 0
 TAG #     let r = env.dir(name);
 TAG #     put_file(&r, "ok.txt");
 TAG #     std::os::unix::fs::symlink(env.outside().join("OUTSIDE_TARGET_SECRET_731"), r.join("link")).unwrap();
-TAG #     put_raw_file(&r, b"bad\xff");
+TAG #     // If APFS cannot create the raw name, the symlink above still makes this tree hostile.
+TAG #     let _ = put_raw_file(&r, b"bad\xff");
 TAG #     r
 TAG # }
 TAG # #[test]
@@ -1276,7 +1287,7 @@ TAG # fn non_utf8_names_abstain_or_use_an_explicit_lossless_encoding() {
 TAG #     let env = Env::new("nonutf8");
 TAG #     let r = env.dir("release");
 TAG #     put_file(&r, "ok.txt");
-TAG #     put_raw_file(&r, b"bad\xff.txt");
+TAG #     if !put_raw_file(&r, b"bad\xff.txt") { return; }
 TAG #     for p in [
 TAG #         pol(&["ok.txt"]).json(),
 TAG #         pol(&["ok.txt", "bad\u{fffd}.txt"]).json(),
@@ -1299,7 +1310,7 @@ TAG #             incomplete(&o);
 TAG #         }
 TAG #     }
 TAG #     // two different raw names must never collapse into one lossy name
-TAG #     put_raw_file(&r, b"bad\xfe.txt");
+TAG #     if !put_raw_file(&r, b"bad\xfe.txt") { return; }
 TAG #     let o = env.observe(&r, &pol(&["ok.txt", "bad\\ufffd.txt"]).json());
 TAG #     let j = observed(&o);
 TAG #     if sf(&j, "validity") == "observed_snapshot" {
@@ -1311,7 +1322,7 @@ TAG #         assert_eq!(ps.len(), 3);
 TAG #     }
 TAG #     // a directory with a raw-byte name hides nothing beneath it
 TAG #     let r2 = env.dir("release2");
-TAG #     std::fs::create_dir_all(r2.join(OsStr::from_bytes(b"d\xff"))).unwrap();
+TAG #     if !raw_fixture_created(std::fs::create_dir_all(r2.join(OsStr::from_bytes(b"d\xff")))) { return; }
 TAG #     std::fs::write(r2.join(OsStr::from_bytes(b"d\xff")).join("inside"), b"x").unwrap();
 TAG #     let o = env.observe(&r2, &pol(&[]).json());
 TAG #     let j = observed(&o);

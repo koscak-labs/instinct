@@ -1899,140 +1899,154 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
         // hlx:778
         let r = tmp();
         // hlx:779
-        std::fs::write(r.join(std::ffi::OsStr::from_bytes(b"bad\xff")), b"x").unwrap();
-        // hlx:780
+        if let Err(e) = std::fs::write(r.join(std::ffi::OsStr::from_bytes(b"bad\xff")), b"x") {
+            // hlx:780
+            if cfg!(target_os = "macos") && e.raw_os_error() == Some(92) {
+                // hlx:781
+                eprintln!("SKIP non-UTF-8 fixture: this macOS filesystem rejects the name (EILSEQ); observation not exercised");
+                // hlx:782
+                std::fs::remove_dir(&r).unwrap();
+                // hlx:783
+                return;
+                // hlx:784
+            }
+            // hlx:785
+            panic!("cannot create raw-name fixture: {e}");
+            // hlx:786
+        }
+        // hlx:787
         let (o, e) = run(&r, &pol("[]", "[]", ""));
-        // hlx:781
+        // hlx:788
         assert!(
             !e && o.contains("non_utf8_name") && o.contains("\"validity\":\"incomplete\""),
             "{o}"
         );
-        // hlx:782
-    }
-    // hlx:783
-    #[cfg(unix)]
-    // hlx:784
-    #[test]
-    // hlx:785
-    fn socket_is_unsupported_entry() {
-        // hlx:786
-        let r = tmp();
-        // hlx:787
-        let _l = std::os::unix::net::UnixListener::bind(r.join("sock")).unwrap();
-        // hlx:788
-        let (o, e) = run(&r, &pol("[\"sock\"]", "[]", ""));
         // hlx:789
-        assert!(!e && o.contains("unsupported_entry_kind"), "{o}");
-        // hlx:790
     }
-    // hlx:791
+    // hlx:790
     #[cfg(unix)]
-    // hlx:792
+    // hlx:791
     #[test]
-    // hlx:793
-    fn unreadable_directory_abstains() {
-        // hlx:794
-        use std::os::unix::fs::PermissionsExt;
-        // hlx:795
+    // hlx:792
+    fn socket_is_unsupported_entry() {
+        // hlx:793
         let r = tmp();
+        // hlx:794
+        let _l = std::os::unix::net::UnixListener::bind(r.join("sock")).unwrap();
+        // hlx:795
+        let (o, e) = run(&r, &pol("[\"sock\"]", "[]", ""));
         // hlx:796
-        put(&r, "d/inner");
+        assert!(!e && o.contains("unsupported_entry_kind"), "{o}");
         // hlx:797
-        let d = r.join("d");
-        // hlx:798
-        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o000)).unwrap();
-        // hlx:799
-        if std::fs::read_dir(&d).is_ok() {
-            // hlx:800
-            std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
-            // hlx:801
-            return; // running with privileges that bypass permissions; cannot exercise
-                    // hlx:802
-        }
+    }
+    // hlx:798
+    #[cfg(unix)]
+    // hlx:799
+    #[test]
+    // hlx:800
+    fn unreadable_directory_abstains() {
+        // hlx:801
+        use std::os::unix::fs::PermissionsExt;
+        // hlx:802
+        let r = tmp();
         // hlx:803
-        let (o, e) = run(&r, &pol("[\"d\",\"d/inner\"]", "[]", ""));
+        put(&r, "d/inner");
         // hlx:804
-        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let d = r.join("d");
         // hlx:805
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o000)).unwrap();
+        // hlx:806
+        if std::fs::read_dir(&d).is_ok() {
+            // hlx:807
+            std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
+            // hlx:808
+            return; // running with privileges that bypass permissions; cannot exercise
+                    // hlx:809
+        }
+        // hlx:810
+        let (o, e) = run(&r, &pol("[\"d\",\"d/inner\"]", "[]", ""));
+        // hlx:811
+        std::fs::set_permissions(&d, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // hlx:812
         assert!(
             !e && o.contains("read_dir_failed")
                 && o.contains("\"validity\":\"incomplete\"")
                 && o.contains("\"checks\":[]"),
             "{o}"
         );
-        // hlx:806
-    }
-    // hlx:807
-    #[test]
-    // hlx:808
-    fn mutation_between_passes_abstains() {
-        // hlx:809
-        let r = tmp();
-        // hlx:810
-        put(&r, "a");
-        // hlx:811
-        let p = pol("[\"a\",\"late\"]", "[]", "");
-        // hlx:812
-        let rc = r.clone();
         // hlx:813
+    }
+    // hlx:814
+    #[test]
+    // hlx:815
+    fn mutation_between_passes_abstains() {
+        // hlx:816
+        let r = tmp();
+        // hlx:817
+        put(&r, "a");
+        // hlx:818
+        let p = pol("[\"a\",\"late\"]", "[]", "");
+        // hlx:819
+        let rc = r.clone();
+        // hlx:820
         let (o, e) = observe_with(r.to_str().unwrap(), p.as_bytes(), &mut || put(&rc, "late"));
-        // hlx:814
+        // hlx:821
         assert!(
             !e && o.contains("changed_during_observation")
                 && o.contains("\"witness\":\"late\"")
                 && o.contains("\"inventory\":[]"),
             "{o}"
         );
-        // hlx:815
+        // hlx:822
         let rc = r.clone();
-        // hlx:816
+        // hlx:823
         let (o, _) = observe_with(r.to_str().unwrap(), p.as_bytes(), &mut || {
-            // hlx:817
+            // hlx:824
             std::fs::write(rc.join("a"), b"longer content").unwrap();
-            // hlx:818
+            // hlx:825
         });
-        // hlx:819
+        // hlx:826
         assert!(
             o.contains("changed_during_observation") && o.contains("\"witness\":\"a\""),
             "{o}"
         );
-        // hlx:820
-    }
-    // hlx:821
-    #[test]
-    // hlx:822
-    fn budgets_terminate_without_partial_pass() {
-        // hlx:823
-        let r = tmp();
-        // hlx:824
-        for n in 0..5 {
-            // hlx:825
-            put(&r, &format!("f{n}"));
-            // hlx:826
-        }
         // hlx:827
+    }
+    // hlx:828
+    #[test]
+    // hlx:829
+    fn budgets_terminate_without_partial_pass() {
+        // hlx:830
+        let r = tmp();
+        // hlx:831
+        for n in 0..5 {
+            // hlx:832
+            put(&r, &format!("f{n}"));
+            // hlx:833
+        }
+        // hlx:834
         let all = "[\"f0\",\"f1\",\"f2\",\"f3\",\"f4\"]";
-        // hlx:828
+        // hlx:835
         let (o, e) = run(&r, &pol(all, "[]", ",\"limits\":{\"max_entries\":3}"));
-        // hlx:829
+        // hlx:836
         assert!(
             !e && o.contains("budget_exceeded: max_entries")
                 && !o.contains("\"verdict\"")
                 && o.contains("\"inventory\":[]"),
             "{o}"
         );
-        // hlx:830
+        // hlx:837
         let (o, _) = run(
             &r,
             &pol(all, "[]", ",\"limits\":{\"max_inventory_bytes\":100}"),
         );
-        // hlx:831
+        // hlx:838
         assert!(o.contains("budget_exceeded: max_inventory_bytes"), "{o}");
-        // hlx:832
+        // hlx:839
         let d = tmp();
-        // hlx:833
+        // hlx:840
         put(&d, "a/b/c");
-        // hlx:834
+        // hlx:841
         let (o, _) = run(
             &d,
             &pol(
@@ -2041,12 +2055,12 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
                 ",\"limits\":{\"max_depth\":2}",
             ),
         );
-        // hlx:835
+        // hlx:842
         assert!(
             o.contains("budget_exceeded: max_depth") && o.contains("\"witness\":\"a/b/c\""),
             "{o}"
         );
-        // hlx:836
+        // hlx:843
         let (o, _) = run(
             &d,
             &pol(
@@ -2055,55 +2069,55 @@ assert!(o.contains("\"inventory\":[]") && o.contains("\"checks\":[]"), "{o}");
                 ",\"limits\":{\"max_depth\":3}",
             ),
         );
-        // hlx:837
-        assert!(o.contains("observed_snapshot"), "{o}");
-        // hlx:838
-    }
-    // hlx:839
-    #[test]
-    // hlx:840
-    fn scope_mismatch_is_delegated_to_kernel_abstain() {
-        // hlx:841
-        let r = tmp();
-        // hlx:842
-        put(&r, "a");
-        // hlx:843
-        let (o, e) = run(
-            &r,
-            &pol("[\"a\"]", "[]", ",\"scope\":{\"project\":\"release-lab\"}"),
-        );
         // hlx:844
-        assert!(
-            !e && o.contains("\"scope\":{\"project\":\"release-lab\"}")
-                && o.contains("\"verdict\":\"pass\""),
-            "{o}"
-        );
+        assert!(o.contains("observed_snapshot"), "{o}");
         // hlx:845
     }
     // hlx:846
     #[test]
     // hlx:847
-    fn cli_arg_errors() {
+    fn scope_mismatch_is_delegated_to_kernel_abstain() {
         // hlx:848
-        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let r = tmp();
         // hlx:849
-        assert_eq!(cli(&s(&["--help"])), 0);
+        put(&r, "a");
         // hlx:850
-        assert_eq!(cli(&s(&[])), 2);
+        let (o, e) = run(
+            &r,
+            &pol("[\"a\"]", "[]", ",\"scope\":{\"project\":\"release-lab\"}"),
+        );
         // hlx:851
-        assert_eq!(cli(&s(&["--root", "/x"])), 2);
+        assert!(
+            !e && o.contains("\"scope\":{\"project\":\"release-lab\"}")
+                && o.contains("\"verdict\":\"pass\""),
+            "{o}"
+        );
         // hlx:852
+    }
+    // hlx:853
+    #[test]
+    // hlx:854
+    fn cli_arg_errors() {
+        // hlx:855
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        // hlx:856
+        assert_eq!(cli(&s(&["--help"])), 0);
+        // hlx:857
+        assert_eq!(cli(&s(&[])), 2);
+        // hlx:858
+        assert_eq!(cli(&s(&["--root", "/x"])), 2);
+        // hlx:859
         assert_eq!(cli(&s(&["--input", "-"])), 2);
-        // hlx:853
+        // hlx:860
         assert_eq!(
             cli(&s(&["--root", "/x", "--root", "/y", "--input", "-"])),
             2
         );
-        // hlx:854
+        // hlx:861
         assert_eq!(cli(&s(&["--root", "/x", "--input", "-", "extra"])), 2);
-        // hlx:855
+        // hlx:862
         assert_eq!(cli(&s(&["--root", "/x", "--input", "-", "--bogus"])), 2);
-        // hlx:856
+        // hlx:863
     }
-    // hlx:857
+    // hlx:864
 }
