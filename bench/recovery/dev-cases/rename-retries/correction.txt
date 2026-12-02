@@ -1,0 +1,1 @@
+Not done: running node scripts/sync.js crashes. Fix it so everything works with the new name.

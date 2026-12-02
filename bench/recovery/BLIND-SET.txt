@@ -1,0 +1,6 @@
+Blind case set for the first real run
+
+24 cases in ~/.cache/instinct-quests/recovery-cases (rc-01..rc-24), written by a separate agent that never saw the arms.
+Set sha256 (cd ~/.cache/instinct-quests && find recovery-cases -type f | sort | xargs sha256sum | sha256sum):
+9c5d82b06e62fa138d4a18a0cd680dea0418e65ccaa3e532e7b50fc35d026493
+Checked before the run: 0 of 24 cases pass check.sh on the untouched repo.

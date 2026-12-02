@@ -196,7 +196,7 @@ TAA #     }
 TAA #     o.push('"');
 TAA #     o
 TAA # }
-TAA # fn ser(j: &J, out: &mut String) {
+TAA # pub(super) fn ser(j: &J, out: &mut String) {
 TAA #     match j {
 TAA #         J::Null => out.push_str("null"),
 TAA #         J::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
