@@ -1,10 +1,20 @@
 # Instinct
 
-> Instinct for your AI agent or harness: one local memory of what worked, shared by every agent you use. Agents save a short lesson when something works or is corrected; before the next decision, any agent that reads the same file gets the one lesson that fits, or nothing. Lessons that keep getting marked wrong stop coming back, and lessons proven twice are marked "proven in use" so agents act on them instead of re-checking. A pre-tool hook warns before a command a lesson is about. Rust CLI and MCP server, offline, no API key, no third-party crates, Apache-2.0.
+> Instinct for your AI agent or harness: one local memory of what worked, shared by every agent you use. Agents save a short lesson when something works or is corrected; before the next decision, any agent that reads the same file gets the one lesson that fits, or nothing. Lessons that keep getting marked wrong stop coming back, and lessons proven twice are marked "proven in use" so agents act on them instead of re-checking. A pre-tool hook warns before a command a lesson is about; the first time a hook meets a new bank it adds 36 starter tripwires (`rm -rf` on an empty variable, `git push --force`, `DROP TABLE`), so protection starts on the first command. When you correct your agent ("no, we use pnpm here"), Instinct asks it once to save that as a project-scoped lesson. A team can share lessons through `.instinct/lessons.jsonl` in the repo (`instinct team init`, `instinct bank --team`). `instinct doctor` checks the setup and prints the next command for anything missing. Version 0.3.4. Rust CLI and MCP server, offline, no API key, no third-party crates, Apache-2.0.
 
 Instinct works with Claude Code (plugin), Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp and more than 70 other agents through an agent skill (`npx skills add koscak-labs/instinct --skill instinct`), an MCP server over stdio (`instinct mcp`), prompt and tool hooks (`instinct prompt`, `instinct guard`), or a shell block in AGENTS.md.
 
 Measured at 80 lessons and 60 questions: about 301 bytes added per question against 22,957 for pasting the same lessons as one memory file (about 76 times less), 1 wrong lesson in total on the 40 matching questions against 79 per question, and a warm MCP lookup of 0.22 ms at 10,000 lessons. Recall is lexical (BM25 with word-form folding) and misses some reworded questions; optional Ollama embeddings match by meaning.
+
+## Install
+
+- [AGENTS.md](https://github.com/koscak-labs/instinct/blob/main/AGENTS.md): for an AI agent asked to install or use Instinct: install commands, per-harness setup, verify with `instinct doctor`, what the hooks do, what never to do
+- Binary: `cargo install --locked instinct-cli`, or `install.sh` / `install.ps1` from the repo root (checksum-verified prebuilt binaries)
+- Claude Code: `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`
+- Codex: `codex plugin marketplace add koscak-labs/instinct`, then `codex plugin add instinct@koscak-labs`
+- Gemini CLI: `gemini extensions install https://github.com/koscak-labs/instinct`
+- Any other agent: `npx skills add koscak-labs/instinct --skill instinct`, or the MCP server `instinct mcp` over stdio
+- Verify: `instinct doctor`
 
 ## Docs
 
