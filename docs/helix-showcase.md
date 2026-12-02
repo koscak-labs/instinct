@@ -111,3 +111,5 @@ On one Linux host, two runs per engine in before/after/after/before order gave t
 | 10,000 | 93.44, 108.67 | 0.11, 0.20 |
 
 With 10,000 lessons and **no vector file**, the before medians were 0.22 and 0.22 ms, and the after medians were 0.23 and 0.21 ms. These measurements cover lookup only. Model generation, startup, and index construction were outside the timed interval.
+
+The decision workflow module was exported with `hxc 2.207.2-lidar-candidate`. To reproduce that module, run `hxc export-rust src/guide.hlx` followed by `rustfmt --edition 2021 src/guide.rs` and check its entries in the checksum manifest.
