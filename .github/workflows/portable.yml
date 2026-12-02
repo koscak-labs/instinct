@@ -1,0 +1,21 @@
+name: Windows and macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    # The release builds for Windows and macOS, so their tests run on every push too. --no-fail-fast shows every
+    # failing test at once instead of the first failing suite. Kept in its own workflow so the main badge reports
+    # the full Linux suite, and a macOS runner shortage shows on this badge alone.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - run: cargo test --locked --offline --no-fail-fast
