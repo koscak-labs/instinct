@@ -1,0 +1,27 @@
+# Runtime parity harness for the exact shipped pure kernel; no alternative evaluator.
+TAA # #[path = "../../src/check/json.rs"]
+TAA # #[allow(dead_code)]
+TAA # mod json;
+TAA # #[path = "../../src/check/kernel.rs"]
+TAA # #[allow(dead_code)]
+TAA # mod kernel;
+TAA # #[path = "../../src/check/digest.rs"]
+TAA # #[allow(dead_code)]
+TAA # mod digest;
+TAA # #[path = "../../src/check/receipt.rs"]
+TAA # #[allow(dead_code)]
+TAA # mod receipt;
+TAA # use std::cell::RefCell;
+TAA # thread_local! { static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) }; }
+TAA # #[no_mangle]
+TAA # pub extern "C" fn alloc(n:usize)->*mut u8 {let mut b=Vec::<u8>::with_capacity(n.max(1));let p=b.as_mut_ptr();std::mem::forget(b);p}
+TAA # #[no_mangle]
+TAA # pub unsafe extern "C" fn release(p:*mut u8,n:usize){drop(Vec::from_raw_parts(p,0,n.max(1)));}
+TAA # #[no_mangle]
+TAA # pub unsafe extern "C" fn check(p:*const u8,n:usize,mode:u32)->usize {
+TAA #     let bytes=std::slice::from_raw_parts(p,n);
+TAA #     let (out,_)=match mode{0=>kernel::evaluate(kernel::Mode::Run,bytes),1=>kernel::evaluate(kernel::Mode::Validate,bytes),2=>kernel::evaluate(kernel::Mode::Explain,bytes),3=>receipt::create(bytes),4=>receipt::replay(bytes),_=>return 0};
+TAA #     OUTPUT.with(|o|{*o.borrow_mut()=out.into_bytes();o.borrow().len()})
+TAA # }
+TAA # #[no_mangle]
+TAA # pub extern "C" fn out_ptr()->*const u8 {OUTPUT.with(|o|o.borrow().as_ptr())}

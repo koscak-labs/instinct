@@ -1,0 +1,26 @@
+# Native/WASM runtime parity runner; Node supplies the WebAssembly runtime, no npm dependencies.
+TAA # const SCRIPT:&str=r###"
+TAA # const fs=require('fs'),cp=require('child_process'),crypto=require('crypto');
+TAA # (async()=>{
+TAA # const [wasmPath,binary,casesPath]=process.argv.slice(1);
+TAA # const bytes=fs.readFileSync(wasmPath),{instance}=await WebAssembly.instantiate(bytes,{}),e=instance.exports;
+TAA # const wasm=(raw,mode)=>{const b=Buffer.from(raw),p=e.alloc(b.length);new Uint8Array(e.memory.buffer,p,b.length).set(b);const n=e.check(p,b.length,mode);const out=Buffer.from(new Uint8Array(e.memory.buffer,e.out_ptr(),n)).toString();e.release(p,b.length);return out};
+TAA # const native=(raw,mode)=>{const r=cp.spawnSync(binary,['check',mode,'--input','-'],{input:raw,encoding:'utf8',timeout:30000,maxBuffer:1048576});if(![0,2].includes(r.status))throw Error(r.error||r.stderr);return r.stdout.trimEnd()};
+TAA # const fixture=JSON.parse(fs.readFileSync(casesPath));let comparisons=0,controls=0;
+TAA # const modes=['run','validate','explain','receipt'];
+TAA # function compare(raw,mode){const a=native(raw,modes[mode]||'replay'),b=wasm(raw,mode);if(a!==b)throw Error('runtime mismatch: '+(modes[mode]||'replay'));comparisons++;return JSON.parse(b)}
+TAA # for(const c of fixture.cases){const raw=JSON.stringify({check:fixture.definition,facts:c.facts,conditions:c.conditions,scope:c.scope});for(let i=0;i<4;i++){const out=compare(raw,i);if(i===0&&out.verdict!==c.expected)throw Error(c.id+' wrong verdict');}if(c.expected!=='error'){const receipt=JSON.parse(native(raw,'receipt'));compare(JSON.stringify({request:JSON.parse(raw),receipt}),4);}}
+TAA # for(const raw of ['{"check":null,"check":{}}','{',' '.repeat(1048577)])compare(raw,0);
+TAA # const fact=name=>({fact:name});
+TAA # function probe(inputs,facts,claim,want){const raw=JSON.stringify({check:{schema:'instinct.check/v1',id:'runtime-control',revision:1,inputs,claim},facts});const result=compare(raw,0);if(result.verdict!==want)throw Error('control expected '+want+' got '+JSON.stringify(result));controls++;}
+TAA # probe({a:'int',b:'int'},{a:'9007199254740992',b:'9007199254740993'},{op:'lt',left:fact('a'),right:fact('b')},'pass');
+TAA # probe({a:'int',b:'int'},{a:'170141183460469231731687303715884105727',b:'170141183460469231731687303715884105726'},{op:'lt',left:fact('a'),right:fact('b')},'fail');
+TAA # probe({a:'int',b:'int'},{a:'-170141183460469231731687303715884105728',b:'0'},{op:'lt',left:fact('a'),right:fact('b')},'pass');
+TAA # probe({a:'int',b:'int'},{a:'170141183460469231731687303715884105728',b:'0'},{op:'lt',left:fact('a'),right:fact('b')},'error');
+TAA # probe({a:'string',b:'string'},{a:'é',b:'é'},{op:'eq',left:fact('a'),right:fact('b')},'fail');
+TAA # const states=['pass','fail','abstain'];for(const op of ['all','any'])for(const a of states)for(const b of states){const facts={truth:true};if(a!=='abstain')facts.a=a==='pass';if(b!=='abstain')facts.b=b==='pass';const leaf=n=>({op:'eq',left:fact(n),right:fact('truth')});const want=op==='all'?([a,b].includes('fail')?'fail':[a,b].includes('abstain')?'abstain':'pass'):([a,b].includes('pass')?'pass':[a,b].includes('abstain')?'abstain':'fail');probe({a:'bool',b:'bool',truth:'bool'},facts,{op,args:[leaf('a'),leaf('b')]},want);}
+TAA # for(const state of states){const facts={truth:true};if(state!=='abstain')facts.a=state==='pass';probe({a:'bool',truth:'bool'},facts,{op:'not',arg:{op:'eq',left:fact('a'),right:fact('truth')}},state==='pass'?'fail':state==='fail'?'pass':'abstain');}
+TAA # console.log(JSON.stringify({schema:'instinct.wasm-parity-development/v1',comparisons,mismatches:0,fixture_cases:fixture.cases.length,additional_controls:controls,wasm_sha256:crypto.createHash('sha256').update(bytes).digest('hex'),notice:'Same implementation, two runtimes; development cases, not independent correctness proof or full semantic coverage.'}));
+TAA # })().catch(e=>{console.error(e);process.exitCode=1});
+TAA # "###;
+TAA # fn main(){let args:Vec<_>=std::env::args_os().skip(1).collect();if args.len()!=3{eprintln!("usage: wasm-parity WASM_MODULE NATIVE_BINARY CASES_JSON (requires Node.js)");std::process::exit(2);}let status=std::process::Command::new("node").arg("-e").arg(SCRIPT).args(args).status().expect("Node.js runtime required");std::process::exit(status.code().unwrap_or(1));}
