@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct serve [--port N] [--allow-write]` and `serve --init-key`: a local-only prototype of MCP over HTTP (Streamable HTTP, spec 2025-06-18) on 127.0.0.1. It calls the same dispatcher as `instinct mcp`, so the tools are identical; it is read-only unless started with `--allow-write`; it needs an `x-api-key` from `<data dir>/serve.key` and checks `Origin` against `serve.origins`. The HTTP framing is the Helix module `src/serve_http.hlx`. No other bind address is accepted. See `docs/serve.md`.
 - `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
 - [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
 
