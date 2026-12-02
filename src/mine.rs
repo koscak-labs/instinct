@@ -171,9 +171,58 @@ fn human_text(t: &str) -> bool {
         && !s.contains("API Error")
 }
 
-fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
+/// Blocks the harness puts into user turns that the person never typed.
+const HARNESS_BLOCKS: [&str; 14] = [
+    "system-reminder", "task-notification", "cross-session-message", "local-command-stdout", "local-command-stderr",
+    "local-command-caveat", "command-name", "command-message", "command-args", "pasted_content",
+    "user-prompt-submit-hook", "environment_context", "user_instructions", "turn_aborted",
+];
+
+/// `t` without the harness blocks (`<tag ...>...</tag>`; an unclosed block runs to the end). Words inside a
+/// pasted block or a notification were not typed, so a detector must never see them.
+pub(crate) fn strip_blocks(t: &str) -> String {
+    let mut s = t.to_string();
+    for tag in HARNESS_BLOCKS {
+        let open = format!("<{tag}");
+        let close = format!("</{tag}>");
+        let mut from = 0;
+        while let Some(i) = s[from..].find(&open).map(|i| i + from) {
+            let after = s[i + open.len()..].chars().next();
+            if !matches!(after, Some('>') | Some('/') | Some(' ') | Some('\n') | Some('\t')) {
+                from = i + open.len();
+                continue;
+            }
+            let end = s[i..].find(&close).map_or(s.len(), |c| i + c + close.len());
+            s.replace_range(i..end, " ");
+            from = i;
+        }
+    }
+    s
+}
+
+/// The user text to keep, or `None`. `typed` also strips harness blocks first, so a turn that was only a
+/// notification or a pasted block is not a prompt at all.
+fn user_text(t: &str, typed: bool) -> Option<String> {
+    if typed {
+        let s = strip_blocks(t);
+        human_text(&s).then_some(s)
+    } else {
+        human_text(t).then(|| t.to_string())
+    }
+}
+
+fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
     if matches!(top.get("isSidechain"), Some(Json::Bool(true)))
         || matches!(top.get("isMeta"), Some(Json::Bool(true)))
+    {
+        return;
+    }
+    // Tool output echoed as a user turn, and the summary written when a session is compacted, are not typed.
+    if typed
+        && top.get("type").and_then(Json::as_str) == Some("user")
+        && (top.get("toolUseResult").is_some()
+            || matches!(top.get("isCompactSummary"), Some(Json::Bool(true)))
+            || matches!(top.get("isVisibleInTranscriptOnly"), Some(Json::Bool(true))))
     {
         return;
     }
@@ -185,8 +234,8 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
     };
     match (t, content) {
         ("user", Json::Str(s)) => {
-            if human_text(s) {
-                out.push(Ev { text: s.clone(), ..ev(Kind::User, line) });
+            if let Some(text) = user_text(s, typed) {
+                out.push(Ev { text, ..ev(Kind::User, line) });
             }
         }
         ("user" | "assistant", Json::Arr(blocks)) => {
@@ -194,8 +243,8 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
                 match b.get("type").and_then(Json::as_str) {
                     Some("text") if t == "user" => {
                         let s = b.get("text").and_then(Json::as_str).unwrap_or("");
-                        if human_text(s) {
-                            out.push(Ev { text: s.to_string(), ..ev(Kind::User, line) });
+                        if let Some(text) = user_text(s, typed) {
+                            out.push(Ev { text, ..ev(Kind::User, line) });
                         }
                     }
                     Some("text") => {
@@ -244,7 +293,7 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
     }
 }
 
-fn codex_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
+fn codex_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
     if top.get("type").and_then(Json::as_str) != Some("response_item") {
         return;
     }
@@ -256,7 +305,11 @@ fn codex_events(top: &Json, line: usize, out: &mut Vec<Ev>) {
             let role = p.get("role").and_then(Json::as_str).unwrap_or("");
             let text = p.get("content").map(content_text).unwrap_or_default();
             match role {
-                "user" if human_text(&text) => out.push(Ev { text, ..ev(Kind::User, line) }),
+                "user" => {
+                    if let Some(text) = user_text(&text, typed) {
+                        out.push(Ev { text, ..ev(Kind::User, line) });
+                    }
+                }
                 "assistant" if !text.trim().is_empty() => {
                     out.push(Ev { text, ..ev(Kind::Assistant, line) })
                 }
@@ -342,9 +395,9 @@ pub(crate) fn read_events_with(path: &Path, lite: bool) -> Result<Vec<Ev>, Strin
         };
         let from = out.len();
         if codex == Some(true) {
-            codex_events(&top, n, &mut out);
+            codex_events(&top, n, &mut out, lite);
         } else {
-            claude_events(&top, n, &mut out);
+            claude_events(&top, n, &mut out, lite);
         }
         if lite {
             let mut keep = from;

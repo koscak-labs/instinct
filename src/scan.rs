@@ -457,6 +457,25 @@ fn commas(n: u64) -> String {
     out
 }
 
+/// `1 prompt`, `2 prompts`, `1,204 prompts`.
+fn noun(n: u64, one: &str, many: &str) -> String {
+    format!("{} {}", commas(n), if n == 1 { one } else { many })
+}
+
+/// `once`, `twice`, `3 times`.
+fn times(n: u32) -> String {
+    match n {
+        1 => "once".to_string(),
+        2 => "twice".to_string(),
+        n => format!("{} times", commas(n as u64)),
+    }
+}
+
+/// `day` or `30 days`, for "the last ...".
+fn span(days: u64) -> String {
+    if days == 1 { "day".to_string() } else { format!("{days} days") }
+}
+
 fn pct(x: Option<f64>) -> String {
     x.map_or("n/a".to_string(), |v| format!("{:.1}%", v * 100.0))
 }
@@ -468,11 +487,11 @@ fn pct0(x: Option<f64>) -> String {
 /// At most 280 characters, plain text, headline numbers and the repo link.
 pub fn share_text(r: &Report) -> String {
     let mut s = if r.commands == 0 {
-        format!("My coding agent, last {} days: I corrected it {} times", r.days, r.corrections)
+        format!("My coding agent, last {}: I corrected it {}", span(r.days), times(r.corrections))
     } else {
         format!(
-            "My coding agent, last {} days: {} of {} shell commands would have drawn an Instinct tripwire warning; I corrected it {} times",
-            r.days, r.flagged, r.commands, r.corrections
+            "My coding agent, last {}: {} of {} would have drawn an Instinct tripwire warning; I corrected it {}",
+            span(r.days), r.flagged, noun(r.commands as u64, "shell command", "shell commands"), times(r.corrections)
         )
     };
     // Posted publicly: the comparison appears only when the report itself prints a ratio, so both groups have
@@ -482,7 +501,7 @@ pub fn share_text(r: &Report) -> String {
     }
     s.push_str(&format!(". `instinct scan` {REPO}"));
     if s.chars().count() > 280 {
-        s = format!("Coding agent, last {} days: {} risky commands, {} corrections. `instinct scan` {REPO}", r.days, r.flagged, r.corrections);
+        s = format!("Coding agent, last {}: {}, {}. `instinct scan` {REPO}", span(r.days), noun(r.flagged as u64, "risky command", "risky commands"), noun(r.corrections as u64, "correction", "corrections"));
     }
     s.chars().take(280).collect()
 }
@@ -510,23 +529,23 @@ fn next_steps(r: &Report) -> Vec<String> {
 
 pub fn render_text(r: &Report, secs: f64) -> String {
     let mut o = String::new();
-    o.push_str(&format!("instinct scan: the last {} days (read-only, nothing leaves this machine)\n", r.days));
+    o.push_str(&format!("instinct scan: the last {} (read-only, nothing leaves this machine)\n", span(r.days)));
     if r.files == 0 {
         o.push_str(&format!(
-            "\nNo Claude Code or Codex transcripts changed in the last {} days (looked in ~/.claude/projects and ~/.codex/sessions).\n\
+            "\nNo Claude Code or Codex transcripts changed in the last {} (looked in ~/.claude/projects and ~/.codex/sessions).\n\
 Nothing to report. Run it again after a few sessions, or widen the window with --days.\n",
-            r.days
+            span(r.days)
         ));
         o.push_str(&format!("\nScanned in {secs:.1} s. Nothing was written or uploaded.\n"));
         return o;
     }
     o.push_str(&format!(
-        "Read {} transcripts ({} Claude Code, {} Codex): {} prompts, {} shell commands.\n",
-        r.files,
+        "Read {} ({} Claude Code, {} Codex): {}, {}.\n",
+        noun(r.files as u64, "transcript", "transcripts"),
         r.claude_files,
         r.codex_files,
-        commas(r.prompts as u64),
-        commas(r.commands as u64)
+        noun(r.prompts as u64, "prompt", "prompts"),
+        noun(r.commands as u64, "shell command", "shell commands")
     ));
     if r.commands == 0 {
         o.push_str("\n1. Risky commands: No shell commands in the window.\n");
@@ -543,9 +562,9 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         }
     }
     o.push_str(&format!(
-        "\n2. Corrections: {} of {} prompts told the agent it went wrong ({})\n",
+        "\n2. Corrections: {} of {} told the agent it went wrong ({})\n",
         r.corrections,
-        commas(r.prompts as u64),
+        noun(r.prompts as u64, "prompt", "prompts"),
         pct(if r.prompts > 0 { Some(r.corrections as f64 / r.prompts as f64) } else { None })
     ));
     let (a, b) = (r.after_correction, r.after_other);
@@ -566,29 +585,30 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         o.push_str("   No CLAUDE.md or AGENTS.md at user level or in the project folders of these sessions.\n");
     } else {
         for (name, t) in &r.memory {
-            o.push_str(&format!("   {name} (user level): about {} tokens on every prompt\n", commas(*t as u64)));
+            o.push_str(&format!("   {name} (user level): about {} on every prompt\n", noun(*t as u64, "token", "tokens")));
         }
         if !r.memory.is_empty() {
             o.push_str(&format!(
-                "   User-level files across the {} Claude Code and {} Codex prompts in the window: about {} tokens.\n",
+                "   User-level files across {} ({} Claude Code, {} Codex): about {}.\n",
+                noun(r.prompts as u64, "prompt", "prompts"),
                 commas(r.claude_prompts as u64),
                 commas(r.codex_prompts as u64),
-                commas(r.memory_user_tokens)
+                noun(r.memory_user_tokens, "token", "tokens")
             ));
         }
         if !r.projects.is_empty() {
             o.push_str(&format!(
-                "   Project files, top {} of {} projects (tokens x that project's prompts):\n",
+                "   Project files, top {} of {} (tokens x that project's prompts):\n",
                 r.projects.len(),
-                r.projects_with_memory
+                noun(r.projects_with_memory as u64, "project", "projects")
             ));
             for (path, tokens, prompts) in &r.projects {
-                o.push_str(&format!("   {:>10}  {path} ({} prompts)\n", commas(*tokens), commas(*prompts as u64)));
+                o.push_str(&format!("   {:>10}  {path} ({})\n", commas(*tokens), noun(*prompts as u64, "prompt", "prompts")));
             }
         }
         o.push_str(&format!(
-            "   Overall: about {} tokens of memory files sent in the window (an estimate, bytes / 4).\n",
-            commas(r.memory_tokens_in_window)
+            "   Overall: about {} of memory files sent in the window (an estimate, bytes / 4).\n",
+            noun(r.memory_tokens_in_window, "token", "tokens")
         ));
     }
     o.push_str("\n4. Next steps\n");
@@ -596,7 +616,11 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         o.push_str(&format!("   {l}\n"));
     }
     if r.skipped_old > 0 || r.unreadable > 0 {
-        o.push_str(&format!("\n({} older files skipped, {} unreadable)\n", r.skipped_old, r.unreadable));
+        o.push_str(&format!(
+            "\n({} skipped as older than the window, {} unreadable)\n",
+            noun(r.skipped_old as u64, "file", "files"),
+            r.unreadable
+        ));
     }
     o.push_str(&format!("\nScanned in {secs:.1} s. Nothing was written or uploaded.\n"));
     o

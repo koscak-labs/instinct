@@ -419,12 +419,165 @@ fn project_memory_files_are_counted_per_project() {
 }
 
 #[test]
+fn one_and_two_read_as_words_not_1_times() {
+    let home = sandbox("singular");
+    fs::write(home.join(".claude/CLAUDE.md"), "").ok();
+    fs::create_dir_all(home.join(".claude")).unwrap();
+    fs::write(home.join(".claude/CLAUDE.md"), "rule").unwrap(); // 1 token
+    let proj = home.join("proj");
+    fs::create_dir_all(&proj).unwrap();
+    fs::write(proj.join("CLAUDE.md"), "rule").unwrap(); // 1 token
+    write(
+        &home.join(".claude/projects/p/s.jsonl"),
+        &[cuc("no, that's wrong", &proj), cbash("a", "git push --force origin main")].concat(),
+    );
+    let old = home.join(".claude/projects/p/old.jsonl");
+    write(&old, &cu("hello"));
+    age(&old, 40);
+    let (_, text, _) = scan(&home, &["--days", "1"]);
+    for want in [
+        "the last day (read-only",
+        "Read 1 transcript (1 Claude Code, 0 Codex): 1 prompt, 1 shell command.",
+        "1. Risky commands: 1 of 1 would have drawn",
+        "2. Corrections: 1 of 1 prompt told the agent",
+        "CLAUDE.md (user level): about 1 token on every prompt",
+        "across 1 prompt (1 Claude Code, 0 Codex): about 1 token.",
+        "top 1 of 1 project ",
+        "(1 prompt)",
+        "Overall: about 2 tokens",
+        "(1 file skipped as older than the window, 0 unreadable)",
+    ] {
+        assert!(text.contains(want), "missing {want:?} in\n{text}");
+    }
+    let (_, share, _) = scan(&home, &["--days", "1", "--share"]);
+    assert!(share.starts_with("My coding agent, last day: 1 of 1 shell command would have drawn"), "{share}");
+    assert!(share.contains("I corrected it once."), "{share}");
+    for s in [&text, &share] {
+        for bad in ["1 times", "1 prompts", "1 transcripts", "1 shell commands", "1 tokens", "1 projects", "1 files", "1 days", "2 times"] {
+            assert!(!s.contains(bad), "{bad:?} in {s}");
+        }
+    }
+    // two corrections: "twice"; three: "3 times"
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("no, that's wrong"), ctext("a"), cu("no, that's wrong")].concat());
+    let (_, two, _) = scan(&home, &["--share"]);
+    assert!(two.contains("I corrected it twice"), "{two}");
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("no, that's wrong"), ctext("a"), cu("no, that's wrong"), ctext("b"), cu("no, that's wrong")].concat());
+    let (_, three, _) = scan(&home, &["--share"]);
+    assert!(three.contains("I corrected it 3 times"), "{three}");
+}
+
+fn json_scan(home: &Path) -> String {
+    scan(home, &["--json"]).1
+}
+
+/// A raw Claude Code user line with extra top-level fields (`"isSidechain":true`, ...).
+fn cu_with(extra: &str, text: &str) -> String {
+    format!("{{\"type\":\"user\",{extra}\"message\":{{\"role\":\"user\",\"content\":\"{text}\"}}}}\n")
+}
+
+#[test]
+fn words_inside_pasted_blocks_are_not_corrections() {
+    let home = sandbox("pasted");
+    write(
+        &home.join(".claude/projects/p/s.jsonl"),
+        &[
+            cu("please review <pasted_content id=\\\"1\\\">no, that's wrong, you broke it, stop doing that</pasted_content> thanks"),
+            ctext("ok"),
+            cu("<system-reminder>no, that's wrong</system-reminder>look at this <local-command-stdout>you broke it</local-command-stdout>"),
+            ctext("ok"),
+            cu("<pasted_content>no, that's wrong"), // unclosed block runs to the end
+        ]
+        .concat(),
+    );
+    let out = json_scan(&home);
+    // 2 prompts: the unclosed pasted block strips to nothing, so it is not a prompt at all.
+    assert!(out.contains("\"prompts\":2,"), "{out}");
+    assert!(out.contains("\"corrections\":{\"count\":0,"), "{out}");
+    // the control: the same words, typed
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("no, that's wrong, you broke it, stop doing that"), ctext("ok")].concat());
+    assert!(json_scan(&home).contains("\"corrections\":{\"count\":1,"));
+    // A typed correction that follows a harness block in the same turn still counts.
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("<system-reminder>context</system-reminder>\\nno, that's wrong"), ctext("ok")].concat());
+    let out = json_scan(&home);
+    assert!(out.contains("\"prompts\":1,") && out.contains("\"corrections\":{\"count\":1,"), "{out}");
+}
+
+#[test]
+fn a_notification_between_two_typed_messages_does_not_break_the_pair() {
+    let home = sandbox("notification");
+    write(
+        &home.join(".claude/projects/p/s.jsonl"),
+        &[
+            cu("no, that's wrong"),
+            ctext("ok"),
+            cu("<task-notification>Task done: no, that's wrong</task-notification>"),
+            cu("<cross-session-message>no, that's wrong</cross-session-message>"),
+            cu_with("", "<command-name>/clear</command-name><command-message>clear</command-message>"),
+            cu_with("\"toolUseResult\":{\"stdout\":\"x\"},", "no, that's wrong from a tool"),
+            ctext("still working"),
+            cu("no, that's wrong again"),
+            ctext("ok"),
+            cu("fine"),
+        ]
+        .concat(),
+    );
+    let out = json_scan(&home);
+    // 3 typed prompts; the notifications are not prompts and not corrections.
+    assert!(out.contains("\"prompts\":3,"), "{out}");
+    assert!(out.contains("\"corrections\":{\"count\":2,"), "{out}");
+    // correction -> (notifications) -> correction is one repeated pair; correction -> fine is not.
+    assert!(out.contains("\"after_correction\":{\"replies\":2,\"repeated\":1,"), "{out}");
+}
+
+#[test]
+fn subagent_and_meta_lines_are_ignored() {
+    let home = sandbox("sidechain");
+    write(
+        &home.join(".claude/projects/p/s.jsonl"),
+        &[
+            cu("start"),
+            cu_with("\"isSidechain\":true,", "no, that's wrong"),
+            format!("{{\"type\":\"assistant\",\"isSidechain\":true,\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"s\",\"name\":\"Bash\",\"input\":{{\"command\":\"git push --force origin main\"}}}}]}}}}\n"),
+            cu_with("\"isMeta\":true,", "no, that's wrong"),
+            cbash("m", "ls"),
+        ]
+        .concat(),
+    );
+    let out = json_scan(&home);
+    assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
+    assert!(out.contains("\"flagged\":0,"), "{out}");
+    assert!(out.contains("\"corrections\":{\"count\":0,"), "{out}");
+}
+
+#[test]
+fn codex_context_blocks_and_tool_output_are_not_typed() {
+    let home = sandbox("codex-typed");
+    write(
+        &home.join(".codex/sessions/2026/12/01/r.jsonl"),
+        &[
+            xmeta(),
+            xu("<environment_context>no, that's wrong</environment_context>"),
+            xu("fix the build <user_instructions>no, that's wrong, you broke it</user_instructions>"),
+            xcmd("x1", "echo hi"),
+            xout("x1"),
+            xa("done"),
+            xu("no, that's wrong"),
+        ]
+        .concat(),
+    );
+    let out = json_scan(&home);
+    assert!(out.contains("\"prompts\":2,"), "{out}");
+    assert!(out.contains("\"corrections\":{\"count\":1,"), "{out}");
+    assert!(out.contains("\"after_other\":{\"replies\":1,\"repeated\":1,"), "{out}");
+}
+
+#[test]
 fn zero_shell_commands_drop_the_tripwire_clause() {
     let home = sandbox("no-commands");
     write(&home.join(".claude/projects/p/s.jsonl"), &[cu("hello"), ctext("hi"), cu("no, that's wrong"), ctext("ok")].concat());
     let (_, share, _) = scan(&home, &["--share"]);
     assert!(!share.contains("shell commands") && !share.contains("tripwire") && !share.contains("0 of 0"), "{share}");
-    assert!(share.contains("I corrected it 1 times") && share.contains("https://github.com/koscak-labs/instinct"), "{share}");
+    assert!(share.contains("I corrected it once") && share.contains("https://github.com/koscak-labs/instinct"), "{share}");
     let (_, text, _) = scan(&home, &[]);
     assert!(text.contains("1. Risky commands: No shell commands in the window.\n"), "{text}");
     assert!(!text.contains("0 of 0") && !text.contains("None matched"), "{text}");
