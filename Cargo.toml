@@ -18,7 +18,7 @@ include = [
     "/bench/first-use/*.json", "/bench/flat-file/flatfile.rs", "/bench/flat-file/lessons.tsv", "/bench/flat-file/queries.tsv", "/bench/flat-file/holdout.tsv", "/bench/flat-file/holdout2.tsv", "/tools/db-workbench.*", "/examples/*.hlx", "/tests/demo.rs", "/tests/concepts.rs", "/tests/rare.rs", "/tests/guard.rs", "/tests/session.rs", "/tests/outcomes.rs", "/tests/meter.rs", "/tests/audit.rs", "/tests/mine.rs", "/tests/scan.rs", "/tests/readme_quickstart.rs", "/README.md", "/tests/fixtures/**",
     "/community/tripwires.json", "/tests/starter.rs", "/tests/tripwire.rs", "/tests/install.rs", "/install.sh", "/install.ps1",
     "/tests/evaluator.rs", "/tests/first_run.rs", "/tests/snapshot.rs", "/tests/usability.rs", "/tests/doctor.rs",
-    "/bench/capability/**", "/docs/checks.md", "/docs/last-turn-facts.md", "/docs/check-mcp.md", "/docs/check-detach.md", "/docs/capability-design-decisions.md", "/docs/check-observations.md", "/docs/check-observation-wire.md", "/docs/check-receipts.md", "/docs/check-receipt-wire.md", "/docs/check-receipt-clarifications.md", "/docs/check-verified-feedback.md", "/docs/check-contract-clarifications.md", "/tests/check_*.rs", "/tests/check_*.hlx",
+    "/bench/capability/**", "/docs/checks.md", "/docs/last-turn-facts.md", "/docs/check-mcp.md", "/docs/check-detach.md", "/docs/capability-design-decisions.md", "/docs/check-observations.md", "/docs/check-observation-wire.md", "/docs/check-receipts.md", "/docs/check-receipt-wire.md", "/docs/check-receipt-clarifications.md", "/docs/check-verified-feedback.md", "/docs/check-contract-clarifications.md", "/tests/check_*.rs", "/tests/check_*.hlx", "/docs/check-composition.md",
     "/Cargo.toml", "/Cargo.lock", "/CRATE.md", "/LICENSE", "/NOTICE",
 ]
 

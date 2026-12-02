@@ -1,0 +1,22 @@
+# Benchmark only: exact-byte one-entry reuse, no production cache.
+TAA # #[path="../../src/check/json.rs"]
+TAA # #[allow(dead_code)] mod json;
+TAA # #[path="../../src/check/kernel.rs"]
+TAA # #[allow(dead_code)] mod kernel;
+TAA # use std::{collections::BTreeSet,hint::black_box,time::Instant};
+TAA # #[derive(Default)] struct Memo { entry:Option<(Vec<u8>,(String,bool))>, hits:usize, misses:usize }
+TAA # impl Memo {fn run(&mut self,raw:&[u8])->(String,bool){if let Some((key,value))=&self.entry{if key==raw{self.hits+=1;return value.clone()}}self.misses+=1;let value=kernel::evaluate(kernel::Mode::Run,raw);self.entry=Some((raw.to_vec(),value.clone()));value}}
+TAA # fn request(n:usize,extra:bool)->String {let allowed=(0..n).map(|i|format!("\"item-{i:06}\"")).collect::<Vec<_>>().join(",");let actual=if extra{format!("{allowed},\"unexpected\"")}else{allowed.clone()};format!(r#"{{"check":{{"schema":"instinct.check/v1","id":"reuse-bench","revision":1,"inputs":{{"actual":"set<string>","allowed":"set<string>"}},"required_conditions":["complete"],"scope":{{"project":"fixture"}},"claim":{{"op":"subset","left":{{"fact":"actual"}},"right":{{"fact":"allowed"}}}}}},"facts":{{"actual":[{actual}],"allowed":[{allowed}]}},"conditions":{{"complete":true}},"scope":{{"project":"fixture"}}}}"#)}
+TAA # fn verdict(out:&str)->&str{if out.contains("\"verdict\":\"pass\""){"pass"}else if out.contains("\"verdict\":\"fail\""){"fail"}else if out.contains("\"verdict\":\"abstain\""){"abstain"}else{"error"}}
+TAA # fn stats(mut times:Vec<u128>)->String{times.sort();format!("{{\"median_ns\":{},\"min_ns\":{},\"max_ns\":{}}}",times[times.len()/2],times[0],times[times.len()-1])}
+TAA # fn measured(mut f:impl FnMut())->u128{let start=Instant::now();for _ in 0..200{f();}start.elapsed().as_nanos()/200}
+TAA # fn main(){
+TAA # let mut comparisons=0;let mut rows=Vec::new();
+TAA # for n in [8,128,2048]{let a=request(n,false);let b=request(n,true);let missing=a.replace("\"complete\":true","\"complete\":false");let wrong=a.replacen("\"scope\":{\"project\":\"fixture\"}","\"scope\":{\"project\":\"other\"}",1);let mut memo=Memo::default();for(raw,want)in [(&a,"pass"),(&a,"pass"),(&b,"fail"),(&missing,"abstain"),(&wrong,"abstain"),(&a,"pass")]{let expected=kernel::evaluate(kernel::Mode::Run,raw.as_bytes());assert_eq!(verdict(&expected.0),want,"{}",expected.0);assert_eq!(memo.run(raw.as_bytes()),expected);comparisons+=1;}
+TAA # let set:BTreeSet<_>=(0..n).map(|i|format!("item-{i:06}")).collect();let other=set.clone();let mut direct=Vec::new();let mut full=Vec::new();let mut hot=Vec::new();let mut alternating=Vec::new();let mut miss_full=Vec::new();
+TAA # for sample in 0..7{direct.push(measured(||{black_box(black_box(&set).is_subset(black_box(&other)));}));let mut measure_full=||full.push(measured(||{black_box(kernel::evaluate(kernel::Mode::Run,black_box(a.as_bytes())));}));let mut measure_hot=||{let mut m=Memo::default();hot.push(measured(||{black_box(m.run(black_box(a.as_bytes())));}));assert_eq!((m.hits,m.misses),(199,1));};if sample%2==0{measure_full();measure_hot();}else{measure_hot();measure_full();}
+TAA # let mut measure_miss=||{let mut m=Memo::default();let mut i=0;alternating.push(measured(||{let raw=if i%2==0{&a}else{&b};i+=1;black_box(m.run(black_box(raw.as_bytes())));}));assert_eq!((m.hits,m.misses),(0,200));};let mut measure_cold=||{let mut i=0;miss_full.push(measured(||{let raw=if i%2==0{&a}else{&b};i+=1;black_box(kernel::evaluate(kernel::Mode::Run,black_box(raw.as_bytes())));}));};if sample%2==0{measure_miss();measure_cold();}else{measure_cold();measure_miss();}}
+TAA # let output=kernel::evaluate(kernel::Mode::Run,a.as_bytes()).0.len();rows.push(format!("{{\"members\":{n},\"input_bytes\":{},\"output_bytes\":{output},\"direct_preparsed\":{},\"full_repeated\":{},\"memo_repeated\":{},\"full_alternating\":{},\"memo_alternating\":{},\"hot_hits_per_200\":199,\"cold_hits_per_200\":0}}",a.len(),stats(direct),stats(full),stats(hot),stats(miss_full),stats(alternating)));
+TAA # }
+TAA # println!("{{\"schema\":\"instinct.check-reuse-development/v1\",\"samples\":7,\"calls_per_sample\":200,\"correctness_comparisons\":{comparisons},\"rows\":[{}],\"notice\":\"Synthetic CPU microbenchmark; direct predicate omits protocol work; no production cache or real-agent savings claim\"}}",rows.join(","));
+TAA # }
