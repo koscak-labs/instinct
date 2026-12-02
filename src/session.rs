@@ -241,13 +241,39 @@ pub fn corrections_on() -> bool {
     std::env::var("INSTINCT_CORRECTIONS").map_or(true, |v| v.trim() != "0")
 }
 
-/// For the prompt hook: when `prompt` corrects the agent and this session has not been asked yet, record
-/// that and return the line to add. Silent without a session id or a writable ledger (no way to ask once).
+/// Offer to bank a reusable correction or an explicit project preference once per session.
 pub fn correction_line(store: &Path, sid: &str, state: &Seen, prompt: &str, project: &str) -> Option<String> {
-    if state.corrected || !corrections_on() || !corrections::correction(prompt) {
+    if state.corrected || !corrections_on() {
         return None;
     }
-    record_once(store, sid, Kind::Corrected, "-", Source::Prompt).unwrap_or(false).then(|| correction_text(project))
+    let preference = !project.is_empty() && explicit_project_preference(prompt);
+    if !preference && !corrections::correction(prompt) {
+        return None;
+    }
+    if !record_once(store, sid, Kind::Corrected, "-", Source::Prompt).unwrap_or(false) {
+        return None;
+    }
+    Some(if preference {
+        let project = shell_quote(project);
+        format!("Instinct: if the user is setting a continuing preference here, save it with `instinct bank --project {project} --title 'TITLE' --when 'TASK' --how 'THEIR WORDS' --found 'user set a project default' --evidence 'current user request'`. Use the returned ID in `instinct default ID --project {project} --instruction 'THEIR WORDS' --source-ref 'current user request'`. Keep the task and exceptions specific. A quoted example or a one-time request sets no default.")
+    } else {
+        correction_text(project)
+    })
+}
+
+/// A narrow positive cue for a project rule given before the first mistake.
+fn explicit_project_preference(prompt: &str) -> bool {
+    if prompt.len() > 600 || prompt.contains(['?', '\n', '`']) {
+        return false;
+    }
+    let text = prompt.trim().to_ascii_lowercase();
+    let Some(rest) = ["for this project", "in this project"].iter().find_map(|p| text.strip_prefix(p)) else {
+        return false;
+    };
+    let Some(rest) = rest.strip_prefix(", ").or_else(|| rest.strip_prefix(' ')) else { return false };
+    let Some(rule) = rest.strip_prefix("always ").or_else(|| rest.strip_prefix("from now on, ")) else { return false };
+    let Some((verb, object)) = rule.split_once(' ') else { return false };
+    !object.trim().is_empty() && matches!(verb, "use" | "lead" | "start" | "write" | "include" | "show" | "put" | "format" | "keep")
 }
 
 /// `'` closed, escaped, reopened: safe inside a single-quoted shell word.
@@ -266,8 +292,13 @@ pub fn correction_text(project: &str) -> String {
             " Keep --project when the rule is about this project (\"we use pnpm\", \"tests live in tests/\"); drop it only when the rule holds in every project (\"never hardcode API keys\").",
         )
     };
+    let default = if project.is_empty() {
+        String::new()
+    } else {
+        format!(" If the user explicitly sets a continuing default for this project, use the returned ID in `instinct default ID{flag} --instruction 'THEIR WORDS' --source-ref 'user correction in this session'`. A one-time edit or approval gives no continuing instruction.")
+    };
     format!(
-        "Instinct: this message may correct something you did. If it states a rule that applies beyond this one task, save it by running `instinct bank --title '…' --when 'WHEN' --found 'user correction' --how 'HOW' --evidence 'user correction in this session'{flag}` as a command on its own, where WHEN is the situation it applies to and HOW is the user's rule, in their words (the instinct CLI is installed; it wrote this line).{keep} If it is not a reusable rule, ignore this line and say nothing about it."
+        "Instinct: this message may correct something you did. If it states a rule that applies beyond this one task, save it by running `instinct bank --title '…' --when 'WHEN' --found 'user correction' --how 'HOW' --evidence 'user correction in this session'{flag}` as a command on its own, where WHEN is the situation it applies to and HOW is the user's rule, in their words (the instinct CLI is installed; it wrote this line).{keep}{default} If it is not a reusable rule, ignore this line and say nothing about it."
     )
 }
 

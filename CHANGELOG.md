@@ -5,12 +5,14 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct serve [--port N] [--allow-write]` and `serve --init-key`: a local-only prototype of MCP over HTTP (Streamable HTTP, spec 2025-06-18) on 127.0.0.1. It calls the same dispatcher as `instinct mcp`, so the tools are identical; it is read-only unless started with `--allow-write`; it needs an `x-api-key` from `<data dir>/serve.key` and checks `Origin` against `serve.origins`. The HTTP framing is the Helix module `src/serve_http.hlx`. No other bind address is accepted. See `docs/serve.md`.
 - `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
 - `instinct sync pull --from PATH`, `sync push --to PATH`, `sync status --with PATH`: local file-level sync between two banks, hxdb or jsonl in any mix. Appends only the events the destination lacks (an outcome id counts once, other lines as a multiset), verifies every record first and writes nothing if any is corrupt, and is idempotent and commutative. No network. The diff and merge are in `src/sync.hlx`; `journal` and `helix_db` gain a batched `append_many`. See [docs/sync.md](docs/sync.md).
 - [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
 
 ### Changed
 - Lexical recall normalizes Latin-1 and Latin Extended-A accents, including decomposed Latin marks, so accented and accentless queries can share retrieval keys. Stored text, generated tags and exact scope matching stay unchanged. Non-Latin text retains Unicode word-level lowercasing. Existing Unicode snapshots rebuild; ordinary ASCII snapshots retain their bytes. No language-specific suffix rules are added.
+- The prompt hook can catch an explicit project preference before a mistake. A fresh correction gets priority over a pending feedback reminder. On the next matching task the user’s recorded default appears first with its exceptions. [Paired agent trial](bench/standing/README.md#does-the-next-agent-actually-follow-a-project-default)
 
 ## 0.3.6 - 2026-12-03
 

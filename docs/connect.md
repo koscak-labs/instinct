@@ -47,14 +47,14 @@ In every snippet, replace `/home/you/.local/share/instinct/bank.hxdb` with your 
 
 ## Claude Code
 
-Tested here. Install the plugin:
+Tested here. Install the plugin from a shell:
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
 
-Add `/plugin install instinct-autorecall@koscak-labs` to look up a lesson on every prompt. Without the plugin, register the server yourself:
+Inside a session the same steps are `/plugin marketplace add koscak-labs/instinct` and `/plugin install instinct@koscak-labs`. Add `claude plugin install instinct-autorecall@koscak-labs` (or `/plugin install instinct-autorecall@koscak-labs`) to look up a lesson on every prompt. Without the plugin, register the server yourself:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct -- instinct mcp
@@ -100,6 +100,8 @@ Or install the plugin from this repo. Tested here with a fresh `CODEX_HOME` (Cod
 codex plugin marketplace add koscak-labs/instinct
 codex plugin add instinct@koscak-labs
 ```
+
+Both routes give MCP recall and the skill, and neither gives tripwires. We checked a fresh `CODEX_HOME` with Codex CLI 0.172.0: the plugin's `hooks/hooks.json` is installed but `instinct guard` never ran before a shell command, and a hand-written `~/.codex/hooks.json` with the hook below did not fire in `codex exec` either.
 
 Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit`.
 
@@ -313,7 +315,7 @@ Crush treats a `crushrc` as trusted code and runs it in a full shell, so review 
 
 `instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when there is no bank yet. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
 
-**Claude Code.** The `instinct` plugin registers it for shell commands, so `/plugin install instinct@koscak-labs` is enough. Without the plugin, add this to `.claude/settings.local.json`:
+**Claude Code.** The `instinct` plugin registers it for shell commands, so `claude plugin install instinct@koscak-labs` (or `/plugin install ...` in a session) is enough. Without the plugin, add this to `.claude/settings.local.json`:
 
 ```json
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
@@ -325,7 +327,7 @@ Crush treats a `crushrc` as trusted code and runs it in a full shell, so review 
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
 ```
 
-Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`, but not yet inside a live session. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
+Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`. In a live Claude Code session the plugin route works. In `codex exec` (Codex CLI 0.172.0) neither the plugin nor `~/.codex/hooks.json` ran the guard, so treat Codex tripwires as unconfirmed. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
 
 ## Team memory
 

@@ -37,7 +37,7 @@ Run `instinct guide list` for decision workflows and examples. Try `instinct gui
 - **Any of 79 agents:** `npx skills add koscak-labs/instinct --skill instinct`, or print the skill with `instinct skill`.
 - **Any MCP client:** run `instinct mcp` over stdio with `INSTINCT_STORE` set.
 - **Any agent with a shell:** paste the short block from the README into `AGENTS.md`.
-- **Claude Code in one step:** `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`.
+- **Claude Code in one step:** `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`).
 
 Setup for each agent, the full command list and the limits are in the [README](https://github.com/koscak-labs/instinct#readme).
 

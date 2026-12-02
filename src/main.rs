@@ -47,6 +47,11 @@ mod snapshot;
 #[allow(dead_code)]
 mod sync;
 mod team;
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
+mod serve_http;
+#[cfg(not(target_arch = "wasm32"))]
+mod serve;
 use journal::append;
 
 const DEFAULT_MODEL: &str = "nomic-embed-text";
@@ -2005,21 +2010,24 @@ fn recall_once_per_session(
     let mut methods = recall_methods(path, q, 1 + seen.len().min(10), scope)?;
     methods.retain(|d| !seen.contains(&d.id));
     methods.truncate(1);
-    // Check an earlier delivery before claiming this one so a prompt never asks about its own lesson.
+    // A correction is actionable on this turn. An unsettled verdict can still be requested later.
     let followup = match (kind, sid) {
-        ("prompt", Some(s)) => session::followup(path, s, &previous),
+        ("prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project)
+            .or_else(|| session::followup(path, s, &previous)),
         _ => None,
-    };
-    // One Instinct line per prompt: a verdict question wins, and the correction waits for the next prompt.
-    let followup = match (followup, kind, sid) {
-        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project),
-        (f, _, _) => f,
     };
     if let Some(s) = sid {
         methods.retain(|d| session::claim_lesson(path, s, &d.id, session::Source::Prompt));
     }
-    let (text, ids) = render_recall(&methods);
-    let text = if ids.is_empty() { text } else { format!("{SELECT_FOR_TASK}\n{text}") };
+    let mut text = String::new();
+    let mut ids = Vec::new();
+    if let Some(lesson) = methods.first() {
+        ids.push(lesson.id.clone());
+        text = match &lesson.standing {
+            Some(instruction) => render_prompt_default(lesson, instruction),
+            None => format!("{SELECT_FOR_TASK}\n{}", render_entry(lesson)),
+        };
+    }
     let text = match followup {
         Some(f) if text.trim().is_empty() => f,
         Some(f) => format!("{text}\n\n{f}"),
@@ -2029,6 +2037,22 @@ fn recall_once_per_session(
         t.finish(ids.len(), text.len());
     }
     Ok((text, ids))
+}
+
+/// Keep the user's continuing instruction separate from the evidence behind the original method.
+fn render_prompt_default(lesson: &Discovery, instruction: &StandingInstruction) -> String {
+    let mut text = format!(
+        "Project default [{}] ({}): {}\nWhen: {}",
+        lesson.id, instruction.reference, instruction.text, lesson.when
+    );
+    if !lesson.reconsider.is_empty() {
+        text.push_str(&format!("\nReconsider: {}", lesson.reconsider));
+    }
+    text.push_str("\nOn a match, apply the default without asking again. The current request takes precedence.");
+    if !lesson.how.is_empty() && lesson.how != instruction.text {
+        text.push_str(&format!("\nPrior method ({}): {}", validity_text(lesson), lesson.how));
+    }
+    text
 }
 
 fn op_recall_data(
@@ -2745,17 +2769,21 @@ fn mcp_call(
     out.map(|text| (text, Vec::new()))
 }
 
-fn mcp(path: &PathBuf) -> Result<(), String> {
-    let mut cache = None;
-    let stdin = std::io::stdin();
-    let mut out = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let line = line.map_err(|e| format!("stdin: {e}"))?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let Ok(msg) = parse_json(&line) else { continue };
-        let Some(id) = msg.get("id") else { continue }; // notifications get no reply
+/// Tools that change the bank. `instinct serve` refuses them (and hides them) unless started with --allow-write.
+const WRITE_TOOLS: [&str; 2] = ["instinct_bank", "instinct_feedback"];
+
+/// One JSON-RPC line in, at most one reply line out. The stdio loop and `instinct serve` both call this, so the
+/// tools are identical on both transports. `allow_write` is always true on stdio. The second value is the recall
+/// delivery receipt the caller stages after it has sent the reply.
+fn mcp_message(
+    cache: &mut Option<recall_index::Index>,
+    path: &PathBuf,
+    line: &str,
+    allow_write: bool,
+) -> Option<(String, Option<(Json, String)>)> {
+    let msg = parse_json(line).ok()?;
+    let id = msg.get("id")?; // notifications get no reply
+    {
         let id_txt = match id {
             Json::Num(n) => format!("{}", *n as i64),
             Json::Str(s) => format!("\"{}\"", escape_json(s)),
@@ -2794,9 +2822,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .unwrap_or("")
                     .trim();
                 let Some((_, desc, body)) = PROMPTS.iter().find(|(n, _, _)| *n == name) else {
-                    writeln!(out, "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32602,\"message\":\"unknown prompt {}\"}}}}", escape_json(name)).ok();
-                    out.flush().ok();
-                    continue;
+                    return Some((format!("{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32602,\"message\":\"unknown prompt {}\"}}}}", escape_json(name)), None));
                 };
                 let extra = if text.is_empty() { String::new() } else { format!("\n\nFrom the user: {text}") };
                 format!(
@@ -2807,7 +2833,19 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
             }
             "tools/list" => {
                 let existing = tool_schema().replace('\n', "");
-                format!("{{\"tools\":{},{}]}}", existing.trim_end_matches(']'), check::mcp::SCHEMA)
+                let all = format!("{{\"tools\":{},{}]}}", existing.trim_end_matches(']'), check::mcp::SCHEMA);
+                if allow_write {
+                    all
+                } else {
+                    // Read-only: list only the tools that cannot change the bank.
+                    let Ok(Json::Obj(mut fields)) = parse_json(&all) else { return None };
+                    for (_, v) in fields.iter_mut() {
+                        if let Json::Arr(tools) = v {
+                            tools.retain(|t| !t.get("name").and_then(Json::as_str).is_some_and(|n| WRITE_TOOLS.contains(&n)));
+                        }
+                    }
+                    json_out(&Json::Obj(fields))
+                }
             },
             "tools/call" => {
                 let p = msg.get("params");
@@ -2816,10 +2854,12 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .and_then(Json::as_str)
                     .unwrap_or("");
                 let (text, picked, err) =
-                    match if name == "instinct_check" {
-                        check::mcp::call_wire(&line)
+                    match if !allow_write && WRITE_TOOLS.contains(&name) {
+                        Err(format!("{name} changes the bank and this server is read-only; restart `instinct serve` with --allow-write"))
+                    } else if name == "instinct_check" {
+                        check::mcp::call_wire(line)
                     } else {
-                        mcp_call(&mut cache, path, name, p.and_then(|p| p.get("arguments")))
+                        mcp_call(cache, path, name, p.and_then(|p| p.get("arguments")))
                     } {
                         Ok((t, ids)) => (t, ids, false),
                         Err(e) => (e, Vec::new(), true),
@@ -2840,16 +2880,24 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
             }
             "ping" => "{}".into(),
             _ => {
-                writeln!(out, "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32601,\"message\":\"method not found\"}}}}").ok();
-                out.flush().ok();
-                continue;
+                return Some((format!("{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32601,\"message\":\"method not found\"}}}}"), None));
             }
         };
-        writeln!(
-            out,
-            "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"result\":{result}}}"
-        )
-        .map_err(|e| format!("stdout: {e}"))?;
+        Some((format!("{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"result\":{result}}}"), delivery))
+    }
+}
+
+fn mcp(path: &PathBuf) -> Result<(), String> {
+    let mut cache = None;
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let line = line.map_err(|e| format!("stdin: {e}"))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Some((reply, delivery)) = mcp_message(&mut cache, path, &line, true) else { continue };
+        writeln!(out, "{reply}").map_err(|e| format!("stdout: {e}"))?;
         out.flush().map_err(|e| format!("stdout flush: {e}"))?;
         if let Some((meta, text)) = delivery {
             if let Err(e) = receipt_stage(meta, "delivered", &text) {
@@ -2923,6 +2971,8 @@ everyday
 
 hooks and agents
   mcp                      MCP server on stdio
+  serve [--port N] [--allow-write]
+                           MCP over HTTP on 127.0.0.1 only (prototype); first run `serve --init-key`, see docs/serve.md
   prompt [--project P] [--format cline|text]
                            UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
@@ -3013,7 +3063,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes", "sync",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "outcomes", "sync",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -3264,6 +3314,8 @@ fn run(argv: &[String]) -> Result<(), String> {
             format!("retracted one {of} on {id}")
         }
         "mcp" => return mcp(&path),
+        #[cfg(not(target_arch = "wasm32"))]
+        "serve" => return serve::run(&a, &path),
         _ => return Err(USAGE.into()),
     };
     if !out.is_empty() {

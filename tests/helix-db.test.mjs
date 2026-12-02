@@ -518,6 +518,33 @@ test('standing instructions, observed outcomes and hypothetical reuse stay disti
   }
 });
 
+test('prompt hook leads with an explicit project default and keeps its limits', t => {
+  const {native, run, options} = fixture(t);
+  const task = 'Draft the Juniper proof approval email subject';
+  const instruction = 'Use the subject Proof check / Iris 74.';
+  const exception = 'The editor asks for another subject.';
+  const saved = run(native, 'bank', '--project', 'studio', '--title', 'Juniper proof approval',
+    '--when', task, '--how', 'Use the previously approved subject.',
+    '--found', 'The desk filters subject lines.', '--evidence', 'A previous order', '--reconsider', exception);
+  const id = saved.split(/\s+/)[1];
+  function prompt(project, text=task, extra={}) {
+    return execFileSync(executable, ['prompt', '--project', project, '--store', native],
+      {...options, input:JSON.stringify({prompt:text, ...extra})}).trim();
+  }
+  assert.match(prompt('studio'), /candidate, check original evidence/);
+  run(native, 'default', id, '--project', 'studio', '--instruction', instruction, '--source-ref', 'desk brief');
+  const packet = prompt('studio');
+  assert.equal(packet.split('\n')[0], `Project default [${id}] (desk brief): ${instruction}`);
+  for (const text of [task, exception, 'current request takes precedence', 'Prior method', 'candidate, check original evidence'])
+    assert.ok(packet.includes(text), text);
+  assert.equal(prompt('studio', 'How many minutes in an hour?'), '');
+  assert.equal(prompt('a different desk'), '');
+  const cline = JSON.parse(prompt('studio', task, {hookName:'UserPromptSubmit', userPromptSubmit:{prompt:task}}));
+  assert.equal(cline.contextModification, packet);
+  run(native, 'default', id, '--project', 'studio', '--clear');
+  assert.doesNotMatch(prompt('studio'), /Project default|Iris 74/);
+});
+
 test('fresh agent first choices for observed and standing project instructions', {skip: process.env.INSTINCT_FIELD_TEST !== '1'}, async t => {
   const {dir, run, options} = fixture(t);
   const field = JSON.parse(readFileSync(new URL('../bench/standing/field.json', import.meta.url)));
