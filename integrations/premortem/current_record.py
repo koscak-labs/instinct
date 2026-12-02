@@ -37,7 +37,7 @@ def select_mismatch(packet, bindings, records):
     if not isinstance(expected, str) or not isinstance(observed, str) or expected == observed:
         return None
     result = {"source": source, "expected": expected, "observed": observed}
-    size = len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode())
+    size = len(json.dumps(result, ensure_ascii=False).encode())
     return result if size <= 480 else None
 
 

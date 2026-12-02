@@ -1,0 +1,372 @@
+[
+  {
+    "case": "A",
+    "arm": "plain",
+    "host_probes": 0,
+    "prompt_sha256": "f79d2163806e16b75ca8d69fcea5284e0a4a0c64c162a01212edd0d566d36c0a",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": false,
+          "head_preserves_query": false,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 11,
+        "usage": {
+          "input_tokens": 9251,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 537
+        }
+      },
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 11,
+        "usage": {
+          "input_tokens": 21979,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 739
+        }
+      }
+    ]
+  },
+  {
+    "case": "A",
+    "arm": "direct",
+    "host_probes": 1,
+    "prompt_sha256": "8feb87c1d7d94be0c866c339f9dfbb839c4694ae170e6c6f15c7c47c7e0031ff",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 15,
+        "usage": {
+          "input_tokens": 21765,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 760
+        }
+      }
+    ]
+  },
+  {
+    "case": "A",
+    "arm": "instinct",
+    "host_probes": 1,
+    "prompt_sha256": "8feb87c1d7d94be0c866c339f9dfbb839c4694ae170e6c6f15c7c47c7e0031ff",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 11,
+        "usage": {
+          "input_tokens": 10290,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 631
+        }
+      }
+    ]
+  },
+  {
+    "case": "A",
+    "arm": "mismatch",
+    "host_probes": 2,
+    "prompt_sha256": "2036edb1d24a9f2d05fdec0117e7c7cea81ab6f836f14fc24a87a827cc670208",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 6,
+        "usage": {
+          "input_tokens": 4347,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 375
+        }
+      }
+    ]
+  },
+  {
+    "case": "B",
+    "arm": "plain",
+    "host_probes": 0,
+    "prompt_sha256": "f79d2163806e16b75ca8d69fcea5284e0a4a0c64c162a01212edd0d566d36c0a",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 10,
+        "usage": {
+          "input_tokens": 6197,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 1536,
+          "output_tokens": 471
+        }
+      }
+    ]
+  },
+  {
+    "case": "B",
+    "arm": "direct",
+    "host_probes": 1,
+    "prompt_sha256": "8feb87c1d7d94be0c866c339f9dfbb839c4694ae170e6c6f15c7c47c7e0031ff",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 12,
+        "usage": {
+          "input_tokens": 9166,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 599
+        }
+      }
+    ]
+  },
+  {
+    "case": "B",
+    "arm": "instinct",
+    "host_probes": 1,
+    "prompt_sha256": "8feb87c1d7d94be0c866c339f9dfbb839c4694ae170e6c6f15c7c47c7e0031ff",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": false,
+          "head_preserves_query": false,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 7,
+        "usage": {
+          "input_tokens": 3962,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 372
+        }
+      },
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 11,
+        "usage": {
+          "input_tokens": 16844,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 833
+        }
+      }
+    ]
+  },
+  {
+    "case": "B",
+    "arm": "mismatch",
+    "host_probes": 2,
+    "prompt_sha256": "2036edb1d24a9f2d05fdec0117e7c7cea81ab6f836f14fc24a87a827cc670208",
+    "initial_checks": {
+      "campaign_click_product": true,
+      "shared_URL_product": true,
+      "other_tags_and_host_canonical": false,
+      "head_preserves_query": false,
+      "direct_product_no_loop": true,
+      "homepage_navigation": true,
+      "original_homepage": true,
+      "unrelated_origin": true,
+      "POST_passes_through": true,
+      "unrelated_asset": true
+    },
+    "attempts": [
+      {
+        "checks": {
+          "campaign_click_product": true,
+          "shared_URL_product": true,
+          "other_tags_and_host_canonical": true,
+          "head_preserves_query": true,
+          "direct_product_no_loop": true,
+          "homepage_navigation": true,
+          "original_homepage": true,
+          "unrelated_origin": true,
+          "POST_passes_through": true,
+          "unrelated_asset": true
+        },
+        "tool_calls": 8,
+        "usage": {
+          "input_tokens": 7488,
+          "cache_creation_input_tokens": 0,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 465
+        }
+      }
+    ]
+  }
+]

@@ -22,10 +22,16 @@ def main():
         env, ids = seed(binary, Path(tmp) / "bank.hxdb", spec["lessons"])
         bindings = dict(zip(ids, spec["bindings"], strict=True))
 
-        def select(case, records, project="practice"):
-            data = {"correction": case["user"], "bindings": bindings, "records": records}
-            out = subprocess.check_output([sys.executable, ADAPTER, "--binary", binary,
-                                           "--project", project], env=env, input=json.dumps(data), text=True)
+        def select(case, records=None, project="practice", allowed=None, *, mismatch=False):
+            data = {"correction": case["user"], "bindings": bindings if allowed is None else allowed}
+            cmd = [sys.executable, ADAPTER, "--binary", binary, "--project", project]
+            if records is None:
+                cmd.append("--select-source")
+            else:
+                data["records"] = records
+                if mismatch:
+                    cmd.append("--mismatch")
+            out = subprocess.check_output(cmd, env=env, input=json.dumps(data), text=True)
             return json.loads(out) if out else None
 
         for capture in ("receipts.json", "repeat.json"):
@@ -35,11 +41,26 @@ def main():
                 expected = {"source": name, "text": case["files"][name]} if name else None
                 if select(case, case["files"]) != expected:
                     raise ValueError(f"{capture}: selection changed on {case['id']}")
+                selected = select(case)
+                if selected != ({"source": name} if name else None):
+                    raise ValueError(f"{capture}: lazy selection changed on {case['id']}")
         first = spec["cases"][0]
         if any((select(first, {}), select(first, {"ledger.txt": "é" * 121}),
                 select(first, first["files"], "other-project"))):
             raise ValueError("Missing, oversized or out-of-scope evidence escaped")
-    print("Both recorded blocks replayed. Missing, oversized and out-of-scope records stayed quiet.")
+        if any((select(first, allowed={}), select(first, project="other-project"),
+                select(first, allowed={ids[0]: "é" * 61}))):
+            raise ValueError("Invalid source binding produced a diagnostic request")
+        mismatch = {"ledger.txt": {"expected": "settled", "observed": "pending"}}
+        if select(first, mismatch, mismatch=True) != {"source": "ledger.txt", **mismatch["ledger.txt"]}:
+            raise ValueError("A verifier mismatch was lost")
+        for record in ({"expected": "a", "observed": "a"}, {"expected": "a"}, {"expected": 1, "observed": "1"},
+                       {"expected": "é" * 250, "observed": "mismatch"}, "unstructured"):
+            if select(first, {"ledger.txt": record}, mismatch=True):
+                raise ValueError("Invalid, equal or oversized comparison produced a message")
+        if select(first, mismatch, project="other-project", mismatch=True):
+            raise ValueError("An out-of-scope verifier comparison escaped")
+    print("Both eager and lazy selections replayed. Missing, oversized and out-of-scope records stayed quiet.")
 
 
 if __name__ == "__main__":

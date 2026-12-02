@@ -44,3 +44,5 @@ python3 bench/premortem/evidence/trial.py --binary target/debug/instinct --out /
 The first warning block used the CLI packet at revision `4087311`; after peer review, the prototype added the full applicability cue. The two emitted packets grew from 267 to 312 bytes. Those larger warning packets have not been retested with a model. The attachments in the evidence block and repeat were byte-identical for each case. The first warning launch also exposed a native file-tool isolation issue. Its five completed arms were discarded before restarting with a case-only tool; the reported 54 sessions exclude that launch.
 
 [Warning protocol](PROTOCOL.md) · [Evidence and repeat protocols](evidence/PROTOCOL.md) · [Optional host adapter](../../integrations/premortem/README.md)
+
+A [follow-up on a repeated redirect mistake](verified-repair/README.md) measured tokens through a verified repair, including retries.
