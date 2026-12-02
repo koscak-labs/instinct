@@ -682,8 +682,9 @@ mod tests {
             per = per.min(start.elapsed().as_secs_f64() * 1000.0 / 100.0);
         }
         eprintln!("detector: {per:.4} ms for a 590-character message");
-        // Measured alone, the release build reads this in about 0.17 ms; the limit leaves room for a busy machine.
-        let limit = if cfg!(debug_assertions) { 1.5 } else { 0.6 };
+        // Measured alone, the release build reads this in about 0.17 ms (0.6 ms limit). The unoptimised test build
+        // needs about 1.4 ms at its fastest, so its limit is 3 ms: still far below what a quadratic slowdown would cost.
+        let limit = if cfg!(debug_assertions) { 3.0 } else { 0.6 };
         assert!(per < limit, "{per:.4} ms for a 590-character message");
     }
 
