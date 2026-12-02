@@ -327,9 +327,26 @@ fn bad_arguments_fail_with_a_message() {
 
 // ---- review fixes: share threshold, project memory files, URL and flag credentials
 
+/// `s` as the body of a JSON string: backslashes (Windows paths), quotes and control characters escaped.
+fn jesc(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        match c {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// A Claude Code prompt line that records where the session ran.
 fn cuc(text: &str, cwd: &Path) -> String {
-    let cwd = cwd.display().to_string().replace('\\', "\\\\");
+    let cwd = jesc(&cwd.display().to_string());
     format!("{{\"type\":\"user\",\"cwd\":\"{cwd}\",\"message\":{{\"role\":\"user\",\"content\":\"{text}\"}}}}\n")
 }
 
@@ -389,7 +406,7 @@ fn project_memory_files_are_counted_per_project() {
     // proj7 also has an AGENTS.md (100 tokens) and a Codex session of 2 prompts there.
     fs::write(home.join("proj7/AGENTS.md"), "a".repeat(400)).unwrap();
     let cx = [
-        format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"s\",\"cwd\":\"{}\"}}}}\n", home.join("proj7").display()),
+        format!("{{\"type\":\"session_meta\",\"payload\":{{\"id\":\"s\",\"cwd\":\"{}\"}}}}\n", jesc(&home.join("proj7").display().to_string())),
         xu("one"),
         xa("ok"),
         xu("two"),
@@ -410,7 +427,7 @@ fn project_memory_files_are_counted_per_project() {
     let top = out.split("\"top_projects\":[").nth(1).unwrap().split("],\"tokens_in_window\"").next().unwrap();
     let paths: Vec<&str> = top.split("\"path\":\"").skip(1).map(|p| p.split('"').next().unwrap()).collect();
     assert_eq!(paths, ["~/proj7", "~/proj6", "~/proj5", "~/proj4", "~/proj3"], "{top}");
-    assert!(!out.contains(&home.display().to_string()), "full path leaked: {out}");
+    assert!(!out.contains(&home.display().to_string()) && !out.contains(&jesc(&home.display().to_string())), "full path leaked: {out}");
     let (_, text, _) = scan(&home, &[]);
     assert!(text.contains("top 5 of 7 projects"), "{text}");
     assert!(text.contains("~/proj7 (3 prompts)") && !text.contains("~/proj2"), "{text}");

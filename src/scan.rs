@@ -335,7 +335,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                 }
             }
             if let Some(cwd) = file_cwd(&path) {
-                let i = folders.iter().position(|f| f.0 == cwd).unwrap_or_else(|| {
+                let i = folders.iter().position(|f| same_dir(&f.0, &cwd)).unwrap_or_else(|| {
                     folders.push((cwd, 0, 0));
                     folders.len() - 1
                 });
@@ -356,7 +356,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
 
 /// Memory files at user level, per harness: (name, bytes). Project files are not guessed at.
 fn memory_files() -> Vec<(Harness, String, usize)> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
+    let home = home_dir();
     let mut out = Vec::new();
     for (root, harness) in roots() {
         let (name, dir) = match harness {
@@ -405,11 +405,47 @@ fn file_cwd(path: &Path) -> Option<PathBuf> {
     None
 }
 
-/// `/home/me/proj` shown as `~/proj`.
+/// The user's home folder: `USERPROFILE` on Windows, `HOME` elsewhere (each falls back to the other).
+fn home_dir() -> Option<PathBuf> {
+    let (first, second) = if cfg!(windows) { ("USERPROFILE", "HOME") } else { ("HOME", "USERPROFILE") };
+    std::env::var_os(first)
+        .filter(|v| !v.is_empty())
+        .or_else(|| std::env::var_os(second).filter(|v| !v.is_empty()))
+        .map(PathBuf::from)
+}
+
+/// Same folder? Windows paths differ only by case or by a trailing separator without meaning a different folder.
+fn same_dir(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        let n = |p: &Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+        n(a) == n(b)
+    } else {
+        a == b
+    }
+}
+
+/// `/home/me/proj` shown as `~/proj`, with `/` between parts on every platform.
 fn tilde(p: &Path, home: Option<&Path>) -> String {
-    match home.and_then(|h| p.strip_prefix(h).ok()) {
-        Some(rest) if rest.as_os_str().is_empty() => "~".to_string(),
-        Some(rest) => format!("~/{}", rest.display()),
+    let rest = home.and_then(|h| {
+        if same_dir(p, h) {
+            return Some(PathBuf::new());
+        }
+        // Windows compares case-insensitively: peel the home components off one by one.
+        let (mut pc, mut hc) = (p.components(), h.components());
+        loop {
+            let Some(a) = hc.next() else { return Some(pc.as_path().to_path_buf()) };
+            match pc.next() {
+                Some(b) if same_dir(Path::new(a.as_os_str()), Path::new(b.as_os_str())) => {}
+                _ => return None,
+            }
+        }
+    });
+    match rest {
+        Some(r) if r.as_os_str().is_empty() => "~".to_string(),
+        Some(r) => {
+            let parts: Vec<String> = r.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+            format!("~/{}", parts.join("/"))
+        }
         None => p.display().to_string(),
     }
 }
@@ -424,10 +460,10 @@ fn add_memory_cost(r: &mut Report) {
     r.memory_user_tokens = r.memory_tokens_in_window;
     // Project files: CLAUDE.md for the Claude Code prompts and AGENTS.md for the Codex prompts of each folder
     // that still exists. The home folder itself is already counted above.
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
+    let home = home_dir();
     let mut projects: Vec<(String, u64, u32)> = Vec::new();
     for (cwd, claude, codex) in &r.folders {
-        if !cwd.is_dir() || home.as_ref().is_some_and(|h| h == cwd) {
+        if !cwd.is_dir() || home.as_ref().is_some_and(|h| same_dir(h, cwd)) {
             continue;
         }
         let size = |name: &str| fs::metadata(cwd.join(name)).ok().filter(|m| m.is_file()).map(|m| audit::tokens_of(m.len() as usize) as u64);
