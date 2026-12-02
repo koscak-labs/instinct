@@ -22,6 +22,8 @@ mod meter;
 mod eval;
 mod mine;
 mod scan;
+#[allow(dead_code)]
+mod last_turn;
 mod starter;
 mod rehearsal;
 mod trust;

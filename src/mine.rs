@@ -211,6 +211,18 @@ fn user_text(t: &str, typed: bool) -> Option<String> {
     }
 }
 
+/// Same typed-user boundary used by scan, without reading a transcript or retaining its text.
+pub(crate) fn is_typed_user_record(top: &Json) -> bool {
+    let claude = top.get("type").and_then(Json::as_str) == Some("user");
+    let codex = top.get("type").and_then(Json::as_str) == Some("response_item")
+        && top.get("payload").and_then(|p| p.get("role")).and_then(Json::as_str) == Some("user");
+    if !claude && !codex { return false; }
+    let mut events = Vec::new();
+    if claude { claude_events(top, 0, &mut events, true); }
+    else { codex_events(top, 0, &mut events, true); }
+    events.iter().any(|e| e.kind == Kind::User)
+}
+
 fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
     if matches!(top.get("isSidechain"), Some(Json::Bool(true)))
         || matches!(top.get("isMeta"), Some(Json::Bool(true)))
