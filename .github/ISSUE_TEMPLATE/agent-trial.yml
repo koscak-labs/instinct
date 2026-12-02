@@ -23,8 +23,20 @@ body:
       placeholder: e.g. Claude Code
     validations:
       required: true
+  - type: dropdown
+    id: first_attempt
+    attributes:
+      label: Which first answer met the requirement before another correction or retry?
+      options:
+        - Only the answer with the lesson
+        - Both answers
+        - Only the unaided answer
+        - Neither answer
+        - I did not run both or could not verify the outcome
+    validations:
+      required: true
   - type: textarea
     id: outcome
     attributes:
       label: What did you check?
-      description: Describe the outcome in general terms if you want to add context.
+      description: What recurring issue did you try, and how did you decide the answer worked? Mention an unnecessary interruption or a missed cue if you saw one.

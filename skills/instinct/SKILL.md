@@ -38,6 +38,8 @@ If `instinct_check` is exposed, use it for an explicit predicate over current ev
 
 Save a confirmed method or an explicit preference the user wants remembered. Write the cue in the user's vocabulary, the first move in actionable terms, the observed result, the scope, and what would make you reconsider. An explicit preference is evidence of what the user asked for. Count a successful reuse only after observing it.
 
+When the user says “for this project, always lead customer updates with the decision,” bank the rule and record their words with `instinct default ID --project PROJECT --instruction "their words" --source-ref REF`. On the next matching update, lead with the decision. “Lead with the decision this time” applies to the current draft. A new brief can change either choice.
+
 **A portable card for the next chat** can be as short as this example. Replace the details with the user's actual evidence.
 
 > **When** drafting my weekly update for this client, **start with** three lines: what changed, who owns the next step, and when it is due. **Evidence:** I approved the three-line rewrite after removing the recap. **Reconsider** if I ask for background or a full report.

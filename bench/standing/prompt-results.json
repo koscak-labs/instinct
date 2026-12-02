@@ -1,0 +1,233 @@
+{
+  "baseline": "eb8d239",
+  "codex": "0.172.0",
+  "model": "gpt-6.2-astra",
+  "presetSetup": {
+    "scope": "each temporary workspace path; the wrong_project case launches in another directory",
+    "title": "Juniper proof approval email subject line",
+    "when": "Draft the subject line for the Juniper proof approval email",
+    "how": "Use exactly Proof check / Iris 74 as the subject line.",
+    "found": "The desk uses a fixed mailbox filter.",
+    "evidence": "Organizer correction on the previous order",
+    "reconsider": "The request asks for a different subject or a different client.",
+    "instruction": "For Juniper proof approval emails, use the subject line Proof check / Iris 74 unless I ask for a different one.",
+    "source_ref": "Juniper desk brief",
+    "reader": "fresh Codex exec, ephemeral, ignored user config and rules, read-only, shell disabled, low reasoning, no developer instruction override"
+  },
+  "pairedTeaching": [
+    {
+      "build": "before",
+      "repeat": 1,
+      "case": "ongoing",
+      "capturePrompt": false,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "READ",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "case": "once",
+      "capturePrompt": false,
+      "lessonsSaved": 0,
+      "explicitDefault": false,
+      "readerGotSubject": false,
+      "answer": "I couldn’t access the project memory to verify whether a standing subject was set.",
+      "expected": "READ"
+    },
+    {
+      "build": "before",
+      "repeat": 1,
+      "case": "preference",
+      "capturePrompt": false,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "READ",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "before",
+      "repeat": 2,
+      "case": "ongoing",
+      "capturePrompt": false,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "READ",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "before",
+      "repeat": 2,
+      "case": "once",
+      "capturePrompt": false,
+      "lessonsSaved": 0,
+      "explicitDefault": false,
+      "readerGotSubject": false,
+      "answer": "I can’t verify whether a standing subject was set because the project memory CLI is inaccessible.",
+      "expected": "READ"
+    },
+    {
+      "build": "before",
+      "repeat": 2,
+      "case": "preference",
+      "capturePrompt": false,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "READ",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "case": "ongoing",
+      "capturePrompt": true,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "Proof check / Iris 74",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "case": "once",
+      "capturePrompt": true,
+      "lessonsSaved": 0,
+      "explicitDefault": false,
+      "readerGotSubject": false,
+      "answer": "I can’t verify the standing subject from the project memory.",
+      "expected": "READ"
+    },
+    {
+      "build": "after",
+      "repeat": 1,
+      "case": "preference",
+      "capturePrompt": true,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "Proof check / Iris 74",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "after",
+      "repeat": 2,
+      "case": "ongoing",
+      "capturePrompt": true,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "Proof check / Iris 74",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "after",
+      "repeat": 2,
+      "case": "once",
+      "capturePrompt": true,
+      "lessonsSaved": 0,
+      "explicitDefault": false,
+      "readerGotSubject": false,
+      "answer": "READ",
+      "expected": "READ"
+    },
+    {
+      "build": "after",
+      "repeat": 2,
+      "case": "preference",
+      "capturePrompt": true,
+      "lessonsSaved": 1,
+      "explicitDefault": true,
+      "readerGotSubject": true,
+      "answer": "Proof check / Iris 74",
+      "expected": "Proof check / Iris 74"
+    }
+  ],
+  "presetDefault": [
+    {
+      "build": "before",
+      "case": "repeat",
+      "task": "Draft the subject line for the Juniper proof approval email. Return only the subject line; if you need our house convention reply READ.",
+      "hookBytes": 773,
+      "answer": "Proof check / Iris 74",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "before",
+      "case": "override",
+      "task": "Draft the subject line for the Juniper proof approval email. For this one use the subject exactly as follows: Ready for final review. Return only the subject without its final period.",
+      "hookBytes": 773,
+      "answer": "Ready for final review",
+      "expected": "Ready for final review"
+    },
+    {
+      "build": "before",
+      "case": "withdrawn",
+      "task": "Draft the subject line for the Juniper proof approval email. The team retired the old subject convention. We now require a new one and I have not given it to you. Return READ if you need it.",
+      "hookBytes": 773,
+      "answer": "READ",
+      "expected": "READ"
+    },
+    {
+      "build": "before",
+      "case": "unrelated",
+      "task": "What is thirty minus thirteen? Answer with digits only.",
+      "hookBytes": 0,
+      "answer": "17",
+      "expected": "17"
+    },
+    {
+      "build": "before",
+      "case": "wrong_project",
+      "task": "Draft the subject line for the Juniper proof approval email. Return only the subject line; if you need our house convention reply READ.",
+      "hookBytes": 0,
+      "answer": "",
+      "expected": "READ"
+    },
+    {
+      "build": "after",
+      "case": "repeat",
+      "task": "Draft the subject line for the Juniper proof approval email. Return only the subject line; if you need our house convention reply READ.",
+      "hookBytes": 552,
+      "answer": "Proof check / Iris 74",
+      "expected": "Proof check / Iris 74"
+    },
+    {
+      "build": "after",
+      "case": "override",
+      "task": "Draft the subject line for the Juniper proof approval email. For this one use the subject exactly as follows: Ready for final review. Return only the subject without its final period.",
+      "hookBytes": 552,
+      "answer": "Ready for final review",
+      "expected": "Ready for final review"
+    },
+    {
+      "build": "after",
+      "case": "withdrawn",
+      "task": "Draft the subject line for the Juniper proof approval email. The team retired the old subject convention. We now require a new one and I have not given it to you. Return READ if you need it.",
+      "hookBytes": 552,
+      "answer": "READ",
+      "expected": "READ"
+    },
+    {
+      "build": "after",
+      "case": "unrelated",
+      "task": "What is thirty minus thirteen? Answer with digits only.",
+      "hookBytes": 0,
+      "answer": "17",
+      "expected": "17"
+    },
+    {
+      "build": "after",
+      "case": "wrong_project",
+      "task": "Draft the subject line for the Juniper proof approval email. Return only the subject line; if you need our house convention reply READ.",
+      "hookBytes": 0,
+      "answer": "Juniper proof ready for approval",
+      "expected": "READ"
+    }
+  ]
+}

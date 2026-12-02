@@ -93,6 +93,28 @@ fn the_line_comes_once_per_session_and_is_recorded_in_the_sessions_ledger() {
 }
 
 #[test]
+fn an_explicit_project_preference_can_be_captured_before_a_mistake() {
+    let s = store("preference");
+    let rule = "For this project, always lead customer updates with the decision.";
+    let (_, out) = run(&s, &["prompt"], &prompt_in("desk", rule, "/work/desk"));
+    assert!(out.contains("instinct default ID --project '/work/desk'"), "{out}");
+    let (_, repeat) = run(&s, &["prompt"], &prompt_in("desk", rule, "/work/desk"));
+    assert!(repeat.trim().is_empty(), "{repeat}");
+    for (i, ordinary) in [
+        "Lead this customer update with the decision.",
+        "For this project, always lead customer updates with the decision?",
+        "Rewrite the sentence: For this project, always lead customer updates with the decision.",
+        "For this project, use the example in this draft.",
+        "For this projection always use metric units.",
+    ].iter().enumerate() {
+        let (_, text) = run(&s, &["prompt"], &prompt_in(&format!("other-{i}"), ordinary, "/work/desk"));
+        assert!(text.trim().is_empty(), "{ordinary}: {text}");
+    }
+    let (_, no_scope) = run(&s, &["prompt"], &prompt("no-scope", rule));
+    assert!(!no_scope.contains("instinct default"), "{no_scope}");
+}
+
+#[test]
 fn old_ledger_lines_stay_readable_next_to_the_new_one() {
     let s = store("old");
     let id = bank(&s);
@@ -135,23 +157,20 @@ fn without_a_session_id_nothing_can_be_asked_once_so_nothing_is_asked() {
 }
 
 #[test]
-fn a_verdict_question_wins_and_the_correction_waits_for_the_next_prompt() {
+fn a_correction_reaches_the_agent_even_when_a_verdict_is_pending() {
     let s = store("verdict");
     let id = bank(&s);
     let (_, first) = run(&s, &["prompt"], &prompt("a", LESSON_PROMPT));
     assert!(first.contains(&id), "{first}");
-    // The correction prompt carries the verdict question and no correction line.
-    let (code, second) = run(&s, &["prompt"], &prompt("a", "No, use pnpm, not npm."));
-    assert_eq!(code, 0);
-    assert!(second.contains(&format!("instinct hit {id}")), "{second}");
-    assert!(!second.contains(MARK), "{second}");
-    assert_eq!(second.matches("Instinct:").count(), 1, "{second}");
-    // Nothing was recorded for the correction yet, so the next correction is asked.
-    let rec = std::fs::read_to_string(format!("{}.sessions", s.display())).unwrap();
-    assert!(!rec.contains("\tC\t"), "{rec}");
-    let (_, third) = run(&s, &["prompt"], &prompt("a", "I told you, the tests live in tests/."));
-    assert!(third.contains(MARK), "{third}");
-    assert!(!third.contains("instinct hit"), "verdict asked twice: {third}");
+    let (_, second) = run(&s, &["prompt"], &prompt_in("a", "No, use pnpm, not npm.", "/work/app"));
+    assert!(second.contains(MARK), "{second}");
+    assert!(second.contains("explicitly sets a continuing default"), "{second}");
+    assert!(second.contains("instinct default ID --project '/work/app'"), "{second}");
+    assert!(!second.contains("instinct hit"), "{second}");
+    // The correction will never be repeated. The next ordinary prompt can still ask about the old lesson.
+    let (_, third) = run(&s, &["prompt"], &prompt("a", "What time is it?"));
+    assert!(third.contains(&format!("instinct hit {id}")), "{third}");
+    assert!(!third.contains(MARK), "{third}");
     let (_, fourth) = run(&s, &["prompt"], &prompt("a", "Stop adding comments."));
     assert!(!fourth.contains("Instinct:"), "{fourth}");
 }
