@@ -3,8 +3,9 @@
 </p>
 
 <p align="center">
-  <a href="https://crates.io/crates/instinct-cli"><img src="https://img.shields.io/crates/v/instinct-cli.svg" alt="crates.io"></a>
+  <a href="https://github.com/koscak-labs/instinct/releases/latest"><img src="https://img.shields.io/github/v/release/koscak-labs/instinct?label=release&color=beff3f&labelColor=070907" alt="Latest release"></a>
   <a href="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml"><img src="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml/badge.svg" alt="Verify Instinct"></a>
+  <a href="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml"><img src="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml/badge.svg" alt="Windows and macOS"></a>
   <a href="LICENSE"><img src="https://img.shields.io/crates/l/instinct-cli.svg" alt="License: Apache-2.0"></a>
 </p>
 
