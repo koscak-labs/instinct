@@ -42,14 +42,14 @@ TAC # ("method",txt(field(case,k))),("exception",txt(if changed {""} else {field
 TAC # ("observed",Json::Null),("proven",Json::Bool(false)),("hits",Json::Num(0.0)),("misses",Json::Num(0.0))])).collect()
 TTT # end
 
-AAA # pub(super) fn run(path: &PathBuf, request: &Json, scope: &eligibility::Scope) -> Result<Json,String>
+AAA # pub(super) fn run(bank: impl Fn() -> Result<PathBuf,String>, request: &Json, scope: &eligibility::Scope) -> Result<Json,String>
 AAC # let mut cache = std::collections::HashMap::new()
 AAC # let mode = field(request,"mode")
 CAA # if mode!="run" && request.get("steps").is_some()
 AAC # return Err("--steps requires guide run".into())
 TTT # end
 TAC # let recipe = match mode { "prepare"=> "start,options,challenge", "investigate"=>"explain,rehearse,transfer",
-TAC # "review"=>"verify,debrief,handoff", "run"=>field(request,"steps"), _=>return one(path,request,scope,&mut cache) };
+TAC # "review"=>"verify,debrief,handoff", "run"=>field(request,"steps"), _=>return one(&bank,request,scope,&mut cache) };
 AAC # let steps:Vec<_> = recipe.split(',').map(str::trim).collect()
 AAC # let mut seen=std::collections::HashSet::new()
 CAA # if steps.len()>MODES.len() || steps.iter().any(|s|!MODES.iter().any(|(m,_)|m==s)||!seen.insert(*s))
@@ -60,12 +60,12 @@ AAC # let mut reports=Vec::new()
 AGA # for step in steps
 AAC # let mut inputs:Vec<_>=fields.iter().filter(|(k,_)| k!="steps" && k!="mode").cloned().collect()
 AAC # inputs.push(("mode".into(),txt(step)))
-AAC # reports.push(one(path,&Json::Obj(inputs),scope,&mut cache)?)
+AAC # reports.push(one(&bank,&Json::Obj(inputs),scope,&mut cache)?)
 TTT # end
 TAC # Ok(obj(vec![("mode",txt(mode)),("reports",Json::Arr(reports))]))
 TTT # end
 
-AAA # fn one(path: &PathBuf, request: &Json, scope: &eligibility::Scope, cache: &mut std::collections::HashMap<String,Vec<Json>>) -> Result<Json,String>
+AAA # fn one(bank: &impl Fn() -> Result<PathBuf,String>, request: &Json, scope: &eligibility::Scope, cache: &mut std::collections::HashMap<String,Vec<Json>>) -> Result<Json,String>
 AAC # let fields = match request { Json::Obj(fields) => fields, _ => return Err("supply a guide request object".into()) }
 AGA # for (key,value) in fields
 CAA # if !matches!(value,Json::Str(_))
@@ -97,7 +97,7 @@ AAC # let mut status = "ready"
 TAC # let mut lookup = |task: &str, changed: bool| match &sample {
 TAC # Some(row) => Ok(sample_cards(row,changed)), None => {
 TAC # if let Some(cards)=cache.get(task){return Ok::<_,String>(cards.clone());}
-TAC # let cards=live(path,task,scope)?;cache.insert(task.into(),cards.clone()); Ok(cards) } };
+TAC # let cards=live(&bank()?,task,scope)?;cache.insert(task.into(),cards.clone()); Ok(cards) } };
 CAA # if matches!(mode,"verify"|"debrief")
 AAC # let expected = input("expected").ok_or("supply the expected result via --expected")?
 AAC # facts.push(("expected",txt(expected)))
@@ -122,7 +122,7 @@ TTT # end
 TAC # } else if mode=="retry" {
 AAC # let correction = if sample.is_some() {"That's still wrong."} else {input("correction").filter(|s|!s.trim().is_empty()).ok_or("supply the current user correction via --correction")?}
 TAC # let packet = match &sample {Some(row)=>Some(obj(vec![("check",txt(field(row,"check")))])),
-TAC # None=>{let raw=super::premortem(path,correction,Some(q),scope)?; if raw.is_empty(){None}else{Some(parse_json(&raw)?)} }};
+TAC # None=>{let raw=super::premortem(&bank()?,correction,Some(q),scope)?; if raw.is_empty(){None}else{Some(parse_json(&raw)?)} }};
 CAA # if let Some(p) = packet
 AAC # lines.push(field(&p,"check").into())
 AAC # facts.push(("check",p))

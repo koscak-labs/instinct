@@ -90,6 +90,17 @@ fn usage_prints_without_a_store() {
 }
 
 #[test]
+fn guide_examples_work_before_a_bank_or_home_exists() {
+    let cwd = dir("guide-without-home");
+    let (code, text, error) = out(cmd(&cwd, &["guide", "review", "--example", "spreadsheet"])
+        .env_remove("HOME").env_remove("USERPROFILE").env_remove("LOCALAPPDATA")
+        .env_remove("XDG_DATA_HOME").env_remove("INSTINCT_STORE"));
+    assert_eq!(code, 0, "{error}");
+    assert!(text.contains("00501") && text.contains("mismatch"), "{text}");
+    assert!(!cwd.join(".instinct").exists());
+}
+
+#[test]
 fn audit_with_no_file_finds_the_memory_files_here() {
     let work = dir("audit");
     let (code, _, err) = out(&mut cmd(&work, &["audit"]));

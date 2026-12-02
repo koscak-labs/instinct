@@ -184,7 +184,7 @@ fn sample_cards(case: &Json, changed: bool) -> Vec<Json> {
 }
 // hlx:45
 pub(super) fn run(
-    path: &PathBuf,
+    bank: impl Fn() -> Result<PathBuf, String>,
     request: &Json,
     scope: &eligibility::Scope,
 ) -> Result<Json, String> {
@@ -205,7 +205,7 @@ pub(super) fn run(
         // hlx:52
         "review" => "verify,debrief,handoff",
         "run" => field(request, "steps"),
-        _ => return one(path, request, scope, &mut cache),
+        _ => return one(&bank, request, scope, &mut cache),
     };
     // hlx:53
     let steps: Vec<_> = recipe.split(',').map(str::trim).collect();
@@ -238,7 +238,7 @@ pub(super) fn run(
         // hlx:62
         inputs.push(("mode".into(), txt(step)));
         // hlx:63
-        reports.push(one(path, &Json::Obj(inputs), scope, &mut cache)?);
+        reports.push(one(&bank, &Json::Obj(inputs), scope, &mut cache)?);
         // hlx:64
     }
     // hlx:65
@@ -250,7 +250,7 @@ pub(super) fn run(
 }
 // hlx:68
 fn one(
-    path: &PathBuf,
+    bank: &impl Fn() -> Result<PathBuf, String>,
     request: &Json,
     scope: &eligibility::Scope,
     cache: &mut std::collections::HashMap<String, Vec<Json>>,
@@ -379,7 +379,7 @@ fn one(
                 return Ok::<_, String>(cards.clone());
             }
             // hlx:100
-            let cards = live(path, task, scope)?;
+            let cards = live(&bank()?, task, scope)?;
             cache.insert(task.into(), cards.clone());
             Ok(cards)
         }
@@ -463,7 +463,7 @@ fn one(
             Some(row) => Some(obj(vec![("check", txt(field(row, "check")))])),
             // hlx:125
             None => {
-                let raw = super::premortem(path, correction, Some(q), scope)?;
+                let raw = super::premortem(&bank()?, correction, Some(q), scope)?;
                 if raw.is_empty() {
                     None
                 } else {

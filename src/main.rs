@@ -2622,7 +2622,7 @@ fn mcp_call(
         ),
         "instinct_guide" => {
             let empty = Json::Obj(vec![]);
-            guide::run(path, args.unwrap_or(&empty), &request_scope()).map(|v| json_out(&v))
+            guide::run(|| Ok(path.clone()), args.unwrap_or(&empty), &request_scope()).map(|v| json_out(&v))
         }
         "instinct_recall" => {
             let k = args
@@ -2959,11 +2959,6 @@ fn run(argv: &[String]) -> Result<(), String> {
         session::settle(&a);
         return Ok(());
     }
-    // The store is resolved only now, for commands that read or write it.
-    let path = store_path(&a)?;
-    if a.opt("store").is_none() && std::env::var_os("INSTINCT_STORE").map_or(true, |v| v.is_empty()) {
-        ensure_default_dir(&path)?;
-    }
     for (key, env) in [
         ("project", "INSTINCT_PROJECT"),
         ("persona", "INSTINCT_PERSONA"),
@@ -2976,6 +2971,28 @@ fn run(argv: &[String]) -> Result<(), String> {
         }
     }
     let mut stdin_used = false;
+    if cmd == "guide" {
+        if a.pos.len() > 1 {
+            return Err("supply one guide mode. Use guide list".into());
+        }
+        let mut fields = vec![("mode".into(), Json::Str(a.pos.first().cloned().unwrap_or_default()))];
+        for key in ["q", "example", "steps", "changed", "expected", "observed", "correction", "method", "test", "prediction", "exception"] {
+            if a.flag(key) {
+                if a.opt(key) == Some("-") && stdin_used {
+                    return Err("only one guide input can come from stdin".into());
+                }
+                fields.push((key.into(), Json::Str(a.text(key, &mut stdin_used)?)));
+            }
+        }
+        let result = guide::run(|| store_path(&a), &Json::Obj(fields), &eligibility::env_scope())?;
+        println!("{}", if a.flag("json") {json_out(&result)} else {guide::display(&result)});
+        return Ok(());
+    }
+    // The store is resolved only now, for commands that read or write it.
+    let path = store_path(&a)?;
+    if a.opt("store").is_none() && std::env::var_os("INSTINCT_STORE").map_or(true, |v| v.is_empty()) {
+        ensure_default_dir(&path)?;
+    }
     let out = match cmd {
         "migrate" => {
             if !path.is_file() {
@@ -3028,22 +3045,6 @@ fn run(argv: &[String]) -> Result<(), String> {
             premortem_turn(&path, &a.text("turn", &mut stdin_used)?, &eligibility::env_scope())?
         }
         "premortem" => premortem(&path, &a.text("q", &mut stdin_used)?, None, &eligibility::env_scope())?,
-        "guide" => {
-            if a.pos.len() > 1 {
-                return Err("supply one guide mode. Use guide list".into());
-            }
-            let mut fields = vec![("mode".into(), Json::Str(a.pos.first().cloned().unwrap_or_default()))];
-            for key in ["q", "example", "steps", "changed", "expected", "observed", "correction", "method", "test", "prediction", "exception"] {
-                if a.flag(key) {
-                    if a.opt(key) == Some("-") && stdin_used {
-                        return Err("only one guide input can come from stdin".into());
-                    }
-                    fields.push((key.into(), Json::Str(a.text(key, &mut stdin_used)?)));
-                }
-            }
-            let result = guide::run(&path, &Json::Obj(fields), &eligibility::env_scope())?;
-            if a.flag("json") {json_out(&result)} else {guide::display(&result)}
-        }
         "decide" => decision_context(
             &path,
             &a.text("q", &mut stdin_used)?,
