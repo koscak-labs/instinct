@@ -1783,6 +1783,13 @@ fn rank_methods_with(
             all[i].hits,
             quiet.contains(&all[i].id),
         );
+        // A weak keyword score already rules this row out, even with a matching trigger.
+        // On large banks avoid tokenizing every title, situation and tag just to discard it.
+        if eligibility::quiet(all[i].hits, all[i].misses)
+            || (similarities[i].unwrap_or(0.0) < 0.74 && weak_keyword_support(lex[i], lex_top, lex_floors))
+        {
+            continue;
+        }
         let trigger_matches = |trigger: &str| {
             // Count shared words, not shared tokens: "test suite" on both sides is two words even though
             // both map to one synonym token. A token contributes as many matches as the side with fewer
@@ -1805,9 +1812,7 @@ fn rank_methods_with(
             && all[i].meta.source == "banked"
             && strong_trigger;
         if (verdict.is_err() && !offline_candidate)
-            || eligibility::quiet(all[i].hits, all[i].misses)
             || (!strong_trigger && similarities[i].unwrap_or(0.0) < 0.74)
-            || (similarities[i].unwrap_or(0.0) < 0.74 && weak_keyword_support(lex[i], lex_top, lex_floors))
             || excluded(&all[i])
         {
             continue;
