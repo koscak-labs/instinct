@@ -194,3 +194,1012 @@ no|We use pnpm here, so write the install docs accordingly.
 no|you are doing great, keep going
 no|Please do not delete anything, just list what is unused.
 no|Never mind the formatting, focus on the logic.
+yes|no use pnpm instead
+yes|no, put it in src/lib
+yes|nah use the other branch
+yes|no thats the old api, use v2
+yes|nope, use tabs
+yes|no, run it with cargo nextest
+yes|no use the staging db
+yes|no, call it handler not controller
+yes|no, keep the old name
+yes|no, the other file
+yes|no, i want it in yaml
+yes|no no no, use main not master
+yes|no, we dont use redux here
+yes|nope, wrong branch
+yes|no. use the existing helper
+yes|no, revert it and use a map
+yes|no that's a different table
+yes|no, dont do it that way
+yes|no use sed instead
+yes|no, use the config file
+yes|nah, the port is 8080
+yes|no, python 3.11 not 3.12
+yes|nope its the second one
+yes|no, make it async
+yes|no, we deploy from the release branch
+yes|dude what the hell, i said dont touch main
+yes|wtf why did you change the config
+yes|what the fuck, thats not the file i said
+yes|ffs i said use pnpm
+yes|jesus christ stop rewriting everything
+yes|are you kidding me, i said no new deps
+yes|seriously?? i literally said dont touch the tests
+yes|bro what are you doing, wrong folder
+yes|ugh you did it again, same mistake
+yes|omg stop, you broke the build
+yes|come on man, thats not what i said
+yes|this is insane, i told you to keep the api as is
+yes|what are you even doing, i asked for a rename
+yes|how are you still doing this
+yes|holy shit you deleted the migration
+yes|damn it, wrong branch again
+yes|im losing my mind, i said tabs
+yes|for fucks sake use the real db
+yes|wtf is this, i didnt ask for a refactor
+yes|christ, i said the OTHER file
+yes|you are not listening, i said one line
+yes|dude. i said keep the tests
+yes|what the hell are you doing
+yes|are you serious right now
+yes|wtf did you just do
+yes|what the actual fuck, you reformatted the whole file
+yes|ugh. why. i said dont reformat
+yes|again?? i told you twice
+yes|how many times do i have to say it, no semicolons
+yes|i already said this
+yes|i said this three times now
+yes|same mistake again
+yes|you did it again
+yes|you keep doing this
+yes|you forgot again
+yes|still wrong
+yes|still not fixed, i told you where it is
+yes|still using npm
+yes|you're doing it again, stop
+yes|this is the third time, use pnpm
+yes|read my message again
+yes|i literally just said that
+yes|as i said before, tests go in tests/
+yes|told you already
+yes|i have said this like five times
+yes|thats what i said earlier, why are you ignoring it
+yes|we went over this, no mocks
+yes|i said no semicolons. again.
+yes|for the last time, dont edit generated files
+yes|once again, the tests live in tests/
+yes|you never listen to the lint rules
+yes|i keep telling you, one commit per fix
+yes|why do i have to repeat this every time
+yes|same thing as before, you touched the lockfile
+yes|twice now you edited the vendored dir
+yes|why did you delete the tests
+yes|why did you change the config file
+yes|why did you touch main
+yes|that's not what i asked
+yes|thats not what i wanted
+yes|who told you to refactor that
+yes|why are you using npm
+yes|why would you rename it
+yes|what made you think i wanted a new dependency
+yes|i never asked you to add logging
+yes|i didnt ask for that
+yes|i didnt say to remove the tests
+yes|where did that come from, i didnt ask for it
+yes|why is there a new file
+yes|why did you add a dependency
+yes|why did you remove the comment
+yes|why did you rewrite the whole function
+yes|you changed the function signature
+yes|you deleted the migration
+yes|you removed the test
+yes|you edited the wrong file
+yes|you overwrote my changes
+yes|you ignored the style guide
+yes|you didnt run the tests
+yes|you forgot to update the docs
+yes|you missed the second file
+yes|you broke the build
+yes|you dropped the index
+yes|you pushed to main
+yes|you left debug prints in
+yes|you never checked the lockfile
+yes|you used the wrong port
+yes|nope
+yes|wrong
+yes|undo that
+yes|stop
+yes|nah
+yes|revert
+yes|revert that
+yes|undo
+yes|undo it
+yes|wrong one
+yes|not that
+yes|not like that
+yes|thats wrong
+yes|that's wrong
+yes|incorrect
+yes|nope wrong
+yes|no stop
+yes|stop it
+yes|stop that
+yes|cancel that
+yes|roll it back
+yes|go back
+yes|wait no
+yes|wait stop
+yes|hold on, no
+yes|no wait
+yes|bad
+yes|wrong again
+yes|nope, again
+yes|nooo
+yes|no no
+yes|no.
+yes|no
+yes|revert it
+yes|undo the last change
+yes|that's not right
+yes|not right
+yes|it's not running, check the logs
+yes|that's not true, the tests fail
+yes|thats not working
+yes|it doesn't work
+yes|it still fails
+yes|the build is still broken
+yes|no it isn't fixed
+yes|it didn't work
+yes|that didn't fix it
+yes|still failing
+yes|you said they passed but they fail
+yes|that's false, the file exists
+yes|it's not in src, it's in lib
+yes|there is no such flag, check the docs
+yes|that function doesn't exist
+yes|the server isn't on 3000, its 8080
+yes|thats not the cause
+yes|nothing changed
+yes|still the same error
+yes|you said it passed but it fails
+yes|it errors out, did you even run it
+yes|that does not compile
+yes|it doesnt compile
+yes|it crashed
+yes|the page is still blank
+yes|still broken
+yes|that isnt a real option
+yes|that's not how it works
+yes|it isn't there, look again
+yes|the file is not empty, read it again
+yes|tests are not passing, run them
+yes|that's not the bug, look at the parser
+yes|its not installed, you need to add it
+yes|too long, cut it in half
+yes|too verbose
+yes|shorter
+yes|make it shorter
+yes|way too long
+yes|too many comments
+yes|too wordy, trim it
+yes|less verbose please
+yes|too much, cut it down
+yes|be more concise
+yes|stop being so verbose
+yes|no emojis
+yes|too formal
+yes|too many bullet points
+yes|dont write essays
+yes|keep it short
+yes|too long
+yes|too long, summarize it
+yes|way too much text
+yes|too chatty
+yes|drop the intro
+yes|just the code, no explanation
+yes|less fluff
+yes|too complicated, simplify it
+yes|way too clever, make it boring
+yes|shorten it
+yes|too many words
+yes|less text please
+yes|great, now nothing builds
+yes|nice, you broke the tests
+yes|wow thanks, that deleted my branch
+yes|awesome, now the server wont start
+yes|perfect, now it crashes
+yes|brilliant, the build is red
+yes|good job, everything is broken now
+yes|oh great, another dependency
+yes|cool so now the tests fail
+yes|wonderful, it deleted the lockfile
+yes|thanks a lot, you wiped my changes
+yes|nice one, now prod config is gone
+yes|love it, now theres two copies
+yes|amazing. now nothing compiles
+yes|fantastic, you removed the whole folder
+yes|oh nice, the same bug again
+yes|well that broke everything
+yes|super, now the db is empty
+yes|yeah that went well, the tests are all red
+yes|great job genius, it doesnt even compile
+yes|oh wow, so it just deleted the file
+yes|sure, break everything, why not
+yes|thanks for nothing, still doesnt work
+yes|ok great, now there are 40 errors
+yes|nice work, the app wont even open
+no|dude nice
+no|perfect ship it
+no|great work, thanks
+no|nice, that works
+no|awesome thanks
+no|looks good, merge it
+no|love it
+no|good job
+no|thanks, exactly what i wanted
+no|perfect
+no|lgtm
+no|cool, thanks
+no|wow that was fast
+no|excellent
+no|sweet
+no|that works!
+no|brilliant, ship it
+no|yes perfect
+no|nice thats it
+no|ok good
+no|works for me
+no|great, now add docs
+no|nice, now do the same for the other module
+no|perfect, now deploy to staging
+no|thanks, that fixed it
+no|awesome, tests pass now
+no|good stuff, next one
+no|dude that is clean, thanks
+no|beautiful, commit it
+no|no rush, add a test
+no|no rush, whenever you get to it
+no|don't forget the docs
+no|dont forget to bump the version
+no|no need to run the full suite
+no|dont worry about windows
+no|never mind, ill do it later
+no|no hurry
+no|no problem
+no|not urgent, but add a changelog line
+no|don't hesitate to ask if something is unclear
+no|no worries
+no|no worries, take your time
+no|no big deal, just add the field
+no|we dont have a staging env yet, add one
+no|dont bother with the readme
+no|no changes needed in the docs, just the code
+no|there is no config file yet, create one
+no|nothing urgent here, just tidy the imports
+no|why does the cache use LRU?
+no|what does this function do
+no|how does the hook get called
+no|why is the build slow on ci
+no|can you explain the retry logic
+no|is there a way to disable the cache
+no|whats the difference between the two parsers
+no|which file defines the parser
+no|does it work on windows
+no|where is the config loaded
+no|why did the test fail on ci
+no|how do i run just one test
+no|what is the default timeout
+no|is this thread safe
+no|did you run the tests?
+no|did you push?
+no|why did you pick a hashmap here, just curious
+no|can you check why it fails
+no|do we have a lint config
+no|how many tests are there
+no|how long does the build take
+no|what happens when the file is missing
+no|should we use a trait here or an enum
+no|stop the dev server and run the tests again
+no|please stop the docker containers before the build
+no|revert the last commit and push
+no|undo the last commit and split it in two
+no|stop words need updating in the search index
+no|fix the wrong label on the settings page
+no|the wrong answer test fails when input is empty, fix it
+no|wrong type error at line 40, please fix
+no|go back to the previous branch and rebase
+no|cancel the stale ci run and start a new one
+no|error: cannot find module foo. can you fix it
+no|getting ECONNREFUSED on 5432, can you check the db is up
+no|the build fails with undefined reference to ssl, please fix
+no|tests time out on ci, look into it
+no|the login page doesnt load on safari, investigate
+no|this is the traceback, any idea what causes it
+no|cargo says the lockfile is out of date, update it
+no|the deploy script prints a warning about node 18, can you bump it
+no|pytest cant find the fixtures dir, look at it
+no|yes do it
+no|go ahead
+no|sure, do it
+no|ok proceed
+no|yep
+no|yes please
+no|sounds good
+no|do it
+no|continue
+no|lets go
+no|ship it
+no|ok
+no|k
+no|yes
+no|yeah go for it
+no|yup, that one
+no|this bug is driving me crazy, help me find it
+no|the legacy code is a mess, refactor the parser
+no|wtf is this error, explain it
+no|fuck, my laptop died, where were we
+no|damn, nice catch
+no|ugh, monday. lets start with the failing test
+no|holy shit thats fast
+no|shit, i forgot to push, one sec
+no|this is so annoying, can you add a retry
+no|hell yes, merge it
+no|what the hell does this regex do
+no|omg that is perfect
+no|im so tired of this flaky test, please quarantine it
+no|add a retry to the fetch helper
+no|rename the function to parse_config
+no|write a test for the empty input case
+no|use pnpm for the new package
+no|delete the old migration files
+no|remove the unused imports
+no|put the helper in utils
+no|run the linter and fix what it finds
+no|make the output shorter when there is only one match
+no|too slow on large files, profile it
+no|the output is too long for the terminal, add a pager flag
+no|cut a release and tag it
+no|i said yes to the pr, merge it
+no|i told the team about the change, update the changelog
+no|i asked leon about the api, waiting for an answer
+no|let me know when the tests pass
+no|you can delete the old branch now
+no|you should see the new endpoint in routes.rs
+no|you did a great job on the parser
+no|you are right, use the map
+no|you were right, it was the cache
+no|thanks for catching that
+no|that was my mistake, the path is src/lib.rs
+no|sorry, wrong paste
+no|oops typo, i meant pnpm
+no|my bad, ignore that
+no|actually, can you also add a test
+no|actually nevermind, keep it as is
+no|wait, can you also update the readme
+no|wait for the build to finish and then run the tests
+no|hold on a sec, taking a call
+no|hold the lock while writing
+no|again, thanks for the help
+no|again, can you run the tests
+no|once more with verbose output please
+no|please run it again with the flag
+no|can you try again
+no|try again with a larger timeout
+no|nice, but make the font bigger
+no|great, but add a unit test for it
+no|not bad, add error handling next
+no|not sure about this, can you show me the diff
+no|not yet, wait for the review
+no|not now, later
+no|no, thanks
+no|no thank you
+no|no, that's fine
+no|no, it's fine
+no|no, all good
+no|no, looks good
+no|no, that works
+no|no, not yet
+no|no, i dont have the key
+no|no idea, check the logs
+no|is there no way around it?
+no|there is no such file in main, was it moved?
+no|no longer needed, remove the flag
+no|no more questions, thanks
+no|no more bugs for today, lets stop here
+no|the tests live in tests/
+no|the config is in config/app.toml
+no|use short names for the new modules
+no|keep the summary under 100 words
+no|cut the intro and add the usage example
+no|write it shorter than the last one
+no|im not sure the old approach was wrong
+no|i think the tests are wrong, can you check
+no|it is not clear to me what this does
+no|it's not obvious how to run this
+no|that's not what the docs say, let me double check
+no|that isnt documented, add a note
+no|it doesnt matter, either works
+no|it does not need to be fast
+no|that did not take long
+no|that didnt take long at all, nice
+yes|nah man, we use yarn in this repo
+yes|no thats not the right dir, its packages/api
+yes|nope. tabs not spaces
+yes|no no no stop. dont push that
+yes|uh no, i wanted the other approach
+yes|no, you should be using the existing logger
+yes|nah, put the tests next to the source
+yes|no i meant the staging cluster
+yes|nope the key is API_KEY not APIKEY
+yes|no, keep it sync
+yes|dude seriously. i said leave package.json alone
+yes|what the actual hell, why is main changed
+yes|bruh you just deleted my notes
+yes|i swear to god, i said no new files
+yes|this is exactly what i told you not to do
+yes|are you even reading what i write
+yes|ffs the second file, not the first one
+yes|goddamn it you reverted my fix
+yes|wow ok so you just ignored everything i said
+yes|every time. every single time you add a try/catch around it
+yes|i specifically said rust not go
+yes|ahh you did it again
+yes|third time im saying this, run clippy first
+yes|how many times, nobody wants emojis in commit messages
+yes|didnt i say to use the helper?
+yes|you've done this twice already
+yes|i thought i said no mocks
+yes|told u to leave the lockfile
+yes|already said, no semicolons
+yes|jeez i said dont rename anything
+yes|why did you touch the readme
+yes|why would you delete that branch
+yes|why are you running the formatter on everything
+yes|who asked for a new abstraction
+yes|i dont remember asking for a rewrite
+yes|i never said to bump the version
+yes|that isnt what i meant at all
+yes|thats not the one i asked for
+yes|not what i had in mind
+yes|you went way outside what i asked
+yes|you changed the public api, i didnt want that
+yes|you removed the retry logic
+yes|you replaced my function with something else
+yes|you wiped the cache dir
+yes|you installed a package i didnt ask for
+yes|you skipped the migration step
+yes|you committed the .env file
+yes|you pushed it to the wrong remote
+yes|you formatted files i never touched
+yes|wrong
+yes|wrong file
+yes|nope
+yes|no
+yes|stop
+yes|stop stop stop
+yes|undo
+yes|undo please
+yes|revert that please
+yes|reset it
+yes|take that back
+yes|not this one
+yes|no that one
+yes|incorrect
+yes|bad idea
+yes|thats not it
+yes|that was wrong
+yes|its not working
+yes|it still doesnt work
+yes|not fixed
+yes|still not working
+yes|same error
+yes|nothing happens
+yes|it didnt build
+yes|the test still fails
+yes|didnt fix it
+yes|that broke it
+yes|you broke it
+yes|it errors on startup now
+yes|the output is empty, you said it prints the list
+yes|it does not print anything
+yes|the fix didnt take, same stack trace
+yes|its not on port 5000, check again
+yes|the file is there, you just didnt look
+yes|no such table exists, thats not the schema
+yes|that import doesnt exist
+yes|thats not a real method
+yes|too verbose
+yes|too long dude
+yes|way too wordy
+yes|can you make it shorter
+yes|shorten that
+yes|too many details, just the summary
+yes|less explanation please
+yes|brief please
+yes|just give me the code
+yes|stop explaining everything
+yes|no walls of text
+yes|simpler
+yes|keep answers short
+yes|nice job breaking the build
+yes|oh perfect, it deleted prod config
+yes|thanks, now i have to redo everything
+yes|brilliant. the tests are all failing now
+yes|cool cool cool, nothing works anymore
+yes|great, you removed the one file i needed
+yes|wow great, now the server wont boot
+yes|amazing, it overwrote my branch
+yes|lovely, thats broken too
+yes|good one, now it loops forever
+yes|nice, so the migration is gone
+no|dude nice
+no|perfect, ship it
+no|nice work
+no|that is exactly right
+no|thanks a lot, that was quick
+no|great, that fixed it
+no|looks great to me
+no|ok cool
+no|love the new layout
+no|awesome, merge
+no|yep that works now
+no|thanks!
+no|got it, thanks
+no|yes, go ahead and merge
+no|yes thats what i want
+no|sounds right
+no|do that
+no|proceed
+no|ok do it
+no|fine by me
+no|go for it
+no|please continue
+no|next
+no|no rush at all
+no|no worries about that
+no|dont forget to run the linter
+no|dont worry about the old tests
+no|no need to be fancy
+no|nothing to change there
+no|never mind that, carry on
+no|not a problem
+no|why does the parser reject empty strings?
+no|how come the cache is cleared on restart?
+no|what does the retry flag do?
+no|why is that test marked ignore?
+no|can you walk me through the module layout
+no|where does the config get merged?
+no|is the lock held during the write?
+no|did the build pass?
+no|did you finish the migration?
+no|did you commit?
+no|what branch are we on
+no|which test covers the parser
+no|why did the ci job time out
+no|why did the deploy fail last night
+no|are the docs up to date?
+no|who owns the billing module
+no|how do we handle retries today
+no|stop the server before you run the migration
+no|stop all the containers and rebuild
+no|please stop the watcher, then run the build
+no|stop the old process and start the new one
+no|undo the last two commits and squash them
+no|revert the merge commit and open a pr
+no|go back to main and pull
+no|wrong password error on login, can you debug
+no|fix the typo in the wrong-type message
+no|the wrong version warning shows up in the logs, silence it
+no|error: no such file or directory, can you create the dir
+no|panic at main.rs:12, please look into it
+no|here is the stack trace, whats going on
+no|the page returns 500 when the form is empty, investigate
+no|it crashes when the input is empty, add a guard
+no|the build is slow, can we cache the deps
+no|it fails on windows only, can you reproduce
+no|add a flag to skip the slow tests
+no|rename the module to parser
+no|write a short summary of the change
+no|make the button bigger
+no|make a shorter version of the readme for the landing page
+no|draft a short intro for the docs
+no|use the existing helper for the new endpoint
+no|put the new tests in tests/api
+no|we use yarn in this repo
+no|tests live in tests/
+no|i told jim about the change, he will review it
+no|i said hi to the new hire today
+no|you are right, my mistake
+no|you did well, thanks
+no|you can skip the docs for now
+no|you should see a new file under src/
+no|sorry, i pasted the wrong thing
+no|ignore my last message
+no|typo, i meant yarn
+no|again, great work
+no|try again with the new flag
+no|run it once more please
+no|one more time, but verbose
+no|hold on, let me check something
+no|wait, i need to grab the logs
+no|actually, also add a changelog entry
+no|great, now write the tests
+no|nice, now update the docs
+no|thanks, now push it
+no|ok good, now rename the file
+no|awesome, now the second module
+no|damn this is a fast machine
+no|shit, its already 5pm
+no|fuck yeah it works
+no|ugh this log output is huge, can you filter it
+no|wtf is a monad, explain simply
+no|holy crap that is clean
+no|hell yeah, commit it
+no|this deadline is killing me, help me prioritize
+no|too slow to run in ci, can you speed it up
+no|the output is too long to read, add pagination
+no|the image is too small on mobile, make it bigger
+no|it is not urgent
+no|it doesnt need tests yet
+no|that doesnt matter right now
+no|that isnt part of this task
+no|there is no deadline for this
+yes|no im using bun here
+yes|no, thats a symlink, edit the real file
+yes|nope thats the prod database
+yes|nah the tests go under spec/
+yes|no we dont squash, keep the history
+yes|no, other direction
+yes|naw, just the one function
+yes|no i want it in a separate commit
+yes|no, rebase not merge
+yes|no wait, dont run that against prod
+yes|what are you doing?? that is the wrong repo
+yes|bro. i said ONE file
+yes|jfc you touched the config again
+yes|are you braindead, i said dont install anything
+yes|lol no. i asked for a comment not a rewrite
+yes|omg you did not just delete that
+yes|seriously stop adding type annotations everywhere
+yes|come on, i literally wrote the path in my message
+yes|ugh you keep making new helper functions
+yes|ok that is not at all what i said
+yes|i'm pretty sure i said the opposite
+yes|please read the task again
+yes|im not asking you to fix the whole module
+yes|we already covered this, no new crates
+yes|you did it again with the semicolons
+yes|that's the third time you used the wrong import
+yes|for crying out loud, tabs
+yes|why did you rename the variable
+yes|why did you reformat the whole file
+yes|why did you change the port
+yes|why did you commit that
+yes|why did you add so many comments
+yes|why do you keep adding emojis
+yes|why is it using the old api now
+yes|what made you delete the fixture
+yes|i dont know why you removed that line
+yes|where did the helper function go? you removed it
+yes|how did the lockfile end up changed
+yes|you overwrote the config i just edited
+yes|you broke the login page
+yes|you deleted my branch
+yes|you changed the default timeout
+yes|you used the wrong env file
+yes|you ignored the failing test
+yes|you removed all the logging
+yes|you created a second copy of the module
+yes|you didn't update the changelog
+yes|you forgot the tests again
+yes|you never run the formatter
+yes|i didnt ask you to touch the build script
+yes|i did not tell you to commit
+yes|nobody asked you to clean up the imports
+yes|this isnt what i wanted
+yes|thats not what i said
+yes|thats not right
+yes|no thats not right
+yes|not what i asked for
+yes|nope that's worse
+yes|worse
+yes|wrong approach
+yes|wrong again
+yes|thats incorrect
+yes|undo that change
+yes|undo what you just did
+yes|revert your last commit
+yes|put it back
+yes|put it back the way it was
+yes|stop doing that
+yes|stop changing things i didnt ask about
+yes|please stop
+yes|enough
+yes|cut it out
+yes|dont
+yes|dont do that
+yes|dont touch that
+yes|no dont
+yes|not working
+yes|nope still broken
+yes|it's still broken
+yes|still doesn't work
+yes|it is not fixed
+yes|that did not fix it
+yes|the error is still there
+yes|same problem
+yes|still the same
+yes|nothing changed
+yes|its still failing
+yes|the tests still dont pass
+yes|you said that was fixed but its not
+yes|its not there, i checked
+yes|that file does not exist, you made it up
+yes|there is no such method
+yes|you made that api up
+yes|thats hallucinated, the function is not in the lib
+yes|too long
+yes|tl;dr please
+yes|can you shorten this
+yes|way too much output
+yes|too many words
+yes|too chatty, just answer
+yes|shorter answers please
+yes|too long didnt read
+yes|nice, you deleted the whole directory
+yes|great, now ive lost my changes
+yes|wow. just wow. it removed the tests
+yes|perfect, so now the build is broken
+yes|oh cool, it rewrote everything
+yes|thanks, that really helped, the app crashes now
+yes|awesome work, the database is empty
+yes|good job, now none of the tests run
+yes|sure why not delete the whole repo while youre at it
+yes|fantastic, now i have two broken things
+yes|nice one, it wont compile anymore
+no|dude that's awesome
+no|perfect, thank you
+no|nice, that did it
+no|great job on that refactor
+no|exactly what i needed
+no|beautiful
+no|clean, i like it
+no|yes exactly
+no|yes, that's right
+no|ok sounds good
+no|yep lets do that
+no|fine, go on
+no|no rush, whenever
+no|no worries, thanks
+no|no problem at all
+no|no need to hurry
+no|dont forget the migration
+no|dont forget to push
+no|never mind, it works now
+no|nevermind, found it
+no|no idea honestly
+no|not sure, what do you think
+no|why does the compiler complain about this lifetime?
+no|what does the cache key include?
+no|how does the retry work here?
+no|why is the test flaky?
+no|whats the difference between a mutex and a rwlock
+no|can you show me where it is configured
+no|did the tests pass?
+no|did you see my last message?
+no|is it safe to delete this folder?
+no|should we upgrade the dependency?
+no|why does it take so long to start?
+no|how many tests are in the suite
+no|stop the container, then rebuild the image
+no|stop the watcher and start the server
+no|quit the app and reopen it
+no|undo the formatting in the last commit only
+no|revert the config change from yesterday
+no|go back to the feature branch
+no|cancel the running job
+no|wrong credentials error on the login form, can you look
+no|getting a wrong number of arguments error in the test, fix it
+no|the error says wrong type for field x, what should it be
+no|cargo build says unresolved import, can you fix it
+no|here is the error: permission denied. can you chmod it
+no|the app crashes on launch when the config is missing
+no|the page doesnt render on firefox, can you check
+no|npm audit shows two vulnerabilities, please update the packages
+no|it fails with a timeout in ci, can you retry
+no|the migration fails on an empty database, investigate
+no|add a button to export the data
+no|rename the helper to load_config
+no|write a test for the parser
+no|remove the dead code in utils
+no|use a hashmap instead of a vec for the lookup
+no|put the new endpoint under /v2
+no|switch the default branch to main
+no|we use tabs in this repo
+no|the tests are in spec/
+no|the port is 8080
+no|im going to lunch, back in 30
+no|i said earlier that i'd review it today
+no|i told them about the release
+no|i asked the team and they agree
+no|sorry, wrong window
+no|ignore that, wrong tab
+no|oops i meant the other branch
+no|my bad, that was for another project
+no|you are correct, thanks
+no|you did it, it works
+no|you can go ahead and merge
+no|you should run the linter before the commit
+no|you'll find the config in the home dir
+no|again please, with the debug flag
+no|run it again
+no|once more, but quieter
+no|retry it with more memory
+no|ok now add the tests
+no|great, now the docs
+no|nice, next the api layer
+no|good, continue with the second part
+no|thanks, now squash and push
+no|shit that's fast
+no|damn, thats a lot of files
+no|fuck me this codebase is huge
+no|ugh i hate this build system, can you simplify the makefile
+no|what the hell is this macro doing
+no|wtf does this error mean
+no|so annoying, the ci is red again, can you take a look
+no|its a mess, lets clean up the folder structure
+no|too much to read here, can you summarize the module
+no|too early to merge, wait for review
+no|this is too risky to do on friday
+no|its too late to change the api now
+no|that is not needed for this task
+no|it is not a blocker
+no|that isnt critical
+no|it doesnt need to be perfect
+no|that wasnt a question, just a note
+no|there is no rush on this one
+yes|no, use pnpm
+yes|dude what the hell, i said dont touch main
+yes|again?? i told you twice
+yes|why did you delete the tests
+yes|that's not what i asked
+yes|nope
+yes|wrong
+yes|undo that
+yes|stop
+yes|it's not running, check the logs
+yes|too long, cut it in half
+yes|great, now nothing builds
+yes|no thats the wrong table
+yes|nah, use the other db
+yes|no no i want it as a function
+yes|nope, only change the one file
+yes|no. we dont use classes here
+yes|hell no, dont install that
+yes|wtf. you rewrote the whole thing
+yes|goddamn, i said leave the tests alone
+yes|oh my god stop touching the lockfile
+yes|im going to lose it, i said use the existing script
+yes|this is the 4th time. no emojis
+yes|how many times do i need to tell you to run the linter
+yes|i told you not to use unwrap
+yes|i said the settings page, not the profile page
+yes|were you even listening, it is a rust project
+yes|you literally just did the same thing again
+yes|stop asking me to confirm everything
+yes|please stop adding docstrings
+yes|why are you creating a new file for this
+yes|why did you bump the dependency
+yes|why did you disable the check
+yes|why is the readme different now
+yes|who said you could push
+yes|nobody asked for a new branch
+yes|you moved the file i told you not to move
+yes|you ran the migration on the wrong database
+yes|you dropped the table
+yes|you left the api key in the diff
+yes|you changed the tests to make them pass
+yes|you skipped the lint step
+yes|you lied, it doesnt compile
+yes|not that
+yes|not that file
+yes|nope not that
+yes|reverse that
+yes|take it back
+yes|go back to how it was
+yes|still wrong
+yes|its broken
+yes|nothing works now
+yes|the build is still red
+yes|the page still shows the old data
+yes|it still crashes on startup
+yes|that didnt change anything
+yes|this isnt fixed
+yes|you said this works but it throws an error
+yes|too wordy
+yes|way too long, shorten it
+yes|trim this down
+yes|less verbose
+yes|too much text
+yes|too many bullets, use a paragraph
+yes|just answer the question
+yes|nice, you just broke production
+yes|wow that was helpful, the tests are red now
+yes|fantastic, it deleted the wrong folder
+yes|great work, the whole file is gone
+yes|super, now it hangs
+yes|thanks for nothing
+no|nice work dude
+no|perfect, thanks
+no|yes do it
+no|great, ship it
+no|that's great, thanks
+no|love it, merge please
+no|no rush, add a test
+no|don't forget the docs
+no|why does the cache use LRU?
+no|stop the dev server and run the tests again
+no|no worries
+no|yes please
+no|go ahead
+no|ok
+no|why does the cache evict so early?
+no|how does the scheduler pick the next job?
+no|what does this flag do
+no|is there a reason we use a trait object here?
+no|can we make the parser faster?
+no|did the deploy finish
+no|where is the retry count set
+no|stop all running containers and prune the volumes
+no|cancel the old pipeline and trigger a new one
+no|revert the dependency bump and rerun ci
+no|undo the last stash pop
+no|undo the squash and keep the commits
+no|error: could not find Cargo.toml. can you create one
+no|stack overflow in the parser on deep input, please fix it
+no|the endpoint returns 404 for unknown ids, change it to 400
+no|test_parse fails with an assertion error, look into it
+no|i get a wrong password message even with the right one, check the auth code
+no|add tests for the empty case
+no|write the migration for the new column
+no|implement the export endpoint
+no|use pnpm for the install step in ci
+no|rename the folder to docs
+no|make the table sortable
+no|make it shorter than 80 characters per line
+no|keep the function under 30 lines
+no|write a short commit message for this change
+no|summarize the diff in two sentences
+no|we use pnpm in this repo
+no|tests go in the tests folder
+no|the staging url is in the wiki
+no|sorry, typo in my last message
+no|never mind, i found it
+no|oops, wrong file, ignore that
+no|actually, one more thing, add a changelog entry
+no|thanks, that was quick
+no|you are right, i missed that
+no|you can ignore the failing test, it is flaky
+no|you should find the config under src/config
+no|you did the right thing
+no|again, thanks
+no|please run it again
+no|rerun the suite with coverage
+no|great, now the next one
+no|good, now run the formatter
+no|holy cow that is fast
+no|fuck yeah
+no|damn this is nice
+no|ugh, mondays. whats the plan for today
+no|this is taking forever, can we parallelize the tests
+no|too bad, the library is deprecated
+no|too late to cancel the release
+no|it is too early to optimise this
+no|not now, after lunch
+no|not yet
+no|not sure yet, let me check
+no|its not urgent
+no|there is no hurry
+no|nothing else for now
+no|nothing to add

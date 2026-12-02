@@ -213,6 +213,12 @@ fn detector_cases_through_the_hook() {
         "that's not what I asked for",
         "Don't mock the clock, use the fake time helper.",
         "I did not ask you to change the tests.",
+        "dude what the hell, i said dont touch main",
+        "why did you delete the tests",
+        "nope",
+        "too long, cut it in half",
+        "great, now nothing builds",
+        "it's not running, check the logs",
     ];
     let no = [
         "no rush, whenever you get to it",
@@ -224,6 +230,13 @@ fn detector_cases_through_the_hook() {
         "No problem, that works for me.",
         "Add a retry to the fetch helper.",
         "oops, wrong paste. ignore that",
+        "dude nice",
+        "perfect ship it",
+        "yes do it",
+        "why does the cache use LRU?",
+        "stop the dev server and run the tests again",
+        "no worries",
+        "error: cannot find module foo. can you fix it",
         "",
     ];
     for (i, t) in yes.iter().enumerate() {
@@ -239,19 +252,20 @@ fn dev_set_end_to_end_meets_the_target() {
     let s = store("devset");
     bank(&s);
     let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/corrections-dev.tsv")).unwrap();
-    let (mut tp, mut fp, mut miss) = (0, 0, 0);
+    let (mut tp, mut fp, mut miss, mut tn) = (0, 0, 0, 0);
     for (i, line) in text.lines().filter(|l| !l.trim().is_empty()).enumerate() {
         let (label, msg) = line.split_once('|').unwrap();
         match (label, detect(&s, i, msg)) {
             ("yes", true) => tp += 1,
             ("yes", false) => miss += 1,
             ("no", true) => fp += 1,
-            _ => {}
+            _ => tn += 1,
         }
     }
     let p = tp as f64 / (tp + fp).max(1) as f64;
     let r = tp as f64 / (tp + miss).max(1) as f64;
-    assert!(p >= 0.95 && r >= 0.70, "dev precision {p:.3} recall {r:.3}");
+    let fa = fp as f64 * 100.0 / (fp + tn).max(1) as f64;
+    assert!(p >= 0.97 && r >= 0.90 && fa <= 1.0, "dev precision {p:.3} recall {r:.3} false alarms per 100 non-corrections {fa:.2}");
 }
 
 fn prompt_in(sid: &str, text: &str, cwd: &str) -> String {
