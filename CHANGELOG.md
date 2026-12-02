@@ -4,6 +4,9 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+### Added
+- `instinct check compose --input FILE|-`: compile up to 16 supplied checks into a conjunction for the existing evaluator, with isolated fact names, all required conditions, and intersected scope constraints. No evaluation, observation or authorization is performed by composition.
+
 ## 0.3.5 - 2026-12-02
 
 ### Added

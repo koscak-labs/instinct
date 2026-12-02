@@ -460,7 +460,7 @@ fn jstr(s: &str) -> String {
     // hlx:198
 }
 // hlx:199
-fn ser(j: &J, out: &mut String) {
+pub(super) fn ser(j: &J, out: &mut String) {
     // hlx:200
     match j {
         // hlx:201
