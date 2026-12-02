@@ -12,6 +12,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - `instinct check validate|run|explain --input FILE|-`: opt-in bounded deterministic predicates over explicitly supplied typed facts. Supports exact integer comparisons, finite-set checks and three-valued composition; unknown evidence or scope abstains. Results distinguish caller-reported evidence from authorization and never execute an action.
 - `instinct check observe --root ABS --input FILE|-`: read-only Unix staging inventory under an explicit caller quiescence assumption, with bounded traversal, symlink rejection and separate allowed/required checks. No hostile-race containment or content-safety claim.
 - `instinct check receipt|replay --input FILE|-`: canonical supplied-fact decision identity and recomputation, with bounded replay-envelope overhead. Hashes are not authentication or authorization; no receipt ledger is written by these commands.
+- `instinct_check`: an additive read-only MCP tool for bounded supplied-fact checks, explanations and receipt/replay. Existing tool schemas are unchanged; filesystem observation and bank mutation are not exposed through this tool.
 - `hit --check` (and MCP feedback `check:true`) apply to your own bank only: on a team lesson they refuse with "nothing recorded"; plain `hit` still records in the project bank.
 
 ### Fixed

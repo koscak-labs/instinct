@@ -12,6 +12,7 @@ TAA # mod digest;
 TAA # #[allow(dead_code)]
 TAA # mod receipt;
 TAA # pub(crate) mod feedback;
+TAA # pub(crate) mod mcp;
 TAA # pub use kernel::{evaluate, Mode};
 TAA # use std::io::Read;
 TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  No bank is opened; exit 0 for pass, fail and abstain, exit 2 for an error result.";

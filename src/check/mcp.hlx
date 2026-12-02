@@ -1,0 +1,16 @@
+# Additive pure-check MCP adapter. No bank, filesystem, network or mutable state.
+TAA # use super::{json::{self,J},kernel::{self,Mode},receipt};
+TAA # pub const SCHEMA: &str = r#"{"name":"instinct_check","description":"Evaluate or replay a bounded check over explicitly supplied facts. No filesystem or bank access. Results do not authorize actions or establish world truth.","inputSchema":{"type":"object","additionalProperties":false,"properties":{"operation":{"type":"string","enum":["validate","run","explain","receipt","replay"]},"request_json":{"type":"string","description":"Raw JSON check request, or replay envelope. Preserves exact integers and duplicate-key validation; never a file path."}},"required":["operation","request_json"]},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}}"#;
+TAA # fn field<'a>(v: &'a J,k:&str)->Option<&'a J>{if let J::Obj(o)=v{o.iter().find(|(n,_)|n==k).map(|(_,v)|v)}else{None}}
+TAA # fn error(reason:&str)->String{kernel::error_json(reason)}
+TAA # pub fn call_wire(line:&str)->Result<(String,Vec<String>),String>{
+TAA #     // Outer JSON may escape every inner byte as \uXXXX; this bounded allowance is transport only.
+TAA #     let envelope=json::parse_with_limits(line.as_bytes(),6*(json::MAX_BYTES+json::REPLAY_EXTRA_BYTES)+4096,16).map_err(|e|error(&e))?;
+TAA #     let args=field(&envelope,"params").and_then(|p|field(p,"arguments")).ok_or_else(||error("check requires arguments"))?;
+TAA #     let J::Obj(fields)=args else{return Err(error("check arguments must be an object"))};
+TAA #     if fields.len()!=2||fields.iter().any(|(k,_)|!matches!(k.as_str(),"operation"|"request_json")){return Err(error("check requires exactly operation and request_json"))}
+TAA #     let Some(J::Str(op))=field(args,"operation")else{return Err(error("operation must be a string"))};
+TAA #     let Some(J::Str(raw))=field(args,"request_json")else{return Err(error("request_json must be a string"))};
+TAA #     let (out,failed)=match op.as_str(){"validate"=>kernel::evaluate(Mode::Validate,raw.as_bytes()),"run"=>kernel::evaluate(Mode::Run,raw.as_bytes()),"explain"=>kernel::evaluate(Mode::Explain,raw.as_bytes()),"receipt"=>receipt::create(raw.as_bytes()),"replay"=>receipt::replay(raw.as_bytes()),_=>return Err(error("unsupported check operation; observation and mutation are not exposed"))};
+TAA #     if failed{Err(out)}else{Ok((out,vec![]))}
+TAA # }
