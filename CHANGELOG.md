@@ -8,6 +8,10 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
 - [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
 
+### Changed
+
+- The prompt hook can catch an explicit project preference before a mistake. A fresh correction gets priority over a pending feedback reminder. On the next matching task the user’s recorded default appears first with its exceptions. [Paired agent trial](bench/standing/README.md#does-the-next-agent-actually-follow-a-project-default)
+
 ## 0.3.6 - 2026-12-03
 
 ### Added

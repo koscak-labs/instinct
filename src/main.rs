@@ -1996,21 +1996,24 @@ fn recall_once_per_session(
     let mut methods = recall_methods(path, q, 1 + seen.len().min(10), scope)?;
     methods.retain(|d| !seen.contains(&d.id));
     methods.truncate(1);
-    // Check an earlier delivery before claiming this one so a prompt never asks about its own lesson.
+    // A correction is actionable on this turn. An unsettled verdict can still be requested later.
     let followup = match (kind, sid) {
-        ("prompt", Some(s)) => session::followup(path, s, &previous),
+        ("prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project)
+            .or_else(|| session::followup(path, s, &previous)),
         _ => None,
-    };
-    // One Instinct line per prompt: a verdict question wins, and the correction waits for the next prompt.
-    let followup = match (followup, kind, sid) {
-        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project),
-        (f, _, _) => f,
     };
     if let Some(s) = sid {
         methods.retain(|d| session::claim_lesson(path, s, &d.id, session::Source::Prompt));
     }
-    let (text, ids) = render_recall(&methods);
-    let text = if ids.is_empty() { text } else { format!("{SELECT_FOR_TASK}\n{text}") };
+    let mut text = String::new();
+    let mut ids = Vec::new();
+    if let Some(lesson) = methods.first() {
+        ids.push(lesson.id.clone());
+        text = match &lesson.standing {
+            Some(instruction) => render_prompt_default(lesson, instruction),
+            None => format!("{SELECT_FOR_TASK}\n{}", render_entry(lesson)),
+        };
+    }
     let text = match followup {
         Some(f) if text.trim().is_empty() => f,
         Some(f) => format!("{text}\n\n{f}"),
@@ -2020,6 +2023,22 @@ fn recall_once_per_session(
         t.finish(ids.len(), text.len());
     }
     Ok((text, ids))
+}
+
+/// Keep the user's continuing instruction separate from the evidence behind the original method.
+fn render_prompt_default(lesson: &Discovery, instruction: &StandingInstruction) -> String {
+    let mut text = format!(
+        "Project default [{}] ({}): {}\nWhen: {}",
+        lesson.id, instruction.reference, instruction.text, lesson.when
+    );
+    if !lesson.reconsider.is_empty() {
+        text.push_str(&format!("\nReconsider: {}", lesson.reconsider));
+    }
+    text.push_str("\nOn a match, apply the default without asking again. The current request takes precedence.");
+    if !lesson.how.is_empty() && lesson.how != instruction.text {
+        text.push_str(&format!("\nPrior method ({}): {}", validity_text(lesson), lesson.how));
+    }
+    text
 }
 
 fn op_recall_data(
