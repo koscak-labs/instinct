@@ -86,7 +86,7 @@ impl Bank {
             .unwrap()
             .as_nanos();
         let dir =
-            std::env::temp_dir().join(format!("instinct-readme-{}-{nonce}", std::process::id()));
+            std::env::temp_dir().join(format!("instinct-readme-{}-{}-{nonce}", std::process::id(), uniq()));
         std::fs::create_dir(&dir).unwrap();
         Self(dir)
     }
@@ -204,4 +204,10 @@ fn command_parser_preserves_quoted_arguments_and_continuations() {
         parsed,
         vec![vec!["instinct", "bank", "--title", "two words"]]
     );
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

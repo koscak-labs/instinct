@@ -5,7 +5,7 @@ use std::process::Command;
 const FIXTURE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/CLAUDE.md");
 
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("instinct-audit-test-{}-{name}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("instinct-audit-test-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -123,7 +123,9 @@ fn missing_and_empty_files() {
         assert_eq!(code, 2);
         assert!(err.contains("empty"), "{err}");
     }
-    let (code, _, err) = run(&["audit"], None);
+    // run in an empty folder: the repo root has its own AGENTS.md
+    let o = Command::new(env!("CARGO_BIN_EXE_instinct")).arg("audit").current_dir(&d).env("HOME", &d).output().unwrap();
+    let (code, err) = (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stderr).into_owned());
     assert_eq!(code, 2);
     assert!(err.contains("no memory file found") && err.contains("instinct audit path/to/CLAUDE.md"), "{err}");
     // a file with only headings and code has no rules but still audits
@@ -132,4 +134,10 @@ fn missing_and_empty_files() {
     let (code, out, _) = run(&["audit", none.to_str().unwrap()], None);
     assert_eq!(code, 0);
     assert!(out.contains("0 rules in 1 sections") && out.contains("nothing to measure"), "{out}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

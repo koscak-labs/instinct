@@ -1,10 +1,11 @@
 <p align="center">
-  <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/instinct.jpg" alt="Instinct by Koščák Labs. Give your AI better instincts." width="100%"></a>
+  <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
 
 <p align="center">
-  <a href="https://crates.io/crates/instinct-cli"><img src="https://img.shields.io/crates/v/instinct-cli.svg" alt="crates.io"></a>
+  <a href="https://github.com/koscak-labs/instinct/releases/latest"><img src="https://img.shields.io/github/v/release/koscak-labs/instinct?label=release&color=beff3f&labelColor=070907" alt="Latest release"></a>
   <a href="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml"><img src="https://github.com/koscak-labs/instinct/actions/workflows/candidate.yml/badge.svg" alt="Verify Instinct"></a>
+  <a href="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml"><img src="https://github.com/koscak-labs/instinct/actions/workflows/portable.yml/badge.svg" alt="Windows and macOS"></a>
   <a href="LICENSE"><img src="https://img.shields.io/crates/l/instinct-cli.svg" alt="License: Apache-2.0"></a>
 </p>
 
@@ -13,6 +14,8 @@
 # Instinct
 
 **Instinct warns your agent before `rm -rf` on an empty variable or `git push --force`, and hands it the one lesson that fits instead of your whole CLAUDE.md. One local memory of what worked, shared by every agent you use.**
+
+Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 36 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -193,6 +196,10 @@ The skill tells your agent when to look up a lesson and when to save one. For MC
 /plugin install instinct@koscak-labs
 ```
 
+For the MCP server in Cursor or VS Code, one click adds it. Install the binary from step 1 first, because the buttons only register `instinct mcp`:
+
+[![Add to Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/install-mcp?name=instinct&config=eyJjb21tYW5kIjoiaW5zdGluY3QiLCJhcmdzIjpbIm1jcCJdfQ%3D%3D) [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_Instinct-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522instinct%2522%252C%2522command%2522%253A%2522instinct%2522%252C%2522args%2522%253A%255B%2522mcp%2522%255D%257D)
+
 Start a fresh session. The next time your agent gets something right that it got wrong before, ask it to save the lesson.
 
 Check your setup: `instinct doctor`
@@ -302,9 +309,16 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct eval` | What your bank is doing for you: lessons that paid off, misled, were never judged or never fired, near-duplicates, savings, and the next three actions as runnable commands. `--since 7d\|30d\|all`, `--json`. Reads only; `--apply-quarantine` quarantines the misleading lessons and prints what it did. |
 | `instinct outcomes [TRANSCRIPTS...]` | Judge delivered lessons from the session transcripts: helped, misled, unused or unclear, each with its evidence. `--since 7d`, `--json`. A dry run; `--apply` records hits and misses once per delivery. With `INSTINCT_EXPLORE` set it also compares delivered against withheld lessons. |
 | `instinct mine [PATHS...]` | Find lesson candidates in past Claude Code and Codex sessions: a correction followed by a passing step or your confirmation, or a failed command followed by a changed one that worked. `--since 7d`, `--project P`, `--limit 10`, `--json`. A dry run; `--apply` banks the shown candidates as `source: mined`. Mining finds candidates; you decide what to bank. |
+| `instinct scan [--days 30]` | A read-only report over your past Claude Code and Codex sessions: risky commands the starter tripwires would have caught, how often you corrected the agent, and what your memory files cost. `--json`, `--share`. No bank, no network, writes nothing. |
 | `instinct export --store BANK` | Print every event in a bank as JSON lines. |
 
 If a value starts with two dashes, attach it with an equals sign: `--found='--line: color-mix(...)'`.
+
+### What did your agent get wrong last month?
+
+`instinct scan` reads the Claude Code and Codex transcripts already on your machine (`--days 30` by default) and prints one report. It needs no bank, uses no network and writes nothing.
+It shows the shell commands the starter tripwires would have warned about, grouped by title with at most three redacted 60-character examples each. It counts how often you corrected the agent, and how often your next message was a correction again, compared with the same rate after any other message. It also estimates what your CLAUDE.md and AGENTS.md cost across the prompts in the window, in your user folders and in each project folder the sessions ran in (top 5 projects). The share text leaves the comparison out until each group has 20 reply pairs.
+Your prompts and the agent's replies are only counted, never printed. `--json` gives the same numbers, and `--share` prints a summary of at most 280 characters that you can paste anywhere; nothing is uploaded.
 
 ## Use it from your own code
 

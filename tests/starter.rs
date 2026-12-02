@@ -10,7 +10,7 @@ fn bin() -> &'static str {
 }
 
 fn store(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("instinct-starter-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-starter-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("bank.hxdb")
@@ -446,4 +446,10 @@ fn lessons_scoped_differently_are_never_offered_as_duplicates() {
     // Control: the same pair with the same scope is still flagged, so the check above is not vacuous.
     let ev = eval_of_pair("scope-same", [("--project", "alpha"), ("--project", "alpha")]);
     assert!(ev.contains("--reason \"duplicate of"), "same scope must still be offered as a duplicate: {ev}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

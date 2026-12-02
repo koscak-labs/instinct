@@ -28,7 +28,7 @@ fn run(store: &Path, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, 
 }
 
 fn temp(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("instinct-outcomes-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-outcomes-{}-{}-{name}", std::process::id(), uniq()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir.join("bank.hxdb")
@@ -394,4 +394,10 @@ fn eval_has_no_explore_section_without_held_lines() {
     assert!(out.contains(&format!("{id}  Cargo registry mirror outage")), "{out}");
     let (_, json) = run(&store, &["eval", "--since", "all", "--json"], "", &[("HOME", "/nonexistent")]);
     assert!(json.contains("\"explore\":null"), "{json}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

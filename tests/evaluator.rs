@@ -89,7 +89,7 @@ struct Fx {
 }
 
 fn fixture(name: &str) -> Fx {
-    let dir = std::env::temp_dir().join(format!("instinct-eval-it-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-eval-it-{}-{}-{name}", std::process::id(), uniq()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let store = dir.join("bank.jsonl");
@@ -313,7 +313,7 @@ fn apply_quarantine_needs_the_flag_prints_what_it_did_and_is_idempotent() {
 
 #[test]
 fn empty_bank_and_missing_record_are_plain() {
-    let dir = std::env::temp_dir().join(format!("instinct-eval-it-{}-empty", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("instinct-eval-it-{}-{}-empty", std::process::id(), uniq()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     let store = dir.join("bank.jsonl");
@@ -325,4 +325,10 @@ fn empty_bank_and_missing_record_are_plain() {
     age_lesson(&store, &id, 10);
     let (_, out, _) = run(&store, &["eval"], "");
     assert!(out.contains("Never fired (0)") && out.contains("no recorded deliveries"), "{out}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

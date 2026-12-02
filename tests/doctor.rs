@@ -12,7 +12,7 @@ struct Machine {
 
 impl Machine {
     fn new(name: &str) -> Machine {
-        let root = std::env::temp_dir().join(format!("instinct-doctor-test-{}-{name}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("instinct-doctor-test-{}-{}-{name}", std::process::id(), uniq()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(root.join("home")).unwrap();
         std::fs::create_dir_all(root.join("xdg")).unwrap();
@@ -416,4 +416,10 @@ fn an_unknown_flag_is_a_usage_error_not_a_report() {
     assert_ne!(code, 0);
     assert!(out.is_empty());
     assert!(err.contains("usage: instinct doctor"), "{err}");
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }

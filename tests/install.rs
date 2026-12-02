@@ -41,7 +41,7 @@ struct Scratch(PathBuf);
 impl Scratch {
     fn new(name: &str) -> Self {
         let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
-            .join(format!("install-{name}-{}", std::process::id()));
+            .join(format!("install-{name}-{}-{}", std::process::id(), uniq()));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
@@ -209,4 +209,10 @@ fn unknown_arch_refuses() {
     let (out, _) = install(&scratch.0, &release, Some(&shim));
     assert!(!out.status.success());
     assert!(text(&out).contains("unsupported CPU architecture: riscv64"), "{}", text(&out));
+}
+
+/// A number no other call in this test process has seen, so parallel tests never share a folder.
+fn uniq() -> usize {
+    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
