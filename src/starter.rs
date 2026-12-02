@@ -91,6 +91,11 @@ fn bank_id(l: &Lesson) -> Result<String, String> {
     bank_discovery(bank_in(l), &eligibility::Scope::default()).map(|d| d.id)
 }
 
+/// How many lessons the starter pack has.
+pub fn total() -> Option<usize> {
+    pack().ok().map(|p| p.len())
+}
+
 /// How many lessons of the pack a bank does not hold yet, given the ids of the lessons it holds.
 pub fn new_in(present: &HashSet<String>) -> Result<usize, String> {
     let mut n = 0;

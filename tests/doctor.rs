@@ -143,8 +143,8 @@ fn an_enabled_claude_code_plugin_means_tripwires_on() {
     assert_eq!(code, 0);
     assert!(line_with(&out, "tripwires (instinct guard)").contains("on (plugin)"), "{out}");
     assert!(line_with(&out, "automatic lookup").contains("off"), "{out}");
-    assert!(out.contains("/plugin install instinct-autorecall@koscak-labs"), "{out}");
-    assert!(!out.contains("/plugin install instinct@koscak-labs"), "{out}");
+    assert!(out.contains("claude plugin install instinct-autorecall@koscak-labs"), "{out}");
+    assert!(!out.contains("claude plugin install instinct@koscak-labs"), "{out}");
     let (_, json, _) = m.doctor(&["--json"]);
     assert!(json.contains("{\"id\":\"tripwires\",\"state\":\"present\",\"via\":\"plugin\"}"), "{json}");
     assert!(json.contains("{\"id\":\"autorecall\",\"state\":\"absent\",\"via\":null}"), "{json}");
@@ -393,7 +393,7 @@ fn wiring_steps_come_first_and_starter_only_when_no_tripwire_hook_is_on() {
     m.dir(".codex");
     let (_, out, _) = m.doctor(&[]);
     let at = |s: &str| out.find(s).unwrap_or_else(|| panic!("no {s} in {out}"));
-    assert!(at("/plugin marketplace add") < at("codex mcp add"), "{out}");
+    assert!(at("claude plugin marketplace add") < at("codex mcp add"), "{out}");
     assert!(at("codex mcp add") < at("or add the starter tripwires now without hooks: instinct starter --apply"), "{out}");
     // a tripwire hook on anywhere, or an existing bank: no starter step
     m.put(".claude/settings.json", "{\"enabledPlugins\":{\"instinct@koscak-labs\":true}}");
@@ -451,4 +451,42 @@ fn windsurf_and_warp_mcp_entries_are_detected_read_only() {
 fn uniq() -> usize {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
+#[test]
+fn a_bank_with_no_starter_tripwires_is_flagged_with_the_exact_command_for_that_bank() {
+    // A bank made by hand (an agent that set its own INSTINCT_STORE) is never seeded, so the guard is silent on it.
+    let m = Machine::new("nostarter");
+    let bank = m.root.join("mine").join("bank.hxdb");
+    std::fs::create_dir_all(bank.parent().unwrap()).unwrap();
+    let b = m
+        .cmd(&["bank", "--store", bank.to_str().unwrap(), "--title", "One lesson", "--when", "running the tests", "--found", "f", "--how", "h", "--evidence", "e"])
+        .output()
+        .unwrap();
+    assert!(b.status.success(), "{}", String::from_utf8_lossy(&b.stderr));
+    let (code, out, _) = m.doctor(&["--store", bank.to_str().unwrap()]);
+    assert_eq!(code, 0);
+    let want = format!("instinct starter --apply --store {}", bank.display());
+    assert!(line_with(&out, "starter ").contains("none of the starter tripwires"), "{out}");
+    assert!(out.contains(&want), "{out}");
+    assert!(out.matches(&want).count() >= 2, "also a next step: {out}");
+    let (_, json, _) = m.doctor(&["--store", bank.to_str().unwrap(), "--json"]);
+    assert!(json.contains("\"starter_none\":true"), "{json}");
+    // INSTINCT_STORE counts as explicit too
+    let mut c = m.cmd(&["doctor"]);
+    c.env("INSTINCT_STORE", &bank);
+    let o = c.output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains(&want));
+    // after applying them the flag is gone
+    let a = m.cmd(&["starter", "--apply", "--store", bank.to_str().unwrap()]).output().unwrap();
+    assert!(a.status.success());
+    let (_, out, _) = m.doctor(&["--store", bank.to_str().unwrap()]);
+    assert!(!out.contains("starter --apply"), "{out}");
+    // the default bank gets the plain command
+    let m2 = Machine::new("nostarter-default");
+    let d = m2.cmd(&["bank", "--title", "One", "--when", "w", "--found", "f", "--how", "h", "--evidence", "e"]).output().unwrap();
+    assert!(d.status.success());
+    let (_, out, _) = m2.doctor(&[]);
+    assert!(out.contains("none of the starter tripwires"), "{out}");
+    assert!(out.contains("instinct starter --apply\n") && !out.contains("--store"), "{out}");
 }

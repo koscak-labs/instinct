@@ -8,13 +8,7 @@ Everything below is copied from [README.md](README.md), [docs/connect.md](docs/c
 
 Every route below calls the `instinct` command, so install it before anything else.
 
-With Rust 1.89 or later, on any system:
-
-```sh
-cargo install --locked instinct-cli
-```
-
-Without Rust, on Linux or macOS. Download the script, read it, then run it:
+On Linux or macOS, take the prebuilt binary (about 20 seconds, no Rust needed). Download the script, read it, then run it:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
@@ -27,18 +21,26 @@ On Windows, in PowerShell:
 Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
+If you would rather build it, with Rust 1.89 or later:
+
+```sh
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+```
+
+crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version. Check `instinct --version` after any install.
+
 The scripts check the download against the release `SHA256SUMS` and install to `~/.local/bin` (`%LOCALAPPDATA%\instinct\bin` on Windows). If that folder is not on PATH, tell the user. `INSTINCT_VERSION` picks a release and `INSTINCT_INSTALL_DIR` picks the folder.
 
 ## 2. Connect your harness
 
-Pick the route your harness supports.
+Pick the route your harness supports. If the user asked you to set Instinct up, connecting the hooks is part of that request: run the command, then report what changed.
 
 | Harness | Command |
 | --- | --- |
-| Claude Code plugin | `/plugin marketplace add koscak-labs/instinct` then `/plugin install instinct@koscak-labs` |
+| Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs && claude plugin install instinct-autorecall@koscak-labs`. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
 | Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
 | Codex plugin | `codex plugin marketplace add koscak-labs/instinct` then `codex plugin add instinct@koscak-labs` |
-| Codex, MCP only | `codex mcp add instinct -- instinct mcp` |
+| Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires: the Codex plugin does not register the guard hook either (tested with Codex 0.172.0), so `instinct guard` does not run before shell commands there |
 | Gemini CLI extension | `gemini extensions install https://github.com/koscak-labs/instinct` |
 | Cursor, VS Code, any MCP client | register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
 | Windsurf | add the `mcpServers` JSON to `~/.codeium/windsurf/mcp_config.json` or `~/.config/devin/mcp_config.json` (Cascade: Open MCP config file) |
@@ -59,7 +61,7 @@ Start a fresh session after you connect. The MCP server gives you six tools to s
 instinct doctor
 ```
 
-It reads only. It shows the bank path and lesson count, when the prompt and tripwire hooks last ran, which of Claude Code, Codex, Gemini CLI and Cursor are wired, and the exact command for anything missing. `instinct doctor --json` gives the same report for scripts. To see the loop work on a throwaway bank, run `instinct demo`.
+It reads only. It shows the bank path and lesson count, when the prompt and tripwire hooks last ran, which of Claude Code, Codex, Gemini CLI and Cursor are wired, and the exact command for anything missing. `instinct doctor --json` gives the same report for scripts. To see the loop work on a throwaway bank, run `instinct demo`. If you set `INSTINCT_STORE` yourself, the bank starts without tripwires and `instinct guard` stays silent on it: run `instinct starter --apply` once. `instinct doctor` flags this and prints the exact command for your bank.
 
 ## 4. Use it
 
