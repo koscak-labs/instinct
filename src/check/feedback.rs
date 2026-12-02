@@ -233,8 +233,14 @@ fn attachment(path: &PathBuf, id: &str) -> Result<Option<Json>, String> {
     let mut found = None;
     for line in journal::read(&p)?.lines().filter(|l| !l.trim().is_empty()) {
         let v = strict(line.as_bytes())?;
-        if text(&v, "schema") != "instinct.check-attachment/v1" {
+        if !matches!(
+            text(&v, "schema"),
+            "instinct.check-attachment/v1" | "instinct.check-revocation/v1"
+        ) {
             return Err("unsupported attachment record".into());
+        }
+        if text(&v, "schema") == "instinct.check-revocation/v1" {
+            validate_revocation(&v)?;
         }
         if text(&v, "lesson_id") == id {
             found = Some(v)
@@ -244,11 +250,117 @@ fn attachment(path: &PathBuf, id: &str) -> Result<Option<Json>, String> {
     // hlx:44
 }
 // hlx:45
-pub fn attach_cli(args: &[String]) -> Result<String, String> {
+fn validate_revocation(v: &Json) -> Result<(), String> {
     // hlx:46
+    let Json::Obj(fields) = v else {
+        return Err("invalid revocation record".into());
+    };
+    // hlx:47
+    let keys = ["schema", "bank_binding", "lesson_id", "revision"];
+    // hlx:48
+    let binding = text(v, "bank_binding");
+    let revision = v.get("revision").and_then(Json::as_f64).unwrap_or(0.0);
+    // hlx:49
+    if fields.len() != keys.len()
+        || fields.iter().any(|(k, _)| !keys.contains(&k.as_str()))
+        || text(v, "lesson_id").is_empty()
+        || binding.len() != 64
+        || !binding
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        || !revision.is_finite()
+        || revision < 1.0
+        || revision.fract() != 0.0
+        || revision > 2147483647.0
+    {
+        return Err("invalid revocation record".into());
+    }
+    // hlx:50
+    Ok(())
+    // hlx:51
+}
+// hlx:52
+fn next_revision(previous: Option<&Json>) -> Result<u64, String> {
+    // hlx:53
+    let Some(previous) = previous else {
+        return Ok(1);
+    };
+    // hlx:54
+    let n = previous
+        .get("revision")
+        .and_then(Json::as_f64)
+        .ok_or("attachment revision missing")?;
+    // hlx:55
+    if !n.is_finite() || n < 1.0 || n.fract() != 0.0 || n >= 2147483647.0 {
+        return Err("attachment revision invalid or exhausted".into());
+    }
+    // hlx:56
+    Ok(n as u64 + 1)
+    // hlx:57
+}
+// hlx:58
+pub fn detach_cli(args: &[String]) -> Result<String, String> {
+    // hlx:59
     let mut opts = std::collections::BTreeMap::new();
     let mut i = 0;
-    // hlx:47
+    // hlx:60
+    while i < args.len() {
+        let k = args[i].as_str();
+        if !matches!(k, "--lesson" | "--store") || opts.contains_key(k) {
+            return Err("usage: check detach --lesson ID --store BANK".into());
+        }
+        i += 1;
+        let v = args.get(i).ok_or("missing detach option value")?;
+        if v.trim().is_empty() {
+            return Err("empty detach option".into());
+        }
+        opts.insert(k, v.as_str());
+        i += 1;
+    }
+    // hlx:61
+    let id = *opts.get("--lesson").ok_or("detach requires --lesson")?;
+    let path = PathBuf::from(
+        opts.get("--store")
+            .ok_or("detach requires explicit --store")?,
+    );
+    // hlx:62
+    let _bank = journal::identity_lock(&path)?;
+    let _ = lesson(&path, id)?;
+    // hlx:63
+    let Some(previous) = attachment(&path, id)? else {
+        return Ok(format!("no check attached to {id}"));
+    };
+    // hlx:64
+    let binding = bank_binding(&path)?;
+    if text(&previous, "bank_binding") != binding {
+        return Err(binding_refusal(&path, id));
+    }
+    // hlx:65
+    if text(&previous, "schema") == "instinct.check-revocation/v1" {
+        return Ok(format!("check already detached from {id}"));
+    }
+    // hlx:66
+    let revision = next_revision(Some(&previous))?;
+    // hlx:67
+    let event = object(vec![
+        ("schema", s("instinct.check-revocation/v1")),
+        ("bank_binding", s(binding)),
+        ("lesson_id", s(id)),
+        ("revision", Json::Num(revision as f64)),
+    ]);
+    // hlx:68
+    let p = sidecar(&path);
+    let _side = journal::identity_lock(&p)?;
+    append(&p, &json_out(&event))?;
+    Ok(format!("check detached from {id}"))
+    // hlx:69
+}
+// hlx:70
+pub fn attach_cli(args: &[String]) -> Result<String, String> {
+    // hlx:71
+    let mut opts = std::collections::BTreeMap::new();
+    let mut i = 0;
+    // hlx:72
     while i < args.len() {
         let k = args[i].as_str();
         if !matches!(k, "--lesson" | "--store" | "--input") || opts.contains_key(k) {
@@ -262,14 +374,14 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
         opts.insert(k, v.as_str());
         i += 1;
     }
-    // hlx:48
+    // hlx:73
     let id = *opts.get("--lesson").ok_or("attach requires --lesson")?;
     let path = PathBuf::from(
         opts.get("--store")
             .ok_or("attach requires explicit --store")?,
     );
     let input = *opts.get("--input").ok_or("attach requires --input")?;
-    // hlx:49
+    // hlx:74
     let mut raw = Vec::new();
     if input == "-" {
         std::io::stdin()
@@ -284,31 +396,27 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
             .read_to_end(&mut raw)
             .map_err(|_| "cannot read attachment input")?;
     }
-    // hlx:50
+    // hlx:75
     let _bank = journal::identity_lock(&path)?;
     let d = lesson(&path, id)?;
     let policy = valid_policy(&raw, &d)?;
-    // hlx:51
+    // hlx:76
     let fp = fingerprint(&d);
     let ph = hash(&policy);
     let binding = bank_binding(&path)?;
     let previous = attachment(&path, id)?;
-    // hlx:52
+    // hlx:77
     if previous.as_ref().is_some_and(|a| {
-        text(a, "bank_binding") == binding
+        text(a, "schema") == "instinct.check-attachment/v1"
+            && text(a, "bank_binding") == binding
             && text(a, "lesson_fingerprint") == fp
             && text(a, "policy_sha256") == ph
     }) {
         return Ok(format!("check already attached to {id}"));
     }
-    // hlx:53
-    let revision = previous
-        .as_ref()
-        .and_then(|a| a.get("revision"))
-        .and_then(Json::as_f64)
-        .unwrap_or(0.0) as u64
-        + 1;
-    // hlx:54
+    // hlx:78
+    let revision = next_revision(previous.as_ref())?;
+    // hlx:79
     let event = object(vec![
         ("schema", s("instinct.check-attachment/v1")),
         ("bank_binding", s(binding)),
@@ -318,14 +426,70 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
         ("revision", Json::Num(revision as f64)),
         ("policy", policy),
     ]);
-    // hlx:55
+    // hlx:80
     let p = sidecar(&path);
     let _side = journal::identity_lock(&p)?;
     append(&p, &json_out(&event))?;
     Ok(format!("check attached to {id}"))
-    // hlx:56
+    // hlx:81
 }
-// hlx:57
+// hlx:82
+#[cfg(test)]
+// hlx:83
+mod lifecycle_tests {
+    // hlx:84
+    use super::*;
+    // hlx:85
+    #[test]
+    // hlx:86
+    fn revocation_shape_rejects_malformed_and_unknown_fields() {
+        // hlx:87
+        let good = object(vec![
+            ("schema", s("instinct.check-revocation/v1")),
+            ("bank_binding", s("a".repeat(64))),
+            ("lesson_id", s("in-test")),
+            ("revision", Json::Num(2.0)),
+        ]);
+        // hlx:88
+        assert!(validate_revocation(&good).is_ok());
+        // hlx:89
+        for (key, bad) in [
+            ("revision", Json::Num(0.0)),
+            ("revision", Json::Num(1.5)),
+            ("revision", Json::Num(2147483648.0)),
+            ("bank_binding", s("wrong")),
+            ("lesson_id", s("")),
+        ] {
+            let mut v = good.clone();
+            if let Json::Obj(fields) = &mut v {
+                *fields.iter_mut().find(|(k, _)| k == key).unwrap() = (key.into(), bad);
+            }
+            assert!(validate_revocation(&v).is_err());
+        }
+        // hlx:90
+        let mut extra = good.clone();
+        if let Json::Obj(fields) = &mut extra {
+            fields.push(("ignored".into(), Json::Bool(true)));
+        }
+        assert!(validate_revocation(&extra).is_err());
+        // hlx:91
+    }
+    // hlx:92
+    #[test]
+    // hlx:93
+    fn revision_limits_never_wrap_or_round() {
+        assert_eq!(next_revision(None).unwrap(), 1);
+        for n in [0.0, -1.0, 1.5, 2147483647.0, f64::INFINITY] {
+            assert!(next_revision(Some(&object(vec![("revision", Json::Num(n))]))).is_err());
+        }
+        assert_eq!(
+            next_revision(Some(&object(vec![("revision", Json::Num(2147483646.0))]))).unwrap(),
+            2147483647
+        );
+    }
+    // hlx:94
+}
+// hlx:95
 fn verification_digest(v: &Json) -> String {
     if let Json::Obj(o) = v {
         hash(&canonical(&Json::Obj(
@@ -338,11 +502,11 @@ fn verification_digest(v: &Json) -> String {
         String::new()
     }
 }
-// hlx:58
+// hlx:96
 pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
-    // hlx:59
+    // hlx:97
     let Json::Obj(o) = v else { return None };
-    // hlx:60
+    // hlx:98
     let keys = [
         "schema",
         "adapter",
@@ -359,11 +523,11 @@ pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
         "trusted_quiescent_staging",
         "receipt_sha256",
     ];
-    // hlx:61
+    // hlx:99
     if o.len() != keys.len() || o.iter().any(|(k, _)| !keys.contains(&k.as_str())) {
         return None;
     }
-    // hlx:62
+    // hlx:100
     if text(v, "schema") != "instinct.check-verification/v1"
         || text(v, "adapter") != "artifact-inventory/v1"
         || text(v, "lesson_id") != id
@@ -375,7 +539,7 @@ pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
     {
         return None;
     }
-    // hlx:63
+    // hlx:101
     for k in [
         "lesson_fingerprint",
         "policy_sha256",
@@ -392,22 +556,22 @@ pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
             return None;
         }
     }
-    // hlx:64
+    // hlx:102
     let r = v.get("check_revision")?.as_f64()?;
     if !r.is_finite() || r < 1.0 || r.fract() != 0.0 || r > 2147483647.0 {
         return None;
     }
-    // hlx:65
+    // hlx:103
     if !matches!(v.get("scope"), Some(Json::Obj(_)))
         || text(v, "receipt_sha256") != verification_digest(v)
     {
         return None;
     }
-    // hlx:66
+    // hlx:104
     Some(text(v, "lesson_fingerprint").to_owned())
-    // hlx:67
+    // hlx:105
 }
-// hlx:68
+// hlx:106
 pub(crate) fn hit(
     path: &PathBuf,
     id: &str,
@@ -416,50 +580,54 @@ pub(crate) fn hit(
     root: &str,
     trusted: bool,
 ) -> Result<String, String> {
-    // hlx:69
+    // hlx:107
     if cfg!(not(unix)) {
         return Err(
             "check-verified hits are not supported on this platform; nothing recorded".into(),
         );
     }
-    // hlx:70
+    // hlx:108
     if !trusted || root.is_empty() || key.trim().is_empty() {
         return Err(
             "checked hit requires root, trusted-staging and nonempty outcome-id; nothing recorded"
                 .into(),
         );
     }
-    // hlx:71
+    // hlx:109
     let key = key.trim();
     let _lock = journal::identity_lock(path)?;
     let d = lesson(path, id)?;
-    // hlx:72
+    // hlx:110
     eligibility::scope_check(&d.meta, &eligibility::env_scope(), now_secs())
         .map_err(|r| format!("check scope refused: {r}"))?;
-    // hlx:73
+    // hlx:111
     let a = attachment(path, id)?.ok_or("lesson has no attached check; nothing recorded")?;
-    // hlx:74
+    // hlx:112
     if text(&a, "bank_binding") != bank_binding(path)? {
         return Err(binding_refusal(path, id));
     }
-    // hlx:75
+    // hlx:113
+    if text(&a, "schema") == "instinct.check-revocation/v1" {
+        return Err("check attachment was revoked; explicitly reattach before verification; nothing recorded".into());
+    }
+    // hlx:114
     let fp = fingerprint(&d);
     if text(&a, "lesson_fingerprint") != fp {
         return Err("lesson changed since check attachment; reattach before verification".into());
     }
-    // hlx:76
+    // hlx:115
     if let Some(prior) = d.outcomes.get(key) {
         if *prior != Some(true) {
             return Err("outcome already has a conflicting verdict; nothing recorded".into());
         }
         return Ok(format!("outcome already recorded for {id}"));
     }
-    // hlx:77
+    // hlx:116
     let policy = a.get("policy").ok_or("attachment policy missing")?;
     if hash(policy) != text(&a, "policy_sha256") {
         return Err("attachment fingerprint mismatch".into());
     }
-    // hlx:78
+    // hlx:117
     let mut p = policy.clone();
     if let Json::Obj(o) = &mut p {
         o.retain(|(k, _)| k != "assumptions");
@@ -468,7 +636,7 @@ pub(crate) fn hit(
             object(vec![("trusted_quiescent_staging", Json::Bool(true))]),
         ));
     }
-    // hlx:79
+    // hlx:118
     let (out, error) = observe::observe(root, json_out(&p).as_bytes());
     if error {
         return Err(format!(
@@ -476,12 +644,12 @@ pub(crate) fn hit(
             text(&parse_json(&out)?, "reason")
         ));
     }
-    // hlx:80
+    // hlx:119
     let obs = parse_json(&out)?;
     let Some(Json::Arr(checks)) = obs.get("checks") else {
         return Err("check produced no predicates; nothing recorded".into());
     };
-    // hlx:81
+    // hlx:120
     if text(&obs, "validity") != "observed_snapshot"
         || checks.is_empty()
         || checks
@@ -490,7 +658,7 @@ pub(crate) fn hit(
     {
         return Err("observed check did not pass; nothing recorded".into());
     }
-    // hlx:82
+    // hlx:121
     let mut proof = object(vec![
         ("schema", s("instinct.check-verification/v1")),
         ("adapter", s("artifact-inventory/v1")),
@@ -514,12 +682,12 @@ pub(crate) fn hit(
         ("evidence_origin", s("adapter_observed")),
         ("trusted_quiescent_staging", Json::Bool(true)),
     ]);
-    // hlx:83
+    // hlx:122
     let proof_hash = verification_digest(&proof);
     if let Json::Obj(o) = &mut proof {
         o.push(("receipt_sha256".into(), s(proof_hash)));
     }
-    // hlx:84
+    // hlx:123
     let event = object(vec![
         ("kind", s("hit")),
         ("id", s(id)),
@@ -528,12 +696,12 @@ pub(crate) fn hit(
         ("outcome_id", s(key)),
         ("check_verification", proof),
     ]);
-    // hlx:85
+    // hlx:124
     append(path, &json_out(&event))?;
     Ok(format!("check-verified hit recorded for {id}"))
-    // hlx:86
+    // hlx:125
 }
-// hlx:87
+// hlx:126
 pub(crate) fn provenance(event: &Json, d: &Discovery) -> (u8, String) {
     match event.get("check_verification") {
         None => (0, String::new()),
@@ -543,14 +711,14 @@ pub(crate) fn provenance(event: &Json, d: &Discovery) -> (u8, String) {
         },
     }
 }
-// hlx:88
+// hlx:127
 pub(crate) fn annotate_eval(
     path: &PathBuf,
     mut output: String,
     json_mode: bool,
     since: Option<u64>,
 ) -> Result<String, String> {
-    // hlx:89
+    // hlx:128
     let raw = journal::read(path)?;
     let marker = raw
         .lines()
@@ -559,12 +727,12 @@ pub(crate) fn annotate_eval(
     if !marker {
         return Ok(output);
     }
-    // hlx:90
+    // hlx:129
     let mut total = 0u64;
     let mut verified = 0u64;
     let mut downgraded = 0u64;
     let mut invalid = 0u64;
-    // hlx:91
+    // hlx:130
     for line in raw.lines().filter(|l| !l.trim().is_empty()) {
         let v = parse_json(line)?;
         if let Some(meta) = v.get("check_verification") {
@@ -576,7 +744,7 @@ pub(crate) fn annotate_eval(
             }
         }
     }
-    // hlx:92
+    // hlx:131
     super::super::fold_bank_verified(path, |_, ts, hit, state| {
         if hit && since.is_none_or(|f| ts >= f) {
             total += 1;
@@ -587,7 +755,7 @@ pub(crate) fn annotate_eval(
             }
         }
     })?;
-    // hlx:93
+    // hlx:132
     let summary = object(vec![
         ("schema", s("instinct.verified-feedback-summary/v1")),
         ("claimed_hits", Json::Num((total - verified) as f64)),
@@ -595,7 +763,7 @@ pub(crate) fn annotate_eval(
         ("downgraded_hits", Json::Num(downgraded as f64)),
         ("invalid_records", Json::Num(invalid as f64)),
     ]);
-    // hlx:94
+    // hlx:133
     if json_mode {
         let mut v = parse_json(&output)?;
         if let Json::Obj(o) = &mut v {
@@ -606,5 +774,5 @@ pub(crate) fn annotate_eval(
         output.push_str(&format!("\n\nVerification: {verified} check-verified hits, {} claimed hits; {downgraded} downgraded, {invalid} invalid records.\nA check verifies its predicate under stated assumptions, not causation or authorization.",total-verified));
     }
     Ok(output)
-    // hlx:95
+    // hlx:134
 }

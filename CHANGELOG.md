@@ -4,6 +4,9 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+### Added
+- `instinct check detach --lesson ID --store BANK`: explicitly withdraw an attached policy using an append-only revocation. Future checked hits refuse until reattachment; past observations and ordinary feedback remain unchanged. Older check readers fail closed on the new record.
+
 ## 0.3.5 - 2026-12-02
 
 ### Added

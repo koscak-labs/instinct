@@ -84,7 +84,7 @@ pub use kernel::{evaluate, Mode};
 // hlx:17
 use std::io::Read;
 // hlx:18
-const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  No bank is opened; exit 0 for pass, fail and abstain, exit 2 for an error result.";
+const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
 // hlx:19
 fn usage_error(why: &str) -> String {
     // hlx:20
@@ -156,156 +156,168 @@ pub fn cli(args: &[String]) -> i32 {
         // hlx:48
     }
     // hlx:49
-    // Observation requires an explicit --root grant.
-    // hlx:50
-    if args.first().map(String::as_str) == Some("observe") {
+    if args.first().map(String::as_str) == Some("detach") {
+        // hlx:50
+        return match feedback::detach_cli(&args[1..]) {
+            Ok(s) => {
+                println!("{s}");
+                0
+            }
+            Err(e) => fail(&kernel::error_json(&e)),
+        };
         // hlx:51
-        return observe::cli(&args[1..]);
-        // hlx:52
     }
+    // hlx:52
+    // Observation requires an explicit --root grant.
     // hlx:53
+    if args.first().map(String::as_str) == Some("observe") {
+        // hlx:54
+        return observe::cli(&args[1..]);
+        // hlx:55
+    }
+    // hlx:56
     let is_help = |a: &String| a == "--help" || a == "-h";
-    // hlx:54
+    // hlx:57
     let sub_ok = |a: &String| {
         matches!(
             a.as_str(),
             "validate" | "run" | "explain" | "receipt" | "replay"
         )
     };
-    // hlx:55
+    // hlx:58
     if (args.len() == 1 && is_help(&args[0]))
         || (args.len() == 2 && sub_ok(&args[0]) && is_help(&args[1]))
     {
-        // hlx:56
+        // hlx:59
         println!("{USAGE}");
-        // hlx:57
-        return 0;
-        // hlx:58
-    }
-    // hlx:59
-    let mode = match args.first().map(String::as_str) {
         // hlx:60
-        Some("validate") => Mode::Validate,
+        return 0;
         // hlx:61
-        Some("run") => Mode::Run,
-        // hlx:62
-        Some("explain") => Mode::Explain,
+    }
+    // hlx:62
+    let mode = match args.first().map(String::as_str) {
         // hlx:63
-        Some("receipt") | Some("replay") => Mode::Run,
+        Some("validate") => Mode::Validate,
         // hlx:64
+        Some("run") => Mode::Run,
+        // hlx:65
+        Some("explain") => Mode::Explain,
+        // hlx:66
+        Some("receipt") | Some("replay") => Mode::Run,
+        // hlx:67
         Some(other) if other.starts_with('-') => {
             return fail(&usage_error("expected validate, run or explain first"))
         }
-        // hlx:65
+        // hlx:68
         Some(_) => {
             return fail(&usage_error(
                 "unknown subcommand; expected validate, run or explain",
             ))
         }
-        // hlx:66
+        // hlx:69
         None => {
             return fail(&usage_error(
                 "missing subcommand; expected validate, run or explain",
             ))
-        } // hlx:67
+        } // hlx:70
     };
-    // hlx:68
+    // hlx:71
     let mut input: Option<String> = None;
-    // hlx:69
+    // hlx:72
     let mut i = 1;
-    // hlx:70
+    // hlx:73
     while i < args.len() {
-        // hlx:71
+        // hlx:74
         let a = &args[i];
-        // hlx:72
+        // hlx:75
         let value = if a == "--input" {
-            // hlx:73
+            // hlx:76
             i += 1;
-            // hlx:74
+            // hlx:77
             match args.get(i) {
-                // hlx:75
+                // hlx:78
                 Some(v) if v == "-" || !v.starts_with("--") => v.clone(),
-                // hlx:76
+                // hlx:79
                 _ => return fail(&usage_error("--input needs a file path or -")),
-                // hlx:77
+                // hlx:80
             }
-        // hlx:78
+        // hlx:81
         } else if let Some(v) = a.strip_prefix("--input=") {
-            // hlx:79
+            // hlx:82
             v.to_string()
-        // hlx:80
+        // hlx:83
         } else if a.starts_with('-') && a != "-" {
-            // hlx:81
-            return fail(&usage_error("unknown option (only --input is accepted; --help is only accepted as `check --help` or `check SUBCOMMAND --help`)"));
-        // hlx:82
-        } else {
-            // hlx:83
-            return fail(&usage_error("unexpected positional argument"));
             // hlx:84
-        };
+            return fail(&usage_error("unknown option (only --input is accepted; --help is only accepted as `check --help` or `check SUBCOMMAND --help`)"));
         // hlx:85
-        if input.is_some() {
+        } else {
             // hlx:86
-            return fail(&usage_error("--input given more than once"));
+            return fail(&usage_error("unexpected positional argument"));
             // hlx:87
-        }
+        };
         // hlx:88
+        if input.is_some() {
+            // hlx:89
+            return fail(&usage_error("--input given more than once"));
+            // hlx:90
+        }
+        // hlx:91
         input = Some(value);
-        // hlx:89
-        i += 1;
-        // hlx:90
-    }
-    // hlx:91
-    let path = match input {
         // hlx:92
-        Some(p) if !p.is_empty() => p,
+        i += 1;
         // hlx:93
+    }
+    // hlx:94
+    let path = match input {
+        // hlx:95
+        Some(p) if !p.is_empty() => p,
+        // hlx:96
         _ => return fail(&usage_error("--input FILE|- is required")),
-        // hlx:94
+        // hlx:97
     };
-    // hlx:95
+    // hlx:98
     let max = if args[0] == "replay" {
         json::MAX_BYTES + json::REPLAY_EXTRA_BYTES
     } else {
         json::MAX_BYTES
     };
-    // hlx:96
+    // hlx:99
     let bytes = match read_input_capped(&path, max) {
-        // hlx:97
+        // hlx:100
         Ok(b) => b,
-        // hlx:98
-        Err(e) => return fail(&kernel::error_json(&e)),
-        // hlx:99
-    };
-    // hlx:100
-    let (out, is_error) = match args[0].as_str() {
         // hlx:101
-        "receipt" => receipt::create(&bytes),
+        Err(e) => return fail(&kernel::error_json(&e)),
         // hlx:102
-        "replay" => receipt::replay(&bytes),
-        // hlx:103
-        _ => evaluate(mode, &bytes),
-        // hlx:104
     };
-    // hlx:105
-    println!("{out}");
-    // hlx:106
-    if is_error {
+    // hlx:103
+    let (out, is_error) = match args[0].as_str() {
+        // hlx:104
+        "receipt" => receipt::create(&bytes),
+        // hlx:105
+        "replay" => receipt::replay(&bytes),
+        // hlx:106
+        _ => evaluate(mode, &bytes),
         // hlx:107
-        2
+    };
     // hlx:108
-    } else {
-        // hlx:109
-        0
+    println!("{out}");
+    // hlx:109
+    if is_error {
         // hlx:110
-    }
+        2
     // hlx:111
-}
-// hlx:112
-fn fail(json: &str) -> i32 {
-    // hlx:113
-    println!("{json}");
+    } else {
+        // hlx:112
+        0
+        // hlx:113
+    }
     // hlx:114
+}
+// hlx:115
+fn fail(json: &str) -> i32 {
+    // hlx:116
+    println!("{json}");
+    // hlx:117
     2
-    // hlx:115
+    // hlx:118
 }
