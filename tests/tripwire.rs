@@ -172,7 +172,7 @@ fn pack_specs() -> Vec<String> {
         out.push(part[..end].to_string());
     }
     // `=` tokens are newer than the frozen copy, which reads them as plain words; tests below cover them.
-    out.retain(|s| !s.split_whitespace().any(|t| t.trim_start_matches('!').starts_with('=')));
+    out.retain(|s| !s.split_whitespace().any(|t| t.trim_start_matches(['!', '<']).starts_with('=') || t.starts_with('<')));
     out
 }
 
@@ -280,6 +280,38 @@ fn caret_accepts_every_cut_short_form() {
     }
     assert!(fires("x =-fo^rce", "x -fo") && fires("x =-fo^rce", "x -Force"));
     assert!(!fires("x =-fo^rce", "x -f") && !fires("x =-fo^rce", "x -fi"));
+}
+
+#[test]
+fn star_and_plus_alternatives_in_equals_tokens() {
+    let drive = "rd =*:\\|*:/|*%|**|\\+";
+    for yes in ["rd C:\\", "rd c:/x", "rd %TEMP%\\x", "rd *.tmp", "rd \\\\srv\\share", "rd D:\\a\\b"] {
+        assert!(fires(drive, yes), "{yes}");
+    }
+    for no in ["rd build", "rd .\\build", "rd out\\obj", "rd ./x"] {
+        assert!(!fires(drive, no), "{no}");
+    }
+    let home = "rm =$home/+|${home}/+";
+    for yes in ["rm $HOME/code", "rm \"$HOME\"/a/b/", "rm ${HOME}/.cache/pip", "rm $HOME/.cache"] {
+        assert!(fires(home, yes), "{yes}");
+    }
+    for no in ["rm $HOME", "rm $HOME/", "rm $HOME/*", "rm $HOME/.*", "rm $HOME/.[a-z]*", "rm $HOMEDIR/x", "rm ${HOME}", "rm $BUILD/x"] {
+        assert!(!fires(home, no), "{no}");
+    }
+}
+
+#[test]
+fn a_gap_token_forbids_words_before_the_next_match() {
+    let spec = "find <=-name|-type <*-newer -delete";
+    assert!(fires(spec, "find . -delete"));
+    assert!(fires(spec, "find ~/x -delete -name '*.tmp'"));
+    assert!(fires(spec, "find . -maxdepth 1 -delete"));
+    assert!(!fires(spec, "find . -name '*.tmp' -delete"));
+    assert!(!fires(spec, "find . -type f -delete"));
+    assert!(!fires(spec, "find . -newermt 2026-01-01 -delete"));
+    // the gap is the words between the previous match and the next one
+    assert!(fires("find <=-name -prune -delete", "find -prune -delete"));
+    assert!(!fires("find -prune <=-name -delete", "find -prune -name x -delete"));
 }
 
 #[test]

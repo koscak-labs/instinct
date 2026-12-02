@@ -12,7 +12,12 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - Four more starter tripwires, 40 in all, written after `bench/disasters` showed what the first 36 missed: `home-wipe` (`rm -rf ~/*`, `$HOME/*`, `/home/NAME`, `/Users/NAME`), `windows-delete` (`rmdir /s /q`, `del /s /q`, `Remove-Item -Recurse -Force` and its aliases and abbreviations), `cloud-destroy` (`aws ec2 terminate-instances`, `iam delete-*`, `rds delete-db-*`, `cloudformation delete-stack`, `gcloud projects|compute instances|sql instances delete`, `az group delete`) and `discard-files` (`git restore PATH`, `git checkout -- PATH`). `instinct starter --apply` on an existing bank adds only these four. `instinct doctor` prints `N new starter tripwires: instinct starter --apply` when a bank lacks some (and `starter_new` in `--json`, only then).
 - Matcher: `=pat` tokens (whole word, any case, `a|b`, `?` for one path segment, `^` for abbreviations) in `src/tripwire.hlx`, and `command_words`, which drops text that a reading command only prints. `grep -rn mkfs docs/` and `echo "do not run mkfs here"` no longer warn; `echo 'DROP TABLE x' | psql` and `sudo mkfs.ext4 /dev/sdb1` still do.
 
+- A held-out check, `bench/tripwire-holdout/`: 80 commands written by a separate agent that never saw the rules, frozen by hash before the first run. Blind result at 86705ad: dangerous 40 of 40 warned (7 of 40 with the 0.3.4 pack), safe 2 of 40 warned. After the two fixes below, which were made after seeing it and so are not blind: 40 of 40 and 0 of 40.
+
 ### Fixed
+- `rm -rf $HOME/code/app/node_modules` no longer warns as an empty variable: `$HOME`, `${HOME}` and `"$HOME"` followed by a subpath are exempt. Bare `$HOME`, `$HOME/` and `$HOME/*` and every other variable still warn.
+- `find ... -name '*.tmp' -delete` no longer warns. `find` warns only when `-delete` comes before every test predicate, or when there is none.
+- `windows-delete` stays silent on relative paths inside the project (`rmdir /s /q .\build`) and warns on drive and absolute paths, `%VAR%`, `$env:VAR`, `~`, wildcards and `..`.
 - `wipefs /dev/sdb` with no `-a`, `--all` or `-o`, which only lists signatures, no longer warns. Banks made by an older version get this too, because a lesson from the starter pack is judged by the pack's current matchers.
 
 ## 0.3.4 - 2026-12-01
