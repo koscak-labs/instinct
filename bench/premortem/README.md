@@ -37,8 +37,8 @@ To run new model trials, build the local binary and use a Claude Code installati
 ```sh
 cargo build --locked
 python3 bench/premortem/run.py --binary target/debug/instinct --out /tmp/instinct-warning-01
-python3 bench/premortem/evidence/run.py --binary target/debug/instinct --out /tmp/instinct-evidence-01
-python3 bench/premortem/evidence/run.py --binary target/debug/instinct --out /tmp/instinct-evidence-02 --reverse-order
+python3 bench/premortem/evidence/trial.py --binary target/debug/instinct --out /tmp/instinct-evidence-01
+python3 bench/premortem/evidence/trial.py --binary target/debug/instinct --out /tmp/instinct-evidence-02 --reverse-order
 ```
 
 The first warning block used the CLI packet at revision `4087311`; after peer review, the prototype added the full applicability cue. The two emitted packets grew from 267 to 312 bytes. Those larger warning packets have not been retested with a model. The attachments in the evidence block and repeat were byte-identical for each case. The first warning launch also exposed a native file-tool isolation issue. Its five completed arms were discarded before restarting with a case-only tool; the reported 54 sessions exclude that launch.
