@@ -16,7 +16,7 @@ TAA # pub(crate) mod feedback;
 TAA # pub(crate) mod mcp;
 TAA # pub use kernel::{evaluate, Mode};
 TAA # use std::io::Read;
-TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  No bank is opened; exit 0 for pass, fail and abstain, exit 2 for an error result.";
+TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
 TAA # fn usage_error(why: &str) -> String {
 TAA #     kernel::error_json(&format!("usage: {why}"))
 TAA # }
@@ -46,6 +46,9 @@ TAA # /// Runs the subcommand and returns the process exit code. Output goes to 
 TAA # pub fn cli(args: &[String]) -> i32 {
 TAA #     if args.first().map(String::as_str) == Some("attach") {
 TAA #         return match feedback::attach_cli(&args[1..]) { Ok(s) => { println!("{s}"); 0 }, Err(e) => fail(&kernel::error_json(&e)) };
+TAA #     }
+TAA #     if args.first().map(String::as_str) == Some("detach") {
+TAA #         return match feedback::detach_cli(&args[1..]) { Ok(s) => { println!("{s}"); 0 }, Err(e) => fail(&kernel::error_json(&e)) };
 TAA #     }
 TAA #     // Observation requires an explicit --root grant.
 TAA #     if args.first().map(String::as_str) == Some("observe") {

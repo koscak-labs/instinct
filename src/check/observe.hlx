@@ -273,7 +273,11 @@ TAA #     }
 TAA #     // Lexical check on the RAW string: Path::components() silently drops `.`, repeated and trailing separators, and the
 TAA #     // OS resolves a trailing slash through a final symlink, so none of that may reach symlink_metadata.
 TAA #     let sep = |c: char| c == '/' || (cfg!(windows) && c == '\\');
-TAA #     if root.len() > 1 && root.ends_with(sep) {
+TAA #     // A filesystem root has no parent (including Windows drive/verbatim/UNC roots).
+TAA #     // Still reject doubled trailing separators that components() would normalize away.
+TAA #     let filesystem_root = p.parent().is_none()
+TAA #         && !root.strip_suffix(sep).is_some_and(|prefix| prefix.ends_with(sep));
+TAA #     if root.len() > 1 && root.ends_with(sep) && !filesystem_root {
 TAA #         return Err("usage: --root must not end with a separator".to_string());
 TAA #     }
 TAA #     if root.split(sep).skip(1).any(|c| c.is_empty() && root.len() > 1) && !cfg!(windows) {
