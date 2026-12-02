@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- MCP setup for Windsurf, Warp and Crush in `docs/connect.md`, `AGENTS.md` and the README, checked against each tool's official docs (not run live). `instinct doctor` now also reports Windsurf (`~/.codeium/windsurf/mcp_config.json`, `~/.config/devin/mcp_config.json`) and Warp (`~/.warp/.mcp.json`), read-only; `--json` gains two harness entries.
 - `instinct check compose --input FILE|-`: compile up to 16 supplied checks into a conjunction for the existing evaluator, with isolated fact names, all required conditions, and intersected scope constraints. No evaluation, observation or authorization is performed by composition.
 - `instinct check detach --lesson ID --store BANK`: explicitly withdraw an attached policy using an append-only revocation. Future checked hits refuse until reattachment; past observations and ordinary feedback remain unchanged. Older check readers fail closed on the new record.
 

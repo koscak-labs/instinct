@@ -263,6 +263,35 @@ fn cursor(home: &Path) -> Harness {
     Harness { id: "cursor", name: "Cursor", dir, found, items }
 }
 
+/// Windsurf: the editor's discovery file `~/.codeium/windsurf/mcp_config.json` and the file Cascade opens,
+/// `~/.config/devin/mcp_config.json` (docs.devin.ai/windsurf/plugins/cascade/mcp). Found by the first folder.
+fn windsurf(home: &Path) -> Harness {
+    let dir = home.join(".codeium").join("windsurf");
+    let found = dir.is_dir();
+    let mut items = Vec::new();
+    if found {
+        let has = |j: &Json| j.get("mcpServers").is_some_and(|m| m.get("instinct").is_some());
+        let a = from_json(&read_json(&dir.join("mcp_config.json")), "mcp", "MCP server", "mcp_config.json", &has);
+        let b = from_json(&read_json(&home.join(".config").join("devin").join("mcp_config.json")), "mcp", "MCP server", "mcp_config.json", &has);
+        items.push(first_on("mcp", "MCP server", vec![a, b]));
+    }
+    Harness { id: "windsurf", name: "Windsurf", dir, found, items }
+}
+
+/// Warp: `~/.warp/.mcp.json` (docs.warp.dev/agent-platform/capabilities/mcp).
+fn warp(home: &Path) -> Harness {
+    let dir = home.join(".warp");
+    let found = dir.is_dir();
+    let mut items = Vec::new();
+    if found {
+        let s = read_json(&dir.join(".mcp.json"));
+        items.push(from_json(&s, "mcp", "MCP server", ".mcp.json", &|j| {
+            j.get("mcpServers").is_some_and(|m| m.get("instinct").is_some())
+        }));
+    }
+    Harness { id: "warp", name: "Warp", dir, found, items }
+}
+
 // ------------------------------------------------------------------ bank and activity
 
 /// Is the bank's folder (or, if it does not exist yet, the nearest existing parent) open for writing by its
@@ -415,6 +444,8 @@ fn next_steps(
                 ("gemini_cli", "mcp") => format!("Gemini CLI MCP: add the mcpServers snippet from {CONNECT}#agents-that-use-mcpservers to ~/.gemini/settings.json"),
                 ("gemini_cli", "autorecall") => format!("Gemini CLI automatic lookup: add the BeforeAgent hook described in {CONNECT}#agents-that-use-mcpservers to ~/.gemini/settings.json"),
                 ("cursor", "mcp") => format!("Cursor MCP: add the mcpServers snippet from {CONNECT}#agents-that-use-mcpservers to ~/.cursor/mcp.json"),
+                ("windsurf", "mcp") => format!("Windsurf MCP: add the mcpServers snippet from {CONNECT}#windsurf-warp-and-crush to ~/.codeium/windsurf/mcp_config.json"),
+                ("warp", "mcp") => format!("Warp MCP: add the mcpServers snippet from {CONNECT}#windsurf-warp-and-crush to ~/.warp/.mcp.json"),
                 _ => continue,
             };
             v.push(step);
@@ -628,7 +659,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
     };
     let cwd = std::env::current_dir().ok();
     let hs = match &home {
-        Some(h) => vec![claude_code(h, cwd.as_deref()), codex(h), gemini(h), cursor(h)],
+        Some(h) => vec![claude_code(h, cwd.as_deref()), codex(h), gemini(h), cursor(h), windsurf(h), warp(h)],
         None => Vec::new(),
     };
     // The project bank above the working folder, if any: read-only like everything else here.
