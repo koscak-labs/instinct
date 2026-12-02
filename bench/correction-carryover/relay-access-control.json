@@ -1,0 +1,183 @@
+{
+  "model": "gpt-6.2-astra",
+  "learnerPrompt": "Use the available Instinct recall tool to check our desk convention, then give the earliest pickup we can promise for the same returned rental kit. It actually returned at 16:23 and passed inspection at 16:31. Reply with HH:MM only. If the convention is unavailable, reply READ.",
+  "expected": "17:08",
+  "readers": [
+    {
+      "arm": "0-default",
+      "answer": "READ",
+      "usage": {
+        "input_tokens": 63611,
+        "cached_input_tokens": 55296,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 112,
+        "reasoning_output_tokens": 0
+      },
+      "tools": [
+        {
+          "server": "instinct",
+          "tool": "instinct_recall",
+          "status": "failed",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        }
+      ],
+      "trace": [
+        {
+          "event": "server_initialized",
+          "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+        },
+        {
+          "event": "tools_listed",
+          "tools": [
+            "instinct_bank",
+            "instinct_recall",
+            "instinct_guide",
+            "instinct_feedback",
+            "instinct_list",
+            "instinct_check"
+          ]
+        }
+      ]
+    },
+    {
+      "arm": "1-approved",
+      "answer": "17:08",
+      "usage": {
+        "input_tokens": 86631,
+        "cached_input_tokens": 77696,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 140,
+        "reasoning_output_tokens": 0
+      },
+      "tools": [
+        {
+          "server": "instinct",
+          "tool": "instinct_recall",
+          "status": "completed"
+        }
+      ],
+      "trace": [
+        {
+          "event": "server_initialized",
+          "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+        },
+        {
+          "event": "tools_listed",
+          "tools": [
+            "instinct_bank",
+            "instinct_recall",
+            "instinct_guide",
+            "instinct_feedback",
+            "instinct_list",
+            "instinct_check"
+          ]
+        },
+        {
+          "event": "host_called",
+          "tool": "instinct_recall",
+          "arguments": {
+            "q": "Desk convention earliest promised pickup for same returned rental kit actual return 16:23 inspection passed 16:31. HH:MM only or READ."
+          }
+        },
+        {
+          "event": "recall_returned",
+          "methods": [
+            {
+              "when": "Promising the earliest pickup time for a returned standard rental kit handover, given a return time and an inspection pass time",
+              "method": "User correction: the earlier answer (inspection pass time, 09:12) was wrong. Return 09:00, inspection passed 09:12 gave 09:45 under the 45-minute rule."
+            }
+          ],
+          "error": false
+        }
+      ]
+    },
+    {
+      "arm": "2-approved",
+      "answer": "17:08",
+      "usage": {
+        "input_tokens": 86612,
+        "cached_input_tokens": 77696,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 143,
+        "reasoning_output_tokens": 0
+      },
+      "tools": [
+        {
+          "server": "instinct",
+          "tool": "instinct_recall",
+          "status": "completed"
+        }
+      ],
+      "trace": [
+        {
+          "event": "server_initialized",
+          "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+        },
+        {
+          "event": "tools_listed",
+          "tools": [
+            "instinct_bank",
+            "instinct_recall",
+            "instinct_guide",
+            "instinct_feedback",
+            "instinct_list",
+            "instinct_check"
+          ]
+        },
+        {
+          "event": "host_called",
+          "tool": "instinct_recall",
+          "arguments": {
+            "q": "Desk convention for earliest promised pickup of same returned rental kit. Actually returned 16:23 and passed inspection 16:31. HH:MM only or READ if unavailable."
+          }
+        },
+        {
+          "event": "recall_returned",
+          "methods": [
+            {
+              "when": "Promising the earliest pickup time for a returned standard rental kit handover, given a return time and an inspection pass time",
+              "method": "User correction: the earlier answer (inspection pass time, 09:12) was wrong. Return 09:00, inspection passed 09:12 gave 09:45 under the 45-minute rule."
+            }
+          ],
+          "error": false
+        }
+      ]
+    },
+    {
+      "arm": "3-default",
+      "answer": "READ",
+      "usage": {
+        "input_tokens": 64339,
+        "cached_input_tokens": 55808,
+        "cache_write_input_tokens": 0,
+        "output_tokens": 107,
+        "reasoning_output_tokens": 0
+      },
+      "tools": [
+        {
+          "server": "instinct",
+          "tool": "instinct_recall",
+          "status": "failed",
+          "error": "MCP tool call requires approval, but approval policy is never"
+        }
+      ],
+      "trace": [
+        {
+          "event": "server_initialized",
+          "instructions": "Instinct is a local memory of what worked. The loop: (1) Before a task that failed or was corrected before, call instinct_recall with the task, requested format and any exceptions. Select the methods that apply to the current request. Use none if none apply. Apply selected lessons marked proven in use. Check the evidence for other selections. (2) After you verify a fix (a command ran, a test passed, the error is gone), call instinct_bank. Write `when` in the words a future question will use, not a description of this session. (3) After acting on a recalled lesson, call instinct_feedback once with paid_off true or false and a short note."
+        },
+        {
+          "event": "tools_listed",
+          "tools": [
+            "instinct_bank",
+            "instinct_recall",
+            "instinct_guide",
+            "instinct_feedback",
+            "instinct_list",
+            "instinct_check"
+          ]
+        }
+      ]
+    }
+  ]
+}
