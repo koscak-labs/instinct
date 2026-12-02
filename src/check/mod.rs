@@ -60,7 +60,7 @@ fn _nw_net(c: std::process::Command) -> std::process::Command {
 // hlx:5
 #[allow(dead_code)]
 // hlx:6
-mod json;
+pub(crate) mod json;
 // hlx:7
 #[allow(dead_code)]
 // hlx:8

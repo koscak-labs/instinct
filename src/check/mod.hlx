@@ -3,7 +3,7 @@ TAA # // `instinct check`: scoped deterministic checks. The pure kernel (`kernel
 TAA # // (`*.hlx`, exported to the sibling `.rs` files); this file is only the CLI adapter, the one place that reads input.
 TAA # // Pure operations open no bank. Explicit attach writes only its private sidecar; no operation grants authority.
 TAA # #[allow(dead_code)]
-TAA # mod json;
+TAA # pub(crate) mod json;
 TAA # #[allow(dead_code)]
 TAA # mod kernel;
 TAA # mod observe;
