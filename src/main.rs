@@ -1960,11 +1960,17 @@ fn cline_workspace(event: &Json) -> Result<Option<&str>, ()> {
             let cwd = std::env::current_dir().ok();
             roots.iter().filter_map(Json::as_str).find(|root| {
                 let path = Path::new(root);
-                path.is_absolute() && (roots.len() == 1 || Some(path) == cwd.as_deref())
+                path.is_absolute() && (roots.len() == 1 || same_dir(path, cwd.as_deref()))
             }).map(Some).ok_or(())
         }
         _ => Err(()),
     }
+}
+
+/// getcwd returns the resolved path (macOS reports /private/var for /var), so compare resolved paths.
+fn same_dir(root: &Path, cwd: Option<&Path>) -> bool {
+    let Some(cwd) = cwd else { return false };
+    root == cwd || matches!((root.canonicalize(), cwd.canonicalize()), (Ok(a), Ok(b)) if a == b)
 }
 
 fn cline_reply(text: &str) -> String {
