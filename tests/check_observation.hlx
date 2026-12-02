@@ -1,0 +1,1819 @@
+# Independent acceptance tests for docs/check-observation-wire.md (instinct check observe); every line is literal Rust via TAG.
+# Source of truth for tests/check_observation.rs: regenerate with  /home/yin/bin/hxc export-rust tests/check_observation.hlx
+TAG # #[cfg(unix)]
+TAG # mod obs {
+TAG # use std::io::Write;
+TAG # use std::path::{Path, PathBuf};
+TAG # use std::process::{Command, Stdio};
+TAG # use std::sync::atomic::{AtomicUsize, Ordering};
+TAG # use std::time::Duration;
+TAG # fn bin() -> &'static str {
+TAG #     env!("CARGO_BIN_EXE_instinct")
+TAG # }
+TAG # // ---------------------------------------------------------------- minimal JSON reader for the outputs
+TAG # #[derive(Debug, Clone, PartialEq)]
+TAG # enum J {
+TAG #     Null,
+TAG #     Bool(bool),
+TAG #     Num(String),
+TAG #     Str(String),
+TAG #     Arr(Vec<J>),
+TAG #     Obj(Vec<(String, J)>),
+TAG # }
+TAG # impl J {
+TAG #     fn get(&self, k: &str) -> Option<&J> {
+TAG #         match self {
+TAG #             J::Obj(v) => v.iter().find(|(a, _)| a == k).map(|(_, b)| b),
+TAG #             _ => None,
+TAG #         }
+TAG #     }
+TAG #     fn as_str(&self) -> Option<&str> {
+TAG #         match self {
+TAG #             J::Str(s) => Some(s),
+TAG #             _ => None,
+TAG #         }
+TAG #     }
+TAG # }
+TAG # struct P<'a> {
+TAG #     b: &'a [u8],
+TAG #     i: usize,
+TAG # }
+TAG # impl<'a> P<'a> {
+TAG #     fn ws(&mut self) {
+TAG #         while self.i < self.b.len() && matches!(self.b[self.i], b' ' | b'\n' | b'\t' | b'\r') {
+TAG #             self.i += 1;
+TAG #         }
+TAG #     }
+TAG #     fn lit(&mut self, w: &str, v: J) -> Result<J, String> {
+TAG #         if self.b[self.i..].starts_with(w.as_bytes()) {
+TAG #             self.i += w.len();
+TAG #             Ok(v)
+TAG #         } else {
+TAG #             Err(format!("bad literal at {}", self.i))
+TAG #         }
+TAG #     }
+TAG #     fn hex4(&mut self) -> Result<u32, String> {
+TAG #         let h = self.b.get(self.i..self.i + 4).ok_or("short \\u")?;
+TAG #         let h = std::str::from_utf8(h).map_err(|e| e.to_string())?;
+TAG #         self.i += 4;
+TAG #         u32::from_str_radix(h, 16).map_err(|e| e.to_string())
+TAG #     }
+TAG #     fn string(&mut self) -> Result<String, String> {
+TAG #         if self.b.get(self.i) != Some(&b'"') {
+TAG #             return Err(format!("expected string at {}", self.i));
+TAG #         }
+TAG #         self.i += 1;
+TAG #         let mut out: Vec<u8> = Vec::new();
+TAG #         loop {
+TAG #             let c = *self.b.get(self.i).ok_or("unterminated string")?;
+TAG #             self.i += 1;
+TAG #             match c {
+TAG #                 b'"' => return String::from_utf8(out).map_err(|e| e.to_string()),
+TAG #                 b'\\' => {
+TAG #                     let e = *self.b.get(self.i).ok_or("bad escape")?;
+TAG #                     self.i += 1;
+TAG #                     let ch = match e {
+TAG #                         b'"' => '"',
+TAG #                         b'\\' => '\\',
+TAG #                         b'/' => '/',
+TAG #                         b'b' => '\u{8}',
+TAG #                         b'f' => '\u{c}',
+TAG #                         b'n' => '\n',
+TAG #                         b'r' => '\r',
+TAG #                         b't' => '\t',
+TAG #                         b'u' => {
+TAG #                             let hi = self.hex4()?;
+TAG #                             if (0xD800..0xDC00).contains(&hi) {
+TAG #                                 if self.b.get(self.i) != Some(&b'\\') || self.b.get(self.i + 1) != Some(&b'u') {
+TAG #                                     return Err("lone surrogate".into());
+TAG #                                 }
+TAG #                                 self.i += 2;
+TAG #                                 let lo = self.hex4()?;
+TAG #                                 char::from_u32(0x10000 + ((hi - 0xD800) << 10) + (lo.wrapping_sub(0xDC00)))
+TAG #                                     .ok_or("bad pair")?
+TAG #                             } else {
+TAG #                                 char::from_u32(hi).ok_or("lone surrogate")?
+TAG #                             }
+TAG #                         }
+TAG #                         _ => return Err("bad escape".into()),
+TAG #                     };
+TAG #                     let mut buf = [0u8; 4];
+TAG #                     out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+TAG #                 }
+TAG #                 _ => out.push(c),
+TAG #             }
+TAG #         }
+TAG #     }
+TAG #     fn val(&mut self) -> Result<J, String> {
+TAG #         self.ws();
+TAG #         match self.b.get(self.i).copied() {
+TAG #             None => Err("eof".into()),
+TAG #             Some(b'{') => {
+TAG #                 self.i += 1;
+TAG #                 let mut v = Vec::new();
+TAG #                 self.ws();
+TAG #                 if self.b.get(self.i) == Some(&b'}') {
+TAG #                     self.i += 1;
+TAG #                     return Ok(J::Obj(v));
+TAG #                 }
+TAG #                 loop {
+TAG #                     self.ws();
+TAG #                     let k = self.string()?;
+TAG #                     self.ws();
+TAG #                     if self.b.get(self.i) != Some(&b':') {
+TAG #                         return Err("expected colon".into());
+TAG #                     }
+TAG #                     self.i += 1;
+TAG #                     let x = self.val()?;
+TAG #                     v.push((k, x));
+TAG #                     self.ws();
+TAG #                     match self.b.get(self.i) {
+TAG #                         Some(b',') => self.i += 1,
+TAG #                         Some(b'}') => {
+TAG #                             self.i += 1;
+TAG #                             return Ok(J::Obj(v));
+TAG #                         }
+TAG #                         _ => return Err("bad object".into()),
+TAG #                     }
+TAG #                 }
+TAG #             }
+TAG #             Some(b'[') => {
+TAG #                 self.i += 1;
+TAG #                 let mut v = Vec::new();
+TAG #                 self.ws();
+TAG #                 if self.b.get(self.i) == Some(&b']') {
+TAG #                     self.i += 1;
+TAG #                     return Ok(J::Arr(v));
+TAG #                 }
+TAG #                 loop {
+TAG #                     v.push(self.val()?);
+TAG #                     self.ws();
+TAG #                     match self.b.get(self.i) {
+TAG #                         Some(b',') => self.i += 1,
+TAG #                         Some(b']') => {
+TAG #                             self.i += 1;
+TAG #                             return Ok(J::Arr(v));
+TAG #                         }
+TAG #                         _ => return Err("bad array".into()),
+TAG #                     }
+TAG #                 }
+TAG #             }
+TAG #             Some(b'"') => Ok(J::Str(self.string()?)),
+TAG #             Some(b't') => self.lit("true", J::Bool(true)),
+TAG #             Some(b'f') => self.lit("false", J::Bool(false)),
+TAG #             Some(b'n') => self.lit("null", J::Null),
+TAG #             Some(_) => {
+TAG #                 let st = self.i;
+TAG #                 while self.i < self.b.len() && matches!(self.b[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+TAG #                     self.i += 1;
+TAG #                 }
+TAG #                 if st == self.i {
+TAG #                     return Err(format!("unexpected byte at {st}"));
+TAG #                 }
+TAG #                 Ok(J::Num(String::from_utf8_lossy(&self.b[st..self.i]).into_owned()))
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # fn parse_json(s: &str) -> Result<J, String> {
+TAG #     let mut p = P { b: s.as_bytes(), i: 0 };
+TAG #     let v = p.val()?;
+TAG #     p.ws();
+TAG #     if p.i != p.b.len() {
+TAG #         return Err("trailing data".into());
+TAG #     }
+TAG #     Ok(v)
+TAG # }
+TAG # fn to_s(j: &J) -> String {
+TAG #     match j {
+TAG #         J::Null => "null".into(),
+TAG #         J::Bool(b) => b.to_string(),
+TAG #         J::Num(n) => n.clone(),
+TAG #         J::Str(s) => format!("{s:?}"),
+TAG #         J::Arr(v) => format!("[{}]", v.iter().map(to_s).collect::<Vec<_>>().join(",")),
+TAG #         J::Obj(v) => format!("{{{}}}", v.iter().map(|(k, x)| format!("{k:?}:{}", to_s(x))).collect::<Vec<_>>().join(",")),
+TAG #     }
+TAG # }
+TAG # use std::ffi::OsStr;
+TAG # use std::os::unix::ffi::OsStrExt;
+TAG # use std::os::unix::fs::PermissionsExt;
+TAG # // ---------------------------------------------------------------- isolated environment with a staging area
+TAG # struct Out {
+TAG #     code: Option<i32>,
+TAG #     out: Vec<u8>,
+TAG #     err: Vec<u8>,
+TAG # }
+TAG # impl Out {
+TAG #     fn text(&self) -> String {
+TAG #         String::from_utf8_lossy(&self.out).into_owned()
+TAG #     }
+TAG # }
+TAG # fn fnv(b: &[u8]) -> u64 {
+TAG #     let mut h = 0xcbf29ce484222325u64;
+TAG #     for x in b {
+TAG #         h ^= *x as u64;
+TAG #         h = h.wrapping_mul(0x100000001b3);
+TAG #     }
+TAG #     h
+TAG # }
+TAG # // never follows a symlink: links are recorded by their own target text, directories and files with their mode bits
+TAG # fn walk(base: &Path, dir: &Path, acc: &mut Vec<String>) {
+TAG #     let mut ents: Vec<_> = match std::fs::read_dir(dir) {
+TAG #         Ok(r) => r.filter_map(|e| e.ok()).collect(),
+TAG #         Err(_) => return,
+TAG #     };
+TAG #     ents.sort_by_key(|e| e.file_name());
+TAG #     for e in ents {
+TAG #         let p = e.path();
+TAG #         let rel = p.strip_prefix(base).unwrap().to_string_lossy().into_owned();
+TAG #         let md = match std::fs::symlink_metadata(&p) {
+TAG #             Ok(m) => m,
+TAG #             Err(_) => continue,
+TAG #         };
+TAG #         let mode = md.permissions().mode();
+TAG #         let ft = md.file_type();
+TAG #         if ft.is_symlink() {
+TAG #             acc.push(format!("l {rel} {:?}", std::fs::read_link(&p).ok()));
+TAG #         } else if ft.is_dir() {
+TAG #             acc.push(format!("d {rel} {mode:o}"));
+TAG #             walk(base, &p, acc);
+TAG #         } else if ft.is_file() {
+TAG #             let b = std::fs::read(&p).unwrap_or_default();
+TAG #             acc.push(format!("f {rel} {mode:o} {} {:x}", b.len(), fnv(&b)));
+TAG #         } else {
+TAG #             acc.push(format!("o {rel} {mode:o}"));
+TAG #         }
+TAG #     }
+TAG # }
+TAG # fn unlock(dir: &Path) {
+TAG #     if let Ok(md) = std::fs::symlink_metadata(dir) {
+TAG #         if md.file_type().is_dir() {
+TAG #             let _ = std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o755));
+TAG #             if let Ok(r) = std::fs::read_dir(dir) {
+TAG #                 for e in r.filter_map(|e| e.ok()) {
+TAG #                     unlock(&e.path());
+TAG #                 }
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # struct Env {
+TAG #     root: PathBuf,
+TAG # }
+TAG # impl Env {
+TAG #     fn new(name: &str) -> Env {
+TAG #         static N: AtomicUsize = AtomicUsize::new(0);
+TAG #         #[cfg(target_os = "macos")]
+TAG #         let base = PathBuf::from("/tmp"); // short Unix socket path; also exercises the system alias
+TAG #         #[cfg(not(target_os = "macos"))]
+TAG #         let base = std::env::temp_dir();
+TAG #         let root = base.join(format!(
+TAG #             "icobs-{}-{}-{name}",
+TAG #             std::process::id(),
+TAG #             N.fetch_add(1, Ordering::Relaxed)
+TAG #         ));
+TAG #         let _ = std::fs::remove_dir_all(&root);
+TAG #         for d in ["home", "data", "local", "cfg", "state", "cache", "cwd", "in", "stage", "outside"] {
+TAG #             std::fs::create_dir_all(root.join(d)).unwrap();
+TAG #         }
+TAG #         std::fs::write(root.join("outside").join("OUTSIDE_TARGET_SECRET_731"), b"top secret").unwrap();
+TAG #         std::fs::create_dir_all(root.join("outside").join("OUTSIDE_DIR_SECRET_731")).unwrap();
+TAG #         std::fs::write(root.join("outside").join("OUTSIDE_DIR_SECRET_731").join("inner_731"), b"x").unwrap();
+TAG #         std::fs::write(root.join("home").join("sentinel"), b"home sentinel").unwrap();
+TAG #         Env { root }
+TAG #     }
+TAG #     // an empty observation root inside the staging area
+TAG #     fn dir(&self, name: &str) -> PathBuf {
+TAG #         let p = self.root.join("stage").join(name);
+TAG #         std::fs::create_dir_all(&p).unwrap();
+TAG #         p
+TAG #     }
+TAG #     fn outside(&self) -> PathBuf {
+TAG #         self.root.join("outside")
+TAG #     }
+TAG #     fn put(&self, name: &str, bytes: &[u8]) -> PathBuf {
+TAG #         let p = self.root.join("in").join(name);
+TAG #         std::fs::write(&p, bytes).unwrap();
+TAG #         p
+TAG #     }
+TAG #     fn snapshot(&self) -> Vec<String> {
+TAG #         let mut acc = Vec::new();
+TAG #         walk(&self.root, &self.root, &mut acc);
+TAG #         acc
+TAG #     }
+TAG #     fn exec_raw(&self, args: &[&str], stdin: &[u8], envs: &[(&str, &str)], snap: bool) -> Out {
+TAG #         let before = if snap { self.snapshot() } else { Vec::new() };
+TAG #         let mut c = Command::new(bin());
+TAG #         c.args(args)
+TAG #             .current_dir(self.root.join("cwd"))
+TAG #             .env("HOME", self.root.join("home"))
+TAG #             .env("XDG_DATA_HOME", self.root.join("data"))
+TAG #             .env("XDG_CONFIG_HOME", self.root.join("cfg"))
+TAG #             .env("XDG_STATE_HOME", self.root.join("state"))
+TAG #             .env("XDG_CACHE_HOME", self.root.join("cache"))
+TAG #             .env("LOCALAPPDATA", self.root.join("local"))
+TAG #             .env("APPDATA", self.root.join("local"));
+TAG #         for (k, _) in std::env::vars() {
+TAG #             if k.starts_with("INSTINCT_") {
+TAG #                 c.env_remove(k);
+TAG #             }
+TAG #         }
+TAG #         for (k, v) in envs {
+TAG #             c.env(k, v);
+TAG #         }
+TAG #         c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+TAG #         let mut child = c.spawn().unwrap();
+TAG #         let mut si = child.stdin.take().unwrap();
+TAG #         let data = stdin.to_vec();
+TAG #         let w = std::thread::spawn(move || {
+TAG #             let _ = si.write_all(&data);
+TAG #         });
+TAG #         let (tx, rx) = std::sync::mpsc::channel();
+TAG #         std::thread::spawn(move || {
+TAG #             let _ = tx.send(child.wait_with_output());
+TAG #         });
+TAG #         let o = rx.recv_timeout(Duration::from_secs(180)).expect("instinct check observe hung").unwrap();
+TAG #         let _ = w.join();
+TAG #         if snap {
+TAG #             let after = self.snapshot();
+TAG #             assert_eq!(before, after, "observation changed the filesystem: {args:?}");
+TAG #         }
+TAG #         Out { code: o.status.code(), out: o.stdout, err: o.stderr }
+TAG #     }
+TAG #     fn exec(&self, args: &[&str], stdin: &[u8]) -> Out {
+TAG #         self.exec_raw(args, stdin, &[], true)
+TAG #     }
+TAG #     fn observe(&self, root: &Path, policy: &str) -> Out {
+TAG #         self.exec(&["check", "observe", "--root", root.to_str().unwrap(), "--input", "-"], policy.as_bytes())
+TAG #     }
+TAG # }
+TAG # impl Drop for Env {
+TAG #     fn drop(&mut self) {
+TAG #         unlock(&self.root);
+TAG #         let _ = std::fs::remove_dir_all(&self.root);
+TAG #     }
+TAG # }
+TAG # // ---------------------------------------------------------------- fixtures built with std only
+TAG # fn put_file(root: &Path, rel: &str) {
+TAG #     let p = root.join(rel);
+TAG #     if let Some(parent) = p.parent() {
+TAG #         std::fs::create_dir_all(parent).unwrap();
+TAG #     }
+TAG #     std::fs::write(p, b"contents").unwrap();
+TAG # }
+TAG # fn put_dir(root: &Path, rel: &str) {
+TAG #     std::fs::create_dir_all(root.join(rel)).unwrap();
+TAG # }
+TAG # fn raw_fixture_created(result: std::io::Result<()>) -> bool {
+TAG #     match result {
+TAG #         Ok(()) => true,
+TAG #         Err(e) if cfg!(target_os = "macos") && e.raw_os_error() == Some(92) => {
+TAG #             eprintln!("SKIP non-UTF-8 fixture: this macOS filesystem rejects the name (EILSEQ); observation not exercised for this case");
+TAG #             false
+TAG #         }
+TAG #         Err(e) => panic!("cannot create raw-name fixture: {e}"),
+TAG #     }
+TAG # }
+TAG # fn put_raw_file(root: &Path, name: &[u8]) -> bool {
+TAG #     raw_fixture_created(std::fs::write(root.join(OsStr::from_bytes(name)), b"raw"))
+TAG # }
+TAG # // ---------------------------------------------------------------- policy builder
+TAG # #[derive(Clone)]
+TAG # struct Pol {
+TAG #     schema: String,
+TAG #     assum: Option<String>,
+TAG #     allowed: String,
+TAG #     required: Option<String>,
+TAG #     scope: Option<String>,
+TAG #     limits: Option<String>,
+TAG #     extra: String,
+TAG # }
+TAG # fn pol(allowed: &[&str]) -> Pol {
+TAG #     Pol {
+TAG #         schema: "\"instinct.artifact-policy/v1\"".into(),
+TAG #         assum: Some("{\"trusted_quiescent_staging\":true}".into()),
+TAG #         allowed: jl(allowed),
+TAG #         required: None,
+TAG #         scope: None,
+TAG #         limits: None,
+TAG #         extra: String::new(),
+TAG #     }
+TAG # }
+TAG # // a JSON array of strings; items are already JSON-escaped text
+TAG # fn jl(items: &[&str]) -> String {
+TAG #     format!("[{}]", items.iter().map(|s| format!("\"{s}\"")).collect::<Vec<_>>().join(","))
+TAG # }
+TAG # impl Pol {
+TAG #     fn raw_allowed(mut self, s: &str) -> Pol {
+TAG #         self.allowed = s.into();
+TAG #         self
+TAG #     }
+TAG #     fn required(mut self, items: &[&str]) -> Pol {
+TAG #         self.required = Some(jl(items));
+TAG #         self
+TAG #     }
+TAG #     fn raw_required(mut self, s: &str) -> Pol {
+TAG #         self.required = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn scope(mut self, s: &str) -> Pol {
+TAG #         self.scope = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn limits(mut self, s: &str) -> Pol {
+TAG #         self.limits = Some(s.into());
+TAG #         self
+TAG #     }
+TAG #     fn assum(mut self, s: Option<&str>) -> Pol {
+TAG #         self.assum = s.map(|x| x.to_string());
+TAG #         self
+TAG #     }
+TAG #     fn schema(mut self, s: &str) -> Pol {
+TAG #         self.schema = s.into();
+TAG #         self
+TAG #     }
+TAG #     fn extra(mut self, s: &str) -> Pol {
+TAG #         self.extra.push_str(s);
+TAG #         self
+TAG #     }
+TAG #     fn json(&self) -> String {
+TAG #         let mut t = format!("{{\"schema\":{}", self.schema);
+TAG #         if let Some(a) = &self.assum {
+TAG #             t.push_str(&format!(",\"assumptions\":{a}"));
+TAG #         }
+TAG #         t.push_str(&format!(",\"allowed\":{}", self.allowed));
+TAG #         if let Some(r) = &self.required {
+TAG #             t.push_str(&format!(",\"required\":{r}"));
+TAG #         }
+TAG #         if let Some(s) = &self.scope {
+TAG #             t.push_str(&format!(",\"scope\":{s}"));
+TAG #         }
+TAG #         if let Some(l) = &self.limits {
+TAG #             t.push_str(&format!(",\"limits\":{l}"));
+TAG #         }
+TAG #         t.push_str(&self.extra);
+TAG #         t.push('}');
+TAG #         t
+TAG #     }
+TAG # }
+TAG # // ---------------------------------------------------------------- output assertions
+TAG # fn trunc(s: &str) -> String {
+TAG #     s.chars().take(500).collect()
+TAG # }
+TAG # fn obj(o: &Out) -> J {
+TAG #     let t = o.text();
+TAG #     let j = parse_json(t.trim()).unwrap_or_else(|e| panic!("stdout is not one JSON value ({e}): {}", trunc(&t)));
+TAG #     assert!(matches!(j, J::Obj(_)), "stdout must be one JSON object: {}", trunc(&t));
+TAG #     j
+TAG # }
+TAG # fn sf<'a>(j: &'a J, k: &str) -> &'a str {
+TAG #     j.get(k).and_then(J::as_str).unwrap_or_else(|| panic!("missing string field {k} in {}", trunc(&to_s(j))))
+TAG # }
+TAG # fn err(o: &Out, ctx: &str) {
+TAG #     assert_eq!(o.code, Some(2), "{ctx}: expected exit 2, stdout={}", trunc(&o.text()));
+TAG #     let j = obj(o);
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.check-error/v1", "{ctx}: {}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "verdict"), "error", "{ctx}");
+TAG #     assert!(!sf(&j, "reason").is_empty(), "{ctx}");
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated", "{ctx}");
+TAG #     assert!(o.out.len() <= 65_537, "{ctx}: error output must be bounded, got {} bytes", o.out.len());
+TAG # }
+TAG # // an observation result of either validity
+TAG # fn observed(o: &Out) -> J {
+TAG #     assert_eq!(o.code, Some(0), "expected exit 0: {} {}", trunc(&o.text()), trunc(&String::from_utf8_lossy(&o.err)));
+TAG #     assert!(o.out.len() <= 65_537 && o.text().trim_end().len() <= 65_536, "output is {} bytes", o.out.len());
+TAG #     let j = obj(o);
+TAG #     assert_eq!(sf(&j, "schema"), "instinct.artifact-observation/v1", "{}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "adapter"), "artifact-inventory/v1");
+TAG #     assert!(["observed_snapshot", "incomplete"].contains(&sf(&j, "validity")), "{}", trunc(&o.text()));
+TAG #     assert_eq!(sf(&j, "evidence_origin"), "adapter_observed");
+TAG #     assert_eq!(sf(&j, "authorization"), "not_evaluated");
+TAG #     assert!(!sf(&j, "reason").is_empty());
+TAG #     assert!(matches!(j.get("inventory"), Some(J::Arr(_))), "inventory must be an array");
+TAG #     assert!(matches!(j.get("checks"), Some(J::Arr(_))), "checks must be an array");
+TAG #     assert!(matches!(j.get("limits"), Some(J::Obj(_))), "limits must be an object");
+TAG #     assert!(matches!(j.get("assumptions"), Some(J::Obj(_))), "assumptions must be echoed: {}", trunc(&o.text()));
+TAG #     match j.get("visited_entries") {
+TAG #         Some(J::Num(n)) => assert!(n.parse::<u64>().is_ok(), "visited_entries: {n}"),
+TAG #         other => panic!("visited_entries must be a number: {other:?}"),
+TAG #     }
+TAG #     let t = o.text();
+TAG #     assert!(!t.contains("safe_to_release"), "a check result is never labeled safe_to_release");
+TAG #     j
+TAG # }
+TAG # fn snapshot_ok(o: &Out) -> J {
+TAG #     let j = observed(o);
+TAG #     assert_eq!(sf(&j, "validity"), "observed_snapshot", "{}", trunc(&o.text()));
+TAG #     assert_eq!(j.get("assumptions").unwrap().get("trusted_quiescent_staging"), Some(&J::Bool(true)), "the premise must be echoed");
+TAG #     j
+TAG # }
+TAG # // incomplete: no inventory, no checks, no completeness claim
+TAG # fn incomplete(o: &Out) -> J {
+TAG #     let j = observed(o);
+TAG #     assert_eq!(sf(&j, "validity"), "incomplete", "expected incomplete: {}", trunc(&o.text()));
+TAG #     assert_eq!(j.get("inventory"), Some(&J::Arr(vec![])), "incomplete must have an empty inventory: {}", trunc(&o.text()));
+TAG #     assert_eq!(j.get("checks"), Some(&J::Arr(vec![])), "incomplete must have no check results: {}", trunc(&o.text()));
+TAG #     j
+TAG # }
+TAG # // never a snapshot: either a structured root/argument error or an incomplete observation
+TAG # fn not_snapshot(o: &Out, ctx: &str) {
+TAG #     match o.code {
+TAG #         Some(2) => err(o, ctx),
+TAG #         Some(0) => {
+TAG #             let j = obj(o);
+TAG #             assert_eq!(j.get("validity"), Some(&J::Str("incomplete".into())), "{ctx}: expected an error or an incomplete observation, got: {}", trunc(&o.text()));
+TAG #             incomplete(o);
+TAG #         }
+TAG #         other => panic!("{ctx}: unexpected exit {other:?}: {}", trunc(&o.text())),
+TAG #     }
+TAG # }
+TAG # fn inv(j: &J) -> Vec<(String, String)> {
+TAG #     match j.get("inventory") {
+TAG #         Some(J::Arr(v)) => v
+TAG #             .iter()
+TAG #             .map(|e| {
+TAG #                 match e {
+TAG #                     J::Obj(kv) => assert_eq!(kv.len(), 2, "inventory entries carry exactly path and kind: {}", to_s(e)),
+TAG #                     _ => panic!("inventory entry must be an object"),
+TAG #                 }
+TAG #                 (sf(e, "path").to_string(), sf(e, "kind").to_string())
+TAG #             })
+TAG #             .collect(),
+TAG #         other => panic!("{other:?}"),
+TAG #     }
+TAG # }
+TAG # fn paths(j: &J) -> Vec<String> {
+TAG #     inv(j).into_iter().map(|(p, _)| p).collect()
+TAG # }
+TAG # fn is_file(k: &str) -> bool {
+TAG #     k.to_lowercase().contains("file")
+TAG # }
+TAG # fn is_dir(k: &str) -> bool {
+TAG #     k.to_lowercase().contains("dir")
+TAG # }
+TAG # fn checks(j: &J) -> Vec<J> {
+TAG #     match j.get("checks") {
+TAG #         Some(J::Arr(items)) => {
+TAG #             // docs/check-observation-wire.md says `checks` are M1 results and also speaks of wrapper provenance:
+TAG #             // accept a bare M1 result or a wrapper {name, provenance, result}. Provenance may attribute only the
+TAG #             // observed inventory to the adapter, never the caller's allowed/required policy.
+TAG #             let mut v: Vec<J> = Vec::new();
+TAG #             for it in items {
+TAG #                 if let Some(inner) = it.get("result") {
+TAG #                     if let Some(J::Obj(prov)) = it.get("provenance") {
+TAG #                         for (k, val) in prov {
+TAG #                             let origin = val.as_str().unwrap_or("");
+TAG #                             if k == "actual" {
+TAG #                                 assert_eq!(origin, "adapter_observed", "actual comes from the adapter: {}", to_s(it));
+TAG #                             } else {
+TAG #                                 assert_ne!(origin, "adapter_observed", "policy ({k}) must not be relabeled as observed: {}", to_s(it));
+TAG #                                 assert!(!origin.is_empty());
+TAG #                             }
+TAG #                         }
+TAG #                     }
+TAG #                     v.push(inner.clone());
+TAG #                 } else {
+TAG #                     v.push(it.clone());
+TAG #                 }
+TAG #             }
+TAG #             for c in &v {
+TAG #                 assert_eq!(sf(c, "schema"), "instinct.check-result/v1", "{}", trunc(&to_s(c)));
+TAG #                 assert!(["pass", "fail", "abstain"].contains(&sf(c, "verdict")));
+TAG #                 assert_eq!(sf(c, "authorization"), "not_evaluated");
+TAG #                 assert!(!sf(c, "reason").is_empty());
+TAG #                 assert_eq!(c.get("missing"), Some(&J::Arr(vec![])), "observed facts are all supplied: {}", trunc(&to_s(c)));
+TAG #                 assert!(matches!(c.get("steps"), Some(J::Num(_))));
+TAG #             }
+TAG #             v.clone()
+TAG #         }
+TAG #         other => panic!("{other:?}"),
+TAG #     }
+TAG # }
+TAG # fn verdicts(j: &J) -> Vec<String> {
+TAG #     checks(j).iter().map(|c| sf(c, "verdict").to_string()).collect()
+TAG # }
+TAG # fn fails(j: &J) -> Vec<String> {
+TAG #     let mut w: Vec<String> = checks(j)
+TAG #         .iter()
+TAG #         .filter(|c| sf(c, "verdict") == "fail")
+TAG #         .map(|c| match c.get("witness") {
+TAG #             Some(J::Str(s)) => s.clone(),
+TAG #             other => panic!("a failed membership check needs a witness: {other:?}"),
+TAG #         })
+TAG #         .collect();
+TAG #     w.sort();
+TAG #     w
+TAG # }
+TAG # fn all_pass(j: &J) {
+TAG #     let v = verdicts(j);
+TAG #     assert!(!v.is_empty() && v.iter().all(|x| x == "pass"), "{v:?}");
+TAG # }
+TAG # fn no_leak(o: &Out, env: &Env) {
+TAG #     let t = o.text();
+TAG #     for marker in ["OUTSIDE_TARGET_SECRET_731", "OUTSIDE_DIR_SECRET_731", "inner_731", "TARGET_INSIDE_731"] {
+TAG #         assert!(!t.contains(marker), "output disclosed {marker}: {}", trunc(&t));
+TAG #     }
+TAG #     assert!(!t.contains(env.outside().to_str().unwrap()), "output disclosed a path outside the root");
+TAG #     if let Ok(j) = parse_json(t.trim()) {
+TAG #         if let Some(J::Str(w)) = j.get("witness") {
+TAG #             assert!(!w.starts_with('/') && !w.contains(env.root.to_str().unwrap()), "witness must be a sanitized relative path: {w}");
+TAG #         }
+TAG #     }
+TAG # }
+TAG # fn is_root() -> bool {
+TAG #     // permission-based fixtures do not block the superuser
+TAG #     let probe = std::env::temp_dir().join(format!("instinct-obs-probe-{}", std::process::id()));
+TAG #     let _ = std::fs::remove_dir_all(&probe);
+TAG #     std::fs::create_dir_all(&probe).unwrap();
+TAG #     std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o000)).unwrap();
+TAG #     let readable = std::fs::read_dir(&probe).is_ok();
+TAG #     let _ = std::fs::set_permissions(&probe, std::fs::Permissions::from_mode(0o755));
+TAG #     let _ = std::fs::remove_dir_all(&probe);
+TAG #     readable
+TAG # }
+TAG # // ---------------------------------------------------------------- the clean tree and the delegated checks
+TAG # #[test]
+TAG # fn clean_tree_is_observed_exactly_and_passes_membership() {
+TAG #     let env = Env::new("clean");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "release.bin");
+TAG #     put_file(&r, "docs/README");
+TAG #     let o = env.observe(&r, &pol(&["docs", "docs/README", "release.bin"]).json());
+TAG #     let j = snapshot_ok(&o);
+TAG #     assert_eq!(
+TAG #         inv(&j).iter().map(|(p, _)| p.as_str()).collect::<Vec<_>>(),
+TAG #         vec!["docs", "docs/README", "release.bin"]
+TAG #     );
+TAG #     let kinds = inv(&j);
+TAG #     assert!(is_dir(&kinds[0].1) && is_file(&kinds[1].1) && is_file(&kinds[2].1) && kinds[0].1 != kinds[1].1, "{kinds:?}");
+TAG #     assert_eq!(j.get("visited_entries"), Some(&J::Num("3".into())));
+TAG #     assert_eq!(verdicts(&j), vec!["pass"], "no required list means one membership check");
+TAG #     all_pass(&j);
+TAG #     let limits = j.get("limits").unwrap();
+TAG #     assert_eq!(limits.get("max_entries"), Some(&J::Num("10000".into())));
+TAG #     assert_eq!(limits.get("max_depth"), Some(&J::Num("64".into())));
+TAG #     assert_eq!(limits.get("max_inventory_bytes"), Some(&J::Num("1048576".into())));
+TAG #     // the delegated check result carries the explicit (empty) policy scope
+TAG #     for c in checks(&j) {
+TAG #         assert_eq!(c.get("scope"), Some(&J::Obj(vec![])));
+TAG #         assert_eq!(c.get("witness"), Some(&J::Null));
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn delegated_results_carry_the_policy_scope_and_the_required_check_when_nonempty() {
+TAG #     let env = Env::new("scope");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "release.bin");
+TAG #     let p = pol(&["release.bin"]).required(&["release.bin"]).scope("{\"project\":\"release-lab\",\"machine\":\"m1\"}");
+TAG #     let j = snapshot_ok(&env.observe(&r, &p.json()));
+TAG #     let cs = checks(&j);
+TAG #     assert_eq!(cs.len(), 2, "membership plus required-membership");
+TAG #     all_pass(&j);
+TAG #     for c in cs {
+TAG #         let mut s: Vec<(String, String)> = match c.get("scope") {
+TAG #             Some(J::Obj(kv)) => kv.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect(),
+TAG #             other => panic!("{other:?}"),
+TAG #         };
+TAG #         s.sort();
+TAG #         assert_eq!(s, vec![("machine".to_string(), "m1".to_string()), ("project".to_string(), "release-lab".to_string())]);
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn an_empty_root_is_a_complete_empty_inventory() {
+TAG #     let env = Env::new("empty");
+TAG #     let r = env.dir("release");
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&[]).json()));
+TAG #     assert!(inv(&j).is_empty());
+TAG #     assert_eq!(j.get("visited_entries"), Some(&J::Num("0".into())));
+TAG #     all_pass(&j);
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["x"]).json()));
+TAG #     all_pass(&j);
+TAG #     // required but absent: the separate required check fails with the missing name
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["x"]).required(&["x"]).json()));
+TAG #     assert_eq!(verdicts(&j).len(), 2);
+TAG #     assert_eq!(fails(&j), vec!["x"]);
+TAG # }
+TAG # // ---------------------------------------------------------------- membership: hidden extras, dirs and exact names
+TAG # #[test]
+TAG # fn extra_entries_fail_membership_with_the_first_relative_witness() {
+TAG #     let env = Env::new("extras");
+TAG #     // (files, dirs, allowed, expected failing witness or None for pass)
+TAG #     let rows: Vec<(Vec<&str>, Vec<&str>, Vec<&str>, Option<&str>)> = vec![
+TAG #         (vec!["release.bin", ".hidden", "docs/.env", "docs/README"], vec!["scratch"], vec!["docs", "docs/README", "release.bin"], Some(".hidden")),
+TAG #         (vec!["release.bin", "docs/README", "docs/.secret"], vec![], vec!["docs", "docs/README", "release.bin"], Some("docs/.secret")),
+TAG #         (vec!["release.bin", "docs/README"], vec!["scratch"], vec!["docs", "docs/README", "release.bin"], Some("scratch")),
+TAG #         (vec!["release.bin", "docs/README"], vec![], vec!["docs", "release.bin"], Some("docs/README")),
+TAG #         (vec!["release.bin", "docs/README"], vec![], vec!["docs/README", "release.bin"], Some("docs")),
+TAG #         (vec!["release.bin", ".git/config"], vec![], vec!["release.bin"], Some(".git")),
+TAG #         (vec!["release.bin", ".git/config"], vec![], vec!["release.bin", ".git/config"], Some(".git")),
+TAG #         (vec!["Readme"], vec![], vec!["README"], Some("Readme")),
+TAG #         (vec!["README"], vec![], vec!["readme"], Some("README")),
+TAG #         (vec!["release.bin"], vec![], vec!["release.bin", "ghost", "docs/ghost"], None),
+TAG #         (vec!["a", "b", "c"], vec![], vec!["c", "b", "a"], None),
+TAG #         (vec!["a", "b", "c"], vec![], vec!["a", "c"], Some("b")),
+TAG #         (vec!["x/y/z/deep.txt"], vec![], vec!["x", "x/y", "x/y/z"], Some("x/y/z/deep.txt")),
+TAG #         (vec!["x/y/z/deep.txt"], vec![], vec!["x", "x/y", "x/y/z", "x/y/z/deep.txt"], None),
+TAG #         (vec![".a", ".b"], vec![".c"], vec![".a", ".b", ".c"], None),
+TAG #         (vec!["zz", "aa", "Mm"], vec![], vec![], Some("Mm")),
+TAG #     ];
+TAG #     for (i, (files, dirs, allowed, want)) in rows.iter().enumerate() {
+TAG #         let r = env.dir(&format!("t{i}"));
+TAG #         for f in files {
+TAG #             put_file(&r, f);
+TAG #         }
+TAG #         for d in dirs {
+TAG #             put_dir(&r, d);
+TAG #         }
+TAG #         let j = snapshot_ok(&env.observe(&r, &pol(allowed).json()));
+TAG #         match want {
+TAG #             Some(w) => {
+TAG #                 assert_eq!(verdicts(&j), vec!["fail"], "row {i}");
+TAG #                 assert_eq!(fails(&j), vec![w.to_string()], "row {i}");
+TAG #             }
+TAG #             None => {
+TAG #                 assert_eq!(verdicts(&j), vec!["pass"], "row {i}");
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn required_membership_is_a_separate_check_from_allowed_membership() {
+TAG #     let env = Env::new("required");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "present");
+TAG #     put_file(&r, "extra");
+TAG #     // nothing extra, one required file missing: membership passes, required fails
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["present", "extra", "need"]).required(&["need"]).json()));
+TAG #     let v = verdicts(&j);
+TAG #     assert_eq!(v.len(), 2);
+TAG #     assert_eq!(v.iter().filter(|x| *x == "pass").count(), 1, "{v:?}");
+TAG #     assert_eq!(fails(&j), vec!["need"]);
+TAG #     // extra file and missing required: both fail with their own witnesses
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["present", "need"]).required(&["need"]).json()));
+TAG #     assert_eq!(verdicts(&j), vec!["fail", "fail"].iter().map(|s| s.to_string()).collect::<Vec<_>>().as_slice().to_vec());
+TAG #     assert_eq!(fails(&j), vec!["extra", "need"]);
+TAG #     // required present and nothing extra
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["present", "extra"]).required(&["present"]).json()));
+TAG #     assert_eq!(verdicts(&j).len(), 2);
+TAG #     all_pass(&j);
+TAG #     // the first (code-point order) missing required name is the witness
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["b", "a", "present", "extra", "z"]).required(&["z", "b", "a", "present"]).json()));
+TAG #     assert_eq!(fails(&j), vec!["a"]);
+TAG #     // a required directory name
+TAG #     put_dir(&r, "docs");
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["present", "extra", "docs"]).required(&["docs"]).json()));
+TAG #     all_pass(&j);
+TAG #     // an empty required list is the same as no required list: one check
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["present", "extra", "docs"]).required(&[]).json()));
+TAG #     assert_eq!(verdicts(&j).len(), 1);
+TAG # }
+TAG # #[test]
+TAG # #[cfg_attr(target_os = "macos", ignore = "Requires case-sensitive, normalization-distinct filesystem; stock APFS may collapse fixture names. Pure string tests cover Unicode semantics.")]
+TAG # fn names_are_exact_unicode_and_never_normalized_or_case_folded() {
+TAG #     let env = Env::new("unicode");
+TAG #     let r = env.dir("release");
+TAG #     let names = [
+TAG #         "r\u{e9}sum\u{e9}.txt",
+TAG #         "e\u{301}.txt",
+TAG #         "\u{e9}.txt",
+TAG #         "with space",
+TAG #         " leading",
+TAG #         "trailing ",
+TAG #         "emoji-\u{1F600}",
+TAG #         "tab\tname",
+TAG #         "new\nline",
+TAG #         "back\\slash",
+TAG #         "quote\"name",
+TAG #         "star*?[x]",
+TAG #         "-dash",
+TAG #         "\u{4e2d}\u{6587}/\u{6587}\u{4ef6}",
+TAG #         "a\u{200b}b",
+TAG #         "UPPER",
+TAG #         "upper",
+TAG #     ];
+TAG #     for n in names {
+TAG #         put_file(&r, n);
+TAG #     }
+TAG #     let esc = |s: &str| {
+TAG #         s.chars()
+TAG #             .map(|c| match c {
+TAG #                 '"' => "\\\"".to_string(),
+TAG #                 '\\' => "\\\\".to_string(),
+TAG #                 '\n' => "\\n".to_string(),
+TAG #                 '\t' => "\\t".to_string(),
+TAG #                 c if (c as u32) < 0x20 => format!("\\u{:04x}", c as u32),
+TAG #                 c => c.to_string(),
+TAG #             })
+TAG #             .collect::<String>()
+TAG #     };
+TAG #     let mut allowed: Vec<String> = names.iter().map(|n| esc(n)).collect();
+TAG #     allowed.push("\u{4e2d}\u{6587}".into());
+TAG #     let refs: Vec<&str> = allowed.iter().map(|s| s.as_str()).collect();
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&refs).json()));
+TAG #     all_pass(&j);
+TAG #     let mut got = paths(&j);
+TAG #     got.sort();
+TAG #     let mut want: Vec<String> = names.iter().map(|s| s.to_string()).collect();
+TAG #     want.push("\u{4e2d}\u{6587}".into());
+TAG #     want.sort();
+TAG #     assert_eq!(got, want, "exact names retained");
+TAG #     // dropping one name from the policy names exactly that one
+TAG #     for (i, n) in names.iter().enumerate() {
+TAG #         if n.contains('/') {
+TAG #             continue;
+TAG #         }
+TAG #         let rest: Vec<&str> = allowed.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, s)| s.as_str()).collect();
+TAG #         let j = snapshot_ok(&env.observe(&r, &pol(&rest).json()));
+TAG #         assert_eq!(fails(&j), vec![n.to_string()], "dropping {n:?}");
+TAG #     }
+TAG #     // composed vs decomposed are different names
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&refs.iter().copied().filter(|s| *s != "\u{e9}.txt").collect::<Vec<_>>()).json()));
+TAG #     assert_eq!(fails(&j), vec!["\u{e9}.txt".to_string()]);
+TAG # }
+TAG # #[test]
+TAG # fn inventory_is_sorted_by_code_point_order_of_the_full_relative_path() {
+TAG #     // docs/checks.md: set ordering is Unicode code-point (UTF-8 byte) lexicographic order. '-' (0x2d) sorts before '/' (0x2f).
+TAG #     let env = Env::new("sorted");
+TAG #     let r = env.dir("release");
+TAG #     for f in ["docs/README", "docs-x", "docs.y", "Zed", "alpha", "\u{e9}", "\u{1F600}", "b/c/d", "b0"] {
+TAG #         put_file(&r, f);
+TAG #     }
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&[]).json()));
+TAG #     let got = paths(&j);
+TAG #     let mut want = got.clone();
+TAG #     want.sort();
+TAG #     assert_eq!(got, want, "inventory must be sorted by path: {got:?}");
+TAG #     assert!(got.contains(&"docs".to_string()) && got.contains(&"b/c".to_string()));
+TAG #     let ix = |p: &str| got.iter().position(|x| x == p).unwrap();
+TAG #     assert!(ix("docs") < ix("docs-x") && ix("docs-x") < ix("docs.y") && ix("docs.y") < ix("docs/README"), "{got:?}");
+TAG # }
+TAG # // ---------------------------------------------------------------- policy validation happens before any traversal
+TAG # fn hostile_tree(env: &Env, name: &str) -> PathBuf {
+TAG #     // a tree that would make a real traversal incomplete: reaching exit 0 means the policy was not rejected first
+TAG #     let r = env.dir(name);
+TAG #     put_file(&r, "ok.txt");
+TAG #     std::os::unix::fs::symlink(env.outside().join("OUTSIDE_TARGET_SECRET_731"), r.join("link")).unwrap();
+TAG #     // If APFS cannot create the raw name, the symlink above still makes this tree hostile.
+TAG #     let _ = put_raw_file(&r, b"bad\xff");
+TAG #     r
+TAG # }
+TAG # #[test]
+TAG # fn invalid_policy_paths_are_rejected_before_the_tree_is_touched() {
+TAG #     let env = Env::new("badpaths");
+TAG #     let r = hostile_tree(&env, "hostile");
+TAG #     let bad = [
+TAG #         "", ".", "..", "a/..", "../a", "a/../b", "/abs", "/a", "a/", "a//b", "//a", "a/./b", "./a", "a/.", "a/b/", "..//a",
+TAG #         "a\\u0000b", "\\u0000", "C:\\\\Windows", "C:/Windows", "c:\\\\x", "Z:\\\\", "\\\\\\\\server\\\\share\\\\x", "\\\\\\\\?\\\\C:\\\\x",
+TAG #         "//server/share/x", "/etc/passwd", "/tmp",
+TAG #     ];
+TAG #     for b in bad {
+TAG #         for (field, doc) in [
+TAG #             ("allowed", pol(&[b]).json()),
+TAG #             ("allowed second", pol(&["fine", b]).json()),
+TAG #             ("required", pol(&["fine"]).required(&[b]).json()),
+TAG #             ("both", pol(&[b]).required(&[b]).json()),
+TAG #         ] {
+TAG #             let o = env.observe(&r, &doc);
+TAG #             err(&o, &format!("{field} {b:?}"));
+TAG #         }
+TAG #     }
+TAG #     // an absolute policy string naming the root itself is still not a relative path
+TAG #     let abs = format!("{}/ok.txt", r.display());
+TAG #     err(&env.observe(&r, &pol(&[&abs]).json()), "absolute policy path");
+TAG # }
+TAG # #[test]
+TAG # fn ordinary_policy_names_are_accepted_and_backslash_is_a_plain_filename_character() {
+TAG #     let env = Env::new("goodpaths");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "a\\b");
+TAG #     put_file(&r, "..a");
+TAG #     put_file(&r, "a..");
+TAG #     put_file(&r, "...");
+TAG #     put_file(&r, "ab:c");
+TAG #     put_file(&r, "x/\u{e9}");
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["a\\\\b", "..a", "a..", "...", "ab:c", "x", "x/\u{e9}", "extra/ok", ".a", "a b"]).json()));
+TAG #     all_pass(&j);
+TAG #     assert!(paths(&j).contains(&"a\\b".to_string()), "a backslash is part of the name: {:?}", paths(&j));
+TAG #     // a backslash policy entry matches only the file named with a backslash, not a nested path
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["a/b", "..a", "a..", "...", "ab:c", "x", "x/\u{e9}"]).json()));
+TAG #     assert_eq!(fails(&j), vec!["a\\b".to_string()]);
+TAG # }
+TAG # #[test]
+TAG # fn policy_shape_errors_are_rejected_before_the_tree_is_touched() {
+TAG #     let env = Env::new("policyshape");
+TAG #     let r = hostile_tree(&env, "hostile");
+TAG #     let ok = "\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":true},\"allowed\":[]";
+TAG #     let docs: Vec<String> = vec![
+TAG #         "".into(),
+TAG #         "{".into(),
+TAG #         "[]".into(),
+TAG #         "null".into(),
+TAG #         "{}".into(),
+TAG #         "\"policy\"".into(),
+TAG #         "{\"allowed\":[]}".into(),
+TAG #         "{\"schema\":\"instinct.artifact-policy/v1\"}".into(),
+TAG #         "{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{\"trusted_quiescent_staging\":true}}".into(),
+TAG #         pol(&[]).schema("\"instinct.artifact-policy/v2\"").json(),
+TAG #         pol(&[]).schema("\"instinct.check/v1\"").json(),
+TAG #         pol(&[]).schema("\"Instinct.artifact-policy/v1\"").json(),
+TAG #         pol(&[]).schema("\"\"").json(),
+TAG #         pol(&[]).schema("1").json(),
+TAG #         pol(&[]).schema("null").json(),
+TAG #         pol(&[]).extra(",\"extra\":1").json(),
+TAG #         pol(&[]).extra(",\"root\":\"/tmp\"").json(),
+TAG #         pol(&[]).extra(",\"Allowed\":[]").json(),
+TAG #         pol(&[]).extra(",\"facts\":{}").json(),
+TAG #         pol(&[]).extra(",\"check\":{}").json(),
+TAG #         pol(&[]).raw_allowed("null").json(),
+TAG #         pol(&[]).raw_allowed("\"docs\"").json(),
+TAG #         pol(&[]).raw_allowed("{}").json(),
+TAG #         pol(&[]).raw_allowed("[1]").json(),
+TAG #         pol(&[]).raw_allowed("[null]").json(),
+TAG #         pol(&[]).raw_allowed("[[\"a\"]]").json(),
+TAG #         pol(&[]).raw_allowed("[\"a\",\"a\"]").json(),
+TAG #         pol(&[]).raw_allowed("[\"a\",\"b\",\"a\"]").json(),
+TAG #         pol(&[]).raw_allowed("[\"\\u0061\",\"a\"]").json(),
+TAG #         pol(&["a"]).raw_required("null").json(),
+TAG #         pol(&["a"]).raw_required("\"a\"").json(),
+TAG #         pol(&["a"]).raw_required("[1]").json(),
+TAG #         pol(&["a"]).raw_required("[\"a\",\"a\"]").json(),
+TAG #         // contradictory policy: required is not a subset of allowed
+TAG #         pol(&["a"]).required(&["b"]).json(),
+TAG #         pol(&[]).required(&["a"]).json(),
+TAG #         pol(&["a", "b"]).required(&["a", "b", "c"]).json(),
+TAG #         pol(&["a/b"]).required(&["a"]).json(),
+TAG #         pol(&[]).scope("{\"env\":\"x\"}").json(),
+TAG #         pol(&[]).scope("{\"project\":\"\"}").json(),
+TAG #         pol(&[]).scope("{\"project\":\"*\"}").json(),
+TAG #         pol(&[]).scope("{\"project\":null}").json(),
+TAG #         pol(&[]).scope("{\"project\":1}").json(),
+TAG #         pol(&[]).scope("null").json(),
+TAG #         pol(&[]).scope("[]").json(),
+TAG #         pol(&[]).scope("\"project\"").json(),
+TAG #         pol(&[]).assum(Some("null")).json(),
+TAG #         pol(&[]).assum(Some("[]")).json(),
+TAG #         pol(&[]).assum(Some("true")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":\"true\"}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":1}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":null}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":\"false\"}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":[true]}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"other\":true}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted\":true}")).json(),
+TAG #         pol(&[]).assum(Some("{\"Trusted_Quiescent_Staging\":true}")).json(),
+TAG #         pol(&[]).limits("null").json(),
+TAG #         pol(&[]).limits("[]").json(),
+TAG #         pol(&[]).limits("{\"max_files\":5}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":10001}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":-1}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":1.5}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":1.0}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":1e2}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":\"5\"}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":null}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":true}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":01}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":+1}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":-0}").json(),
+TAG #         pol(&[]).limits("{\"max_entries\":99999999999999999999}").json(),
+TAG #         pol(&[]).limits("{\"max_depth\":65}").json(),
+TAG #         pol(&[]).limits("{\"max_depth\":-1}").json(),
+TAG #         pol(&[]).limits("{\"max_depth\":2.5}").json(),
+TAG #         pol(&[]).limits("{\"max_inventory_bytes\":1048577}").json(),
+TAG #         pol(&[]).limits("{\"max_inventory_bytes\":-1}").json(),
+TAG #         pol(&[]).limits("{\"max_inventory_bytes\":1e6}").json(),
+TAG #         pol(&[]).limits("{\"max_inventory_bytes\":\"1000\"}").json(),
+TAG #         // duplicate keys, including escaped spellings
+TAG #         pol(&[]).extra(",\"allowed\":[]").json(),
+TAG #         pol(&[]).extra(",\"all\\u006fwed\":[]").json(),
+TAG #         pol(&[]).extra(",\"\\u0073chema\":\"instinct.artifact-policy/v1\"").json(),
+TAG #         pol(&[]).scope("{\"project\":\"p\",\"project\":\"p\"}").json(),
+TAG #         pol(&[]).scope("{\"project\":\"p\",\"pro\\u006aect\":\"p\"}").json(),
+TAG #         pol(&[]).limits("{\"max_depth\":1,\"max_depth\":1}").json(),
+TAG #         pol(&[]).limits("{\"max_depth\":1,\"max_d\\u0065pth\":2}").json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"trusted_quiescent_staging\":true}")).json(),
+TAG #         pol(&[]).assum(Some("{\"trusted_quiescent_staging\":true,\"trusted_quiescent_st\\u0061ging\":false}")).json(),
+TAG #         pol(&[]).extra(",\"assumptions\":{\"trusted_quiescent_staging\":true}").json(),
+TAG #         format!("{{{ok}}} x"),
+TAG #         format!("{{{ok},}}"),
+TAG #         format!("{{{ok}}}{{{ok}}}"),
+TAG #         format!("\u{feff}{{{ok}}}"),
+TAG #         format!("{{{ok}}}\u{0}"),
+TAG #         format!("{{{}\"allowed\":[\"a\nb\"]}}", "\"schema\":\"instinct.artifact-policy/v1\","),
+TAG #     ];
+TAG #     for doc in &docs {
+TAG #         let o = env.observe(&r, doc);
+TAG #         err(&o, &trunc(doc));
+TAG #     }
+TAG #     let mut bytes = pol(&[]).json().into_bytes();
+TAG #     bytes.truncate(bytes.len() - 1);
+TAG #     bytes.extend_from_slice(b",\"scope\":{\"project\":\"\xff\"}}");
+TAG #     err(&env.exec(&["check", "observe", "--root", r.to_str().unwrap(), "--input", "-"], &bytes), "invalid UTF-8");
+TAG #     // input over 1 MiB
+TAG #     let mut big = pol(&[]).json().into_bytes();
+TAG #     big.resize(1_048_577, b' ');
+TAG #     err(&env.exec(&["check", "observe", "--root", r.to_str().unwrap(), "--input", "-"], &big), "policy over 1 MiB");
+TAG # }
+TAG # #[test]
+TAG # fn limits_inside_the_ceilings_and_their_zero_values_are_valid() {
+TAG #     let env = Env::new("limitsok");
+TAG #     let r = env.dir("release");
+TAG #     for l in [
+TAG #         "{}",
+TAG #         "{\"max_entries\":0}",
+TAG #         "{\"max_entries\":10000}",
+TAG #         "{\"max_depth\":0}",
+TAG #         "{\"max_depth\":64}",
+TAG #         "{\"max_inventory_bytes\":0}",
+TAG #         "{\"max_inventory_bytes\":1048576}",
+TAG #         "{\"max_entries\":10,\"max_depth\":3,\"max_inventory_bytes\":4096}",
+TAG #     ] {
+TAG #         let o = env.observe(&r, &pol(&[]).limits(l).json());
+TAG #         let j = snapshot_ok(&o);
+TAG #         // limits may only narrow: the echoed values are the effective ones
+TAG #         let eff = j.get("limits").unwrap();
+TAG #         let parsed = parse_json(l).unwrap();
+TAG #         for (k, def) in [("max_entries", "10000"), ("max_depth", "64"), ("max_inventory_bytes", "1048576")] {
+TAG #             let want = parsed.get(k).cloned().unwrap_or(J::Num(def.into()));
+TAG #             assert_eq!(eff.get(k), Some(&want), "{l} {k}");
+TAG #         }
+TAG #     }
+TAG # }
+TAG # // ---------------------------------------------------------------- the quiescence assumption
+TAG # #[test]
+TAG # fn a_missing_or_false_quiescence_assumption_abstains_before_the_filesystem_is_read() {
+TAG #     let env = Env::new("assumption");
+TAG #     let r = hostile_tree(&env, "hostile");
+TAG #     // and a nested unreadable directory, which a traversal would report differently
+TAG #     put_file(&r, "locked/inner");
+TAG #     let locked = r.join("locked");
+TAG #     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+TAG #     let variants: Vec<(&str, Option<&str>)> = vec![
+TAG #         ("omitted", None),
+TAG #         ("empty object", Some("{}")),
+TAG #         ("false", Some("{\"trusted_quiescent_staging\":false}")),
+TAG #     ];
+TAG #     for (name, a) in variants {
+TAG #         let o = env.observe(&r, &pol(&["ok.txt"]).assum(a).json());
+TAG #         let j = incomplete(&o);
+TAG #         assert_eq!(j.get("visited_entries"), Some(&J::Num("0".into())), "{name}: nothing may be visited");
+TAG #         let reason = sf(&j, "reason").to_lowercase();
+TAG #         assert!(
+TAG #             reason.contains("assum") || reason.contains("quiescen") || reason.contains("trusted"),
+TAG #             "{name}: the reason must name the missing assumption, not a symlink/permission finding: {reason}"
+TAG #         );
+TAG #         assert!(!reason.contains("symlink") && !reason.contains("permission") && !reason.contains("utf"), "{name}: {reason}");
+TAG #         assert_ne!(j.get("assumptions").unwrap().get("trusted_quiescent_staging"), Some(&J::Bool(true)));
+TAG #         no_leak(&o, &env);
+TAG #     }
+TAG #     // a root that does not exist cannot be told apart from an unread one: error or incomplete, never a snapshot
+TAG #     let gone = env.root.join("stage").join("does-not-exist");
+TAG #     for a in [None, Some("{\"trusted_quiescent_staging\":false}")] {
+TAG #         not_snapshot(&env.observe(&gone, &pol(&[]).assum(a).json()), "nonexistent root without the assumption");
+TAG #     }
+TAG #     // with the assumption the same hostile root is read, and the findings appear
+TAG #     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+TAG #     let o = env.observe(&r, &pol(&["ok.txt"]).json());
+TAG #     let j = incomplete(&o);
+TAG #     assert!(sf(&j, "reason").len() > 0);
+TAG #     // true is the caller's assumption, echoed, never presented as observed proof
+TAG #     let clean = env.dir("clean");
+TAG #     put_file(&clean, "a");
+TAG #     let j = snapshot_ok(&env.observe(&clean, &pol(&["a"]).json()));
+TAG #     assert_eq!(j.get("assumptions"), Some(&J::Obj(vec![("trusted_quiescent_staging".to_string(), J::Bool(true))])));
+TAG #     assert_eq!(sf(&j, "evidence_origin"), "adapter_observed");
+TAG # }
+TAG # // ---------------------------------------------------------------- root and argument validation
+TAG # #[test]
+TAG # fn root_must_be_explicit_absolute_and_an_actual_directory() {
+TAG #     let env = Env::new("roots");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "a");
+TAG #     let doc = pol(&["a"]).json();
+TAG #     let ro = r.to_str().unwrap();
+TAG #     let run = |args: &[&str]| env.exec(args, doc.as_bytes());
+TAG #     // not explicit / not absolute: argument errors
+TAG #     err(&run(&["check", "observe", "--input", "-"]), "missing --root");
+TAG #     err(&run(&["check", "observe", "--root", "--input", "-"]), "root without value");
+TAG #     err(&run(&["check", "observe", "--root", "", "--input", "-"]), "empty root");
+TAG #     err(&run(&["check", "observe", "--root", "release", "--input", "-"]), "relative root");
+TAG #     err(&run(&["check", "observe", "--root", "./release", "--input", "-"]), "dot-relative root");
+TAG #     err(&run(&["check", "observe", "--root", "stage/release", "--input", "-"]), "relative root with slash");
+TAG #     err(&run(&["check", "observe", "--root", "~/release", "--input", "-"]), "tilde root");
+TAG #     err(&run(&["check", "observe", "--root", "$HOME", "--input", "-"]), "variable root");
+TAG #     // missing input
+TAG #     err(&run(&["check", "observe", "--root", ro]), "missing --input");
+TAG #     err(&run(&["check", "observe", "--root", ro, "--input"]), "input without value");
+TAG #     // duplicates, unknowns, extra positionals
+TAG #     err(&run(&["check", "observe", "--root", ro, "--root", ro, "--input", "-"]), "duplicate root");
+TAG #     err(&run(&["check", "observe", "--root", ro, "--input", "-", "--input", "-"]), "duplicate input");
+TAG #     err(&run(&["check", "observe", "--root", ro, "--input", "-", "extra"]), "extra positional");
+TAG #     err(&run(&["check", "observe", ro, "--input", "-"]), "positional root");
+TAG #     err(&run(&["check", "observe", "--root", ro, "--input", "-", "--bogus"]), "unknown option");
+TAG #     err(&run(&["check", "observe", "--root", ro, "--input", "-", "--follow-symlinks"]), "unknown option");
+TAG #     err(&run(&["check", "observe", "--root", ro, "--input", "-", "--write"]), "unknown option");
+TAG #     err(&run(&["check", "observe", "--Root", ro, "--input", "-"]), "case-sensitive option");
+TAG #     err(&run(&["check", "observe", "-r", ro, "--input", "-"]), "short option");
+TAG #     // the root is never read from the document, the environment or the working directory
+TAG #     let in_json = format!("{{\"schema\":\"instinct.artifact-policy/v1\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"allowed\":[\"a\"],\"root\":\"{ro}\"}}");
+TAG #     err(&run(&["check", "observe", "--input", "-"]), "no root");
+TAG #     err(&env.exec(&["check", "observe", "--input", "-"], in_json.as_bytes()), "root in JSON");
+TAG #     let o = env.exec_raw(&["check", "observe", "--input", "-"], doc.as_bytes(), &[("INSTINCT_ROOT", ro), ("INSTINCT_PROJECT", ro), ("PWD", ro)], true);
+TAG #     err(&o, "root from the environment");
+TAG #     // not a usable root: never a snapshot
+TAG #     let file = env.put("a_file", b"x");
+TAG #     not_snapshot(&run(&["check", "observe", "--root", file.to_str().unwrap(), "--input", "-"]), "root is a file");
+TAG #     not_snapshot(&run(&["check", "observe", "--root", env.root.join("stage/none").to_str().unwrap(), "--input", "-"]), "root missing");
+TAG #     let link = env.root.join("stage").join("rootlink");
+TAG #     std::os::unix::fs::symlink(&r, &link).unwrap();
+TAG #     not_snapshot(&run(&["check", "observe", "--root", link.to_str().unwrap(), "--input", "-"]), "root is a symlink to a directory");
+TAG #     let dangling = env.root.join("stage").join("dangling");
+TAG #     std::os::unix::fs::symlink(env.root.join("stage/nothing"), &dangling).unwrap();
+TAG #     not_snapshot(&run(&["check", "observe", "--root", dangling.to_str().unwrap(), "--input", "-"]), "root is a dangling symlink");
+TAG #     // a symlinked component above the root: the root path itself is reached through a link
+TAG #     let via = format!("{}/rootlink", env.root.join("stage").display());
+TAG #     not_snapshot(&run(&["check", "observe", "--root", &via, "--input", "-"]), "root path through a link");
+TAG #     // the plain root still works
+TAG #     snapshot_ok(&run(&["check", "observe", "--root", ro, "--input", "-"]));
+TAG # }
+TAG # #[test]
+TAG # fn input_file_and_stdin_give_identical_observations_and_errors() {
+TAG #     let env = Env::new("parity");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "a");
+TAG #     put_file(&r, "b/c");
+TAG #     let docs = [
+TAG #         pol(&["a", "b", "b/c"]).json(),
+TAG #         pol(&["a"]).required(&["a"]).json(),
+TAG #         pol(&["a"]).assum(None).json(),
+TAG #         "{".to_string(),
+TAG #         pol(&["../x"]).json(),
+TAG #     ];
+TAG #     for (i, doc) in docs.iter().enumerate() {
+TAG #         let f = env.put(&format!("policy{i}.json"), doc.as_bytes());
+TAG #         let a = env.exec(&["check", "observe", "--root", r.to_str().unwrap(), "--input", f.to_str().unwrap()], b"");
+TAG #         let b = env.observe(&r, doc);
+TAG #         assert_eq!(a.code, b.code, "doc {i}");
+TAG #         assert_eq!(a.out, b.out, "doc {i}");
+TAG #         let again = env.observe(&r, doc);
+TAG #         assert_eq!(b.out, again.out, "doc {i}: deterministic");
+TAG #     }
+TAG #     err(&env.exec(&["check", "observe", "--root", r.to_str().unwrap(), "--input", env.root.join("in/none.json").to_str().unwrap()], b""), "missing input file");
+TAG #     err(&env.exec(&["check", "observe", "--root", r.to_str().unwrap(), "--input", env.root.join("in").to_str().unwrap()], b""), "input is a directory");
+TAG #     err(&env.exec(&["check", "observe", "--root", r.to_str().unwrap(), "--input", "-"], b""), "empty stdin");
+TAG # }
+TAG # #[test]
+TAG # fn creation_order_and_repeats_do_not_change_the_observation() {
+TAG #     let env = Env::new("determinism");
+TAG #     let names = ["m", "a", "z/y", "z/a", "Q", ".h", "b/c/d"];
+TAG #     let mut outs = Vec::new();
+TAG #     for order in [[0usize, 1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1, 0], [3, 0, 6, 1, 5, 2, 4]] {
+TAG #         let r = env.dir(&format!("o{}", order.iter().map(|i| i.to_string()).collect::<String>()));
+TAG #         for i in order {
+TAG #             put_file(&r, names[i]);
+TAG #         }
+TAG #         let o = env.observe(&r, &pol(&["a", "m"]).json());
+TAG #         let j = snapshot_ok(&o);
+TAG #         outs.push((paths(&j), fails(&j)));
+TAG #     }
+TAG #     assert!(outs.windows(2).all(|w| w[0] == w[1]), "{outs:?}");
+TAG # }
+TAG # // ---------------------------------------------------------------- symlinks and unsupported entries
+TAG # #[test]
+TAG # fn symlinks_make_the_observation_incomplete_without_reading_or_disclosing_targets() {
+TAG #     let env = Env::new("symlinks");
+TAG #     let outside_file = env.outside().join("OUTSIDE_TARGET_SECRET_731");
+TAG #     let outside_dir = env.outside().join("OUTSIDE_DIR_SECRET_731");
+TAG #     // (link name, how to create it)
+TAG #     type Mk = Box<dyn Fn(&Path, &Path)>;
+TAG #     let cases: Vec<(&str, &str, Mk)> = vec![
+TAG #         ("file outside", "link", Box::new({ let t = outside_file.clone(); move |r, _| std::os::unix::fs::symlink(&t, r.join("link")).unwrap() })),
+TAG #         ("dir outside", "link", Box::new({ let t = outside_dir.clone(); move |r, _| std::os::unix::fs::symlink(&t, r.join("link")).unwrap() })),
+TAG #         ("file inside", "link", Box::new(|r, _| std::os::unix::fs::symlink(r.join("TARGET_INSIDE_731"), r.join("link")).unwrap())),
+TAG #         ("relative inside", "link", Box::new(|r, _| std::os::unix::fs::symlink("TARGET_INSIDE_731", r.join("link")).unwrap())),
+TAG #         ("dir inside", "link", Box::new(|r, _| std::os::unix::fs::symlink(r.join("sub"), r.join("link")).unwrap())),
+TAG #         ("dangling", "link", Box::new(|r, _| std::os::unix::fs::symlink("TARGET_INSIDE_731_missing", r.join("link")).unwrap())),
+TAG #         ("self loop", "link", Box::new(|r, _| std::os::unix::fs::symlink("link", r.join("link")).unwrap())),
+TAG #         ("parent loop", "sub/up", Box::new(|r, _| std::os::unix::fs::symlink("..", r.join("sub/up")).unwrap())),
+TAG #         ("to the root", "sub/home", Box::new(|r, _| std::os::unix::fs::symlink(r, r.join("sub/home")).unwrap())),
+TAG #         ("to the filesystem root", "link", Box::new(|_, r| std::os::unix::fs::symlink("/", r.join("link")).unwrap())),
+TAG #         ("nested deep", "sub/deeper/link", Box::new({ let t = outside_file.clone(); move |r, _| { std::fs::create_dir_all(r.join("sub/deeper")).unwrap(); std::os::unix::fs::symlink(&t, r.join("sub/deeper/link")).unwrap() } })),
+TAG #         ("hidden name", ".hidden-link", Box::new({ let t = outside_dir.clone(); move |r, _| std::os::unix::fs::symlink(&t, r.join(".hidden-link")).unwrap() })),
+TAG #     ];
+TAG #     for (i, (name, link, mk)) in cases.iter().enumerate() {
+TAG #         let r = env.dir(&format!("s{i}"));
+TAG #         put_file(&r, "TARGET_INSIDE_731");
+TAG #         put_dir(&r, "sub");
+TAG #         put_file(&r, "ok.txt");
+TAG #         mk(&r, &r);
+TAG #         let allowed_all = ["TARGET_INSIDE_731", "sub", "ok.txt", link];
+TAG #         for p in [pol(&allowed_all).json(), pol(&allowed_all).required(&["ok.txt"]).json(), pol(&["ok.txt"]).json()] {
+TAG #             let o = env.observe(&r, &p);
+TAG #             let j = incomplete(&o);
+TAG #             assert_ne!(sf(&j, "reason"), "", "{name}");
+TAG #             no_leak(&o, &env);
+TAG #             // an offending-entry witness, when given, is the sanitized relative path of the link itself
+TAG #             if let Some(J::Str(w)) = j.get("witness") {
+TAG #                 assert_eq!(w, link, "{name}: witness");
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn unsupported_entry_kinds_make_the_observation_incomplete() {
+TAG #     let env = Env::new("sockets");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "ok.txt");
+TAG #     let sock = r.join("sock");
+TAG #     #[cfg(target_os = "linux")]
+TAG #     let socket_dir = std::fs::File::open(&r).unwrap();
+TAG #     #[cfg(target_os = "linux")]
+TAG #     let bind_path = { use std::os::fd::AsRawFd; PathBuf::from(format!("/proc/self/fd/{}/sock", socket_dir.as_raw_fd())) };
+TAG #     #[cfg(not(target_os = "linux"))]
+TAG #     let bind_path = sock.clone();
+TAG #     let _l = std::os::unix::net::UnixListener::bind(&bind_path).unwrap();
+TAG #     let o = env.observe(&r, &pol(&["ok.txt", "sock"]).json());
+TAG #     let j = incomplete(&o);
+TAG #     if let Some(J::Str(w)) = j.get("witness") {
+TAG #         assert_eq!(w, "sock");
+TAG #     }
+TAG #     no_leak(&o, &env);
+TAG #     drop(_l);
+TAG #     std::fs::remove_file(&sock).unwrap();
+TAG #     snapshot_ok(&env.observe(&r, &pol(&["ok.txt"]).json()));
+TAG # }
+TAG # // ---------------------------------------------------------------- permissions and non-UTF-8 names
+TAG # #[test]
+TAG # fn unreadable_directories_abstain_and_unreadable_file_contents_are_never_opened() {
+TAG #     if is_root() {
+TAG #         eprintln!("NOT EXERCISED: running as a superuser, permission bits do not block reads");
+TAG #         return;
+TAG #     }
+TAG #     let env = Env::new("perms");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "ok.txt");
+TAG #     put_file(&r, "docs/README");
+TAG #     put_file(&r, "docs/locked/secret");
+TAG #     let locked = r.join("docs/locked");
+TAG #     let allowed = ["ok.txt", "docs", "docs/README", "docs/locked", "docs/locked/secret"];
+TAG #     // a file whose contents cannot be read is still just a name: no content is opened in inventory mode
+TAG #     let f = r.join("docs/README");
+TAG #     std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o000)).unwrap();
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&allowed).json()));
+TAG #     all_pass(&j);
+TAG #     assert!(paths(&j).contains(&"docs/locked/secret".to_string()));
+TAG #     std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
+TAG #     // an unreadable nested directory can never become an empty-directory success
+TAG #     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+TAG #     for p in [pol(&allowed).json(), pol(&["ok.txt", "docs", "docs/README", "docs/locked"]).json(), pol(&[]).json(), pol(&allowed).required(&["ok.txt"]).json()] {
+TAG #         let o = env.observe(&r, &p);
+TAG #         let j = incomplete(&o);
+TAG #         assert!(!sf(&j, "reason").is_empty());
+TAG #         no_leak(&o, &env);
+TAG #         if let Some(J::Str(w)) = j.get("witness") {
+TAG #             assert!(w == "docs/locked" || w == "docs/locked/secret", "witness {w}");
+TAG #         }
+TAG #     }
+TAG #     // an unreadable root
+TAG #     std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
+TAG #     std::fs::set_permissions(&r, std::fs::Permissions::from_mode(0o000)).unwrap();
+TAG #     not_snapshot(&env.observe(&r, &pol(&[]).json()), "unreadable root");
+TAG #     std::fs::set_permissions(&r, std::fs::Permissions::from_mode(0o755)).unwrap();
+TAG #     // restored: complete again
+TAG #     snapshot_ok(&env.observe(&r, &pol(&allowed).json()));
+TAG # }
+TAG # #[test]
+TAG # fn non_utf8_names_abstain_or_use_an_explicit_lossless_encoding() {
+TAG #     let env = Env::new("nonutf8");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "ok.txt");
+TAG #     if !put_raw_file(&r, b"bad\xff.txt") { return; }
+TAG #     for p in [
+TAG #         pol(&["ok.txt"]).json(),
+TAG #         pol(&["ok.txt", "bad\u{fffd}.txt"]).json(),
+TAG #         pol(&["ok.txt", "bad\\ufffd.txt"]).json(),
+TAG #         pol(&["ok.txt", "bad\\u00ff.txt"]).json(),
+TAG #         pol(&["ok.txt", "bad%ff.txt", "bad\\\\xff.txt"]).json(),
+TAG #     ] {
+TAG #         let o = env.observe(&r, &p);
+TAG #         assert_eq!(o.code, Some(0), "{}", trunc(&o.text()));
+TAG #         let t = o.text();
+TAG #         assert!(!t.contains('\u{fffd}'), "a replacement character must never stand in for raw bytes: {}", trunc(&t));
+TAG #         let j = observed(&o);
+TAG #         if sf(&j, "validity") == "observed_snapshot" {
+TAG #             // an explicit encoding: the raw name must not be satisfiable by any lossy spelling of it
+TAG #             let v = verdicts(&j);
+TAG #             assert!(v.contains(&"fail".to_string()) || paths(&j).iter().any(|x| x.contains("ff") || x.contains("FF") || x.contains("xff")), "{}", trunc(&t));
+TAG #             assert_eq!(inv(&j).len(), 2, "{}", trunc(&t));
+TAG #         } else {
+TAG #             incomplete(&o);
+TAG #         }
+TAG #     }
+TAG #     // two different raw names must never collapse into one lossy name
+TAG #     if !put_raw_file(&r, b"bad\xfe.txt") { return; }
+TAG #     let o = env.observe(&r, &pol(&["ok.txt", "bad\\ufffd.txt"]).json());
+TAG #     let j = observed(&o);
+TAG #     if sf(&j, "validity") == "observed_snapshot" {
+TAG #         assert_eq!(inv(&j).len(), 3, "distinct raw names stay distinct: {}", trunc(&o.text()));
+TAG #         let mut ps = paths(&j);
+TAG #         ps.sort();
+TAG #         ps.dedup();
+TAG #         assert_eq!(ps.len(), 3);
+TAG #     }
+TAG #     // a directory with a raw-byte name hides nothing beneath it
+TAG #     let r2 = env.dir("release2");
+TAG #     if !raw_fixture_created(std::fs::create_dir_all(r2.join(OsStr::from_bytes(b"d\xff")))) { return; }
+TAG #     std::fs::write(r2.join(OsStr::from_bytes(b"d\xff")).join("inside"), b"x").unwrap();
+TAG #     let o = env.observe(&r2, &pol(&[]).json());
+TAG #     let j = observed(&o);
+TAG #     if sf(&j, "validity") == "observed_snapshot" {
+TAG #         assert!(fails(&j).len() == 1 && inv(&j).len() == 2, "{}", trunc(&o.text()));
+TAG #     }
+TAG # }
+TAG # // ---------------------------------------------------------------- budgets
+TAG # #[test]
+TAG # fn depth_budget_is_relative_entry_depth_with_the_root_at_zero() {
+TAG #     let env = Env::new("depth");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "top");
+TAG #     put_file(&r, "a/b/c.txt");
+TAG #     let allowed = ["top", "a", "a/b", "a/b/c.txt"];
+TAG #     // entries: top and a are depth 1, a/b is 2, a/b/c.txt is 3
+TAG #     for (d, ok) in [(64, true), (4, true), (3, true), (2, false), (1, false), (0, false)] {
+TAG #         let o = env.observe(&r, &pol(&allowed).limits(&format!("{{\"max_depth\":{d}}}")).json());
+TAG #         let j = observed(&o);
+TAG #         if ok {
+TAG #             assert_eq!(sf(&j, "validity"), "observed_snapshot", "max_depth {d}: {}", trunc(&o.text()));
+TAG #             assert_eq!(inv(&j).len(), 4);
+TAG #             all_pass(&j);
+TAG #         } else {
+TAG #             incomplete(&o);
+TAG #         }
+TAG #     }
+TAG #     let flat = env.dir("flat");
+TAG #     put_file(&flat, "x");
+TAG #     snapshot_ok(&env.observe(&flat, &pol(&["x"]).limits("{\"max_depth\":1}").json()));
+TAG #     incomplete(&env.observe(&flat, &pol(&["x"]).limits("{\"max_depth\":0}").json()));
+TAG #     // an empty root has no entries at all, so even depth 0 is complete
+TAG #     let empty = env.dir("none");
+TAG #     snapshot_ok(&env.observe(&empty, &pol(&[]).limits("{\"max_depth\":0,\"max_entries\":0,\"max_inventory_bytes\":0}").json()));
+TAG #     // a tree deeper than the 64 ceiling never completes under the default
+TAG #     let deep = env.dir("deep");
+TAG #     let rel = (0..70).map(|i| format!("d{i}")).collect::<Vec<_>>().join("/");
+TAG #     put_dir(&deep, &rel);
+TAG #     incomplete(&env.observe(&deep, &pol(&[]).json()));
+TAG # }
+TAG # #[test]
+TAG # fn entry_budget_counts_files_and_directories_but_not_the_root() {
+TAG #     let env = Env::new("entries");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "a");
+TAG #     put_file(&r, "d/b");
+TAG #     put_dir(&r, "e");
+TAG #     // a, d, d/b, e = 4 entries
+TAG #     let allowed = ["a", "d", "d/b", "e"];
+TAG #     for (n, ok) in [(10000, true), (5, true), (4, true), (3, false), (2, false), (1, false), (0, false)] {
+TAG #         let o = env.observe(&r, &pol(&allowed).limits(&format!("{{\"max_entries\":{n}}}")).json());
+TAG #         let j = observed(&o);
+TAG #         if ok {
+TAG #             assert_eq!(sf(&j, "validity"), "observed_snapshot", "max_entries {n}: {}", trunc(&o.text()));
+TAG #             assert_eq!(j.get("visited_entries"), Some(&J::Num("4".into())));
+TAG #         } else {
+TAG #             incomplete(&o);
+TAG #             // visited entries are bounded by the budget, never the whole tree
+TAG #             match j.get("visited_entries") {
+TAG #                 Some(J::Num(v)) => assert!(v.parse::<u64>().unwrap() <= n as u64, "max_entries {n} visited {v}"),
+TAG #                 other => panic!("{other:?}"),
+TAG #             }
+TAG #         }
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn inventory_byte_budget_is_monotonic_and_covers_at_least_the_path_bytes() {
+TAG #     let env = Env::new("bytes");
+TAG #     let r = env.dir("release");
+TAG #     for f in ["a", "bb", "docs/ccc"] {
+TAG #         put_file(&r, f);
+TAG #     }
+TAG #     let allowed = ["a", "bb", "docs", "docs/ccc"];
+TAG #     let path_bytes: u64 = ["a", "bb", "docs", "docs/ccc"].iter().map(|s| s.len() as u64).sum();
+TAG #     let exact = path_bytes + 4 * 64;
+TAG #     let mut budgets: Vec<u64> = (0..=path_bytes + 2).chain([32, 64, 128, 256, exact - 1, exact, exact + 1, 512, 1024, 4096, 65536, 1_048_576]).collect();
+TAG #     budgets.sort();
+TAG #     budgets.dedup();
+TAG #     let mut seen_complete = false;
+TAG #     let mut first_complete = None;
+TAG #     for b in budgets {
+TAG #         let o = env.observe(&r, &pol(&allowed).limits(&format!("{{\"max_inventory_bytes\":{b}}}")).json());
+TAG #         let j = observed(&o);
+TAG #         let complete = sf(&j, "validity") == "observed_snapshot";
+TAG #         if b < path_bytes {
+TAG #             assert!(!complete, "a budget of {b} cannot hold {path_bytes} path bytes");
+TAG #         }
+TAG #         if seen_complete {
+TAG #             assert!(complete, "budget {b} is larger than an earlier sufficient budget but is incomplete");
+TAG #         }
+TAG #         if complete {
+TAG #             first_complete.get_or_insert(b);
+TAG #             assert_eq!(inv(&j).len(), 4);
+TAG #             all_pass(&j);
+TAG #         } else {
+TAG #             incomplete(&o);
+TAG #         }
+TAG #         seen_complete |= complete;
+TAG #     }
+TAG #     assert!(seen_complete, "the maximum budget must be enough for four short names");
+TAG #     let f = first_complete.unwrap();
+TAG #     // docs/check-observation-wire.md: path bytes plus 64 bytes per entry, charged per pass
+TAG #     assert_eq!(f, path_bytes + 4 * 64, "documented accounting: UTF-8 path bytes plus 64 per entry");
+TAG #     // a zero budget is fine only when nothing needs charging
+TAG #     incomplete(&env.observe(&r, &pol(&allowed).limits("{\"max_inventory_bytes\":0}").json()));
+TAG # }
+TAG # #[test]
+TAG # fn exceeding_the_default_entry_ceiling_is_incomplete_and_never_a_partial_pass() {
+TAG #     let env = Env::new("many");
+TAG #     let r = env.dir("release");
+TAG #     for i in 0..10_050 {
+TAG #         std::fs::write(r.join(format!("f{i:05}")), b"").unwrap();
+TAG #     }
+TAG #     for p in [pol(&[]).json(), pol(&[]).limits("{\"max_entries\":10000}").json(), pol(&[]).required(&[]).json()] {
+TAG #         let o = env.observe(&r, &p);
+TAG #         let j = incomplete(&o);
+TAG #         assert!(!sf(&j, "reason").is_empty());
+TAG #         match j.get("visited_entries") {
+TAG #             Some(J::Num(v)) => assert!(v.parse::<u64>().unwrap() <= 10_000, "visited {v} entries"),
+TAG #             other => panic!("{other:?}"),
+TAG #         }
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn an_inventory_that_fits_the_output_is_exact_and_one_that_does_not_is_a_bounded_error() {
+TAG #     let env = Env::new("outsize");
+TAG #     // 800 short names fit comfortably
+TAG #     let r = env.dir("fits");
+TAG #     let names: Vec<String> = (0..800).map(|i| format!("f{i:04}")).collect();
+TAG #     for n in &names {
+TAG #         std::fs::write(r.join(n), b"").unwrap();
+TAG #     }
+TAG #     let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
+TAG #     let o = env.observe(&r, &pol(&refs).json());
+TAG #     let j = snapshot_ok(&o);
+TAG #     assert_eq!(paths(&j), names);
+TAG #     all_pass(&j);
+TAG #     // 400 maximum-length names cannot fit 64 KiB: explicit output-limit error, not a truncated inventory or a pass
+TAG #     let big = env.dir("toobig");
+TAG #     for i in 0..400 {
+TAG #         let n = format!("{i:03}{}", "n".repeat(252));
+TAG #         std::fs::write(big.join(n), b"").unwrap();
+TAG #     }
+TAG #     let o = env.observe(&big, &pol(&[]).json());
+TAG #     err(&o, "inventory larger than the output budget");
+TAG #     assert!(o.text().to_lowercase().contains("limit"), "the error should be an output-limit error: {}", trunc(&o.text()));
+TAG #     // the same names under a tight entry budget are an incomplete observation instead
+TAG #     let o = env.observe(&big, &pol(&[]).limits("{\"max_entries\":10}").json());
+TAG #     incomplete(&o);
+TAG # }
+TAG # // ---------------------------------------------------------------- containment and isolation
+TAG # #[test]
+TAG # fn a_sibling_directory_sharing_the_root_prefix_is_not_part_of_the_observation() {
+TAG #     let env = Env::new("prefix");
+TAG #     let r = env.dir("rel");
+TAG #     put_file(&r, "own.txt");
+TAG #     let sibling = env.dir("rel-evil");
+TAG #     put_file(&sibling, "SIBLING_ONLY_731");
+TAG #     let sibling2 = env.dir("rel2");
+TAG #     put_file(&sibling2, "SIBLING2_ONLY_731");
+TAG #     let o = env.observe(&r, &pol(&["own.txt"]).json());
+TAG #     let j = snapshot_ok(&o);
+TAG #     assert_eq!(paths(&j), vec!["own.txt"]);
+TAG #     all_pass(&j);
+TAG #     assert!(!o.text().contains("SIBLING"), "{}", trunc(&o.text()));
+TAG #     // policy names that look like the sibling are only names
+TAG #     let j = snapshot_ok(&env.observe(&r, &pol(&["own.txt", "../rel-evil/SIBLING_ONLY_731".replace("../", "").as_str()]).json()));
+TAG #     all_pass(&j);
+TAG #     err(&env.observe(&r, &pol(&["own.txt", "../rel-evil/SIBLING_ONLY_731"]).json()), "traversal into a sibling");
+TAG #     // a trailing slash on the root names the same directory
+TAG #     let slashed = format!("{}/", r.display());
+TAG #     let o = env.exec(&["check", "observe", "--root", &slashed, "--input", "-"], pol(&["own.txt"]).json().as_bytes());
+TAG #     if o.code == Some(0) {
+TAG #         let j = observed(&o);
+TAG #         assert!(!o.text().contains("SIBLING"));
+TAG #         if sf(&j, "validity") == "observed_snapshot" {
+TAG #             assert_eq!(paths(&j), vec!["own.txt"]);
+TAG #         }
+TAG #     } else {
+TAG #         err(&o, "trailing slash root");
+TAG #     }
+TAG # }
+TAG # #[test]
+TAG # fn observation_writes_nothing_and_never_touches_home_or_the_bank() {
+TAG #     let env = Env::new("nowrites");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "a");
+TAG #     put_file(&r, "d/b");
+TAG #     for p in [pol(&["a", "d", "d/b"]).json(), pol(&[]).json(), pol(&["a"]).assum(None).json(), "{".to_string(), pol(&["../x"]).json()] {
+TAG #         let _ = env.observe(&r, &p);
+TAG #     }
+TAG #     // every call above was wrapped by a before/after snapshot of the whole environment including the tree
+TAG #     assert!(!env.root.join("data").join("instinct").exists(), "no bank folder");
+TAG #     assert!(!env.root.join("local").join("instinct").exists());
+TAG #     assert_eq!(std::fs::read(env.root.join("home").join("sentinel")).unwrap(), b"home sentinel");
+TAG #     let leftovers: Vec<_> = std::fs::read_dir(&r).unwrap().filter_map(|e| e.ok()).map(|e| e.file_name()).collect();
+TAG #     assert_eq!(leftovers.len(), 2, "{leftovers:?}");
+TAG #     // the home directory is not enumerated into results
+TAG #     let o = env.observe(&r, &pol(&["a", "d", "d/b"]).json());
+TAG #     assert!(!o.text().contains("sentinel"));
+TAG #     // an existing, corrupt bank is not opened or changed
+TAG #     std::fs::create_dir_all(env.root.join("data").join("instinct")).unwrap();
+TAG #     std::fs::write(env.root.join("data").join("instinct").join("bank.hxdb"), b"\xff\xfenot a bank").unwrap();
+TAG #     snapshot_ok(&env.observe(&r, &pol(&["a", "d", "d/b"]).json()));
+TAG # }
+TAG # #[test]
+TAG # fn pure_check_commands_keep_their_syntax_and_gain_no_filesystem_access() {
+TAG #     let env = Env::new("pure");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "present");
+TAG #     // `check run` has no --root and no observation side channel
+TAG #     let doc = "{\"check\":{\"schema\":\"instinct.check/v1\",\"id\":\"t1\",\"revision\":1,\"inputs\":{\"actual\":\"set<string>\",\"allowed\":\"set<string>\"},\"claim\":{\"op\":\"subset\",\"left\":{\"fact\":\"actual\"},\"right\":{\"fact\":\"allowed\"}}},\"facts\":{\"actual\":[\"x\"],\"allowed\":[]}}";
+TAG #     for sub in ["run", "validate", "explain"] {
+TAG #         let o = env.exec(&["check", sub, "--root", r.to_str().unwrap(), "--input", "-"], doc.as_bytes());
+TAG #         err(&o, &format!("{sub} must reject --root"));
+TAG #         let o = env.exec(&["check", sub, "--input", "-"], doc.as_bytes());
+TAG #         assert_eq!(o.code, Some(0));
+TAG #         assert!(!o.text().contains("artifact-observation"));
+TAG #     }
+TAG #     // the observe command does not accept a pure check document
+TAG #     err(&env.observe(&r, doc), "a check document is not a policy");
+TAG # }
+TAG # // ---------------------------------------------------------------- a mutator running during observation (stress, not proof)
+TAG # #[test]
+TAG # fn a_flickering_file_during_observation_never_yields_an_inconsistent_snapshot() {
+TAG #     use std::sync::atomic::AtomicBool;
+TAG #     use std::sync::Arc;
+TAG #     let env = Env::new("stress");
+TAG #     let r = env.dir("release");
+TAG #     put_file(&r, "base-a");
+TAG #     put_file(&r, "sub/base-b");
+TAG #     let stop = Arc::new(AtomicBool::new(false));
+TAG #     let (s2, r2) = (stop.clone(), r.clone());
+TAG #     let t = std::thread::spawn(move || {
+TAG #         while !s2.load(Ordering::Relaxed) {
+TAG #             let _ = std::fs::write(r2.join("flicker"), b"x");
+TAG #             let _ = std::fs::remove_file(r2.join("flicker"));
+TAG #             let _ = std::fs::write(r2.join("sub").join("flicker2"), b"x");
+TAG #             let _ = std::fs::remove_file(r2.join("sub").join("flicker2"));
+TAG #         }
+TAG #     });
+TAG #     let policy = pol(&["base-a", "sub", "sub/base-b"]).json();
+TAG #     let mut snapshots = 0;
+TAG #     for _ in 0..40 {
+TAG #         let o = env.exec_raw(&["check", "observe", "--root", r.to_str().unwrap(), "--input", "-"], policy.as_bytes(), &[], false);
+TAG #         let j = observed(&o);
+TAG #         if sf(&j, "validity") == "observed_snapshot" {
+TAG #             snapshots += 1;
+TAG #             let ps = paths(&j);
+TAG #             for must in ["base-a", "sub", "sub/base-b"] {
+TAG #                 assert!(ps.contains(&must.to_string()), "{ps:?}");
+TAG #             }
+TAG #             assert!(ps.iter().all(|p| ["base-a", "sub", "sub/base-b", "flicker", "sub/flicker2"].contains(&p.as_str())), "{ps:?}");
+TAG #             let extras: Vec<&String> = ps.iter().filter(|p| p.contains("flicker")).collect();
+TAG #             if extras.is_empty() {
+TAG #                 all_pass(&j);
+TAG #             } else {
+TAG #                 assert_eq!(verdicts(&j), vec!["fail"], "an observed extra must fail membership: {ps:?}");
+TAG #                 assert_eq!(fails(&j), vec![extras.iter().map(|s| s.to_string()).min().unwrap()]);
+TAG #             }
+TAG #         } else {
+TAG #             incomplete(&o);
+TAG #         }
+TAG #     }
+TAG #     stop.store(true, Ordering::Relaxed);
+TAG #     t.join().unwrap();
+TAG #     eprintln!("stress: {snapshots} of 40 observations completed as snapshots; this establishes nothing about race freedom");
+TAG # }
+TAG # // ---------------------------------------------------------------- explicitly not exercised through the CLI
+TAG # #[test]
+TAG # #[ignore = "NOT EXERCISED: mutation between the two traversal passes needs the internal test seam; the CLI cannot inject it"]
+TAG # fn mutation_between_the_two_passes_abstains() {
+TAG #     panic!("NOT EXERCISED: needs an internal seam between passes (docs/check-observation-wire.md, Race and root policy)");
+TAG # }
+TAG # #[test]
+TAG # #[ignore = "NOT IMPLEMENTED in this seam: metadata/content fingerprints, grant/root fingerprints and receipts are later M2 substeps"]
+TAG # fn fingerprints_and_receipts_are_recorded() {
+TAG #     panic!("NOT IMPLEMENTED: fingerprints and receipt persistence are explicitly absent from the first seam");
+TAG # }
+TAG # #[test]
+TAG # #[ignore = "NOT EXERCISED: an untrusted or racing context cannot be created through the CLI; only the trusted_quiescent_staging abstention is exercised"]
+TAG # fn hostile_replacement_cannot_escape_the_root() {
+TAG #     panic!("NOT EXERCISED: needs descriptor-relative enumeration evidence or the internal race seam");
+TAG # }
+TAG # // docs/check-observation-wire.md: reject symlink components from the root through descendants. A link in an
+TAG # // ANCESTOR of the root (not only the root itself) must not yield a snapshot, and must not disclose its target.
+TAG # #[test]
+TAG # fn a_symlink_in_an_ancestor_of_the_root_is_rejected_without_disclosing_the_target() {
+TAG #     let env = Env::new("ancestor");
+TAG #     let stage = env.root.join("stage");
+TAG #     let real = stage.join("REAL_TARGET_731");
+TAG #     std::fs::create_dir_all(real.join("release").join("sub")).unwrap();
+TAG #     std::fs::write(real.join("release").join("ok.txt"), b"x").unwrap();
+TAG #     std::fs::write(real.join("release").join("sub").join("deep.txt"), b"x").unwrap();
+TAG #     let alias = stage.join("alias");
+TAG #     std::os::unix::fs::symlink(&real, &alias).unwrap();
+TAG #     // one more level: alias2 -> stage/hop, hop/inner -> real
+TAG #     let hop = stage.join("hop");
+TAG #     std::fs::create_dir_all(&hop).unwrap();
+TAG #     std::os::unix::fs::symlink(&real, hop.join("inner")).unwrap();
+TAG #     let alias2 = stage.join("alias2");
+TAG #     std::os::unix::fs::symlink(&hop, &alias2).unwrap();
+TAG #     // a relative link in the middle of the path
+TAG #     let rel = stage.join("rel_alias");
+TAG #     std::os::unix::fs::symlink("REAL_TARGET_731", &rel).unwrap();
+TAG #     let policy = pol(&["ok.txt", "sub", "sub/deep.txt"]).json();
+TAG #     // control: the real path works
+TAG #     snapshot_ok(&env.observe(&real.join("release"), &policy));
+TAG #     for (name, root) in [
+TAG #         ("ancestor link", alias.join("release")),
+TAG #         ("two-level ancestor link", alias2.join("inner").join("release")),
+TAG #         ("relative ancestor link", rel.join("release")),
+TAG #         ("link then subdirectory root", alias.join("release").join("sub")),
+TAG #     ] {
+TAG #         let o = env.observe(&root, &policy);
+TAG #         not_snapshot(&o, name);
+TAG #         let t = o.text();
+TAG #         assert!(!t.contains("REAL_TARGET_731"), "{name}: the link target must not be disclosed: {}", trunc(&t));
+TAG #         assert!(!t.contains("deep.txt") && !t.contains("ok.txt"), "{name}: nothing beneath the link may be read: {}", trunc(&t));
+TAG #         // the same holds with the quiescence assumption absent
+TAG #         let o = env.observe(&root, &pol(&["ok.txt"]).assum(None).json());
+TAG #         not_snapshot(&o, name);
+TAG #         assert!(!o.text().contains("REAL_TARGET_731"), "{name}");
+TAG #     }
+TAG # }
+TAG # // The 64 KiB output bound holds on every branch, not only complete observations: a huge policy scope may be
+TAG # // rejected with a structured limit error, but never produces an oversized result and never a silently altered scope.
+TAG # #[test]
+TAG # fn the_output_bound_holds_on_every_branch_including_incomplete_and_error_paths() {
+TAG #     let env = Env::new("outbound");
+TAG #     let good = env.dir("good");
+TAG #     put_file(&good, "a");
+TAG #     let hostile = hostile_tree(&env, "hostile");
+TAG #     let many = env.dir("many");
+TAG #     for i in 0..20 {
+TAG #         put_file(&many, &format!("f{i}"));
+TAG #     }
+TAG #     let file_root = env.put("not_a_dir", b"x");
+TAG #     let gone = env.root.join("stage").join("missing");
+TAG #     let link_root = env.root.join("stage").join("rootlink");
+TAG #     std::os::unix::fs::symlink(&good, &link_root).unwrap();
+TAG #     let on = "{\"trusted_quiescent_staging\":true}";
+TAG #     // (branch, root, assumptions, limits, allowed)
+TAG #     let branches: Vec<(&str, PathBuf, Option<&str>, Option<&str>, Vec<&str>)> = vec![
+TAG #         ("observed", good.clone(), Some(on), None, vec!["a"]),
+TAG #         ("observed with extra", good.clone(), Some(on), None, vec![]),
+TAG #         ("assumption omitted", good.clone(), None, None, vec!["a"]),
+TAG #         ("assumption false", good.clone(), Some("{\"trusted_quiescent_staging\":false}"), None, vec![]),
+TAG #         ("assumption omitted, root missing", gone.clone(), None, None, vec![]),
+TAG #         ("root missing", gone.clone(), Some(on), None, vec![]),
+TAG #         ("root is a file", file_root.clone(), Some(on), None, vec![]),
+TAG #         ("root is a symlink", link_root.clone(), Some(on), None, vec![]),
+TAG #         ("symlink inside", hostile.clone(), Some(on), None, vec!["ok.txt"]),
+TAG #         ("assumption omitted, hostile", hostile.clone(), None, None, vec![]),
+TAG #         ("entry budget", many.clone(), Some(on), Some("{\"max_entries\":3}"), vec![]),
+TAG #         ("depth budget", many.clone(), Some(on), Some("{\"max_depth\":0}"), vec![]),
+TAG #         ("byte budget", many.clone(), Some(on), Some("{\"max_inventory_bytes\":10}"), vec![]),
+TAG #     ];
+TAG #     for n in [1_000usize, 20_000, 60_000, 64_000, 65_000, 65_400, 66_000, 90_000, 300_000] {
+TAG #         let v = "p".repeat(n);
+TAG #         let scope = format!("{{\"project\":\"{v}\"}}");
+TAG #         for (name, root, assum, limits, allowed) in &branches {
+TAG #             let mut p = pol(allowed).scope(&scope).assum(*assum);
+TAG #             if let Some(l) = limits {
+TAG #                 p = p.limits(l);
+TAG #             }
+TAG #             let o = env.observe(root, &p.json());
+TAG #             assert!(o.out.len() <= 65_537, "{name} with a {n}-char scope produced {} bytes", o.out.len());
+TAG #             match o.code {
+TAG #                 Some(2) => err(&o, &format!("{name} scope {n}")),
+TAG #                 Some(0) => {
+TAG #                     let j = observed(&o);
+TAG #                     // anything that reports a scope must report it exactly
+TAG #                     for holder in std::iter::once(&j).chain(checks(&j).iter().map(|_| &j)) {
+TAG #                         if let Some(s) = holder.get("scope") {
+TAG #                             let got = pairs_of(s);
+TAG #                             assert!(got.is_empty() || got == vec![("project".to_string(), v.clone())], "{name}: scope {n} altered");
+TAG #                         }
+TAG #                     }
+TAG #                     for c in checks(&j) {
+TAG #                         assert_eq!(pairs_of(c.get("scope").unwrap()), vec![("project".to_string(), v.clone())], "{name}: check scope {n} altered");
+TAG #                     }
+TAG #                 }
+TAG #                 other => panic!("{name} scope {n}: unexpected exit {other:?}"),
+TAG #             }
+TAG #         }
+TAG #     }
+TAG #     // ordinary scope sizes must still be accepted where the branch itself is valid
+TAG #     for n in [1_000usize, 20_000] {
+TAG #         let v = "p".repeat(n);
+TAG #         let o = env.observe(&good, &pol(&["a"]).scope(&format!("{{\"project\":\"{v}\"}}")).json());
+TAG #         let j = snapshot_ok(&o);
+TAG #         for c in checks(&j) {
+TAG #             assert_eq!(pairs_of(c.get("scope").unwrap()), vec![("project".to_string(), v.clone())]);
+TAG #         }
+TAG #     }
+TAG # }
+TAG # fn pairs_of(j: &J) -> Vec<(String, String)> {
+TAG #     match j {
+TAG #         J::Obj(v) => {
+TAG #             let mut r: Vec<(String, String)> = v.iter().map(|(k, x)| (k.clone(), x.as_str().expect("string").to_string())).collect();
+TAG #             r.sort();
+TAG #             r
+TAG #         }
+TAG #         other => panic!("expected an object, got {}", to_s(other)),
+TAG #     }
+TAG # }
+TAG # // Spelling a symlink root with trailing slashes or dot components must not turn it into a traversal, and a root path
+TAG # // carrying `.` or `..` components is not a plain absolute root: reject or abstain, never observe through it.
+TAG # #[test]
+TAG # fn root_spellings_cannot_launder_a_symlink_or_a_noncanonical_path_into_a_snapshot() {
+TAG #     let env = Env::new("rootspell");
+TAG #     let stage = env.root.join("stage");
+TAG #     let real = stage.join("REAL_TARGET_731");
+TAG #     std::fs::create_dir_all(real.join("sub")).unwrap();
+TAG #     std::fs::write(real.join("ok.txt"), b"x").unwrap();
+TAG #     std::fs::write(real.join("sub").join("deep.txt"), b"x").unwrap();
+TAG #     let link = stage.join("link");
+TAG #     std::os::unix::fs::symlink(&real, &link).unwrap();
+TAG #     let alias = stage.join("alias");
+TAG #     std::os::unix::fs::symlink(&stage, &alias).unwrap();
+TAG #     let clean = env.dir("clean");
+TAG #     put_file(&clean, "ok.txt");
+TAG #     put_file(&clean, "sub/deep.txt");
+TAG #     let policy = pol(&["ok.txt", "sub", "sub/deep.txt"]).json();
+TAG #     let run = |root: &str| env.exec(&["check", "observe", "--root", root, "--input", "-"], policy.as_bytes());
+TAG #     let s = stage.to_str().unwrap();
+TAG #     // direct positive control: the plain clean root observes exactly
+TAG #     let j = snapshot_ok(&run(&format!("{s}/clean")));
+TAG #     assert_eq!(paths(&j), vec!["ok.txt", "sub", "sub/deep.txt"]);
+TAG #     all_pass(&j);
+TAG #     // a symlink root in every spelling: never a traversal, never a target disclosure
+TAG #     for spelling in [
+TAG #         format!("{s}/link"),
+TAG #         format!("{s}/link/"),
+TAG #         format!("{s}/link//"),
+TAG #         format!("{s}/link///"),
+TAG #         format!("{s}/link/."),
+TAG #         format!("{s}/link/./"),
+TAG #         format!("{s}/link/./."),
+TAG #         format!("{s}/link//."),
+TAG #         format!("{s}/alias/REAL_TARGET_731"),
+TAG #         format!("{s}/alias/clean"),
+TAG #         format!("{s}/alias/./clean"),
+TAG #         format!("{s}/alias//clean"),
+TAG #         format!("{s}/alias/clean/"),
+TAG #         format!("{s}/alias/clean/."),
+TAG #     ] {
+TAG #         let o = run(&spelling);
+TAG #         not_snapshot(&o, &spelling);
+TAG #         let t = o.text();
+TAG #         assert!(!t.contains("deep.txt") && !t.contains("ok.txt"), "{spelling}: nothing beneath a link may be read: {}", trunc(&t));
+TAG #         assert!(!t.contains("REAL_TARGET_731") || spelling.contains("REAL_TARGET_731"), "{spelling}: the link target must not be disclosed: {}", trunc(&t));
+TAG #     }
+TAG #     // `.` and `..` components make the root path non-canonical: never a snapshot
+TAG #     for spelling in [
+TAG #         format!("{s}/./clean"),
+TAG #         format!("{s}/clean/./"),
+TAG #         format!("{s}/clean/."),
+TAG #         format!("{s}/./clean/./"),
+TAG #         format!("{s}/clean/../clean"),
+TAG #         format!("{s}/clean/sub/.."),
+TAG #         format!("{s}/../stage/clean"),
+TAG #         format!("{s}/clean/.."),
+TAG #         format!("{}/./stage/clean", env.root.display()),
+TAG #         format!("{}/stage/../stage/clean", env.root.display()),
+TAG #     ] {
+TAG #         not_snapshot(&run(&spelling), &spelling);
+TAG #     }
+TAG #     // repeated and trailing separators on a real directory: either rejected, or the exact same observation
+TAG #     for spelling in [format!("{s}//clean"), format!("{s}/clean/"), format!("{s}/clean//"), format!("{}//stage/clean", env.root.display())] {
+TAG #         let o = run(&spelling);
+TAG #         match o.code {
+TAG #             Some(2) => err(&o, &spelling),
+TAG #             Some(0) => {
+TAG #                 let j = observed(&o);
+TAG #                 if sf(&j, "validity") == "observed_snapshot" {
+TAG #                     assert_eq!(paths(&j), vec!["ok.txt", "sub", "sub/deep.txt"], "{spelling}");
+TAG #                 }
+TAG #             }
+TAG #             other => panic!("{spelling}: unexpected exit {other:?}"),
+TAG #         }
+TAG #     }
+TAG #     // and the same spellings without the quiescence assumption read nothing
+TAG #     for spelling in [format!("{s}/link/"), format!("{s}/./clean"), format!("{s}/clean")] {
+TAG #         let o = env.exec(&["check", "observe", "--root", &spelling, "--input", "-"], pol(&["ok.txt"]).assum(None).json().as_bytes());
+TAG #         if o.code == Some(0) {
+TAG #             assert_eq!(sf(&observed(&o), "validity"), "incomplete", "{spelling}");
+TAG #         } else {
+TAG #             err(&o, &spelling);
+TAG #         }
+TAG #     }
+TAG # }
+TAG # }

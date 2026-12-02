@@ -66,246 +66,272 @@ pub(super) struct Mark {
     // hlx:10
     pub withdrawn: bool,
     // hlx:11
+    pub verification: (u8, String),
+    // hlx:12
 }
-// hlx:13
+// hlx:14
 pub(super) fn retract(marks: &mut [Mark], hit: bool) {
-    // hlx:14
+    // hlx:15
     if let Some(mark) = marks
         .iter_mut()
         .rev()
         .find(|mark| mark.hit == hit && !mark.withdrawn)
     {
-        // hlx:15
-        mark.withdrawn = true;
         // hlx:16
+        mark.withdrawn = true;
+        // hlx:17
     }
-    // hlx:17
+    // hlx:18
 }
-// hlx:21
-#[derive(Clone, Copy, Default)]
 // hlx:22
+#[derive(Clone, Copy, Default)]
+// hlx:23
 enum Verdict {
-    // hlx:23
-    #[default]
     // hlx:24
-    Absent,
+    #[default]
     // hlx:25
-    Agreed(bool, u64),
+    Absent,
     // hlx:26
-    Disputed,
+    Agreed(bool, u64),
     // hlx:27
+    Disputed,
+    // hlx:28
 }
-// hlx:29
+// hlx:30
 impl Verdict {
-    // hlx:30
+    // hlx:31
     fn observe(&mut self, hit: bool, ts: u64) {
-        // hlx:31
+        // hlx:32
         *self = match *self {
             Self::Absent => Self::Agreed(hit, ts),
             Self::Agreed(previous, first) if previous == hit => Self::Agreed(hit, first.min(ts)),
             _ => Self::Disputed,
         };
-        // hlx:32
+        // hlx:33
     }
-    // hlx:33
+    // hlx:34
     fn hit(self) -> Option<bool> {
-        // hlx:34
+        // hlx:35
         if let Self::Agreed(hit, _) = self {
             Some(hit)
         } else {
             None
         }
-        // hlx:35
+        // hlx:36
     }
-    // hlx:36
+    // hlx:37
 }
-// hlx:38
-#[derive(Default)]
 // hlx:39
+#[derive(Default)]
+// hlx:40
 struct Receipt {
-    // hlx:40
-    seen: Verdict,
     // hlx:41
-    live: Verdict,
+    seen: Verdict,
     // hlx:42
+    live: Verdict,
+    // hlx:43
+    all_verified: Option<bool>,
+    // hlx:44
+    had_verified: bool,
+    // hlx:45
 }
-// hlx:46
+// hlx:49
 pub(super) fn supersede(aliases: &mut HashMap<String, Option<String>>, id: String, by: String) {
-    // hlx:47
+    // hlx:50
     match aliases.entry(id) {
-        // hlx:48
+        // hlx:51
         std::collections::hash_map::Entry::Vacant(slot) => {
             slot.insert(Some(by));
         }
-        // hlx:49
+        // hlx:52
         std::collections::hash_map::Entry::Occupied(mut slot) => {
             if slot.get().as_ref() != Some(&by) {
                 slot.insert(None);
             }
-        } // hlx:50
+        } // hlx:53
     }
-    // hlx:51
+    // hlx:54
 }
-// hlx:55
+// hlx:58
 fn accepts(from: &Discovery, to: &Discovery) -> bool {
-    // hlx:56
+    // hlx:59
     let allowed =
         |d: &Discovery| d.meta.state != "quarantined" && d.meta.evidence_status != "contradicted";
-    // hlx:57
+    // hlx:60
     allowed(from)
         && allowed(to)
         && scope_identity(&from.meta) == scope_identity(&to.meta)
         && from.meta.source == to.meta.source
         && from.meta.valid_until == to.meta.valid_until
-    // hlx:58
+    // hlx:61
 }
-// hlx:60
+// hlx:63
 fn roots(
     all: &[Discovery],
     index: &HashMap<String, usize>,
     aliases: &HashMap<String, Option<String>>,
     retired: &HashSet<String>,
 ) -> Vec<Option<usize>> {
-    // hlx:62
-    let mut visited = vec![false; all.len()];
-    // hlx:63
-    let mut resolved = vec![None; all.len()];
-    // hlx:64
-    let mut path = Vec::new();
     // hlx:65
+    let mut visited = vec![false; all.len()];
+    // hlx:66
+    let mut resolved = vec![None; all.len()];
+    // hlx:67
+    let mut path = Vec::new();
+    // hlx:68
     for start in 0..all.len() {
-        // hlx:66
+        // hlx:69
         let mut i = start;
-        // hlx:67
+        // hlx:70
         let root = loop {
-            // hlx:68
-            if visited[i] {
-                // hlx:69
-                break resolved[i];
-                // hlx:70
-            }
             // hlx:71
-            visited[i] = true;
-            // hlx:72
-            path.push(i);
-            // hlx:73
-            let d = &all[i];
-            // hlx:74
-            if retired.contains(&d.id) {
-                // hlx:75
-                break None;
-                // hlx:76
+            if visited[i] {
+                // hlx:72
+                break resolved[i];
+                // hlx:73
             }
+            // hlx:74
+            visited[i] = true;
+            // hlx:75
+            path.push(i);
+            // hlx:76
+            let d = &all[i];
             // hlx:77
+            if retired.contains(&d.id) {
+                // hlx:78
+                break None;
+                // hlx:79
+            }
+            // hlx:80
             let Some(next) = aliases.get(&d.id) else {
                 break Some(i);
             };
-            // hlx:78
+            // hlx:81
             let Some(&j) = next.as_ref().and_then(|id| index.get(id)) else {
                 break None;
             };
-            // hlx:79
-            if !accepts(d, &all[j]) {
-                // hlx:80
-                break None;
-                // hlx:81
-            }
             // hlx:82
-            i = j;
-            // hlx:83
-        };
-        // hlx:84
-        for member in path.drain(..) {
+            if !accepts(d, &all[j]) {
+                // hlx:83
+                break None;
+                // hlx:84
+            }
             // hlx:85
-            resolved[member] = root;
+            i = j;
             // hlx:86
-        }
+        };
         // hlx:87
+        for member in path.drain(..) {
+            // hlx:88
+            resolved[member] = root;
+            // hlx:89
+        }
+        // hlx:90
     }
-    // hlx:88
+    // hlx:91
     resolved
-    // hlx:89
+    // hlx:92
 }
-// hlx:91
+// hlx:94
 pub(super) fn finish(
     all: &mut Vec<Discovery>,
     index: &HashMap<String, usize>,
     aliases: &HashMap<String, Option<String>>,
     retired: &HashSet<String>,
     history: HashMap<usize, Vec<Mark>>,
-    mut observe: impl FnMut(&str, u64, bool),
+    mut observe: impl FnMut(&str, u64, bool, u8),
 ) {
-    // hlx:92
+    // hlx:95
     let roots = roots(all, index, aliases, retired);
-    // hlx:93
+    // hlx:96
     let mut receipts = HashMap::<(usize, String), Receipt>::new();
-    // hlx:94
-    let mut count = |d: &mut Discovery, ts: u64, hit: bool| {
+    // hlx:97
+    let mut count = |d: &mut Discovery, ts: u64, hit: bool, verification: u8| {
         if hit {
             d.hits += 1;
         } else {
             d.misses += 1;
         }
-        observe(&d.id, ts, hit);
+        observe(&d.id, ts, hit, verification);
     };
-    // hlx:95
+    // hlx:98
     for (member, marks) in history {
-        // hlx:96
-        // Discard the per-member retry index. Rebuild it on the surviving lesson.
-        // hlx:97
-        all[member].outcomes.clear();
-        // hlx:98
-        let Some(root) = roots[member] else { continue };
         // hlx:99
+        // Discard the per-member retry index. Rebuild it on the surviving lesson.
+        // hlx:100
+        all[member].outcomes.clear();
+        // hlx:101
+        let Some(root) = roots[member] else { continue };
+        // hlx:102
         for mark in marks {
-            // hlx:100
+            // hlx:103
+            let had_verified = mark.verification.0 == 1;
+            // hlx:104
+            let verified = had_verified
+                && member == root
+                && mark.verification.1 == super::check::feedback::fingerprint(&all[root])
+                && all[root].meta.state != "quarantined"
+                && all[root].meta.evidence_status != "contradicted";
+            // hlx:105
             if mark.key.is_empty() {
-                // hlx:101
+                // hlx:106
                 if !mark.withdrawn {
-                    // hlx:102
-                    count(&mut all[root], mark.ts, mark.hit);
-                    // hlx:103
+                    // hlx:107
+                    count(&mut all[root], mark.ts, mark.hit, 0);
+                    // hlx:108
                 }
-                // hlx:104
-                continue;
-                // hlx:105
-            }
-            // hlx:106
-            let receipt = receipts.entry((root, mark.key)).or_default();
-            // hlx:107
-            receipt.seen.observe(mark.hit, mark.ts);
-            // hlx:108
-            if !mark.withdrawn {
                 // hlx:109
-                receipt.live.observe(mark.hit, mark.ts);
+                continue;
                 // hlx:110
             }
             // hlx:111
+            let receipt = receipts.entry((root, mark.key)).or_default();
+            // hlx:112
+            receipt.seen.observe(mark.hit, mark.ts);
+            // hlx:113
+            if !mark.withdrawn {
+                // hlx:114
+                receipt.live.observe(mark.hit, mark.ts);
+                // hlx:115
+                receipt.all_verified = Some(receipt.all_verified.unwrap_or(true) && verified);
+                // hlx:116
+                receipt.had_verified |= had_verified;
+                // hlx:117
+            }
+            // hlx:118
         }
-        // hlx:112
-    }
-    // hlx:113
-    for ((root, key), receipt) in receipts {
-        // hlx:114
-        let d = &mut all[root];
-        // hlx:115
-        if let Verdict::Agreed(hit, ts) = receipt.live {
-            // hlx:116
-            count(d, ts, hit);
-            // hlx:117
-        }
-        // hlx:118
-        // Even a withdrawn observation reserves its key against a delayed retry.
         // hlx:119
+    }
+    // hlx:120
+    for ((root, key), receipt) in receipts {
+        // hlx:121
+        let d = &mut all[root];
+        // hlx:122
+        if let Verdict::Agreed(hit, ts) = receipt.live {
+            // hlx:123
+            let state = if receipt.all_verified == Some(true) {
+                1
+            } else if receipt.had_verified {
+                2
+            } else {
+                0
+            };
+            // hlx:124
+            count(d, ts, hit, state);
+            // hlx:125
+        }
+        // hlx:126
+        // Even a withdrawn observation reserves its key against a delayed retry.
+        // hlx:127
         let reserved = match receipt.live {
             Verdict::Absent => receipt.seen,
             verdict => verdict,
         };
-        // hlx:120
+        // hlx:128
         d.outcomes.insert(key, reserved.hit());
-        // hlx:121
+        // hlx:129
     }
-    // hlx:122
+    // hlx:130
     all.retain(|d| !aliases.contains_key(&d.id) && !retired.contains(&d.id));
-    // hlx:123
+    // hlx:131
 }

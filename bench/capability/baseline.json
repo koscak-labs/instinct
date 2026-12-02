@@ -1,0 +1,14 @@
+{
+  "schema": "instinct.capability-baseline/v1",
+  "source_commit": "b6b5577c00b61a0063299c64e57c5f0f8e07cbfc",
+  "binary": "released Linux x86_64 instinct 0.3.1",
+  "binary_sha256": "9bc4cf48a07bb7f3368874ec26a5bacb8abe32570c2f06f00aba8b48a7290580",
+  "command": ["check", "run", "--input", "-"],
+  "fixture": "cases.json:clean",
+  "observed": {"exit_code": 2, "stdout": "", "stderr_first_line": "instinct: unknown command check"},
+  "interpretation": "Feature absence negative control only. Not a performance or economic comparison.",
+  "independent_oracle": {"method": "literal finite set difference over public development fixtures", "failure_witness_cases": 3, "matching_expected_witnesses": 3, "exhaustive_subset_pairs": 64, "old_binary_failures_expected": 64},
+  "contract_test_negative_control": {"test": "contract_example_with_a_complete_allow_list_passes_without_a_witness", "runner": "rustc --test with CARGO_BIN_EXE_instinct set to released 0.3.1", "observed": "FAIL expected exit 0, actual exit 2", "meaning": "Independent test detects absent capability"},
+  "historical_pilot_integrity": {"manifest_signature": "openssl pkeyutl verification succeeded", "present_frozen_files_checked": 9, "present_file_hash_mismatches": 0, "missing_original_filenames": ["experiment.py", "runner.py"], "meaning": "Identity/signature checks only; archived experiment.py.txt and hashed private runner are documented separately by the pilot. Not a complete replay or chronology proof."},
+  "limits": ["No held-out transfer measurement", "No paid agent trials", "No check implementation result yet", "Historical pilot was inspected and available frozen bytes verified, not replayed in this milestone"]
+}

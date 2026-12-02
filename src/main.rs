@@ -21,9 +21,11 @@ mod outcomes;
 mod meter;
 mod eval;
 mod mine;
+mod scan;
 mod starter;
 mod rehearsal;
 mod trust;
+mod check;
 mod tripwire;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
@@ -738,13 +740,17 @@ fn load_plain(path: &PathBuf) -> Result<Vec<Discovery>, String> {
     fold_bank(path, |_, _, _| {})
 }
 
-fn fold_bank(path: &PathBuf, observe: impl FnMut(&str, u64, bool)) -> Result<Vec<Discovery>, String> {
+fn fold_bank(path: &PathBuf, mut observe: impl FnMut(&str, u64, bool)) -> Result<Vec<Discovery>, String> {
+    fold_bank_verified(path, |id, ts, hit, _| observe(id, ts, hit))
+}
+
+fn fold_bank_verified(path: &PathBuf, observe: impl FnMut(&str, u64, bool, u8)) -> Result<Vec<Discovery>, String> {
     let text = journal::read(path)?;
     fold_text(&text, &path.display().to_string(), observe)
 }
 
 /// The fold itself, over journal text. `label` names the source in a row error.
-fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool)) -> Result<Vec<Discovery>, String> {
+fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) -> Result<Vec<Discovery>, String> {
     let mut out: Vec<Discovery> = Vec::new();
     let mut superseded = HashMap::new();
     let mut retired = HashSet::new();
@@ -815,6 +821,7 @@ fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool)) -> R
                         hit,
                         key,
                         withdrawn: false,
+                        verification: check::feedback::provenance(&v, &out[i]),
                     });
                 }
             }
@@ -2173,6 +2180,14 @@ fn decision_packet(methods: &[Discovery]) -> Json {
     ])
 }
 
+/// A checked hit is user-bank only: a team lesson keeps its evidence in the project bank, which has no check attachments.
+fn refuse_team_check(path: &PathBuf, id: &str) -> Result<(), String> {
+    if team::find(path).is_some_and(|t| team::has_lesson(&t, id)) {
+        return Err("checked feedback does not support team lessons yet; nothing recorded (use plain `hit`)".into());
+    }
+    Ok(())
+}
+
 fn op_mark(
     path: &PathBuf,
     kind: &str,
@@ -2348,7 +2363,7 @@ fn json_out(v: &Json) -> String {
 fn tool_schema() -> &'static str {
     r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
-{"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."}},"required":["id","paid_off"]}},
+{"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."}},"required":["id","paid_off"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
 
@@ -2557,6 +2572,17 @@ fn mcp_call(
                 Some(Json::Bool(b)) => *b,
                 _ => return Err("instinct_feedback needs paid_off: true (helped) or false (misled); nothing recorded".into()),
             };
+            if let Some(flag) = args.and_then(|a| a.get("check")) {
+                if !matches!(flag, Json::Bool(_)) { return Err("check must be boolean".into()); }
+                if flag == &Json::Bool(true) {
+                    if !paid { return Err("checked feedback requires paid_off true".into()); }
+                    if args.is_some_and(|a| a.get("root").is_some()) { return Err("request cannot override server root grant".into()); }
+                    let root = std::env::var("INSTINCT_CHECK_ROOT").unwrap_or_default();
+                    let trusted = args.and_then(|a| a.get("trusted_staging")) == Some(&Json::Bool(true));
+                    refuse_team_check(path, &s("id"))?;
+                    return check::feedback::hit(path, &s("id"), &s("note"), &s("outcome_id"), &root, trusted).map(|r| (r, vec![]));
+                }
+            }
             op_mark(
                 path,
                 if paid { "hit" } else { "miss" },
@@ -2691,6 +2717,17 @@ const USAGE: &str = "instinct: a local memory of what worked, for any AI agent
 
 usage: instinct COMMAND [options]
 
+deterministic checks
+  check validate|run|explain --input FILE|-
+                           evaluate a bounded predicate over supplied facts; no bank or action access
+                           pass is not authorization; missing evidence abstains
+  check observe --root ABS --input FILE|-
+                           read-only staging inventory under an explicit caller trust assumption
+  check attach --lesson ID --store BANK --input FILE|-
+                           attach a read-only artifact policy; no hit is recorded
+  hit ID --check --root ABS --trusted-staging --outcome-id KEY
+                           record a hit only after the attached observed check passes
+
 everyday
   bank --title T --when W --found F --how H --evidence E [--tags a,b]
                            save a lesson; write WHEN in the words a future question will use
@@ -2717,6 +2754,9 @@ everyday
   mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--apply] [--json]
                            find lesson candidates in past Claude Code and Codex sessions;
                            a dry run unless --apply. Mining finds candidates; you decide what to bank
+  scan [--days 30] [--json] [--share]
+                           what your agent got wrong in the last 30 days and what Instinct would have caught;
+                           reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
@@ -2800,6 +2840,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);
+    }
+    if cmd == "scan" {
+        return scan::run(&argv[1..]);
     }
     if cmd == "mine" {
         return mine::run(&argv[1..]);
@@ -2955,6 +2998,21 @@ fn run(argv: &[String]) -> Result<(), String> {
             a.opt("reason").unwrap_or(""),
             a.opt("source-ref").unwrap_or(""),
         )?,
+        "hit" | "miss" if a.flag("check") => {
+            if cmd != "hit" { return Err("miss --check is not supported; nothing recorded".into()); }
+            let mut seen = HashSet::new();
+            for (key, value) in &a.kv {
+                if !["check", "trusted-staging", "root", "outcome-id", "note", "store", "project", "persona", "harness", "harness-version", "machine"].contains(&key.as_str()) || !seen.insert(key) {
+                    return Err("unknown or repeated checked-feedback option; nothing recorded".into());
+                }
+                if matches!(key.as_str(), "check" | "trusted-staging") && !value.is_empty() {
+                    return Err("--check and --trusted-staging are bare flags, not boolean values; nothing recorded".into());
+                }
+            }
+            if a.pos.len() != 1 { return Err("checked feedback requires exactly one lesson ID".into()); }
+            refuse_team_check(&path, a.pos.first().ok_or("hit ID required")?)?;
+            check::feedback::hit(&path, a.pos.first().ok_or("hit ID required")?, a.opt("note").unwrap_or(""), a.opt("outcome-id").unwrap_or(""), a.opt("root").unwrap_or(""), a.flag("trusted-staging"))?
+        },
         "hit" | "miss" => op_mark(
             &path,
             cmd,
@@ -3008,6 +3066,10 @@ fn run(argv: &[String]) -> Result<(), String> {
 
 fn main() {
     let argv: Vec<String> = std::env::args().skip(1).collect();
+    // Check operations are opt-in; attach is an explicit bank-sidecar mutation.
+    if argv.first().map(String::as_str) == Some("check") {
+        process::exit(check::cli(&argv[1..]));
+    }
     if let Err(e) = run(&argv) {
         eprintln!("instinct: {e}");
         // `prompt` runs as a UserPromptSubmit hook. Claude Code reads exit 2 as "block and erase the

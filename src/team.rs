@@ -132,7 +132,7 @@ pub(super) fn normalize(text: &str, path: &Path) -> String {
 /// The project bank folded on its own, rows normalized first.
 pub(super) fn load(path: &Path) -> Result<Vec<Discovery>, String> {
     let text = super::journal::read(path)?;
-    super::fold_text(&normalize(&text, path), &path.display().to_string(), |_, _, _| {})
+    super::fold_text(&normalize(&text, path), &path.display().to_string(), |_, _, _, _| {})
 }
 
 /// `load`, leaving a verified index snapshot next to the file for the next hook (the same one the user's bank
