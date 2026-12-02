@@ -45,6 +45,8 @@ def run(args, jobs, spec, env, ids):
 
     # Rotate which arm goes first and bound router concurrency.
     tasks = [(job, ARMS[(i+j) % 3]) for i, job in enumerate(jobs) for j in range(3)]
+    if args.reverse:
+        tasks.reverse()
     with ThreadPoolExecutor(2) as pool:
         return list(pool.map(lambda t: trial(*t), tasks))
 
@@ -54,7 +56,10 @@ if __name__ == "__main__":
     parser.add_argument("--cli", default="claude")
     parser.add_argument("--model", default="gpt-6.2-astra")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--reverse", action="store_true")
     args = parser.parse_args()
+    if args.out.exists():
+        parser.error("output already exists")
     jobs = json.loads((HERE / "jobs.json").read_text())
     spec = json.loads((HERE / "cases.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
