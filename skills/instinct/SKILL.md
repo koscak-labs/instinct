@@ -28,6 +28,10 @@ If the user simply says “try Instinct” with no task, ask one question: **“
 3. When you learn the outcome of an actual reuse, record it once. Run `instinct hit ID --note "what helped"` or `instinct miss ID --note "what went wrong"`. With MCP use `instinct_feedback` with the returned `id`, a boolean `paid_off` and a `note`. When the outcome has a stable reference, pass it as `--outcome-id` or MCP `outcome_id`. Two agents reporting the same approved edit should reuse the same reference. A second, independently checked edit gets its own. Leave an inconclusive trial unscored.
 4. Act on a correction immediately. If a real miss exposes a boundary, replace the broad lesson with a narrower one. With the CLI, quarantine the old entry using `instinct review ID --state quarantined --reason WHY --source-ref REF` and bank the corrected lesson under a new title. In chat, revise the card and carry forward the reason.
 
+## Check a concrete prediction when the tool is available
+
+If `instinct_check` is exposed, use it for an explicit predicate over current evidence—not to turn a guess into a fact. Keep pass, fail, missing evidence and authorization distinct. A supplied-fact pass alone earns no hit. See [check usage](references/checks.md) for a runnable example and the separately authorized staging-observation path. Older installations continue with ordinary recall and feedback.
+
 ## Keep one useful lesson
 
 Save a confirmed method or an explicit preference the user wants remembered. Write the cue in the user's vocabulary, the first move in actionable terms, the observed result, the scope, and what would make you reconsider. An explicit preference is evidence of what the user asked for. Count a successful reuse only after observing it.
