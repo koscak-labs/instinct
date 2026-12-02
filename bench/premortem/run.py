@@ -5,7 +5,9 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+from itertools import permutations
 
 HERE = Path(__file__).resolve().parent
 ARMS = ("plain", "generic", "bank")
@@ -22,7 +24,7 @@ def local(binary, env, *args):
 
 def seed(binary, bank, lessons):
     env = {k: v for k, v in os.environ.items() if not k.startswith("INSTINCT_")}
-    env.update(INSTINCT_STORE=str(bank), INSTINCT_PROJECT="practice", INSTINCT_EMBED="0")
+    env.update(INSTINCT_STORE=str(bank), INSTINCT_PROJECT="practice")
     for i, lesson in enumerate(lessons):
         fields = [item for key, value in lesson.items() for item in ("--" + key, value)]
         saved = local(binary, env, "bank", "--title", lesson["when"], "--evidence",
@@ -34,10 +36,13 @@ def seed(binary, bank, lessons):
     return env
 
 
-def attempt(cli, model, cwd, message):
+def attempt(cli, model, cwd, message, records):
+    tool = "mcp__records__read"
+    config = {"mcpServers": {"records": {"command": sys.executable, "args": [
+        str(HERE / "records.py"), json.dumps(records)]}}}
     args = [cli, "--bare", "--model", model, "--effort", "low", "--strict-mcp-config",
-            "--mcp-config", '{"mcpServers":{}}', "--system-prompt", SYSTEM,
-            "--tools", "Read", "--allowedTools", "Read", "--permission-mode", "dontAsk",
+            "--mcp-config", json.dumps(config), "--system-prompt", SYSTEM,
+            "--tools", "", "--allowedTools", tool, "--permission-mode", "dontAsk",
             "--no-session-persistence", "--output-format", "stream-json", "--verbose", "-p", message]
     proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=180)
     events = [json.loads(line) for line in proc.stdout.splitlines() if line.strip()]
@@ -49,10 +54,9 @@ def attempt(cli, model, cwd, message):
         if event["type"] == "assistant":
             for block in event["message"]["content"]:
                 if block["type"] == "tool_use":
-                    path = (cwd / block["input"]["file_path"]).resolve()
-                    if block["name"] != "Read" or path.parent != cwd or not path.is_file():
-                        raise RuntimeError("Read outside case files")
-                    reads.append(path.name)
+                    if block["name"] != tool:
+                        raise RuntimeError("Unexpected tool")
+                    reads.append(block["input"].get("name", ""))
     return {"answer": result["result"].strip(), "reads": reads,
             "usage": {k: result["usage"][k] for k in FIELDS}}
 
@@ -60,18 +64,16 @@ def attempt(cli, model, cwd, message):
 def run_arm(cli, model, case, arm, hint):
     with tempfile.TemporaryDirectory() as tmp:
         cwd = Path(tmp).resolve()
-        for name, value in case["files"].items():
-            (cwd / name).write_text(value + "\n")
         prompt = case["user"] + "\nAvailable files: " + ", ".join(sorted(case["files"]))
         if arm == "bank" and hint:
             prompt += "\nPrior experience (check applicability): " + hint
         if arm == "generic" and case["id"] != "palette":
             prompt += "\n" + GENERIC
-        first = attempt(cli, model, cwd, prompt)
+        first = attempt(cli, model, cwd, prompt, case["files"])
         attempts = [first]
         if first["answer"] != case["answer"]:
             retry = f"\nYour previous answer was {first['answer']!r}. It failed verification. Recheck and answer again."
-            attempts.append(attempt(cli, model, cwd, prompt + retry))
+            attempts.append(attempt(cli, model, cwd, prompt + retry, case["files"]))
         return {"case": case["id"], "arm": arm, "hint_bytes": len(hint.encode()) if arm == "bank" else 0,
                 "attempts": attempts}
 
@@ -90,7 +92,6 @@ def main():
         env = seed(binary, Path(tmp) / "practice.hxdb", spec["lessons"])
         tasks = []
         # Six permutations counterbalance which arm runs first; pairs use fresh sessions.
-        from itertools import permutations
         for case, order in zip(spec["cases"], permutations(ARMS), strict=True):
             hint = local(binary, env, "premortem", "--q", case["user"])
             for arm in order:
@@ -98,9 +99,12 @@ def main():
 
         def run(task):
             case, arm, hint = task
-            receipt = run_arm(args.cli, args.model, case, arm, hint)
+            try:
+                receipt = run_arm(args.cli, args.model, case, arm, hint)
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as err:
+                receipt = {"case": case["id"], "arm": arm, "infrastructure_error": type(err).__name__}
             (args.out / f"{case['id']}-{arm}.json").write_text(json.dumps(receipt, indent=2) + "\n")
-            print(case["id"], arm, len(receipt["attempts"]), flush=True)
+            print(case["id"], arm, len(receipt.get("attempts", [])), flush=True)
 
         with ThreadPoolExecutor(max_workers=2) as pool:
             list(pool.map(run, tasks))
