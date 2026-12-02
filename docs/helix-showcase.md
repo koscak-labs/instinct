@@ -43,7 +43,7 @@ for unit in src/journal src/eligibility src/helix_db src/recall_index src/demo s
   rustfmt --edition 2021 "$unit.rs" || exit 1
 done
 node tools/split-db-export.mjs src/helix_db.rs
-sha256sum --check docs/helix-exports.sha256
+tools/check-pins.sh
 cargo test --locked --offline
 ```
 

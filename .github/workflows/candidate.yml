@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - run: sha256sum --check docs/helix-exports.sha256
+      - run: tools/check-pins.sh
       - run: cargo test --locked --offline
       - name: Verify the crates.io source package builds offline
         run: cargo package --locked --offline
