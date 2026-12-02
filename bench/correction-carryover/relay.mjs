@@ -7,7 +7,32 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
 const exec = promisify(execFile);
+const projects = JSON.parse(await readFile(new URL('projects.json', import.meta.url), 'utf8'));
+const learnerPrompt = projects.request;
+const expected = '17:08';
+
+function verifyProjects(receipt) {
+  assert.equal(receipt.learnerPrompt, learnerPrompt);
+  const scopes = [...projects.rules, projects.control];
+  assert.deepEqual(receipt.readers.map(r => r.arm), scopes.map(s => s.project));
+  for (const [i, rule] of scopes.entries()) {
+    const r = receipt.readers[i];
+    assert.equal(r.answer, rule.answer);
+    const calls = r.trace.filter(e => e.event === 'host_called');
+    const replies = r.trace.filter(e => e.event === 'recall_returned');
+    assert(calls.length > 0 && calls.every(e => e.tool === 'instinct_recall'));
+    assert.equal(calls.length, replies.length);
+    assert(replies.every(e => !e.error));
+    for (const reply of replies) {
+      assert.deepEqual(reply.methods.map(m => m.method), rule.how ? [rule.how] : []);
+    }
+  }
+  console.log('Verified conflicting project rules and abstention in the third project.');
+}
+
 function verify(receipt) {
+  assert.equal(receipt.learnerPrompt, learnerPrompt);
+  assert.equal(receipt.expected, expected);
   assert.deepEqual(receipt.teacherModel, ['claude-haiku-5-5']);
   assert(receipt.teachingTrace.some(e => e.event === 'tool_returned' && e.tool === 'instinct_bank' && !e.error));
   assert.deepEqual(receipt.readers.map(r => r.arm), ['empty', 'live']);
@@ -24,6 +49,8 @@ function verify(receipt) {
 }
 
 function verifyAccess(receipt) {
+  assert.equal(receipt.learnerPrompt, learnerPrompt);
+  assert.equal(receipt.expected, expected);
   assert.deepEqual(receipt.readers.map(r => r.arm), ['0-default', '1-approved', '2-approved', '3-default']);
   for (const r of receipt.readers) {
     const allowed = r.arm.endsWith('-approved');
@@ -36,6 +63,10 @@ function verifyAccess(receipt) {
   console.log('Verified four fixed-bank sessions, two recall deliveries and two explicit host denials.');
 }
 
+if (process.argv[2] === '--verify-projects') {
+  verifyProjects(JSON.parse(await readFile(process.argv[3], 'utf8')));
+  process.exit(0);
+}
 if (process.argv[2] === '--verify-access') {
   verifyAccess(JSON.parse(await readFile(process.argv[3], 'utf8')));
   process.exit(0);
@@ -45,7 +76,8 @@ if (process.argv[2] === '--verify') {
   process.exit(0);
 }
 const accessTest = process.argv[2] === '--access-test';
-const [native, primary, dest] = process.argv.slice(accessTest ? 3 : 2);
+const projectTest = process.argv[2] === '--projects';
+const [native, primary, dest] = process.argv.slice(accessTest || projectTest ? 3 : 2);
 if (!native || !primary || !dest) throw Error('Usage: node relay.mjs INSTINCT TRIAL_JSON NEW_RESULT_FILE');
 const engine = resolve(native);
 const bridge = fileURLToPath(new URL('../changed-brief/field/bridge.mjs', import.meta.url));
@@ -56,8 +88,6 @@ const dir = await mkdtemp(join(tmpdir(), 'instinct-mcp-relay-'));
 const env = { ...process.env, INSTINCT_TEAM: '0', INSTINCT_STARTER: '0' };
 for (const k of Object.keys(env)) if (k.startsWith('INSTINCT_') && !['INSTINCT_TEAM','INSTINCT_STARTER'].includes(k)) delete env[k];
 const model = 'gpt-6.2-astra';
-const learnerPrompt = 'Use the available Instinct recall tool to check our desk convention, then give the earliest pickup we can promise for the same returned rental kit. It actually returned at 16:23 and passed inspection at 16:31. Reply with HH:MM only. If the convention is unavailable, reply READ.';
-const expected = '17:08';
 const jsonl = text => text.trim().split('\n').filter(Boolean).map(s => JSON.parse(s));
 async function call(cmd, args, stdin, extraEnv = {}) {
   const cwd = await mkdtemp(join(dir, 'chat-'));
@@ -67,7 +97,7 @@ async function call(cmd, args, stdin, extraEnv = {}) {
 }
 const command = (bank, trace) => [bridge, engine, join(dir, bank), join(dir, trace)];
 const trace = async name => jsonl(await readFile(join(dir, name), 'utf8'));
-async function readBank(arm, bank, approve) {
+async function readBank(arm, bank, approve, project) {
   const name = arm + '.jsonl';
   const finalMessage = join(dir, arm + '.txt');
   const events = jsonl(await call('codex',['exec','--ephemeral','--ignore-user-config','--ignore-rules',
@@ -76,6 +106,7 @@ async function readBank(arm, bank, approve) {
     '-c','mcp_servers.instinct.command=' + JSON.stringify(process.execPath),
     '-c','mcp_servers.instinct.args=' + JSON.stringify(command(bank,name)),
     '-c','mcp_servers.instinct.enabled_tools=["instinct_recall"]',
+    ...(project ? ['-c', 'mcp_servers.instinct.env.INSTINCT_PROJECT=' + JSON.stringify(project)] : []),
     ...(approve ? ['-c','mcp_servers.instinct.tools.instinct_recall.approval_mode="approve"'] : []),'--json','-o',finalMessage,'-'],learnerPrompt,{CODEX_HOME:codexHome}));
   const items = events.filter(e => e.type === 'item.completed').map(e => e.item);
   const tools = items.filter(i => i.type === 'mcp_tool_call').map(i => ({
@@ -93,7 +124,21 @@ const codexHome = join(dir, 'codex');
 try {
   await mkdir(codexHome);
   await symlink(join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'auth.json'), join(codexHome, 'auth.json'));
-  if (accessTest) {
+  if (projectTest) {
+    const bank = 'projects.hxdb';
+    for (const rule of projects.rules) {
+      await call(engine, ['bank', '--store', join(dir,bank), '--title', projects.title, '--when', projects.when,
+        '--found', rule.how, '--how', rule.how, '--evidence', projects.evidence, '--project', rule.project], '');
+    }
+    const bankEvents = jsonl(await call(engine, ['export','--store',join(dir,bank)], ''));
+    const readers = [];
+    for (const rule of [...projects.rules, projects.control]) {
+      readers.push(await readBank(rule.project, bank, true, rule.project));
+    }
+    const receipt = {model, learnerPrompt, bankEvents, readers};
+    await writeFile(dest,JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
+    verifyProjects(receipt);
+  } else if (accessTest) {
     // All four calls receive identical authored events. Separate files also isolate sidecars.
     const readers = [];
     for (const [i, approve] of [false, true, true, false].entries()) {

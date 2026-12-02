@@ -2000,6 +2000,30 @@ fn op_recall_data(
     Ok(render_recall(&recall_methods(path, q, k, scope)?))
 }
 
+/// Check the receiver's normal ranked selection without counting a delivery or recording feedback.
+fn probe_recall(path: &PathBuf, args: &Args, query: &str) -> Result<String, String> {
+    let mut keys = HashSet::new();
+    for (key, value) in &args.kv {
+        if !matches!(key.as_str(), "expect" | "q" | "k" | "store" | "project" | "persona" | "harness" | "harness-version" | "machine")
+            || value.trim().is_empty() || !keys.insert(key)
+        {
+            return Err("probe requires known, nonempty options supplied once".into());
+        }
+    }
+    let id = args.opt("expect").unwrap_or("");
+    if !args.pos.is_empty() || id.trim().is_empty() || query.trim().is_empty() {
+        return Err("probe needs --expect ID and a nonempty --q".into());
+    }
+    let k = args.opt("k").unwrap_or("5").parse::<usize>()
+        .ok().filter(|n| *n > 0).ok_or("probe needs a positive --k")?;
+    let selected = recall_methods(path, query, k, &eligibility::env_scope())?;
+    match selected.iter().position(|lesson| lesson.id == id) {
+        Some(i) => Ok(format!("matched {id} at rank {} of {}", i + 1, selected.len())),
+        None if selected.is_empty() => Err("expected lesson absent: recall returned no lessons".into()),
+        None => Err(format!("expected lesson absent: recall selected {} other lesson(s)", selected.len())),
+    }
+}
+
 fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
     let ids = methods.iter().map(|d| d.id.clone()).collect();
     let text = methods
@@ -2793,6 +2817,8 @@ everyday
                            save a lesson; write WHEN in the words a future question will use
   recall --q QUESTION [--k 5]
                            the lessons that fit (a lesson marked proven has paid off in use)
+  probe --expect ID --q QUESTION [--k 5]
+                           check the receiving scope; exit 0 only if the expected lesson is selected
   show ID [ID...]          the full lesson(s), as recall prints them
   hit ID [--note N] [--outcome-id KEY]
                            a recalled lesson paid off; reuse KEY on a retry so one outcome counts once
@@ -2916,7 +2942,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
-        "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "show", "review", "hit", "miss",
+        "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
         "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
     ];
     if !STORE_CMDS.contains(&cmd) {
@@ -3074,6 +3100,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         }
         "outcomes" => outcomes::run(&path, &a)?,
         "show" => op_show(&path, &a.pos)?,
+        "probe" => probe_recall(&path, &a, &a.text("q", &mut stdin_used)?)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
         "review" => op_review(
             &path,

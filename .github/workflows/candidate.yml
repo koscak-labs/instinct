@@ -59,6 +59,7 @@ jobs:
           node "$fixture/hosts/prepare.mjs" "$fixture/cases.json" "$cli" --out "$RUNNER_TEMP/methods"
           cmp "$fixture/hosts/batch.json" "$RUNNER_TEMP/methods/batch.json"
           node bench/changed-brief/agents/verify.mjs --binary "$cli"
+          node bench/correction-carryover/verify-update.mjs "$cli"
       - name: Exercise first-run experience and package the release
         run: |
           set -eu

@@ -1,5 +1,8 @@
 # Does an agent choose a better first move?
 
+[Can a fresh agent use a correction?](correction-carryover/README.md) compares empty, pasted and retrieved lessons over 42 decisions, with a Claude-to-Codex handoff and a three-project isolation test.
+
+
 The short commit IDs in the benchmark reports identify pre-release experiments. This public snapshot includes their inputs, recorded outputs and graders. The earlier Git history is private.
 
 When an agent already knows the usual method, can it recognize an exception? The [changed-brief benchmark](changed-brief/README.md) includes native CLI comparisons, an unseen test and responses from two agents.

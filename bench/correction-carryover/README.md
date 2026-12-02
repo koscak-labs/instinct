@@ -32,6 +32,18 @@ In a separate diagnostic, Claude Code called `instinct_bank`. A fresh Codex sess
 
 We then held the authored bank and request fixed across four more fresh Codex sessions. The default, approved, approved, default order produced **READ, 17:08, 17:08, READ**. Both default sessions reported that the tool required approval under a noninteractive policy. Neither reached Instinct. Both sessions with approval scoped to `instinct_recall` reached the server and received the saved rule. This isolates an access problem separately from the earlier unexplained empty recall. [Four-session receipt](relay-access-control.json) · [Headless Codex setup](../../docs/connect.md#codex-cli)
 
+## What happens when two projects disagree?
+
+Juniper promises rental pickup at least 45 minutes after return. Harbor uses 15 minutes. Both require inspection. We froze these rules before running three fresh Codex sessions. Each saw the same user request and bank. Only the receiving MCP server’s project setting changed.
+
+| Receiving project | Methods returned | First answer |
+| --- | ---: | --- |
+| Juniper | 1 | 17:08 |
+| Harbor | 1 | 16:38 |
+| Elm, with no convention | 0 | READ |
+
+The real MCP traces show which rule reached each reader. Release CI rebuilds the bank from its recorded events and replays the actual queries through both MCP and `instinct probe`. This is a controlled reproduction of a scope-related empty result. The cause of the earlier missing lookup remains unknown. [Frozen project rules](projects.json) · [Three fresh-session receipts](relay-projects.json)
+
 ## Reproduce
 
 From the repository root, Node 22 can score the included answers and check the successful MCP receipt offline:
@@ -46,7 +58,7 @@ To reconstruct every empty, pasted and retrieved packet from the two extracted l
 
 ```sh
 cargo build --locked --target-dir target
-node bench/correction-carryover/run.mjs --replay target/debug/instinct bench/correction-carryover/trial.json
+node bench/correction-carryover/verify-update.mjs target/debug/instinct
 ```
 
 To generate fresh decisions, supply authenticated Claude Code and Codex CLIs. These commands make model calls. Run from a clean working directory with access to the named models. The runner creates temporary banks and isolated chat directories. Its output directory and relay result file must be new.
@@ -56,4 +68,5 @@ node bench/correction-carryover/run.mjs target/debug/instinct target/new-carry-t
 node bench/correction-carryover/score.mjs target/new-carry-trial/trial.json
 node bench/correction-carryover/relay.mjs target/debug/instinct target/new-carry-trial/trial.json target/new-carry-relay.json
 node bench/correction-carryover/relay.mjs --access-test target/debug/instinct target/new-carry-relay.json target/new-access-test.json
+node bench/correction-carryover/relay.mjs --projects target/debug/instinct bench/correction-carryover/trial.json target/new-projects.json
 ```

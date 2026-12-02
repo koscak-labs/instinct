@@ -25,6 +25,8 @@ Without persistence, use the lessons in the current conversation. To hand a less
 
 When a user wants a correction to carry into a fresh session, open the receiving harness on the same bank and project. Give it a new example with different facts and ask it to recall the method. Check that the recall call ran, that it returned the intended lesson, and that the agent applied the current facts. If the call never reached Instinct, check the host’s tool permissions. If it returned no lesson, inspect the saved cue and scope. Count a hit only after checking the resulting work.
 
+To check one known lesson from the receiver’s terminal, run `instinct probe --expect ID --q "new task" --project PROJECT --k 3` against its bank. Use the same scope and result count as the receiver. A match prints the rank and exits zero. A miss distinguishes an empty result from a different selected lesson. The probe records no delivery or feedback. To check the host connection too, run the fresh task through the agent and inspect its actual recall call.
+
 ## Idle review
 
 `instinct dream --q USUAL --changed EXCEPTION` replays an ordinary case beside a changed brief. Compare the first move in each. It records no hits or misses; record feedback only after a real application.
