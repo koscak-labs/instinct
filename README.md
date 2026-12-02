@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/instinct.jpg" alt="Instinct by Koščák Labs. Give your AI better instincts." width="100%"></a>
+  <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
 
 <p align="center">
@@ -9,6 +9,8 @@
 </p>
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
+
+Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
 # Instinct
 
