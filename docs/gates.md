@@ -31,14 +31,34 @@ After you correct the agent, a final message that claims completion ("done", "fi
   for "already continuing because of a stop hook").
 - `instinct stop` reads the last 2 MiB of the transcript. If the correction is not in that tail it stays silent.
 
+## Verify-before-done v2: did the checks touch what you will use? (`INSTINCT_DONE_GATE=2`)
+
+Off by default and separate from v1 (`1` is v1, `2` is v2, one runs at a time). It targets a different failure: the
+agent ran something, but not where you will look.
+
+- **Targets** are collected from your typed messages in the session (newest first, at most 12): URLs and domains,
+  IPv4 addresses and `host:port`, file paths, version and model strings (`v2.1`, `1.2.3`, `opus-4-6`), and the words
+  phone, iphone, android, telegram, browser, public link, live, prod, production. They also come from any project
+  lesson in scope whose HOW says "verify on" or "check on" (the text after the phrase). `staging` is not a target.
+- **At Stop**, on a completion claim in a turn that changed something (an edit, or a Bash command that is not
+  read-only): if targets exist and no tool call since the last edit mentions any of them (substring match after
+  normalizing), the message goes back once:
+
+  > You said it is done, but your checks did not touch what the user will use: `<up to 3 targets>`. Check there and report what you saw.
+
+- Once per claim, never when `stop_hook_active` is true, silent when no target was named. Targets are read from the last
+  1 MiB of the transcript, so a target named earlier than that is not seen.
+
+The first replay of v2 missed its pre-registered bars (`bench/premortem-gates/RESULTS.md`); enable it knowing that.
+
 ## Wiring (Claude Code, `~/.claude/settings.json`)
 
 The plugin's `hooks/hooks.json` is unchanged, so installs that do not want the gates pay nothing. To use them, add
 the hooks you need and set the variables:
 
-```json
+```jsonc
 {
-  "env": { "INSTINCT_RETRY": "1", "INSTINCT_DONE_GATE": "1" },
+  "env": { "INSTINCT_RETRY": "1", "INSTINCT_DONE_GATE": "1" },  // or "2" for v2
   "hooks": {
     "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "instinct guard" }] }],
     "PostToolUseFailure": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "instinct track" }] }],

@@ -375,6 +375,9 @@ pub fn retry_points_by(evs: &[mine::Ev], key: &dyn Fn(&str) -> String) -> Vec<(u
 /// `instinct gates-trace FILE...` (hidden, used by `bench/premortem-gates/replay.mjs`): one row per decision
 /// point, `file-index TAB R|D TAB line TAB flag`. Line numbers and flags only, no transcript text.
 pub fn trace(files: &[String]) {
+    if let Ok(v) = std::env::var("GATES_V2_SKIP") {
+        super::targets::set_skip(&v);
+    }
     for (i, f) in files.iter().enumerate() {
         let Ok(text) = fs::read_to_string(f) else { continue };
         let evs = mine::gate_events(&text);
@@ -386,6 +389,9 @@ pub fn trace(files: &[String]) {
         }
         for (line, _) in run_gate(&evs, None) {
             println!("{i}\tD\t{line}\t0");
+        }
+        for (line, _) in super::targets::run(&evs, None) {
+            println!("{i}\tV\t{line}\t0");
         }
     }
 }
@@ -503,7 +509,8 @@ fn since_last_correction(text: &str) -> Option<String> {
 /// `instinct stop`: Stop hook. Prints the block JSON at most once per correction; otherwise silent, exit 0.
 pub fn stop(a: &Args) {
     let Some(input) = drain() else { return };
-    if !done_gate_on() {
+    let v2 = super::targets::on();
+    if !done_gate_on() && !v2 {
         return;
     }
     let Ok(ev) = parse_json(&input) else { return };
@@ -521,6 +528,10 @@ pub fn stop(a: &Args) {
     ) else {
         return;
     };
+    if v2 {
+        super::targets::stop(a, &ev, &sid, msg);
+        return;
+    }
     let Some(window) = window_since_correction(tp) else { return };
     let evs = mine::gate_events(&window);
     let Some((_, key)) = run_gate(&evs, Some(msg)).pop() else { return };

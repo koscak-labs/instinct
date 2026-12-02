@@ -20,7 +20,8 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? proces
 const HOME = os.homedir();
 const DIR = arg('--dir', path.join(HOME, '.cache/instinct-quests/real-episodes'));
 const BIN = arg('--bin', process.env.INSTINCT_BIN || 'instinct');
-const OUT = arg('--out', path.join(DIR, 'replay-counts.json'));
+const SKIP = arg('--v2-skip', ''); // post-hoc analysis only: target kinds to ignore (word,version,path,url,ip)
+const OUT = arg('--out', path.join(DIR, SKIP ? 'replay-counts-posthoc.json' : 'replay-counts.json'));
 const PROJ = path.join(HOME, '.claude/projects');
 const DENY = /tengu|slam|Oura\/private|claude-1000/i; // same exclusions as the labeler
 const GRACE = 300, AWAY = 600;
@@ -47,7 +48,7 @@ const sessOf = e => path.resolve(e.session.replace(/^~/, HOME));
 const trace = [];
 for (let i = 0; i < files.length; i += 400) {
   const chunk = files.slice(i, i + 400);
-  const r = spawnSync(BIN, ['gates-trace', ...chunk], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  const r = spawnSync(BIN, ['gates-trace', ...chunk], { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, GATES_V2_SKIP: SKIP } });
   if (r.status !== 0) { console.error('gates-trace failed'); process.exit(1); }
   for (const l of r.stdout.split('\n').filter(Boolean)) {
     const [fi, kind, line, flag] = l.split('\t');
@@ -118,12 +119,46 @@ function minutesAfter(r, points) {
 minutesAfter(retry, R); minutesAfter(retryPrefix, P);
 delete retry._caught; delete retryPrefix._caught; delete done._caught;
 
+// ---- verify-before-done v2 (PROTOCOL.md addendum): target episodes are the labeled gaps b to e
+const V = pts('V');
+const gapPath = path.join(DIR, 'verify-gap.jsonl');
+let v2 = null;
+if (fs.existsSync(gapPath)) {
+  const gaps = fs.readFileSync(gapPath, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+  const headlessSids = new Set(gaps.filter(g => g.gap === 'x').map(g => g.sid));
+  const sidOfFile = f => path.basename(f, '.jsonl').slice(0, 8);
+  const live = files.filter(f => !headlessSids.has(sidOfFile(f)));
+  const epOf = g => eps.find(e => e.sid === g.sid && e.start === g.start && e.src === 'claude');
+  const targ = gaps.filter(g => 'bcde'.includes(g.gap));
+  const matched = targ.map(g => ({ g, e: epOf(g) }));
+  const replayable = matched.filter(m => m.e && !headlessSids.has(m.g.sid));
+  const t0 = e => Date.parse(e.start) / 1000;
+  const Vlive = V.filter(p => !headlessSids.has(sidOfFile(p.file)));
+  const atClaim = m => Vlive.some(p => p.file === sessOf(m.e) && p.ts > t0(m.e) - 1800 && p.ts <= t0(m.e));
+  const toEnd = m => Vlive.some(p => p.file === sessOf(m.e) && p.ts > t0(m.e) - 1800 && p.ts <= t0(m.e) + m.e.wall_s + GRACE);
+  const anyWin = p => eps.some(e => e.src === 'claude' && sessOf(e) === p.file && p.ts >= t0(e) - 1800 && p.ts <= t0(e) + e.wall_s + GRACE);
+  const outside = Vlive.filter(p => !anyWin(p));
+  const hit = replayable.filter(atClaim).length;
+  v2 = {
+    target_episodes_b_to_e: targ.length, not_in_claude_transcripts_or_headless: targ.length - replayable.length,
+    replayable: replayable.length, fired_at_claim: hit, recall_pct: replayable.length ? +(100 * hit / replayable.length).toFixed(1) : null,
+    fired_anywhere_in_episode_window: replayable.filter(toEnd).length,
+    sessions_replayed_non_headless: live.length, headless_sessions_excluded: files.length - live.length,
+    decision_points_total: Vlive.length, sessions_with_decision: new Set(Vlive.map(p => p.file)).size,
+    per_100_sessions_total: +(100 * Vlive.length / live.length).toFixed(2),
+    outside_any_labeled_window: outside.length, per_100_sessions_outside_labeled: +(100 * outside.length / live.length).toFixed(2),
+    bars: { recall_pct: 30, per_100_sessions: 5 },
+  };
+  v2.meets_bars = v2.recall_pct >= 30 && v2.per_100_sessions_outside_labeled <= 5;
+}
+
 const T = { retry_recall: 50, retry_fp: 5, retry_hours: 1.0, done_recall: 15, done_fp: 5 };
 const verdict = {
   retry: retry.recall_pct >= T.retry_recall && retry.per_100_sessions_outside_target <= T.retry_fp && retry.hours_after_first_warning >= T.retry_hours,
   done: done.recall_pct >= T.done_recall && done.per_100_sessions_outside_target <= T.done_fp,
 };
 const out = { sessions_replayed_claude: files.length, thresholds: T, retry, done, meets_preregistered_thresholds: verdict,
+  verify_before_done_v2: v2, v2_skipped_kinds_POSTHOC: SKIP || null,
   post_hoc: { note: "NOT pre-registered, NOT shipped: same retry gate keyed on the first two words of the normalized command", retry_prefix: retryPrefix } };
 fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
 console.log(JSON.stringify(out, null, 1));

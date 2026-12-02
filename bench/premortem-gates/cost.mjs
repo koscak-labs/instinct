@@ -30,6 +30,17 @@ t += L({ type: 'user', message: { role: 'user', content: 'No, that is not what I
 t += L({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'e', name: 'Edit', input: { file_path: 'a.rs' } }] } });
 fs.writeFileSync(tr, t);
 
+// a second transcript for v2: a typed message naming a URL, 0.8 MiB of tool traffic, then an edit and the claim
+const tr2 = path.join(dir, 't2.jsonl');
+let t2 = L({ type: 'user', message: { role: 'user', content: 'the page is at https://app.example.com/home, make the button blue' } });
+for (let i = 0; t2.length < 0.8 * 1048576; i++) {
+  t2 += L({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'w' + i, name: 'Bash', input: { command: 'cargo test --lib ' + i } }] } });
+  t2 += L({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'w' + i, content: 'ok '.repeat(40), is_error: false }] } });
+}
+t2 += L({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'e2', name: 'Edit', input: { file_path: 'a.css' } }] } });
+fs.writeFileSync(tr2, t2);
+const stopV2 = JSON.stringify({ session_id: 's7', transcript_path: tr2, stop_hook_active: false, last_assistant_message: 'All done, it works now.' });
+const stopV2NoClaim = JSON.stringify({ session_id: 's7', transcript_path: tr2, stop_hook_active: false, last_assistant_message: 'I changed the colour.' });
 const fail = JSON.stringify({ session_id: 's7', tool_name: 'Bash', tool_input: { command: 'timeout 30 cargo build 2>&1 | tail -5' }, error: 'Exit code 1\nx' });
 const pre = JSON.stringify({ session_id: 's7', tool_name: 'Bash', tool_input: { command: 'cargo build' } });
 const stopDone = JSON.stringify({ session_id: 's7', transcript_path: tr, stop_hook_active: false, last_assistant_message: 'All done, it works now.' });
@@ -52,6 +63,8 @@ const pairs = [
   ['guard', ['guard'], pre, { INSTINCT_RETRY: '1' }, 'check the ledger, no warning due'],
   ['stop, no claim', ['stop'], stopNoClaim, { INSTINCT_DONE_GATE: '1' }, 'message makes no claim'],
   ['stop, claim', ['stop'], stopDone, { INSTINCT_DONE_GATE: '1' }, 'claim, correction in the last 64 KiB'],
+  ['stop v2, no claim', ['stop'], stopV2NoClaim, { INSTINCT_DONE_GATE: '2' }, 'message makes no claim'],
+  ['stop v2, claim', ['stop'], stopV2, { INSTINCT_DONE_GATE: '2' }, 'claim, reads 1 MiB tail, target 0.8 MiB back'],
 ];
 const rowsOut = [];
 for (const [name, args, input, env, what] of pairs) {

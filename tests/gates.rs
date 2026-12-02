@@ -165,6 +165,87 @@ fn done_gate_is_quiet_when_a_command_ran_or_nobody_corrected() {
     assert_eq!((code, out.trim()), (0, ""));
 }
 
+const V2: &[(&str, &str)] = &[("INSTINCT_DONE_GATE", "2")];
+
+#[test]
+fn done_gate_v2_names_the_targets_the_checks_missed_and_blocks_once() {
+    let d = dir("v2");
+    let s = d.join("bank.hxdb");
+    let tr = d.join("t.jsonl");
+    std::fs::write(
+        &tr,
+        [
+            u("the page lives at https://app.example.com/home and the file is src/a.css, make the button blue"),
+            t("Edit", "{\"file_path\":\"src/b.css\"}"),
+            t("Bash", "{\"command\":\"curl -s http://localhost:3000/home\"}"),
+            a("Done, it works now."),
+        ]
+        .concat(),
+    )
+    .unwrap();
+    let (code, out) = run(&s, V2, &["stop"], &stop("a", &tr, "Done, it works now.", false));
+    assert_eq!(code, 0);
+    assert!(
+        out.starts_with("{\"decision\":\"block\",\"reason\":\"You said it is done, but your checks did not touch what the user will use: https://app.example.com/home, src/a.css."),
+        "{out}"
+    );
+    assert!(out.contains("Check there and report what you saw."), "{out}");
+    // once per claim, and never when already continuing because of a stop hook
+    let (_, again) = run(&s, V2, &["stop"], &stop("a", &tr, "Done, it works now.", false));
+    assert!(again.trim().is_empty(), "{again}");
+    let (_, active) = run(&dir("v2b").join("b.hxdb"), V2, &["stop"], &stop("z", &tr, "Done, it works now.", true));
+    assert!(active.trim().is_empty(), "{active}");
+    // the flag value 1 is the old gate and ignores targets; unset is off
+    let (_, v1) = run(&dir("v2c").join("c.hxdb"), DONE, &["stop"], &stop("y", &tr, "Done, it works now.", false));
+    assert!(v1.trim().is_empty(), "{v1}");
+}
+
+#[test]
+fn done_gate_v2_is_quiet_when_a_check_touched_a_target_or_none_were_named() {
+    let d = dir("v2-quiet");
+    let s = d.join("bank.hxdb");
+    let touched = d.join("touched.jsonl");
+    std::fs::write(
+        &touched,
+        [u("it is at https://app.example.com/home"), t("Edit", "{\"file_path\":\"a.css\"}"), t("Bash", "{\"command\":\"curl -s https://app.example.com/home\"}"), a("Done.")].concat(),
+    )
+    .unwrap();
+    let (_, out) = run(&s, V2, &["stop"], &stop("a", &touched, "Done.", false));
+    assert!(out.trim().is_empty(), "{out}");
+    let none = d.join("none.jsonl");
+    std::fs::write(&none, [u("make the button blue"), t("Edit", "{\"file_path\":\"a.css\"}"), a("Done.")].concat()).unwrap();
+    let (_, out) = run(&s, V2, &["stop"], &stop("b", &none, "Done.", false));
+    assert!(out.trim().is_empty(), "{out}");
+}
+
+#[test]
+fn done_gate_v2_reads_verify_on_lessons_of_the_project_bank() {
+    let d = dir("v2-bank");
+    let repo = d.join("repo");
+    std::fs::create_dir_all(repo.join(".instinct")).unwrap();
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    let home = d.join("home").join("bank.hxdb");
+    std::fs::create_dir_all(home.parent().unwrap()).unwrap();
+    let init = Command::new(bin()).args(["team", "init"]).current_dir(&repo).env("INSTINCT_STORE", &home).output().unwrap();
+    assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+    let made = Command::new(bin())
+        .args(["bank", "--team", "--title", "Ship checks", "--when", "finishing a change", "--found", "checks ran in the wrong place", "--how", "Verify on the iphone. Then report.", "--evidence", "seen twice"])
+        .current_dir(&repo)
+        .env("INSTINCT_STORE", &home)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let tr = d.join("t.jsonl");
+    std::fs::write(&tr, [u("make the button blue"), t("Edit", "{\"file_path\":\"a.css\"}"), t("Bash", "{\"command\":\"npm test\"}"), a("All done.")].concat()).unwrap();
+    let payload = format!(
+        "{{\"session_id\":\"a\",\"cwd\":\"{}\",\"transcript_path\":\"{}\",\"stop_hook_active\":false,\"last_assistant_message\":\"All done.\"}}",
+        repo.display(),
+        tr.display()
+    );
+    let (_, out) = run(&home, V2, &["stop"], &payload);
+    assert!(out.contains("did not touch what the user will use: the iphone"), "{out}");
+}
+
 // ---------------------------------------------------------------- scan
 
 #[test]

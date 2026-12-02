@@ -90,3 +90,63 @@ cargo build --release --locked
 node bench/premortem-gates/replay.mjs --bin target/release/instinct   # needs the private evidence dir
 node bench/premortem-gates/cost.mjs --bin target/release/instinct --n 400
 ```
+
+---
+
+# Verify-before-done v2 (targets), first run
+
+Rules and bars were committed in `PROTOCOL.md` (addendum, commit `edd6f6d`) before the first v2 replay. Same 960
+Claude Code sessions. 12 sessions that hold a scripted or headless episode (13 episodes) are excluded, leaving 955.
+Target episodes are the 41 labeled "partial check", "wrong environment", "wrong artifact" and "stale" (b to e); all 41
+are in Claude Code transcripts.
+
+| Measure | First run | Bar | Result |
+|---|---|---|---|
+| Fires at the episode's claim (recall) | 11 of 41 (26.8%) | at least 30% | **missed** |
+| Fires anywhere in the episode window (not scored) | 18 of 41 (43.9%) | none | n/a |
+| Decision points, 955 sessions | 196, in 39 sessions (20.5 per 100) | none | n/a |
+| False triggers outside every labeled window, per 100 sessions | 12.0 (115 points) | at most 5 | **missed** |
+| Cost per call | see below | at most 3 ms | borderline |
+
+**Both quality bars were missed.** The gate reaches about a quarter of the claims it was built for, and fires about
+twelve times per 100 sessions where nothing was labeled as wrong. Whether those unlabeled fires are real misses the
+miner did not label or noise was not reviewed.
+
+The project-lesson source ("verify on" and "check on" in a lesson's HOW) is in the shipped gate and tested, but the
+replay has no bank, so these numbers cover typed-message targets only.
+
+## Post-hoc (nothing here was pre-registered; none of it is shipped)
+
+One variant per row, each a full replay with some target kinds ignored. Switch is replay-only (`--v2-skip`).
+
+| Ignored kinds | Recall at claim | False triggers per 100 sessions |
+|---|---|---|
+| none (first run) | 11 of 41 (26.8%) | 12.0 |
+| device and channel words | 9 of 41 (22.0%) | 12.6 |
+| words and versions | 9 of 41 (22.0%) | 12.9 |
+| words, versions and paths | 18 of 41 (43.9%) | 15.9 |
+| paths, IPs and URLs | 15 of 41 (36.6%) | 12.5 |
+
+No variant gets under 5 per 100. Ignoring kinds can raise both numbers because the rule is "no target was touched":
+every target is a way to be excused, so fewer target kinds means more fires, not fewer. The pre-registered rule
+therefore trades recall against false triggers through the number of targets, which is not what the design assumed.
+
+## Cost per call (v2, `cost.mjs`, release build, 300 calls, machine load average about 10)
+
+| Call | Added, min | Added, median |
+|---|---|---|
+| `instinct stop`, message makes no claim | 0.1 ms | 0.1 ms |
+| `instinct stop`, claim, 1 MiB tail read, target 0.8 MiB back | 2.6 ms | 3.1 ms |
+| v1 for comparison: `stop` with a claim | 1.5 ms | 2.1 ms |
+| `track`, `guard` retry check (unchanged) | 0.3 ms, 1.2 ms | 0.4 ms, 1.1 ms |
+
+The claim path was 7.5 ms before one change: only the tool calls after the turn's last edit are parsed. It is at the
+3 ms bar on a fixture built to be slow (one turn with 0.8 MiB of tool traffic between the typed target and the claim).
+The earlier v1 cost table above was measured under a load average near 29; the v1 numbers here are from this quieter run.
+
+## What did not fit
+
+The brief asked to reuse the last-turn facts from #111 where they fit. They do not fit the rule "since the last
+edit": `last_turn::Facts` keeps the files written and the commands as separate de-duplicated lists, so the order of
+edits and checks is lost, and it has no URL or search targets. The gate reads the same transcript tail with the
+existing typed-user rule (`mine::gate_events`) instead.

@@ -154,6 +154,11 @@ pub(crate) fn gate_events(text: &str) -> Vec<Ev> {
     out
 }
 
+#[cfg(test)]
+pub(crate) fn test_ev(kind: Kind, text: &str, cmd: &str) -> Ev {
+    Ev { text: text.into(), cmd: cmd.into(), ..ev(kind, 0) }
+}
+
 fn ev(kind: Kind, line: usize) -> Ev {
     Ev {
         kind,
@@ -296,7 +301,7 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
                         let cmd = if name == "Bash" {
                             get("command")
                         } else {
-                            let target = [get("file_path"), get("pattern"), get("path")]
+                            let target = [get("file_path"), get("pattern"), get("path"), get("url")]
                                 .into_iter()
                                 .find(|s| !s.is_empty())
                                 .unwrap_or_default();
