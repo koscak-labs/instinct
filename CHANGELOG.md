@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct serve [--port N] [--allow-write]` and `serve --init-key`: a local-only prototype of MCP over HTTP (Streamable HTTP, spec 2025-06-18) on 127.0.0.1. It calls the same dispatcher as `instinct mcp`, so the tools are identical; it is read-only unless started with `--allow-write`; it needs an `x-api-key` from `<data dir>/serve.key` and checks `Origin` against `serve.origins`. The HTTP framing is the Helix module `src/serve_http.hlx`. No other bind address is accepted. See `docs/serve.md`.
 - `instinct check compose --input FILE|-`: compile up to 16 supplied checks into a conjunction for the existing evaluator, with isolated fact names, all required conditions, and intersected scope constraints. No evaluation, observation or authorization is performed by composition.
 - `instinct check detach --lesson ID --store BANK`: explicitly withdraw an attached policy using an append-only revocation. Future checked hits refuse until reattachment; past observations and ordinary feedback remain unchanged. Older check readers fail closed on the new record.
 
