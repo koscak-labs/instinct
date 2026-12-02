@@ -10,6 +10,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ### Changed
 - Lexical recall normalizes Latin-1 and Latin Extended-A accents, including decomposed Latin marks, so accented and accentless queries can share retrieval keys. Stored text, generated tags and exact scope matching stay unchanged. Non-Latin text retains Unicode word-level lowercasing. Existing Unicode snapshots rebuild; ordinary ASCII snapshots retain their bytes. No language-specific suffix rules are added.
+- The prompt hook can catch an explicit project preference before a mistake. A fresh correction gets priority over a pending feedback reminder. On the next matching task the user’s recorded default appears first with its exceptions. [Paired agent trial](bench/standing/README.md#does-the-next-agent-actually-follow-a-project-default)
 
 ## 0.3.6 - 2026-12-03
 
