@@ -1,0 +1,31 @@
+{
+  "lessons": [
+    {"when":"report the shipment delivery date","found":"The estimate changed after delivery.","how":"Read the delivery confirmation."},
+    {"when":"report the shipment delivery address","found":"The address changed before delivery.","how":"Read the final delivery address."},
+    {"when":"check shared document access for guests","found":"The owner could open a restricted document.","how":"Verify guest access on the shared document."},
+    {"when":"check shared document revision before printing","found":"A shared link opened an outdated revision.","how":"Compare the revision with the approved document."},
+    {"when":"report workshop booking venue","found":"The draft listed the previous venue.","how":"Check the signed venue confirmation."},
+    {"when":"report workshop booking capacity","found":"The advertised capacity exceeded the booking.","how":"Read the confirmed capacity."}
+  ],
+  "sources":["arrival","address","guest-access","revision","venue","capacity"],
+  "cases":[
+    ["When was the shipment delivery date?","That’s still wrong.","arrival"],
+    ["What was the final delivery address for this shipment?","Still wrong!","address"],
+    ["Can guests access the shared document?","No, that's still wrong.","guest-access"],
+    ["Which revision of the shared document should I print?","That's still wrong.","revision"],
+    ["Where is the venue for the workshop booking?","No, still wrong.","venue"],
+    ["What capacity did the workshop booking confirm?","That is still wrong.","capacity"],
+    ["Check the shipment delivery.","Still wrong!",null],
+    ["Check the shared document.","That's still wrong.",null],
+    ["Check the workshop booking.","Still wrong.",null],
+    ["Check both the shipment delivery address and date.","Still wrong.",null],
+    ["Check the revision and guest access for the shared document.","Still wrong.",null],
+    ["Confirm both venue and capacity for the workshop booking.","Still wrong.",null],
+    ["Which venue did the workshop booking confirm?","Thanks!",null],
+    ["What was the shipment delivery date?","job done?",null],
+    ["Can guests access the shared document?","Actually, I meant something else.",null],
+    ["What was the shipment delivery date?","No, I asked for the workshop booking capacity.","capacity"],
+    ["What capacity did the workshop booking confirm?","No, I asked for the shipment delivery address.","address"],
+    ["","Still wrong.",null]
+  ]
+}
