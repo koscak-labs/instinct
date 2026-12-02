@@ -136,6 +136,11 @@ pub(crate) struct Ev {
     pub(crate) line: usize,
 }
 
+/// Cheap prefilter for both Stop gates. The event parser checks the actual roles and block types.
+pub(crate) fn possible_user_line(line: &str) -> bool {
+    line.contains("\"user\"") && !line.contains("\"tool_result\"")
+}
+
 /// Claude Code transcript lines as events for the gates: typed user text only (harness blocks stripped, tool
 /// echoes dropped), full assistant text, tool calls, and tool results with their error flag. Nothing is redacted
 /// or printed by the caller.

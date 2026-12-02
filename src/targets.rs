@@ -385,15 +385,9 @@ pub fn run(evs: &[mine::Ev], last_message: Option<&str>) -> Vec<(usize, Vec<Stri
     out
 }
 
-fn typed_line(line: &str) -> bool {
-    line.contains("\"type\":\"user\"") && !line.contains("tool_result")
-}
-
 fn typed_text(line: &str) -> Option<String> {
     mine::gate_events(line).into_iter().find(|e| e.kind == EvKind::User).map(|e| e.text)
 }
-
-const EDIT_CALLS: [&str; 4] = ["\"name\":\"Edit\"", "\"name\":\"Write\"", "\"name\":\"NotebookEdit\"", "\"name\":\"MultiEdit\""];
 
 /// The V2 state at the end of the transcript: typed messages (oldest first) up to the last one, then that turn's calls.
 fn state_from_tail(text: &str) -> V2 {
@@ -405,7 +399,7 @@ fn state_from_tail(text: &str) -> V2 {
         if typed.len() >= MAX_MESSAGES {
             break;
         }
-        if typed_line(l) {
+        if mine::possible_user_line(l) {
             if let Some(t) = typed_text(l) {
                 if turn_start.is_none() {
                     turn_start = Some(i);
@@ -418,18 +412,18 @@ fn state_from_tail(text: &str) -> V2 {
         g.user(t);
     }
     if let Some(i) = turn_start {
-        // only the calls after the turn's last edit matter, so lines before it are not parsed
+        // Skip traffic before the last real edit. Parse that whole line because one record can
+        // contain both the edit and a subsequent check. Field spacing is irrelevant.
         let turn = &lines[i + 1..];
-        let last_edit = turn.iter().rposition(|l| EDIT_CALLS.iter().any(|n| l.contains(n)));
-        if last_edit.is_some() {
-            g.edit();
-        }
-        let window: Vec<&str> = turn[last_edit.map_or(0, |k| k + 1)..].iter().copied().filter(|l| !l.contains("tool_result")).collect();
-        for e in mine::gate_events(&window.join("\n")) {
-            match e.kind {
-                EvKind::ToolUse => g.call(&e),
-                EvKind::User => g.user(&e.text),
-                _ => {}
+        let last_edit = turn.iter().rposition(|line| {
+            ["\"Edit\"", "\"Write\"", "\"MultiEdit\"", "\"NotebookEdit\""].iter().any(|name| line.contains(name))
+                && mine::gate_events(line).iter().any(|e| e.kind == EvKind::ToolUse && is_edit_tool(&e.text))
+        });
+        for line in turn[last_edit.unwrap_or(0)..].iter().filter(|line| line.contains("\"tool_use\"")) {
+            for event in mine::gate_events(line) {
+                if event.kind == EvKind::ToolUse {
+                    g.call(&event);
+                }
             }
         }
     }

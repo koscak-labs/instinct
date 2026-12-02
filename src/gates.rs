@@ -494,10 +494,10 @@ fn since_last_correction(text: &str) -> Option<String> {
     while end > 0 {
         let start = text[..end].rfind('\n').map_or(0, |i| i + 1);
         let line = &text[start..end];
-        if line.contains("\"type\":\"user\"") && !line.contains("tool_result") {
+        if mine::possible_user_line(line) {
             let hit = mine::gate_events(line).iter().any(|e| e.kind == EvKind::User && corrections::correction(&e.text));
             if hit {
-                let kept: Vec<&str> = text[start..].lines().filter(|l| !l.contains("tool_result")).collect();
+                let kept: Vec<&str> = text[start..].lines().filter(|l| !l.contains("\"tool_result\"")).collect();
                 return Some(kept.join("\n"));
             }
         }

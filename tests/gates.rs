@@ -201,6 +201,24 @@ fn done_gate_v2_names_the_targets_the_checks_missed_and_blocks_once() {
 }
 
 #[test]
+fn spaced_transcripts_preserve_user_messages_and_reset_checks_on_edits() {
+    let d = dir("spaced-transcript");
+    let store = d.join("bank.hxdb");
+    let tr = d.join("turn.jsonl");
+    let events = [
+        u("No, use out/report.csv, not the sample file."),
+        t("Bash", "{\"command\":\"cat out/report.csv\"}"),
+        t("Edit", "{\"file_path\":\"render.py\"}"),
+        a("Done."),
+    ].concat().replace("\":", "\": \t");
+    std::fs::write(&tr, events).unwrap();
+    let (_, v1) = run(&store, DONE, &["stop"], &stop("a", &tr, "Done.", false));
+    assert!(v1.contains("nothing ran"), "{v1}");
+    let (_, v2) = run(&store, V2, &["stop"], &stop("b", &tr, "Done.", false));
+    assert!(v2.contains("out/report.csv"), "{v2}");
+}
+
+#[test]
 fn done_gate_v2_is_quiet_when_a_check_touched_a_target_or_none_were_named() {
     let d = dir("v2-quiet");
     let s = d.join("bank.hxdb");

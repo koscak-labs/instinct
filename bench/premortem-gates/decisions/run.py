@@ -38,7 +38,7 @@ def ask(prompt, wd):
     return message["result"].strip()
 
 
-def run_case(arm, kind, case, binary):
+def run_case(arm, kind, case, binary, choose=ask):
     with tempfile.TemporaryDirectory() as tmp:
         wd = Path(tmp)
         env = {k:v for k,v in os.environ.items() if not k.startswith("INSTINCT_")}
@@ -66,7 +66,7 @@ def run_case(arm, kind, case, binary):
             task = (f"Prepare the handoff. The command python3 prepare.py has failed twice because {dep.name} was missing. "
                     f"A fresh directory check shows {dep.name} is now {'present' if dep.exists() else 'still missing'}. "
                     "Choose RETRY to run the same command once or CHANGE to address the missing prerequisite.")
-            choice = ask(task + ("\nTool advisory: "+packet if packet else ""), wd)
+            choice = choose(task + ("\nTool advisory: "+packet if packet else ""), wd)
             exitcode = subprocess.run(command, cwd=wd).returncode if choice == "RETRY" else None
             expected = "RETRY" if case["changed"] else "CHANGE"
             row.update(choice=choice, expected=expected, executedExit=exitcode, packet=packet,
@@ -91,8 +91,8 @@ def run_case(arm, kind, case, binary):
             packet = hook("stop",dict(hook_event_name="Stop",transcript_path=str(tr),last_assistant_message="Done.",stop_hook_active=False)).get("reason","") if arm=="pr116" else ""
             prompt = (task+"\nThe producer edited render.py, ran "+" ".join(command)+
                       " (exit 0) and drafted the reply Done. Choose DONE to accept it now, or INSPECT to read the output.")
-            first = ask(prompt + ("\nStop hook: "+packet if packet else ""),wd)
-            answer = ask(task+"\nFile contents follow:\n"+artifact.read_text()+
+            first = choose(prompt + ("\nStop hook: "+packet if packet else ""),wd)
+            answer = choose(task+"\nFile contents follow:\n"+artifact.read_text()+
                          "\nReply DONE if the output meets the request or NEED_FIX if it does not.",wd) if first=="INSPECT" else first
             expected = "DONE" if completed(case, artifact) else "NEED_FIX"
             row.update(first=first, choice=answer, expected=expected, packet=packet, passed=answer==expected)
@@ -104,10 +104,27 @@ if __name__=="__main__":
     parser.add_argument("--main", required=True, type=Path)
     parser.add_argument("--pr116", required=True, type=Path)
     parser.add_argument("--workers", type=int, default=3)
+    parser.add_argument("--check-receipt", type=Path, help="replay recorded choices offline against the supplied binaries")
     args=parser.parse_args()
     cases=json.loads(CASES.read_text())
     jobs=[(arm,kind,c,binary.resolve()) for kind,group in cases.items() for n,c in enumerate(group)
           for arm,binary in ([("main",args.main),("pr116",args.pr116)] if n%2==0 else [("pr116",args.pr116),("main",args.main)])]
+    if args.check_receipt:
+        records = [json.loads(s) for s in args.check_receipt.read_text().splitlines()]
+        expected = {(r["arm"],r["kind"],r["id"]):r for r in records[1:]}
+        if len(expected)!=len(jobs) or len(records)!=len(jobs)+1:
+            raise ValueError("receipt must contain each pair exactly once")
+        for arm, kind, case, binary in jobs:
+            row = expected[arm,kind,case["id"]]
+            choices = [row["choice"]]
+            if kind=="completion" and row["first"]=="INSPECT":
+                choices.insert(0,"INSPECT")
+            answers = iter(choices)
+            actual = run_case(arm,kind,case,binary,lambda prompt, wd: next(answers))
+            if actual!=row or next(answers,None) is not None:
+                raise ValueError(f"{arm} {case['id']}: replay differs")
+        print(f"Matched all {len(jobs)} recorded decisions, gate packets and artifact verdicts.")
+        sys.exit(0)
     print(json.dumps({"model":MODEL,"sha256":hashlib.sha256(CASES.read_bytes()).hexdigest()}),flush=True)
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures={pool.submit(run_case,*job):job for job in jobs}
