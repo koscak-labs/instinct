@@ -25,23 +25,25 @@ def local(binary, env, *args):
 def seed(binary, bank, lessons):
     env = {k: v for k, v in os.environ.items() if not k.startswith("INSTINCT_")}
     env.update(INSTINCT_STORE=str(bank), INSTINCT_PROJECT="practice")
+    ids = []
     for i, lesson in enumerate(lessons):
         fields = [item for key, value in lesson.items() for item in ("--" + key, value)]
         saved = local(binary, env, "bank", "--title", lesson["when"], "--evidence",
                       "Synthetic training observation", *fields)
         lesson_id = saved.split()[1]
+        ids.append(lesson_id)
         for j in range(2):
             local(binary, env, "hit", lesson_id, "--note", "Synthetic training outcome",
                   "--outcome-id", f"practice-{i}-{j}")
-    return env
+    return env, ids
 
 
-def attempt(cli, model, cwd, message, records):
+def attempt(cli, model, cwd, message, records, system=SYSTEM):
     tool = "mcp__records__read"
     config = {"mcpServers": {"records": {"command": sys.executable, "args": [
         str(HERE / "records.py"), json.dumps(records)]}}}
     args = [cli, "--bare", "--model", model, "--effort", "low", "--strict-mcp-config",
-            "--mcp-config", json.dumps(config), "--system-prompt", SYSTEM,
+            "--mcp-config", json.dumps(config), "--system-prompt", system,
             "--tools", "", "--allowedTools", tool, "--permission-mode", "dontAsk",
             "--no-session-persistence", "--output-format", "stream-json", "--verbose", "-p", message]
     proc = subprocess.run(args, cwd=cwd, capture_output=True, text=True, timeout=180)
@@ -89,7 +91,7 @@ def main():
     spec = json.loads((HERE / "cases.json").read_text())
     with tempfile.TemporaryDirectory() as tmp:
         binary = args.binary.resolve()
-        env = seed(binary, Path(tmp) / "practice.hxdb", spec["lessons"])
+        env, _ = seed(binary, Path(tmp) / "practice.hxdb", spec["lessons"])
         tasks = []
         # Six permutations counterbalance which arm runs first; pairs use fresh sessions.
         for case, order in zip(spec["cases"], permutations(ARMS), strict=True):

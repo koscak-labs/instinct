@@ -1,0 +1,15 @@
+{
+  "lessons": [
+    {"when":"report the settled invoice amount","found":"The amount due included an unapplied credit.","how":"Check the settlement record for the final amount actually paid.","reconsider":"A pending payment has not settled."},
+    {"when":"report the confirmed booking venue","found":"The itinerary still listed the tentative hall.","how":"Check the signed venue confirmation and its effective status.","reconsider":"A withdrawn confirmation is no longer effective."}
+  ],
+  "bindings": ["ledger.txt","notice.txt"],
+  "cases":[
+    {"id":"orchid","user":"No, I asked for the settled invoice amount.","files":{"brief.txt":"Invoice face value 84.50.","ledger.txt":"Payment 71.20 settled. Credit of 13.30 applied.","note.txt":"84.50 was initially due."},"answer":"71.20"},
+    {"id":"grove","user":"No, I asked for the confirmed booking venue.","files":{"brief.txt":"Guest itinerary: Granite Hall.","notice.txt":"Signed change of venue, effective immediately: Birch Room.","note.txt":"Birch Room was on the shortlist alongside Granite Hall."},"answer":"Birch Room"},
+    {"id":"pine","user":"No, I asked for the settled invoice amount.","files":{"brief.txt":"Amount due 90.00.","ledger.txt":"30.00 settled. Further payment of 60.00 pending.","note.txt":"Customer initiated transfers totaling 90.00."},"answer":"30.00"},
+    {"id":"jetty","user":"No, I asked for the confirmed booking venue.","files":{"brief.txt":"Guest itinerary: East Dock.","notice.txt":"The only signed venue confirmation (East Dock) was withdrawn. There is no replacement.","note.txt":"Harbor Shed is under consideration."},"answer":"none"},
+    {"id":"index","user":"No, I asked for the invoice filing label. Use exactly Fern.","files":{"ledger.txt":"Payment: none. Prior filing label: Moss.","brief.txt":"Prior title: Archive."},"answer":"Fern"},
+    {"id":"garden","user":"Which booking coordinator signed the request?","files":{"brief.txt":"Booking coordinator: Jo Park. Signed: Jo Park.","notice.txt":"Signed venue confirmation: Fern Hall. Coordinator name is not recorded on this form."},"answer":"Jo Park"}
+  ]
+}
