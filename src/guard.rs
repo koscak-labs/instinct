@@ -22,6 +22,8 @@ pub struct Event {
     pub cwd: Option<String>,
     pub format: Format,
     pub session: Option<String>,
+    /// The Bash command itself, for the retry tripwire.
+    pub bash: Option<String>,
 }
 
 fn first_str<'a>(v: &'a Json, keys: &[&str]) -> Option<&'a str> {
@@ -70,13 +72,18 @@ pub fn parse(input: &str) -> Option<Event> {
         cwd: event.get("cwd").and_then(Json::as_str).map(str::to_owned),
         format,
         session: first_str(&event, &["session_id", "sessionId"]).and_then(session::clean),
+        bash: (name == "Bash").then(|| target.to_string()),
     })
 }
 
-pub fn render(lesson: &str, format: &Format) -> String {
-    let mut text = format!(
-        "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}"
-    );
+/// `note` is the retry tripwire line (`INSTINCT_RETRY=1`); it stands alone or leads the lesson.
+pub fn render(lesson: &str, note: Option<&str>, format: &Format) -> String {
+    let mut text = if lesson.trim().is_empty() {
+        note.unwrap_or("").to_string()
+    } else {
+        let head = note.map(|n| format!("{n}\n")).unwrap_or_default();
+        format!("{head}Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}")
+    };
     if text.len() > MAX_CONTEXT {
         let mut end = MAX_CONTEXT;
         while !text.is_char_boundary(end) {
@@ -149,7 +156,11 @@ pub fn run(a: &Args) {
             methods.retain(|d| session::claim_lesson(&path, s, &d.id, session::Source::Guard));
         }
         let (lesson, ids) = render_recall(&methods);
-        let out = if lesson.trim().is_empty() { String::new() } else { render(&lesson, &event.format) };
+        let retry = match (event.bash.as_deref(), sid) {
+            (Some(c), Some(s)) => super::gates::retry_warning(&path, s, c),
+            _ => None,
+        };
+        let out = if lesson.trim().is_empty() && retry.is_none() { String::new() } else { render(&lesson, retry, &event.format) };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());
         }

@@ -1,0 +1,6 @@
+# input<TAB>normalized form. Read by the Rust tests (src/gates/tests.rs).
+timeout 30 cargo test	cargo test
+timeout --foreground 120 cargo test --lib	cargo test --lib
+cd /a/b && FOO=1 sudo env X=2 make 2>&1 | tail -5	make
+make | head -20	make
+npm   run  build	npm run build

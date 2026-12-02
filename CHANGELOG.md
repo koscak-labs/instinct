@@ -4,6 +4,11 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+### Added
+- Two advisory gates, off unless enabled, deterministic, no model calls, never blocking a tool call (`docs/gates.md`). The retry tripwire (`INSTINCT_RETRY=1`): `instinct track` (PostToolUseFailure) records a failed Bash command as a hash of its normalized form, and `instinct guard` adds one line the first time a form that already failed twice in the session is about to run again. Verify-before-done (`INSTINCT_DONE_GATE=1`): `instinct stop` (Stop hook), armed by a typed user correction, sends a "fixed" or "done" final message back once per correction when no non-read-only command ran since the last file edit; it never fires when `stop_hook_active` is true. New `<store>.sessions` row types `X`, `W` and `B` hold hashes and counts only.
+- `instinct scan` prints two more counts: failing commands retried the same way 3 or more times, and final messages that claimed done with nothing run since the last change right after a correction (Claude Code transcripts; counts only; also in `--json`).
+- `bench/premortem-gates/`: the protocol with thresholds fixed before the first run, a replay of both gates over real sessions (counts only), and `RESULTS.md`. First run: both gates missed their thresholds.
+
 ## 0.3.5 - 2026-12-02
 
 ### Added
