@@ -144,6 +144,50 @@ fn literal(b: &[char], i: usize) -> (String, usize) {
     (out, b.len())
 }
 
+/// A String.raw template: backslashes stay as written, `${...}` stays as written. `i` is the opening backtick.
+fn raw_template(b: &[char], i: usize) -> (String, usize) {
+    let mut out = String::new();
+    let mut j = i + 1;
+    while j < b.len() {
+        match b[j] {
+            '`' => return (out, j + 1),
+            '\\' => {
+                out.push('\\');
+                if let Some(&n) = b.get(j + 1) {
+                    out.push(n);
+                }
+                j += 2;
+            }
+            '$' if b.get(j + 1) == Some(&'{') => {
+                let end = interpolation_end(b, j + 2);
+                out.extend(&b[j..end]);
+                j = end;
+            }
+            c => {
+                out.push(c);
+                j += 1;
+            }
+        }
+    }
+    (out, b.len())
+}
+
+/// The literal value at `j`, if it is one: a quoted string, a template, or `String.raw` followed by a template.
+fn value_literal(b: &[char], j: usize) -> Option<(String, usize)> {
+    match b.get(j) {
+        Some('"' | '\'' | '`') => Some(literal(b, j)),
+        Some('S') => {
+            let word: String = b[j..].iter().take(10).collect();
+            if word != "String.raw" {
+                return None;
+            }
+            let k = skip_space(b, j + 10);
+            (b.get(k) == Some(&'`')).then(|| raw_template(b, k))
+        }
+        _ => None,
+    }
+}
+
 /// Index just past the `}` that closes an interpolation whose body starts at `i`.
 fn interpolation_end(b: &[char], mut i: usize) -> usize {
     let mut depth = 1;
@@ -245,14 +289,16 @@ fn arguments(b: &[char], i: usize) -> (Option<ExecCall>, usize) {
                     continue;
                 }
                 j = skip_space(b, j + 1);
-                let literal_value = matches!(b.get(j), Some('"' | '\'' | '`'));
-                let end = if literal_value { literal(b, j).1 } else { skip_value(b, j) };
-                let alone = {
+                let parsed = value_literal(b, j);
+                let literal_value = parsed.is_some();
+                let end = parsed.as_ref().map_or_else(|| skip_value(b, j), |p| p.1);
+                // a literal that opens a concatenation ("a" + x) keeps its leading text; any other trailing expression drops it
+                let (alone, leads) = {
                     let k = skip_space(b, end);
-                    matches!(b.get(k), Some(',' | '}'))
+                    (matches!(b.get(k), Some(',' | '}')), b.get(k) == Some(&'+'))
                 };
-                if literal_value && alone {
-                    let (v, _) = literal(b, j);
+                if literal_value && (alone || leads) {
+                    let v = parsed.map(|p| p.0).unwrap_or_default();
                     match key.as_str() {
                         "cmd" => cmd = Some(v),
                         "workdir" => workdir = Some(v),
@@ -318,6 +364,18 @@ mod tests {
         assert!(calls("text(\"tools.exec_command({cmd:'rm -rf /'})\"); // tools.exec_command({cmd:'x'})").is_empty());
     }
 
+
+    #[test]
+    fn a_concatenated_cmd_keeps_its_leading_literal() {
+        let js = "await tools.exec_command({cmd:\"sed -n '1,9p' '\"+p+\"'\",max_output_tokens:6000})";
+        assert_eq!(calls(js), vec![("sed -n '1,9p' '".into(), None)]);
+    }
+
+    #[test]
+    fn string_raw_keeps_backslashes_and_interpolations() {
+        let js = "text(await tools.exec_command({cmd:String.raw`printf '%s\\n' \"a\\\\b\" ${x}`, workdir:\"/w\"}))";
+        assert_eq!(calls(js), vec![("printf '%s\\n' \"a\\\\b\" ${x}".into(), Some("/w".into()))]);
+    }
     #[test]
     fn a_literal_cmd_survives_other_keys_that_are_expressions() {
         let js = "await tools.exec_command({yield_time_ms: 1000 * 2, cmd: \"make\", env: {A: 'b,c'}, workdir: \"/x\"})";
