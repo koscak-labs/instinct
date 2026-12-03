@@ -143,7 +143,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 这样，在执行 `pkill -f server` 之前，agent 会读到 "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action"，后面跟着这条经验。执行 `ls -la` 或 `kill 4242` 之前，它什么都读不到。给命令类经验打标签时，用 `tool_` 加工具名再加命令，比如 `tool_bash pkill`，guard 才能匹配到。工具名只通过标签起作用，所以一条只是提到 bash 的经验不会在每条 shell 命令上触发。一次检查约 9 ms。在 Claude Code 里，`instinct-autorecall` 插件会打开 tripwire，Codex 用的是同一个 hook（[设置](docs/connect.md#tripwires)）。
 
-空的 bank 没有话可说，所以 hook 第一次遇到全新的 bank 时，会自动存入这 40 条起步 tripwire（设置 `INSTINCT_STARTER=0` 可跳过）。`instinct starter --apply` 可以手动做同样的事：针对经典的 agent 事故（对空变量执行 `rm -rf`、`git push --force`、`git reset --hard`、`DROP TABLE`、`terraform destroy`、`curl | sh`）的 tripwire，每条都附带安全的替代做法；不加 `--apply` 运行可以先读一遍清单。
+空的 bank 没有话可说，所以 hook 第一次遇到全新的 bank 时，会自动存入这 43 条起步 tripwire（设置 `INSTINCT_STARTER=0` 可跳过）。`instinct starter --apply` 可以手动做同样的事：针对经典的 agent 事故（对空变量执行 `rm -rf`、`git push --force`、`git reset --hard`、`DROP TABLE`、`terraform destroy`、`curl | sh`）的 tripwire，每条都附带安全的替代做法；不加 `--apply` 运行可以先读一遍清单。
 
 <a id="install"></a>
 

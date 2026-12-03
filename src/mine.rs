@@ -134,6 +134,11 @@ pub(crate) struct Ev {
     pub(crate) err: bool,
     pub(crate) id: String,
     pub(crate) line: usize,
+    /// Unix seconds of the transcript line, 0 when it has none (only filled by `read_events_timed`).
+    pub(crate) ts: u64,
+    /// Only `read_events_timed`: a tool call started with `run_in_background` (1), or the result that says so (1),
+    /// or a completion notice for a background task (2, `text` is its status).
+    pub(crate) bg: u8,
 }
 
 /// Cheap prefilter for both Stop gates. The event parser checks the actual roles and block types.
@@ -154,7 +159,7 @@ pub(crate) fn gate_events(text: &str) -> Vec<Ev> {
         let results = top.get("type").and_then(Json::as_str) == Some("user")
             && matches!(top.get("message").and_then(|m| m.get("content")),
                 Some(Json::Arr(bs)) if bs.iter().any(|b| b.get("type").and_then(Json::as_str) == Some("tool_result")));
-        claude_events(&top, i + 1, &mut out, !results);
+        claude_events(&top, i + 1, &mut out, !results, false);
     }
     out
 }
@@ -172,6 +177,8 @@ fn ev(kind: Kind, line: usize) -> Ev {
         err: false,
         id: String::new(),
         line,
+        ts: 0,
+        bg: 0,
     }
 }
 
@@ -246,21 +253,22 @@ pub(crate) fn is_typed_user_record(top: &Json) -> bool {
         && top.get("payload").and_then(|p| p.get("role")).and_then(Json::as_str) == Some("user");
     if !claude && !codex { return false; }
     let mut events = Vec::new();
-    if claude { claude_events(top, 0, &mut events, true); }
+    if claude { claude_events(top, 0, &mut events, true, false); }
     else { codex_events(top, 0, &mut events, true); }
     events.iter().any(|e| e.kind == Kind::User)
 }
 
-fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
+fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool, timed: bool) {
     if matches!(top.get("isSidechain"), Some(Json::Bool(true)))
         || matches!(top.get("isMeta"), Some(Json::Bool(true)))
     {
         return;
     }
     // Tool output echoed as a user turn, and the summary written when a session is compacted, are not typed.
+    let echo = typed && top.get("type").and_then(Json::as_str) == Some("user") && top.get("toolUseResult").is_some();
     if typed
         && top.get("type").and_then(Json::as_str) == Some("user")
-        && (top.get("toolUseResult").is_some()
+        && ((echo && !timed)
             || matches!(top.get("isCompactSummary"), Some(Json::Bool(true)))
             || matches!(top.get("isVisibleInTranscriptOnly"), Some(Json::Bool(true))))
     {
@@ -273,7 +281,7 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
         return;
     };
     match (t, content) {
-        ("user", Json::Str(s)) => {
+        ("user", Json::Str(s)) if !echo => {
             if let Some(text) = user_text(s, typed) {
                 out.push(Ev { text, ..ev(Kind::User, line) });
             }
@@ -281,6 +289,7 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
         ("user" | "assistant", Json::Arr(blocks)) => {
             for b in blocks {
                 match b.get("type").and_then(Json::as_str) {
+                    Some("text") if t == "user" && echo => {}
                     Some("text") if t == "user" => {
                         let s = b.get("text").and_then(Json::as_str).unwrap_or("");
                         if let Some(text) = user_text(s, typed) {
@@ -316,6 +325,7 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
                             text: name.to_string(),
                             cmd,
                             id: b.get("id").and_then(Json::as_str).unwrap_or("").into(),
+                            bg: matches!(input.and_then(|i| i.get("run_in_background")), Some(Json::Bool(true))) as u8,
                             ..ev(Kind::ToolUse, line)
                         });
                     }
@@ -414,6 +424,63 @@ fn read_events(path: &Path) -> Result<Vec<Ev>, String> {
 /// `lite` is for read-only reports (`instinct scan`): tool results are dropped, assistant text is cleared and
 /// nothing is redacted, because the caller only counts and redacts what it prints. Same parsers, a lot less work.
 pub(crate) fn read_events_with(path: &Path, lite: bool) -> Result<Vec<Ev>, String> {
+    read_events_inner(path, lite, false)
+}
+
+/// Unix seconds of an ISO-8601 UTC time such as `2026-11-30T10:23:01.926Z` (a numeric offset is applied).
+pub(crate) fn iso_secs(s: &str) -> Option<u64> {
+    let b = s.as_bytes();
+    let num = |a: usize, n: usize| -> Option<i64> {
+        let t = s.get(a..a + n)?;
+        t.bytes().all(|c| c.is_ascii_digit()).then(|| t.parse().ok()).flatten()
+    };
+    if b.len() < 19 || b[4] != b'-' || b[7] != b'-' || !matches!(b[10], b'T' | b' ') || b[13] != b':' || b[16] != b':' {
+        return None;
+    }
+    let (y, m, d) = (num(0, 4)?, num(5, 2)?, num(8, 2)?);
+    let (hh, mm, ss) = (num(11, 2)?, num(14, 2)?, num(17, 2)?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || hh > 23 || mm > 59 || ss > 60 {
+        return None;
+    }
+    // days since 1970-01-01 (civil from days, Howard Hinnant)
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let mut t = days * 86_400 + hh * 3600 + mm * 60 + ss;
+    if let Some(off) = s.get(19..).and_then(|r| r.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit()).get(..6)) {
+        let sign = match off.as_bytes()[0] {
+            b'+' => 1,
+            b'-' => -1,
+            _ => 0,
+        };
+        if sign != 0 && off.as_bytes()[3] == b':' {
+            if let (Ok(oh), Ok(om)) = (off[1..3].parse::<i64>(), off[4..6].parse::<i64>()) {
+                t -= sign * (oh * 3600 + om * 60);
+            }
+        }
+    }
+    u64::try_from(t).ok()
+}
+
+/// Between the tags `<tag>` and `</tag>` in a task notification.
+fn between<'a>(s: &'a str, tag: &str) -> Option<&'a str> {
+    let open = format!("<{tag}>");
+    let a = s.find(&open)? + open.len();
+    let z = s[a..].find(&format!("</{tag}>"))? + a;
+    Some(s[a..z].trim())
+}
+
+/// Like `read_events_with(path, true)`, and also keeps what timing needs: the transcript time of every event,
+/// tool results (empty text) with the id of their call, whether a call or its result says it runs in the
+/// background, and the completion notices of background tasks (`bg == 2`, `text` = status, `id` = the call).
+pub(crate) fn read_events_timed(path: &Path) -> Result<Vec<Ev>, String> {
+    read_events_inner(path, true, true)
+}
+
+fn read_events_inner(path: &Path, lite: bool, timed: bool) -> Result<Vec<Ev>, String> {
     let file = fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let mut reader = std::io::BufReader::new(file);
     let mut out = Vec::new();
@@ -427,23 +494,43 @@ pub(crate) fn read_events_with(path: &Path, lite: bool) -> Result<Vec<Ev>, Strin
         }
         n += 1;
         let line = String::from_utf8_lossy(&buf);
-        if codex.is_none() && line.contains("\"payload\"") {
-            codex = Some(true);
-        }
         let Ok(top) = parse_json(line.trim()) else {
             continue;
         };
+        // Codex lines wrap everything in a top-level "payload". The word inside a Claude Code line (a tool
+        // schema, a hook event, a pasted log) does not make the file a Codex file.
+        if codex.is_none() && top.get("payload").is_some() {
+            codex = Some(true);
+        }
         let from = out.len();
+        if timed && top.get("type").and_then(Json::as_str) == Some("queue-operation") && top.get("operation").and_then(Json::as_str) == Some("enqueue") {
+            // a finished background task is announced here, with the id of the call that started it
+            if let Some(c) = top.get("content").and_then(Json::as_str).filter(|c| c.contains("<task-notification>")) {
+                if let Some(id) = between(c, "tool-use-id").filter(|i| !i.is_empty()) {
+                    out.push(Ev { id: id.into(), text: between(c, "status").unwrap_or("").into(), bg: 2, ..ev(Kind::ToolResult, n) });
+                }
+            }
+        }
         if codex == Some(true) {
             codex_events(&top, n, &mut out, lite);
         } else {
-            claude_events(&top, n, &mut out, lite);
+            claude_events(&top, n, &mut out, lite, timed);
+        }
+        if timed {
+            let ts = top.get("timestamp").and_then(Json::as_str).and_then(iso_secs).unwrap_or(0);
+            for e in &mut out[from..] {
+                e.ts = ts;
+            }
         }
         if lite {
             let mut keep = from;
             for i in from..out.len() {
-                if out[i].kind == Kind::ToolResult {
+                if out[i].kind == Kind::ToolResult && !(timed && !out[i].id.is_empty()) {
                     continue;
+                }
+                if out[i].kind == Kind::ToolResult && out[i].bg == 0 {
+                    out[i].bg = out[i].text.starts_with("Command running in background") as u8;
+                    out[i].text.clear();
                 }
                 if out[i].kind == Kind::Assistant {
                     out[i].text.clear();
