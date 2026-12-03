@@ -1,5 +1,5 @@
 # An active experiment over deterministic binary decisions that depend on at most two checks.
-AAC # use crate::{case_learning::{boolean_facts, obj, strings, Casebook}, Json}
+AAC # use super::{case_learning::{boolean_facts, obj, strings, Casebook}, Json}
 AAC # use std::collections::{BTreeMap, BTreeSet}
 
 TAC # const ASSUMPTION: &str = "The action is deterministic, has two outcomes, and depends on at most two declared Boolean checks. Predictions are conditional on this assumption; verify them on new cases.";

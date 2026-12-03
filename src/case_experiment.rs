@@ -52,7 +52,7 @@ fn _nw_net(c: std::process::Command) -> std::process::Command {
 }
 
 // hlx:2
-use crate::{
+use super::{
     case_learning::{boolean_facts, obj, strings, Casebook},
     Json,
 };
