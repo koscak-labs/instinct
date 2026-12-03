@@ -1,0 +1,41 @@
+name: Tag release
+# When a release/X.Y.Z pull request merges into main, tag vX.Y.Z at the merge commit and start release.yml.
+# A tag pushed with the default GITHUB_TOKEN does not start other workflows, so this job dispatches release.yml
+# on the tag itself. Prepare the PR with tools/bump-version.sh X.Y.Z.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+permissions:
+  contents: write
+  actions: write
+jobs:
+  tag:
+    if: >-
+      github.event.pull_request.merged == true
+      && startsWith(github.event.pull_request.head.ref, 'release/')
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - name: Tag the merge commit and start the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -eu
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          tag="v$version"
+          test "$HEAD_REF" = "release/$version" || { echo "::error::branch $HEAD_REF does not match Cargo.toml version $version"; exit 1; }
+          sh tools/bump-version.sh --check --release
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "::notice::$tag already exists; not moving it"
+          else
+            git tag "$tag" "$MERGE_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag"
+          echo "::notice::tagged $tag at $MERGE_SHA and dispatched release.yml"

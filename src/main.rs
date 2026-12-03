@@ -22,6 +22,8 @@ mod session;
 mod corrections;
 mod outcomes;
 mod meter;
+mod speed;
+mod speed_import;
 mod eval;
 mod mine;
 mod scan;
@@ -2994,6 +2996,10 @@ hooks and agents
                            UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
                            pre-tool hook: warns when a saved lesson fits the command
+  timing                   PostToolUse hook: records how long each kind of Bash command takes (the class only,
+                           never the command); INSTINCT_TIMING=0 turns it off
+  speed [--json] [--limit N] | speed --import [--days 30]
+                           where the time goes: slowest command classes, p50/p95, a faster route for each
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used
   outcomes [TRANSCRIPTS...] [--since 7d] [--apply] [--json]
@@ -3083,13 +3089,13 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "outcomes", "sync",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "outcomes", "timing", "speed", "sync",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
     }
     // These run once and exit: the lessons read for the lookup are not worth freeing one by one.
-    if matches!(cmd, "prompt" | "guard" | "recall" | "show") {
+    if matches!(cmd, "prompt" | "guard" | "recall" | "show" | "timing") {
         ONE_SHOT.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     if cmd != "guard" && matches!(argv.get(1).map(String::as_str), Some("--help" | "-h")) {
@@ -3099,6 +3105,14 @@ fn run(argv: &[String]) -> Result<(), String> {
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
     if cmd == "guard" {
         guard::run(&a);
+        return Ok(());
+    }
+    if cmd == "timing" {
+        speed::run_post(&a);
+        return Ok(());
+    }
+    if cmd == "speed" {
+        speed::run(&a);
         return Ok(());
     }
     if cmd == "settle" {
