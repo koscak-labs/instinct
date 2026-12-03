@@ -8,18 +8,18 @@
 use super::*;
 use mine::Kind;
 
-pub const SCAN_HELP: &str = "usage: instinct scan [--days N] [--json] [--share]\n\
+pub const SCAN_HELP: &str = "usage: instinct scan [--days N] [--json | --format json] [--share]\n\
 What did your coding agent get wrong in the last N days (default 30), and what would Instinct have caught?\n\
 Reads ~/.claude/projects/*/*.jsonl and ~/.codex/sessions/**/*.jsonl. Read-only: no network, writes nothing,\n\
 needs no bank. Prompt and reply text is never printed; commands appear only as redacted 60-character snippets.\n\
-  1  risky commands   shell commands the starter tripwires would have warned about, by title\n\
+  1  risky commands   shell commands the starter tripwires would have warned about, by title, and what `instinct fix` would have rewritten, by rule\n\
   2  corrections      how often you corrected the agent, how often the next message corrected it again, failing commands retried the same way 3+ times, and done-claims with nothing run since the last change\n\
   3  memory files     what CLAUDE.md and AGENTS.md cost across the prompts in the window\n\
   4  waiting          wait loops that match themselves, guess a PID or have no deadline, and the wall time\n\
                       they took where the transcript lets it be measured (shown when there are any)\n\
   5  next steps       runnable lines\n\
   --days N   window in days, by file modification time (default 30)\n\
-  --json     the counts and the same snippets as JSON\n\
+  --json     the counts and the same snippets as JSON (also --format json)\n\
   --share    print only a short plain-text summary (at most 280 characters); it is never uploaded";
 
 const REPO: &str = "https://github.com/koscak-labs/instinct";
@@ -33,6 +33,24 @@ pub struct Group {
     pub title: String,
     pub count: u32,
     pub examples: Vec<String>,
+}
+
+/// What the fix rules and the tripwire matcher do to every distinct shell command, run in this process (the same
+/// logic as `instinct fix --dry-run` and `instinct guard` with the starter pack applied, without one process each).
+#[derive(Default, Clone)]
+pub struct Replay {
+    /// Distinct shell commands in the window.
+    pub unique: u32,
+    pub rewritten_unique: u32,
+    pub rewritten_runs: u32,
+    /// Rewrites by rule, in runs.
+    pub rules: Vec<(String, u32)>,
+    pub warned_unique: u32,
+    pub warned_runs: u32,
+    /// Tripwire warnings by title, in runs (every starter tripwire, as `instinct guard` reads them).
+    pub titles: Vec<(String, u32)>,
+    /// (rules, changed window before, changed window after), most-run first, redacted.
+    pub samples: Vec<(String, String, String)>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -86,6 +104,11 @@ pub struct Report {
     pub waits: [WaitClass; 3],
     /// The same commands counted once each, whatever their class.
     pub wait_all: WaitClass,
+    /// Fix rewrites and tripwire warnings over every distinct command, run in this process.
+    pub replay: Replay,
+    /// Shell commands by harness (their sum is `commands`).
+    pub claude_commands: u32,
+    pub codex_commands: u32,
 }
 
 /// The three wait tripwires of the starter pack, in the order the report lists them.
@@ -270,6 +293,11 @@ fn matchers() -> Vec<Matcher> {
         .collect()
 }
 
+/// Every starter tripwire with a command matcher, the set `instinct guard` picks from.
+fn all_matchers() -> Vec<Matcher> {
+    starter::pack_matchers().into_iter().filter(|(_, _, tags)| tripwire::has_cmd(tags)).map(|(_, title, tags)| Matcher { title, tags }).collect()
+}
+
 /// The tags of the three wait tripwires, in class order.
 fn wait_matchers() -> Vec<String> {
     let all = starter::pack_matchers();
@@ -293,7 +321,7 @@ struct Pending {
 
 /// The title of the tripwire that would have fired for this command: the best match, first on a tie.
 fn tripwire_title<'a>(ms: &'a [Matcher], cmd: &str) -> Option<&'a str> {
-    let w = tripwire::words(cmd);
+    let w = tripwire::command_words(cmd);
     let mut best: Option<(usize, &str)> = None;
     for m in ms {
         if let Some(n) = tripwire::best_match(&m.tags, &w) {
@@ -305,152 +333,407 @@ fn tripwire_title<'a>(ms: &'a [Matcher], cmd: &str) -> Option<&'a str> {
     best.map(|(_, t)| t)
 }
 
-fn shell_command(e: &mine::Ev, harness: Harness) -> Option<&str> {
-    let c = e.cmd.trim();
-    if c.is_empty() || e.kind != Kind::ToolUse {
-        return None;
+
+/// Commands longer than this are not replayed (the `instinct scan` replay referee skips them too), in UTF-16 units.
+const REPLAY_MAX_LEN: usize = 4000;
+const REPLAY_SAMPLES: usize = 8;
+
+/// The part of `old` and `new` that differs, with a little context, whitespace collapsed.
+fn changed_window(old: &str, new: &str) -> (String, String) {
+    let (a, b): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
+    let mut s = 0;
+    while s < a.len() && s < b.len() && a[s] == b[s] {
+        s += 1;
     }
-    // Claude Code: only the Bash tool runs shell. Codex: every function call that carries a command does.
-    (harness == Harness::Codex || e.text == "Bash").then_some(c)
+    let mut e = 0;
+    while e < a.len() - s && e < b.len() - s && a[a.len() - 1 - e] == b[b.len() - 1 - e] {
+        e += 1;
+    }
+    let cut = |x: &[char], end: usize| -> String {
+        let from = s.saturating_sub(30);
+        let to = (end + 20).min(x.len());
+        x[from.min(to)..to].iter().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    (cut(&a, a.len() - e), cut(&b, b.len() - e))
+}
+
+/// Per distinct command: the risky-tripwire title (commands that are not waits), the title `instinct guard` would
+/// show (every starter tripwire) and the fix rewrite (commands within the replay limit).
+struct Row {
+    risky: Option<String>,
+    guard: Option<String>,
+    rewrite: Option<(String, Vec<&'static str>)>,
+}
+
+/// Runs the fix rules and the tripwire matchers over each distinct command once, on worker threads, then weights the
+/// results by how often each command ran. Also returns the risky tripwire groups and flagged-run total of the report.
+fn replay(seen: &std::collections::BTreeMap<String, (u32, usize)>, ms: &[Matcher], all: &[Matcher], ws: &[String]) -> (Replay, Vec<Group>, u32) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // first-seen order, so the examples shown are the first commands met
+    let mut cmds: Vec<(&str, u32, usize)> = seen.iter().map(|(c, (n, i))| (c.as_str(), *n, *i)).collect();
+    cmds.sort_by_key(|c| c.2);
+    let next = AtomicUsize::new(0);
+    let rows: Vec<std::sync::Mutex<Option<Row>>> = cmds.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some((cmd, _, _)) = cmds.get(i) else { break };
+                let risky = if wait_classes(ws, cmd) == 0 { tripwire_title(ms, cmd).map(str::to_string) } else { None };
+                let short = cmd.encode_utf16().count() <= REPLAY_MAX_LEN;
+                let guard = if short { tripwire_title(all, cmd).map(str::to_string) } else { None };
+                let rewrite = if short {
+                    fix::rewrite(cmd, &|_| true).filter(|(new, _)| new != cmd).map(|(new, fired)| (new, fired.iter().map(|a| a.rule).collect()))
+                } else {
+                    None
+                };
+                *rows[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(Row { risky, guard, rewrite });
+            });
+        }
+    });
+    let mut rp = Replay { unique: seen.len() as u32, ..Default::default() };
+    let mut groups: Vec<Group> = Vec::new();
+    let mut flagged = 0u32;
+    let mut rules: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut titles: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut rewrites: Vec<(u32, &str, String, String)> = Vec::new();
+    for ((cmd, n, _), row) in cmds.iter().zip(rows) {
+        let Some(row) = row.into_inner().unwrap_or_else(|e| e.into_inner()) else { continue };
+        if let Some(t) = &row.risky {
+            flagged += n;
+            let i = groups.iter().position(|g| &g.title == t).unwrap_or_else(|| {
+                groups.push(Group { title: t.clone(), ..Default::default() });
+                groups.len() - 1
+            });
+            let g = &mut groups[i];
+            g.count += n;
+            if g.examples.len() < EXAMPLES {
+                let s = snippet(cmd);
+                if !g.examples.contains(&s) {
+                    g.examples.push(s);
+                }
+            }
+        }
+        if let Some(t) = &row.guard {
+            rp.warned_unique += 1;
+            rp.warned_runs += n;
+            *titles.entry(t.chars().take(70).collect()).or_default() += n;
+        }
+        if let Some((new, names)) = row.rewrite {
+            rp.rewritten_unique += 1;
+            rp.rewritten_runs += n;
+            for r in &names {
+                *rules.entry((*r).to_string()).or_default() += n;
+            }
+            rewrites.push((*n, cmd, new, names.join(",")));
+        }
+    }
+    let by_runs = |m: std::collections::BTreeMap<String, u32>| {
+        let mut v: Vec<(String, u32)> = m.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        v
+    };
+    rp.rules = by_runs(rules);
+    rp.titles = by_runs(titles);
+    rewrites.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+    // Redact the whole command first and cut the window after: a window that starts inside a secret would defeat the
+    // redaction. A command too long for the redactor's 2,000-character head is counted but never shown.
+    for (_, old, new, names) in rewrites.into_iter().filter(|r| r.1.chars().count() <= 2000 && r.2.chars().count() <= 2000).take(REPLAY_SAMPLES) {
+        let (a, b) = changed_window(&redact_snippet(old), &redact_snippet(&new));
+        rp.samples.push((names, a, b));
+    }
+    groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
+    (rp, groups, flagged)
+}
+
+/// Sub-agent transcripts sit below the session files (`<project>/<session>/subagents/*.jsonl`). They hold shell commands
+/// the agents ran but no typed prompts, so only their commands are read.
+fn nested_claude_files(root: &Path) -> Vec<PathBuf> {
+    fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        for p in rd.flatten().map(|e| e.path()) {
+            if p.is_dir() {
+                walk(&p, depth + 1, out);
+            } else if depth >= 2 && p.extension().is_some_and(|e| e == "jsonl") {
+                out.push(p);
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, 0, &mut out);
+    out.sort();
+    out
+}
+
+/// A Codex shell call, as `instinct mine` reads it: a `function_call` whose `command` is a string or
+/// `["bash","-lc","the command"]`, or a code-mode `exec` cell's `exec_command` calls.
+fn codex_command(e: &mine::Ev) -> Option<&str> {
+    let c = e.cmd.trim();
+    (!c.is_empty() && e.kind == Kind::ToolUse).then_some(c)
+}
+
+/// Every Claude Code `Bash` command one transcript records, read straight from the lines so sub-agent logs (whose lines
+/// are flagged as side chains) count too.
+fn raw_commands_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if !line.contains("\"command\"") {
+            continue;
+        }
+        let Ok(j) = parse_json(line) else { continue };
+        let content = j.get("message").and_then(|m| m.get("content")).or_else(|| j.get("payload").and_then(|p| p.get("content")));
+        if let Some(Json::Arr(items)) = content {
+            for b in items {
+                let is_bash = b.get("type").and_then(Json::as_str) == Some("tool_use") && b.get("name").and_then(Json::as_str) == Some("Bash");
+                if let (true, Some(c)) = (is_bash, b.get("input").and_then(|i| i.get("command")).and_then(Json::as_str)) {
+                    out.push(c.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+fn add_wait(dst: &mut WaitClass, src: &WaitClass) {
+    dst.count += src.count;
+    dst.measured += src.measured;
+    dst.measured_background += src.measured_background;
+    dst.secs += src.secs;
+    dst.longest = dst.longest.max(src.longest);
+    if dst.examples.is_empty() {
+        dst.examples.extend(src.examples.iter().take(1).cloned());
+    }
+}
+
+/// What one transcript contributes. It is built on a worker thread, so the reading runs in parallel and only these
+/// small counts are kept, and merged in file order.
+#[derive(Default)]
+struct FileStats {
+    /// False when the events could not be read.
+    read: bool,
+    prompts: u32,
+    corrections: u32,
+    after_correction: Pairs,
+    after_other: Pairs,
+    cmds: Vec<String>,
+    waits: [WaitClass; 3],
+    wait_all: WaitClass,
+    retried: u32,
+    claimed_done: u32,
+    cwd: Option<PathBuf>,
+}
+
+/// Counts a wait command (once per run) in the file's wait classes.
+fn count_wait(f: &mut FileStats, c: u8, cmd: &str) {
+    if c == 0 {
+        return;
+    }
+    f.wait_all.count += 1;
+    for i in (0..3).filter(|i| c >> i & 1 == 1) {
+        let w = &mut f.waits[i];
+        w.count += 1;
+        if w.examples.is_empty() {
+            w.examples.push(snippet(cmd));
+        }
+    }
+}
+
+/// Reads one transcript. `commands_only` is for sub-agent logs: their shell commands, nothing else.
+fn analyze(path: &Path, harness: Harness, commands_only: bool, ws: &[String]) -> FileStats {
+    let mut f = FileStats::default();
+    let evs = if commands_only {
+        None
+    } else {
+        match mine::read_events_timed(path) {
+            Ok(evs) => Some(evs),
+            Err(_) => return f,
+        }
+    };
+    f.read = true;
+    let Ok(bytes) = fs::read(path) else { return f };
+    let text = String::from_utf8_lossy(&bytes);
+    if harness == Harness::Claude {
+        f.cmds = raw_commands_in(&text);
+        for c in &f.cmds.clone() {
+            count_wait(&mut f, wait_classes(ws, c), c);
+        }
+    }
+    let Some(evs) = evs else { return f };
+    if harness == Harness::Claude {
+        let g = mine::gate_events(&text);
+        f.retried = gates::retried_forms(&g);
+        f.claimed_done = gates::run_gate(&g, None).len() as u32;
+    }
+    // (was the last user message a correction, has the agent acted since)
+    let mut last: Option<(bool, bool)> = None;
+    let mut pending: HashMap<String, Pending> = HashMap::new();
+    for e in &evs {
+        match e.kind {
+            Kind::User => {
+                let corr = corrections::correction(&e.text);
+                f.prompts += 1;
+                if corr {
+                    f.corrections += 1;
+                }
+                if let Some((prev, true)) = last {
+                    let p = if prev { &mut f.after_correction } else { &mut f.after_other };
+                    p.n += 1;
+                    p.repeated += corr as u32;
+                }
+                last = Some((corr, false));
+            }
+            Kind::Assistant | Kind::ToolUse => {
+                if let Some((_, acted)) = last.as_mut() {
+                    *acted = true;
+                }
+                let cmd = match harness {
+                    // Claude Code: only the Bash tool runs shell; the commands themselves were read above
+                    Harness::Claude => (e.kind == Kind::ToolUse && e.text == "Bash").then_some(e.cmd.trim()).filter(|c| !c.is_empty()),
+                    Harness::Codex => codex_command(e),
+                };
+                if let Some(cmd) = cmd {
+                    let c = wait_classes(ws, cmd);
+                    if harness == Harness::Codex {
+                        f.cmds.push(cmd.to_string());
+                        count_wait(&mut f, c, cmd);
+                    }
+                    if c != 0 && !e.id.is_empty() && e.ts > 0 {
+                        pending.insert(e.id.clone(), Pending { classes: c, start: e.ts, background: e.bg == 1, done: false });
+                    }
+                }
+            }
+            Kind::ToolResult => {
+                let Some(p) = pending.get_mut(&e.id) else { continue };
+                if p.done {
+                    continue;
+                }
+                let end = |p: &mut Pending, f: &mut FileStats, background: bool| {
+                    p.done = true;
+                    if e.ts >= p.start {
+                        let d = e.ts - p.start;
+                        let (a, b) = (&mut f.wait_all, &mut f.waits);
+                        for w in std::iter::once(a).chain(b.iter_mut().enumerate().filter(|(i, _)| p.classes >> i & 1 == 1).map(|(_, w)| w)) {
+                            w.measured += 1;
+                            w.measured_background += background as u32;
+                            w.secs += d;
+                            w.longest = w.longest.max(d);
+                        }
+                    }
+                };
+                match e.bg {
+                    // "running in background": the call returned at once, the wait is still going
+                    1 => p.background = true,
+                    // the completion notice of a background task
+                    2 if p.background => end(p, &mut f, true),
+                    0 if !p.background => end(p, &mut f, false),
+                    _ => {}
+                }
+            }
+        }
+    }
+    f.cwd = file_cwd(path);
+    f
+}
+
+/// `analyze` over every job, on up to 8 threads; the results come back in job order.
+fn analyze_all(jobs: &[(PathBuf, Harness, bool)], ws: &[String]) -> Vec<FileStats> {
+    use std::sync::{atomic::AtomicUsize, Mutex};
+    let next = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<FileStats>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((path, harness, only)) = jobs.get(i) else { break };
+                *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(analyze(path, *harness, *only, ws));
+            });
+        }
+    });
+    slots.into_iter().map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner()).unwrap_or_default()).collect()
 }
 
 /// Scans the given transcript folders. `since` is the oldest modification time (unix seconds) a file may have.
 pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     let mut r = Report { days, ..Default::default() };
     let ms = matchers();
+    let all = all_matchers();
     let ws = wait_matchers();
+    let mut seen: std::collections::BTreeMap<String, (u32, usize)> = Default::default();
     let mut folders: Vec<(PathBuf, u32, u32)> = Vec::new();
-    let mut groups: Vec<Group> = Vec::new();
+    // The reading is the cost, so it runs on worker threads; counting stays here, in file order.
+    let mut jobs: Vec<(PathBuf, Harness, bool)> = Vec::new();
     for (root, harness) in roots {
         for path in files_in(root, *harness) {
             if modified_secs(&path).is_none_or(|m| m < since) {
                 r.skipped_old += 1;
-                continue;
+            } else {
+                jobs.push((path, *harness, false));
             }
-            let Ok(evs) = mine::read_events_timed(&path) else {
+        }
+    }
+    let top = jobs.len();
+    for (root, harness) in roots {
+        if *harness == Harness::Claude {
+            jobs.extend(nested_claude_files(root).into_iter().filter(|p| modified_secs(p).is_some_and(|m| m >= since)).map(|p| (p, Harness::Claude, true)));
+        }
+    }
+    let stats = analyze_all(&jobs, &ws);
+    for (i, (f, (_, harness, _))) in stats.into_iter().zip(&jobs).enumerate() {
+        if i < top {
+            if !f.read {
                 r.unreadable += 1;
                 continue;
-            };
+            }
             r.files += 1;
-            if *harness == Harness::Claude {
-                if let Ok(text) = fs::read_to_string(&path) {
-                    let g = mine::gate_events(&text);
-                    r.retried += gates::retried_forms(&g);
-                    r.claimed_done += gates::run_gate(&g, None).len() as u32;
-                }
-            }
             match harness {
-                Harness::Claude => r.claude_files += 1,
-                Harness::Codex => r.codex_files += 1,
-            }
-            // (was the last user message a correction, has the agent acted since)
-            let mut last: Option<(bool, bool)> = None;
-            let mut file_prompts = 0u32;
-            let mut pending: HashMap<String, Pending> = HashMap::new();
-            for e in &evs {
-                match e.kind {
-                    Kind::User => {
-                        let corr = corrections::correction(&e.text);
-                        r.prompts += 1;
-                        file_prompts += 1;
-                        match harness {
-                            Harness::Claude => r.claude_prompts += 1,
-                            Harness::Codex => r.codex_prompts += 1,
-                        }
-                        if corr {
-                            r.corrections += 1;
-                        }
-                        if let Some((prev, true)) = last {
-                            let p = if prev { &mut r.after_correction } else { &mut r.after_other };
-                            p.n += 1;
-                            p.repeated += corr as u32;
-                        }
-                        last = Some((corr, false));
-                    }
-                    Kind::Assistant | Kind::ToolUse => {
-                        if let Some((_, acted)) = last.as_mut() {
-                            *acted = true;
-                        }
-                        if let Some(cmd) = shell_command(e, *harness) {
-                            r.commands += 1;
-                            let c = wait_classes(&ws, cmd);
-                            if c != 0 {
-                                r.wait_all.count += 1;
-                                for i in (0..3).filter(|i| c >> i & 1 == 1) {
-                                    let w = &mut r.waits[i];
-                                    w.count += 1;
-                                    if w.examples.is_empty() {
-                                        w.examples.push(snippet(cmd));
-                                    }
-                                }
-                                if !e.id.is_empty() && e.ts > 0 {
-                                    pending.insert(e.id.clone(), Pending { classes: c, start: e.ts, background: e.bg == 1, done: false });
-                                }
-                                continue;
-                            }
-                            if let Some(title) = tripwire_title(&ms, cmd) {
-                                r.flagged += 1;
-                                let i = groups.iter().position(|g| g.title == title).unwrap_or_else(|| {
-                                    groups.push(Group { title: title.to_string(), ..Default::default() });
-                                    groups.len() - 1
-                                });
-                                let g = &mut groups[i];
-                                g.count += 1;
-                                if g.examples.len() < EXAMPLES {
-                                    let s = snippet(cmd);
-                                    if !g.examples.contains(&s) {
-                                        g.examples.push(s);
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Kind::ToolResult => {
-                        let Some(p) = pending.get_mut(&e.id) else { continue };
-                        if p.done {
-                            continue;
-                        }
-                        let end = |p: &mut Pending, r: &mut Report, background: bool| {
-                            p.done = true;
-                            if e.ts >= p.start {
-                                let d = e.ts - p.start;
-                                let (a, b) = (&mut r.wait_all, &mut r.waits);
-                                for w in std::iter::once(a).chain(b.iter_mut().enumerate().filter(|(i, _)| p.classes >> i & 1 == 1).map(|(_, w)| w)) {
-                                    w.measured += 1;
-                                    w.measured_background += background as u32;
-                                    w.secs += d;
-                                    w.longest = w.longest.max(d);
-                                }
-                            }
-                        };
-                        match e.bg {
-                            // "running in background": the call returned at once, the wait is still going
-                            1 => p.background = true,
-                            // the completion notice of a background task
-                            2 if p.background => end(p, &mut r, true),
-                            0 if !p.background => end(p, &mut r, false),
-                            _ => {}
-                        }
-                    }
+                Harness::Claude => {
+                    r.claude_files += 1;
+                    r.claude_prompts += f.prompts;
+                }
+                Harness::Codex => {
+                    r.codex_files += 1;
+                    r.codex_prompts += f.prompts;
                 }
             }
-            if let Some(cwd) = file_cwd(&path) {
-                let i = folders.iter().position(|f| same_dir(&f.0, &cwd)).unwrap_or_else(|| {
-                    folders.push((cwd, 0, 0));
+            r.prompts += f.prompts;
+            r.corrections += f.corrections;
+            r.after_correction.n += f.after_correction.n;
+            r.after_correction.repeated += f.after_correction.repeated;
+            r.after_other.n += f.after_other.n;
+            r.after_other.repeated += f.after_other.repeated;
+            r.retried += f.retried;
+            r.claimed_done += f.claimed_done;
+            if let Some(cwd) = &f.cwd {
+                let k = folders.iter().position(|x| same_dir(&x.0, cwd)).unwrap_or_else(|| {
+                    folders.push((cwd.clone(), 0, 0));
                     folders.len() - 1
                 });
                 match harness {
-                    Harness::Claude => folders[i].1 += file_prompts,
-                    Harness::Codex => folders[i].2 += file_prompts,
+                    Harness::Claude => folders[k].1 += f.prompts,
+                    Harness::Codex => folders[k].2 += f.prompts,
                 }
             }
         }
+        for cmd in &f.cmds {
+            r.commands += 1;
+            match harness {
+                Harness::Claude => r.claude_commands += 1,
+                Harness::Codex => r.codex_commands += 1,
+            }
+            let next = seen.len();
+            seen.entry(cmd.clone()).or_insert((0, next)).0 += 1;
+        }
+        for k in 0..3 {
+            add_wait(&mut r.waits[k], &f.waits[k]);
+        }
+        add_wait(&mut r.wait_all, &f.wait_all);
     }
     for (cwd, claude, codex) in &folders {
         r.folders.push((cwd.clone(), *claude, *codex));
     }
-    groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
-    r.groups = groups;
+    (r.replay, r.groups, r.flagged) = replay(&seen, &ms, &all, &ws);
     r
 }
 
@@ -706,6 +989,28 @@ fn render_waiting(r: &Report) -> String {
     o
 }
 
+fn render_replay(r: &Report) -> String {
+    let p = &r.replay;
+    let mut o = String::new();
+    if r.commands == 0 {
+        return o;
+    }
+    let share = 100.0 * p.rewritten_runs as f64 / r.commands as f64;
+    o.push_str(&format!(
+        "   Safe rewrites: instinct fix would have changed {} of {} distinct commands ({}, {share:.2}% of all runs)\n",
+        commas(p.rewritten_unique as u64),
+        commas(p.unique as u64),
+        noun(p.rewritten_runs as u64, "run", "runs")
+    ));
+    for (rule, n) in &p.rules {
+        o.push_str(&format!("   {n:>4}  rule {rule}\n"));
+    }
+    for (rules, a, b) in &p.samples {
+        o.push_str(&format!("          [{rules}] - {a}\n          {}   + {b}\n", " ".repeat(rules.len())));
+    }
+    o
+}
+
 pub fn render_text(r: &Report, secs: f64) -> String {
     let mut o = String::new();
     o.push_str(&format!("instinct scan: the last {} (read-only, nothing leaves this machine)\n", span(r.days)));
@@ -726,6 +1031,9 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         noun(r.prompts as u64, "prompt", "prompts"),
         noun(r.commands as u64, "shell command", "shell commands")
     ));
+    if r.commands > 0 {
+        o.push_str(&format!("Shell commands by harness: {} Claude Code, {} Codex.\n", commas(r.claude_commands as u64), commas(r.codex_commands as u64)));
+    }
     if r.commands == 0 {
         o.push_str("\n1. Risky commands: No shell commands in the window.\n");
     } else {
@@ -740,6 +1048,7 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
             o.push_str(&format!("          {e}\n"));
         }
     }
+    o.push_str(&render_replay(r));
     o.push_str(&format!(
         "\n2. Corrections: {} of {} told the agent it went wrong ({})\n",
         r.corrections,
@@ -850,11 +1159,31 @@ pub fn render_json(r: &Report, secs: f64) -> String {
             )
         })
         .collect();
+    let named = |v: &[(String, u32)], key: &str| -> String {
+        v.iter().map(|(n, c)| format!("{{\"{key}\":\"{}\",\"runs\":{c}}}", escape_json(n))).collect::<Vec<_>>().join(",")
+    };
+    let samples: Vec<String> = r
+        .replay
+        .samples
+        .iter()
+        .map(|(rules, a, b)| format!("{{\"rules\":\"{}\",\"before\":\"{}\",\"after\":\"{}\"}}", escape_json(rules), escape_json(a), escape_json(b)))
+        .collect();
+    let replay = format!(
+        "{{\"unique\":{},\"rewritten\":{{\"unique\":{},\"runs\":{},\"by_rule\":[{}]}},\"warned\":{{\"unique\":{},\"runs\":{},\"by_title\":[{}]}},\"samples\":[{}]}}",
+        r.replay.unique,
+        r.replay.rewritten_unique,
+        r.replay.rewritten_runs,
+        named(&r.replay.rules, "rule"),
+        r.replay.warned_unique,
+        r.replay.warned_runs,
+        named(&r.replay.titles, "title"),
+        samples.join(",")
+    );
     let next: Vec<String> = next_steps(r).iter().map(|l| format!("\"{}\"", escape_json(l))).collect();
     format!(
         "{{\"days\":{},\"files\":{{\"scanned\":{},\"claude_code\":{},\"codex\":{},\"skipped_old\":{},\"unreadable\":{}}},\
-\"prompts\":{},\"commands\":{},\
-\"risky\":{{\"flagged\":{},\"groups\":[{}]}},\
+\"prompts\":{},\"commands\":{},\"commands_by_harness\":{{\"claude_code\":{},\"codex\":{}}},\
+\"risky\":{{\"flagged\":{},\"groups\":[{}]}},\"replay\":{},\
 \"corrections\":{{\"count\":{},\"after_correction\":{},\"after_other\":{},\"ratio\":{},\"retried_same_command_3plus\":{},\"claimed_done_unverified\":{}}},\
 \"waiting\":{{\"measured_as\":\"floor: foreground call to result, background launch to completion notice\",\"total\":{},\"classes\":[{}]}},\
 \"memory\":{{\"files\":[{}],\"user_tokens_in_window\":{},\"projects_with_memory\":{},\"top_projects\":[{}],\"tokens_in_window\":{}}},\
@@ -867,8 +1196,11 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         r.unreadable,
         r.prompts,
         r.commands,
+        r.claude_commands,
+        r.codex_commands,
         r.flagged,
         groups.join(","),
+        replay,
         r.corrections,
         pairs(r.after_correction),
         pairs(r.after_other),
@@ -895,6 +1227,11 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         match a.as_str() {
             "--json" => json = true,
             "--share" => share = true,
+            "--format" => match it.next().map(String::as_str) {
+                Some("json") => json = true,
+                Some("text") => json = false,
+                _ => return Err("scan: --format needs json or text".into()),
+            },
             "--days" => {
                 days = it
                     .next()
