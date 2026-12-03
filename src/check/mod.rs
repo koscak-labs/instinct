@@ -337,6 +337,8 @@ pub fn cli(args: &[String]) -> i32 {
         "replay" => receipt::replay(&bytes),
         // hlx:115
         "compose" => compose::compose(&bytes),
+        // hlx:116
+        "dependencies" => dependencies::evaluate(&bytes),
         // hlx:117
         "refine" => refine::evaluate(&bytes),
         // hlx:118
