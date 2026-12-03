@@ -35,6 +35,7 @@ mod rehearsal;
 mod trust;
 mod check;
 mod tripwire;
+mod fix;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -2980,6 +2981,7 @@ everyday
                            what your agent got wrong in the last 30 days and what Instinct would have caught;
                            reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
+  fix --dry-run COMMAND
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
@@ -3081,6 +3083,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
             _ => Err("usage: instinct team init".into()),
         };
+    }
+    if cmd == "fix" {
+        return fix::run(&argv[1..]);
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);
