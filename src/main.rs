@@ -3315,7 +3315,7 @@ everyday
                            it did not
   instincts [--min-hits 2] the lessons that proved themselves
   stats [--since 7d|30d|all] [--json|--share]
-  eval [--since 7d|30d|all] [--json] [--apply-quarantine]
+  eval [--since 7d|30d|all] [--json] [--apply-quarantine] [--store PATH]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
   connect codex [--trust] | connect claude [--user]
@@ -3360,7 +3360,7 @@ everyday
 
 hooks and agents
   mcp                      MCP server on stdio
-  serve [--port N] [--allow-write]
+  serve [--port N] [--host H] [--allow-write] | serve --init-key
                            MCP over HTTP on 127.0.0.1 only (prototype); first run `serve --init-key`, see docs/serve.md
   prompt [--project P] [--format cline|text]
                            UserPromptSubmit hook: one fitting lesson per prompt
@@ -3394,6 +3394,24 @@ maintenance
 
 store: $INSTINCT_STORE, else $XDG_DATA_HOME/instinct/bank.hxdb, else ~/.local/share/instinct/bank.hxdb
        (%LOCALAPPDATA%\\instinct\\bank.hxdb on Windows); --store PATH overrides for one call";
+
+/// The lines of USAGE that describe `cmd`: every entry (two-space indent) whose first word is `cmd`, with its
+/// continuation lines. None when USAGE has no such entry.
+fn usage_for(cmd: &str) -> Option<String> {
+    let mut out = String::new();
+    let mut inside = false;
+    for line in USAGE.lines() {
+        let entry = line.starts_with("  ") && !line.starts_with("   ");
+        if entry {
+            inside = line.trim_start().split_whitespace().next() == Some(cmd);
+        }
+        if inside {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    (!out.is_empty()).then(|| format!("usage: instinct {cmd} ...\n{}", out.trim_end()))
+}
 
 fn run(argv: &[String]) -> Result<(), String> {
     let cmd = argv.first().map(String::as_str).unwrap_or("");
