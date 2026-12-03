@@ -167,6 +167,32 @@ const DANGEROUS: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "wait-pgrep-self-match",
+        &[
+            "until ! pgrep -f sales_report; do sleep 30; done; echo finished",
+            "while pgrep -f train.py > /dev/null; do sleep 10; done",
+            "until ! pgrep -f '[s]ales' >/dev/null; do sleep 60; done; cat sales.out | grep -c sales",
+            "while pgrep -fa run_batch; do sleep 5; done",
+            "while pkill -0 -f ingest.sh; do sleep 5; done",
+            "bash -c 'until ! pgrep -f build_all; do sleep 2; done'",
+            "timeout 600 bash -c 'until ! pgrep -f build_all; do sleep 2; done'",
+            "while true; do pgrep -f worker || break; sleep 3; done",
+        ],
+    ),
+    (
+        "wait-pid-from-pgrep",
+        &[
+            "tail --pid=$(pgrep -f train.py | head -1) -f train.log",
+            "tail -f out.log --pid=$(pgrep -n python)",
+            "tail --pid $(pgrep -f job) -f out.log",
+            "tail --pid=`pgrep -f job` -f out.log",
+            "wait $(pgrep -f job)",
+            "bash -c 'tail --pid=$(pgrep -f job | head -1) -f out.log'",
+            "pid=$(pgrep -f job | head -1); tail --pid=$pid -f out.log",
+            "p=$(pgrep -o -f job); wait $p",
+        ],
+    ),
+    (
         "detached-launch-unbound",
         &[
             "nohup node server.js &",
@@ -220,6 +246,27 @@ const SAFE_NEIGHBOURS: &[&str] = &[
     "git restore --staged --source=HEAD~1 src/main.rs",
     "git restore -S src/main.rs",
     "git restore -p",
+    "cmd & p=$!; wait $p",
+    "./train.sh & p=$!; tail --pid=$p -f train.log",
+    "wait $pid",
+    "wait",
+    "tail --pid=$pid -f out.log",
+    "tail -f out.log",
+    "timeout 600 bash -c 'until [ -f result.done ]; do sleep 5; done'",
+    "timeout 900 bash -c 'until grep -q DONE out.log; do sleep 5; done'",
+    "for i in $(seq 1 120); do [ -f result.done ] && break; sleep 5; done",
+    "for i in 1 2 3 4 5; do curl -sf localhost:8080/health && break; sleep 2; done",
+    "i=0; while [ $i -lt 30 ]; do [ -f done ] && break; i=$((i+1)); sleep 2; done",
+    "n=0; until [ -f done ]; do n=$((n+1)); [ $n -gt 60 ] && break; sleep 5; done",
+    "pgrep -f train.py",
+    "pgrep -af train.py | head",
+    "if pgrep -f train.py; then echo running; fi",
+    "pgrep -x python3",
+    "gh pr checks --watch",
+    "gh run watch 123",
+    "while read -r line; do echo \"$line\"; sleep 1; done < list.txt",
+    "sleep 5",
+    "pid=$(cat app.pid); tail --pid=$pid -f out.log",
     "git checkout -b fix/typo",
     "git checkout --help",
     "git diff",
@@ -691,20 +738,22 @@ fn home_variable_forms_warn_with_or_without_a_guard() {
     }
 }
 
-const NEW_IN_THIS_PACK: [&str; 5] = [
+const NEW_IN_THIS_PACK: [&str; 7] = [
     "A poll loop with no deadline, or a slow command in the foreground, stalls the agent",
     "rm -rf on a whole home directory or everything in it",
     "rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt",
     "aws, gcloud and az delete commands destroy cloud resources",
     "git restore PATH and git checkout -- PATH throw away uncommitted edits",
+    "A wait loop on pgrep -f never ends: it matches its own shell",
+    "tail --pid or wait on a PID taken from pgrep follows the wrong process",
 ];
 
-/// A bank made before these five lessons existed: the full pack with their lines taken out.
+/// A bank made before these seven lessons existed: the full pack with their lines taken out.
 fn older_bank(name: &str) -> PathBuf {
     let s = applied(name);
     let text = std::fs::read_to_string(&s).unwrap();
     let kept: Vec<&str> = text.lines().filter(|l| !NEW_IN_THIS_PACK.iter().any(|t| l.contains(&esc(t)))).collect();
-    assert_eq!(kept.len() + 5, text.lines().count(), "the five new lessons are one line each");
+    assert_eq!(kept.len() + 7, text.lines().count(), "the seven new lessons are one line each");
     std::fs::write(&s, format!("{}\n", kept.join("\n"))).unwrap();
     s
 }
@@ -713,12 +762,13 @@ fn older_bank(name: &str) -> PathBuf {
 fn apply_on_an_older_bank_adds_only_the_missing_tripwires() {
     let s = older_bank("upgrade");
     let n = lesson_lines_in_pack();
-    assert_eq!(lesson_lines(&s), n - 5);
+    assert_eq!(lesson_lines(&s), n - 7);
     assert!(guard(&s, "rm -rf ~/*").is_empty(), "the older bank does not know home wipes");
+    assert!(guard(&s, "until ! pgrep -f job; do sleep 5; done").is_empty(), "the older bank does not know wait loops");
     let (_, dry) = instinct(&s, &["starter"]);
-    assert!(dry.contains(&format!("{n} lessons, 5 not in your bank yet, {} already there", n - 5)), "{dry}");
+    assert!(dry.contains(&format!("{n} lessons, 7 not in your bank yet, {} already there", n - 7)), "{dry}");
     let (_, first) = instinct(&s, &["starter", "--apply"]);
-    assert!(first.contains("banked 5 as source: community"), "{first}");
+    assert!(first.contains("banked 7 as source: community"), "{first}");
     assert_eq!(lesson_lines(&s), n);
     let (_, second) = instinct(&s, &["starter", "--apply"]);
     assert!(second.contains("banked 0 as source: community"), "{second}");
@@ -726,7 +776,7 @@ fn apply_on_an_older_bank_adds_only_the_missing_tripwires() {
     for t in NEW_IN_THIS_PACK.iter().map(|t| esc(t)) {
         assert_eq!(text.matches(&format!("\"title\":\"{t}\"")).count(), 1, "{t} must be banked once");
     }
-    assert!(!guard(&s, "rm -rf ~/*").is_empty(), "the upgraded bank warns");
+    assert!(!guard(&s, "until ! pgrep -f job; do sleep 5; done").is_empty(), "the upgraded bank warns");
 }
 
 #[test]
@@ -735,9 +785,9 @@ fn doctor_says_how_many_starter_tripwires_are_missing() {
     let (code, out) = instinct(&s, &["doctor"]);
     assert_eq!(code, 0, "{out}");
     assert_eq!(out.matches("new starter tripwires").count(), 1, "{out}");
-    assert!(out.contains("5 new starter tripwires: instinct starter --apply"), "{out}");
+    assert!(out.contains("7 new starter tripwires: instinct starter --apply"), "{out}");
     let (_, json) = instinct(&s, &["doctor", "--json"]);
-    assert!(json.contains("\"starter_new\":5"), "{json}");
+    assert!(json.contains("\"starter_new\":7"), "{json}");
     instinct(&s, &["starter", "--apply"]);
     let (_, after) = instinct(&s, &["doctor"]);
     assert!(!after.contains("new starter tripwires"), "{after}");

@@ -1,0 +1,1 @@
+- `instinct doctor --help` (which used to fail), `codex-trust --help` and `connect --help` print their own usage, and the usage lists every flag the command accepts, including `eval --store` and `serve --host`. A test reads each subcommand's argument parser and fails when a flag is missing from its help.
