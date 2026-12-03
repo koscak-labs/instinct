@@ -61,6 +61,12 @@ pub enum Kind {
     Indexed,
     /// The prompt hook asked the agent once to save a user correction.
     Corrected,
+    /// Retry tripwire: a failed Bash command; the lesson field is `<form hash>:<exit status>`.
+    Failed,
+    /// Retry tripwire: the warning for a form was given; the lesson field is the form hash.
+    RetryWarned,
+    /// Verify-before-done gate: the Stop hook sent a final message back; the lesson field is the correction key.
+    DoneBlocked,
 }
 
 /// One line of `<store>.sessions`.
@@ -84,6 +90,9 @@ fn parse_line(line: &str) -> Option<Record> {
         "R" => Kind::Reminded,
         "I" => Kind::Indexed,
         "C" => Kind::Corrected,
+        "X" => Kind::Failed,
+        "W" => Kind::RetryWarned,
+        "B" => Kind::DoneBlocked,
         _ => return None,
     };
     let source = match f.get(4).copied() {
@@ -158,7 +167,9 @@ fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) ->
             Kind::Reminded => r.kind == Kind::Reminded,
             Kind::Indexed => r.kind == Kind::Indexed,
             Kind::Corrected => r.kind == Kind::Corrected,
-            Kind::Delivered | Kind::Held => !matches!(r.kind, Kind::Reminded | Kind::Indexed | Kind::Corrected) && r.lesson == id,
+            Kind::Failed => false,
+            Kind::RetryWarned | Kind::DoneBlocked => r.kind == kind && r.lesson == id,
+            Kind::Delivered | Kind::Held => matches!(r.kind, Kind::Delivered | Kind::Held) && r.lesson == id,
         };
         if taken {
             return Ok(false);
@@ -173,6 +184,9 @@ fn record_once(store: &Path, sid: &str, kind: Kind, id: &str, source: Source) ->
         Kind::Reminded => "R",
         Kind::Indexed => "I",
         Kind::Corrected => "C",
+        Kind::Failed => "X",
+        Kind::RetryWarned => "W",
+        Kind::DoneBlocked => "B",
     };
     let tag = match source {
         Source::Prompt => "\tp",
@@ -230,6 +244,32 @@ pub fn claim_lesson(store: &Path, sid: &str, id: &str, source: Source) -> bool {
 /// that cannot be recorded) get false, so the index is never repeated and never shown without a record.
 pub fn claim_index(store: &Path, sid: &str) -> bool {
     record_once(store, sid, Kind::Indexed, "-", Source::Prompt).unwrap_or(false)
+}
+
+/// Retry tripwire: one failed Bash command (form hash and exit status). Errors are swallowed: a hook stays silent.
+pub fn record_failure(store: &Path, sid: &str, form: &str, status: i32) {
+    let _ = record_once(store, sid, Kind::Failed, &format!("{form}:{status}"), Source::Unknown);
+}
+
+/// How many times this form failed in this session.
+pub fn failures(store: &Path, sid: &str, form: &str) -> usize {
+    let prefix = format!("{form}:");
+    let text = fs::read_to_string(file(store)).unwrap_or_default();
+    text.lines()
+        .filter(|l| l.contains(&prefix) && l.split('\t').nth(1) == Some(sid))
+        .filter_map(parse_line)
+        .filter(|r| r.kind == Kind::Failed && r.lesson.starts_with(&prefix))
+        .count()
+}
+
+/// True once per (session, form): the caller that records the warning may show it.
+pub fn claim_warning(store: &Path, sid: &str, form: &str) -> bool {
+    record_once(store, sid, Kind::RetryWarned, form, Source::Guard).unwrap_or(false)
+}
+
+/// True once per (session, correction): the caller that records the block may send the message back.
+pub fn claim_block(store: &Path, sid: &str, key: &str) -> bool {
+    record_once(store, sid, Kind::DoneBlocked, key, Source::Unknown).unwrap_or(false)
 }
 
 fn claim_reminder(store: &Path, sid: &str) -> bool {
@@ -534,7 +574,7 @@ mod explore_tests {
         assert_eq!((r.kind, r.source), (Kind::Delivered, Source::Unknown));
         let r = parse_line("100\tsid\tH\tin-1\tg").unwrap();
         assert_eq!((r.kind, r.source), (Kind::Held, Source::Guard));
-        assert!(parse_line("100\tsid\tX\tin-1").is_none());
+        assert!(parse_line("100\tsid\tZ\tin-1").is_none());
         assert!(parse_line("garbage").is_none());
     }
 
