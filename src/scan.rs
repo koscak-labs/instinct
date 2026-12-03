@@ -13,7 +13,7 @@ What did your coding agent get wrong in the last N days (default 30), and what w
 Reads ~/.claude/projects/*/*.jsonl and ~/.codex/sessions/**/*.jsonl. Read-only: no network, writes nothing,\n\
 needs no bank. Prompt and reply text is never printed; commands appear only as redacted 60-character snippets.\n\
   1  risky commands   shell commands the starter tripwires would have warned about, by title\n\
-  2  corrections      how often you corrected the agent, and how often the next message corrected it again\n\
+  2  corrections      how often you corrected the agent, how often the next message corrected it again, failing commands retried the same way 3+ times, and done-claims with nothing run since the last change\n\
   3  memory files     what CLAUDE.md and AGENTS.md cost across the prompts in the window\n\
   4  next steps       runnable lines\n\
   --days N   window in days, by file modification time (default 30)\n\
@@ -76,6 +76,10 @@ pub struct Report {
     /// How many projects had memory files (the list above is cut to the top 5).
     pub projects_with_memory: u32,
     pub starter: Option<(usize, usize)>,
+    /// Failing Bash forms retried the same way 3 or more times in one transcript (Claude Code only).
+    pub retried: u32,
+    /// Final messages that claimed completion right after a correction with nothing run since the last change.
+    pub claimed_done: u32,
 }
 
 impl Report {
@@ -277,6 +281,13 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                 continue;
             };
             r.files += 1;
+            if *harness == Harness::Claude {
+                if let Ok(text) = fs::read_to_string(&path) {
+                    let g = mine::gate_events(&text);
+                    r.retried += gates::retried_forms(&g);
+                    r.claimed_done += gates::run_gate(&g, None).len() as u32;
+                }
+            }
             match harness {
                 Harness::Claude => r.claude_files += 1,
                 Harness::Codex => r.codex_files += 1,
@@ -606,6 +617,11 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
         None => o.push_str(&format!("   No ratio yet: it needs at least {MIN_FOR_RATIO} reply pairs in each group.\n")),
     }
     o.push_str("   Only clear corrections are counted, so these numbers are a floor, not a measurement.\n");
+    o.push_str(&format!("   Retried a failing command the same way 3+ times: {}\n", r.retried));
+    o.push_str(&format!(
+        "   Claimed done with nothing run since the last change, right after a correction: {}\n",
+        r.claimed_done
+    ));
     o.push_str("\n3. Memory files\n");
     if r.memory.is_empty() && r.projects.is_empty() {
         o.push_str("   No CLAUDE.md or AGENTS.md at user level or in the project folders of these sessions.\n");
@@ -678,7 +694,7 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         "{{\"days\":{},\"files\":{{\"scanned\":{},\"claude_code\":{},\"codex\":{},\"skipped_old\":{},\"unreadable\":{}}},\
 \"prompts\":{},\"commands\":{},\
 \"risky\":{{\"flagged\":{},\"groups\":[{}]}},\
-\"corrections\":{{\"count\":{},\"after_correction\":{},\"after_other\":{},\"ratio\":{}}},\
+\"corrections\":{{\"count\":{},\"after_correction\":{},\"after_other\":{},\"ratio\":{},\"retried_same_command_3plus\":{},\"claimed_done_unverified\":{}}},\
 \"memory\":{{\"files\":[{}],\"user_tokens_in_window\":{},\"projects_with_memory\":{},\"top_projects\":[{}],\"tokens_in_window\":{}}},\
 \"next\":[{}],\"share\":\"{}\",\"elapsed_ms\":{}}}",
         r.days,
@@ -695,6 +711,8 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         pairs(r.after_correction),
         pairs(r.after_other),
         f(r.ratio()),
+        r.retried,
+        r.claimed_done,
         mem.join(","),
         r.memory_user_tokens,
         r.projects_with_memory,

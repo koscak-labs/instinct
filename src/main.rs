@@ -20,6 +20,8 @@ mod concepts;
 mod unicode_words;
 #[allow(dead_code)]
 mod consolidation;
+mod gates;
+mod targets;
 mod guard;
 mod session;
 mod continuation;
@@ -3016,6 +3018,9 @@ hooks and agents
                            where the time goes: slowest command classes, p50/p95, a faster route for each
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used
+  track                    PostToolUse and PostToolUseFailure hook: records failed Bash commands (INSTINCT_RETRY=1)
+  stop                     Stop hook: sends a done claim back once after a correction when nothing ran
+                           since the last change (INSTINCT_DONE_GATE=1)
   outcomes [TRANSCRIPTS...] [--since 7d] [--apply] [--json]
                            what happened after each delivered lesson, read from the Claude Code or
                            Codex transcript: helped, misled, unused or unclear, with the evidence;
@@ -3107,12 +3112,16 @@ fn run(argv: &[String]) -> Result<(), String> {
     if cmd == "scan" {
         return scan::run(&argv[1..]);
     }
+    if cmd == "gates-trace" {
+        gates::trace(&argv[1..]);
+        return Ok(());
+    }
     if cmd == "mine" {
         return mine::run(&argv[1..]);
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "outcomes", "timing", "speed", "sync",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "track", "stop", "outcomes", "timing", "speed", "sync",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -3128,6 +3137,14 @@ fn run(argv: &[String]) -> Result<(), String> {
     let a = Args::parse(argv.get(1..).unwrap_or(&[]));
     if cmd == "guard" {
         guard::run(&a);
+        return Ok(());
+    }
+    if cmd == "track" {
+        gates::track(&a);
+        return Ok(());
+    }
+    if cmd == "stop" {
+        gates::stop(&a);
         return Ok(());
     }
     if cmd == "timing" {
