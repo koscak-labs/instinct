@@ -2944,7 +2944,7 @@ everyday
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
-  doctor [--json] [--store PATH]
+  doctor [--json] [--online] [--store PATH]
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
                            gap; reads only, never writes, exit 0
