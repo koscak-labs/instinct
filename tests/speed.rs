@@ -614,6 +614,7 @@ fn compound_lines_are_classed_by_their_slowest_part_and_waits_are_first_class() 
 #[test]
 fn a_slow_foreground_class_is_run_in_the_background_by_the_fix() {
     let s = store("bgfix");
+    assert_eq!(run(&s, &["starter", "--apply"], "", &[]).0, 0);
     let on = [("INSTINCT_FIX", "1")];
     for n in 1..=3 {
         let out = call(&s, n, "cargo test", false, 95_000, &on);

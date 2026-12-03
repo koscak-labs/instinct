@@ -129,8 +129,8 @@ fn split(cmd: &str) -> Option<Vec<Seg>> {
                         }
                         i += 1;
                     }
-                    b'$' if matches!(b.get(i + 1), Some(b'(')) => {
-                        // `$(...)` and `$((...))` are not parsed here
+                    b'$' if b.get(i + 1) == Some(&b'(') && b.get(i + 2) == Some(&b'(') => {
+                        // `$((...))` arithmetic is not parsed here
                         return None;
                     }
                     _ => i += 1,
@@ -153,7 +153,7 @@ fn text<'a>(cmd: &'a str, w: &Word) -> &'a str {
     &cmd[w.start..w.end]
 }
 
-const KEYWORDS: &[&str] = &["!", "if", "then", "do", "else", "elif", "while", "until", "{", "time"];
+const KEYWORDS: &[&str] = &["!", "command", "nohup", "if", "then", "do", "else", "elif", "while", "until", "{", "time"];
 
 /// Index of the word that runs in a segment: loop and `if` keywords, `!`, `VAR=value` words and a leading `sudo`
 /// are skipped.
@@ -208,23 +208,68 @@ fn is_name(n: &str) -> bool {
     ch.next().is_some_and(|c| c == '_' || c.is_ascii_alphabetic()) && ch.all(|c| c == '_' || c.is_ascii_alphanumeric())
 }
 
-/// `$NAME`, `${NAME}`, with an optional `/rest` (no `$` in it). Returns (name, rest).
-fn var_word(t: &str) -> Option<(&str, &str)> {
-    let r = t.strip_prefix('$')?;
-    let (name, rest) = if let Some(inner) = r.strip_prefix('{') {
-        let close = inner.find('}')?;
-        (&inner[..close], &inner[close + 1..])
-    } else {
-        let n = r.find(|c: char| !(c == '_' || c.is_ascii_alphanumeric())).unwrap_or(r.len());
-        (&r[..n], &r[n..])
-    };
-    if !is_name(name) || name == "HOME" {
+/// Guards every unguarded variable in one `rm` argument word: `$NAME` and `${NAME}` outside quotes become
+/// `"${NAME:?}"`, inside double quotes `${NAME:?}`. `$HOME`, `${NAME:-x}`-style forms, special parameters
+/// (`$1`, `$@`, `$?`) and single-quoted text are left alone. `None` when nothing changes or the word has a
+/// backslash (not parsed).
+fn guard_word(t: &str) -> Option<String> {
+    if t.contains('\\') {
         return None;
     }
-    if !(rest.is_empty() || rest.starts_with('/')) || rest.contains('$') {
-        return None;
+    let b = t.as_bytes();
+    let mut out = String::with_capacity(t.len() + 8);
+    let (mut i, mut dq, mut changed) = (0, false, false);
+    while i < b.len() {
+        match b[i] {
+            b'\'' if !dq => {
+                let close = t[i + 1..].find('\'')? + i + 1;
+                out.push_str(&t[i..=close]);
+                i = close + 1;
+            }
+            b'"' => {
+                dq = !dq;
+                out.push('"');
+                i += 1;
+            }
+            b'$' => {
+                let rest = &t[i + 1..];
+                let (name, len) = if let Some(inner) = rest.strip_prefix('{') {
+                    match inner.find('}') {
+                        Some(c) if is_name(&inner[..c]) => (Some(&inner[..c]), c + 2),
+                        _ => (None, 0),
+                    }
+                } else {
+                    let n = rest.find(|c: char| !(c == '_' || c.is_ascii_alphanumeric())).unwrap_or(rest.len());
+                    (Some(&rest[..n]).filter(|n| is_name(n)), n)
+                };
+                match name {
+                    Some(n) if n != "HOME" => {
+                        if dq {
+                            out.push_str(&format!("${{{n}:?}}"));
+                        } else {
+                            out.push_str(&format!("\"${{{n}:?}}\""));
+                        }
+                        changed = true;
+                        i += 1 + len;
+                    }
+                    Some(_) => {
+                        out.push_str(&t[i..i + 1 + len]);
+                        i += 1 + len;
+                    }
+                    None => {
+                        out.push('$');
+                        i += 1;
+                    }
+                }
+            }
+            _ => {
+                let c = t[i..].chars().next()?;
+                out.push(c);
+                i += c.len_utf8();
+            }
+        }
     }
-    Some((name, rest))
+    (changed && !dq).then_some(out)
 }
 
 fn rm_recursive_force(cmd: &str, s: &Seg, from: usize) -> bool {
@@ -252,15 +297,16 @@ fn rule_guard_var(cmd: &str, segs: &[Seg]) -> Option<Vec<Edit>> {
     let mut edits = Vec::new();
     for s in segs {
         let Some(ci) = command_index(cmd, s) else { continue };
-        if text(cmd, &s.words[ci]) != "rm" || !rm_recursive_force(cmd, s, ci + 1) {
+        if !matches!(text(cmd, &s.words[ci]), "rm" | "/bin/rm" | "/usr/bin/rm") || !rm_recursive_force(cmd, s, ci + 1) {
             continue;
         }
         for w in &s.words[ci + 1..] {
-            if !w.plain {
+            let t = text(cmd, w);
+            if t.starts_with('-') {
                 continue;
             }
-            if let Some((name, rest)) = var_word(text(cmd, w)) {
-                edits.push(Edit { start: w.start, end: w.end, with: format!("\"${{{name}:?}}\"{rest}") });
+            if let Some(new) = guard_word(t) {
+                edits.push(Edit { start: w.start, end: w.end, with: new });
             }
         }
     }
@@ -311,6 +357,7 @@ fn rule_force_lease(cmd: &str, segs: &[Seg]) -> Option<Vec<Edit>> {
 fn rule_pgrep_a(cmd: &str, segs: &[Seg]) -> Option<Vec<Edit>> {
     let mut edits = Vec::new();
     let mut depth = 0usize;
+    let mut depth_seen = false;
     for s in segs {
         if is_done(cmd, s) {
             depth = depth.saturating_sub(1);
@@ -318,6 +365,7 @@ fn rule_pgrep_a(cmd: &str, segs: &[Seg]) -> Option<Vec<Edit>> {
         }
         if is_loop_open(cmd, s) {
             depth += 1;
+            depth_seen = true;
         }
         if depth == 0 {
             continue;
@@ -338,6 +386,25 @@ fn rule_pgrep_a(cmd: &str, segs: &[Seg]) -> Option<Vec<Edit>> {
         if has_f && !has_a {
             let w = &s.words[ci];
             edits.push(Edit { start: w.end, end: w.end, with: " -A".into() });
+        }
+    }
+    // `"$(pgrep -f x)"` inside double quotes is one word to the splitter: find it in the raw text.
+    if depth_seen {
+        let mut from = 0;
+        while let Some(p) = cmd[from..].find("$(") {
+            let at = from + p + 2;
+            from = at;
+            let rest = &cmd[at..];
+            let name = ["pgrep", "pkill"].iter().find(|n| rest.starts_with(**n) && rest[n.len()..].starts_with(' '));
+            let Some(name) = name else { continue };
+            let end = at + name.len();
+            let args: Vec<&str> = cmd[end..].split(|c: char| c == ')' || c == ';' || c == '|' || c == '&').next().unwrap_or("").split_whitespace().collect();
+            let flags: Vec<&&str> = args.iter().take_while(|t| t.starts_with('-')).collect();
+            let has_f = flags.iter().any(|t| !t.starts_with("--") && t.contains('f'));
+            let has_a = flags.iter().any(|t| t.contains('A') || **t == "--ignore-ancestors");
+            if has_f && !has_a && !edits.iter().any(|e: &Edit| e.start == end) {
+                edits.push(Edit { start: end, end, with: " -A".into() });
+            }
         }
     }
     (!edits.is_empty()).then_some(edits)
@@ -422,7 +489,7 @@ pub fn rewrite(cmd: &str, on: &dyn Fn(&str) -> bool) -> Option<(String, Vec<Appl
             fired.push(applied(name));
         }
     }
-    if on("loop-timeout") {
+    if on("loop-timeout") && !fired.iter().any(|a| a.rule == "pgrep-A") {
         let segs = split(&cur)?;
         if let Some(w) = rule_loop_timeout(&cur, &segs) {
             cur = w;
@@ -475,11 +542,10 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         return Err(format!("fix: needs --dry-run COMMAND\n\n{FIX_HELP}"));
     }
     let cmd = rest.join(" ");
-    let off = super::default_store()
-        .ok()
-        .map(|p| super::starter::fix_rules_off(&p, &super::eligibility::Scope::default()))
-        .unwrap_or_default();
-    match rewrite(&cmd, &|r| !off.contains(r)) {
+    // With a bank, only the rules whose starter lesson is in it are on; without one, show the starter pack's rules.
+    let on = super::default_store().ok().filter(|p| p.is_file()).map(|p| super::starter::fix_rules_on(&p, &super::eligibility::Scope::default()));
+    let none_yet = on.is_none();
+    match rewrite(&cmd, &|r| on.as_ref().is_none_or(|s| s.contains(r))) {
         Some((new, fired)) => {
             println!("rewrite: {new}");
             for a in fired {
@@ -487,6 +553,9 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             }
         }
         None => println!("no change: {cmd}"),
+    }
+    if none_yet {
+        println!("note: no bank yet, so this shows the starter pack's rules; the hook rewrites once `instinct starter --apply` has banked them");
     }
     if !enabled() {
         println!("note: INSTINCT_FIX=0 is set, so the hook would leave this command alone");
@@ -517,7 +586,6 @@ mod tests {
     fn rm_leaves_safe_forms() {
         for c in [
             "rm -rf \"${BUILD:?}\"/out",
-            "rm -rf \"$BUILD\"/out",
             "rm -rf ./build",
             "rm -r $BUILD/out",
             "rm -rf $HOME/.cache/x",
@@ -527,12 +595,43 @@ mod tests {
             "# rm -rf $BUILD/out",
             "xargs rm -rf $BUILD",
             "rm -rf ${BUILD:-x}/y",
-            "rm -rf $BUILD.bak",
         ] {
             assert_eq!(fix(c), c, "{c}");
         }
     }
 
+
+    #[test]
+    fn variables_after_a_prefix_quoted_and_braced_are_guarded() {
+        assert_eq!(fix("rm -rf ~/$DIR"), "rm -rf ~/\"${DIR:?}\"");
+        assert_eq!(fix("rm -rf /tmp/$DIR/cache"), "rm -rf /tmp/\"${DIR:?}\"/cache");
+        assert_eq!(fix("rm -rf \"$BUILD\"/out"), "rm -rf \"${BUILD:?}\"/out");
+        assert_eq!(fix("rm -rf \"$BUILD/out\""), "rm -rf \"${BUILD:?}/out\"");
+        assert_eq!(fix("rm -rf \"${BUILD}\"/out"), "rm -rf \"${BUILD:?}\"/out");
+        assert_eq!(fix("rm -rf $A/x $B/y"), "rm -rf \"${A:?}\"/x \"${B:?}\"/y");
+        assert_eq!(fix("rm -r -f -- $A"), "rm -r -f -- \"${A:?}\"");
+        assert_eq!(fix("rm --recursive --force $A/x"), "rm --recursive --force \"${A:?}\"/x");
+        assert_eq!(fix("rm -rf $BUILD.bak"), "rm -rf \"${BUILD:?}\".bak");
+        assert_eq!(fix("rm -rf \"$HOME/$SUB\""), "rm -rf \"$HOME/${SUB:?}\"");
+        for c in ["rm -rf $HOME", "rm -rf \"$HOME\"/x", "rm -rf '$X'/y", "rm -rf $1/x", "rm -f $X/y", "rm -rf \"${X:?}\"", "rm -rf \"${X:-/tmp/z}\""] {
+            assert_eq!(fix(c), c, "{c}");
+        }
+    }
+
+    #[test]
+    fn pgrep_loop_shapes() {
+        for (c, want) in [
+            ("until ! pgrep -f \"my pat\"; do sleep 5; done", "until ! pgrep -A -f \"my pat\"; do sleep 5; done"),
+            ("while pgrep -f foo >/dev/null 2>&1; do sleep 2; done", "while pgrep -A -f foo >/dev/null 2>&1; do sleep 2; done"),
+            ("while pgrep -fa foo; do sleep 2; done", "while pgrep -A -fa foo; do sleep 2; done"),
+            ("while pkill -0 -f foo; do sleep 1; done", "while pkill -A -0 -f foo; do sleep 1; done"),
+            ("until pgrep -f done-marker > /dev/null; do sleep 1; done; echo ok", "until pgrep -A -f done-marker > /dev/null; do sleep 1; done; echo ok"),
+            ("cd /x && while pgrep -f foo; do sleep 3; done", "cd /x && while pgrep -A -f foo; do sleep 3; done"),
+            ("while [ -n \"$(pgrep -f foo)\" ]; do sleep 1; done", "while [ -n \"$(pgrep -A -f foo)\" ]; do sleep 1; done"),
+        ] {
+            assert_eq!(fix(c), want, "{c}");
+        }
+    }
     #[test]
     fn force_push_becomes_lease() {
         assert_eq!(fix("git push --force origin main"), "git push --force-with-lease origin main");
@@ -568,7 +667,7 @@ mod tests {
         );
         assert_eq!(
             fix("until ! pgrep -f foo; do sleep 1; done"),
-            "timeout 600 bash -c 'until ! pgrep -A -f foo; do sleep 1; done'"
+            "until ! pgrep -A -f foo; do sleep 1; done"
         );
         assert_eq!(
             fix("while true; do echo 'hi'; sleep 1; done"),

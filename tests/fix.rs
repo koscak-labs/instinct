@@ -89,3 +89,23 @@ fn dry_run_shows_the_change_and_runs_nothing() {
     assert!(String::from_utf8(none.stdout).unwrap().starts_with("no change: ls"));
     assert!(!cmd(&h, &["fix", "rm -rf x"]).output().unwrap().status.success());
 }
+
+#[test]
+fn a_bank_without_the_starter_lessons_gets_no_rewrites() {
+    let h = home("nostarter");
+    // an existing bank with one unrelated lesson: guard must not rewrite on its own
+    assert!(cmd(&h, &["bank", "--title", "t", "--when", "w", "--found", "f", "--how", "h", "--evidence", "e"]).output().unwrap().status.success());
+    let out = guard(&h, &[], &payload("rm -rf \"$X\"/y", "", "n1"));
+    assert!(!out.contains("updatedInput"), "{out}");
+}
+
+#[test]
+fn quoted_and_prefixed_variables_are_guarded() {
+    let h = seeded("quoted");
+    let a = guard(&h, &[], &payload("rm -rf ~/$DIR", "", "q1"));
+    assert!(a.contains("\"command\":\"rm -rf ~/\\\"${DIR:?}\\\"\""), "{a}");
+    let b = guard(&h, &[], &payload("rm -rf \"$DIR\"/x", "", "q2"));
+    assert!(b.contains("\"command\":\"rm -rf \\\"${DIR:?}\\\"/x\""), "{b}");
+    let c = guard(&h, &[], &payload("while pgrep -f foo; do sleep 2; done", "", "q3"));
+    assert!(c.contains("\"command\":\"while pgrep -A -f foo; do sleep 2; done\""), "{c}");
+}
