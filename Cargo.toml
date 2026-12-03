@@ -47,6 +47,10 @@ name = "flatfile"
 path = "bench/flat-file/flatfile.rs"
 
 [[example]]
+name = "signal-gate"
+path = "bench/capability/signal_gate.rs"
+
+[[example]]
 name = "capability-subset"
 path = "bench/capability/subset.rs"
 
