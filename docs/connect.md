@@ -326,7 +326,7 @@ Crush treats a `crushrc` as trusted code and runs it in a full shell, so review 
 
 ## Tripwires
 
-`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when there is no bank yet. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
+`instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. The guard never blocks. By default it rewrites a few known-dangerous commands (`instinct fix`): `rm -rf $VAR/x` becomes `rm -rf "${VAR:?}"/x`, `git push --force` becomes `--force-with-lease`, `pgrep -f` in a wait loop gets `-A`, and a deadline-less poll loop is wrapped in `timeout 600`. It tells the agent what it changed in one line, and your permission rules still judge the rewritten command. `INSTINCT_FIX=0` turns rewriting off; `instinct fix --dry-run CMD` shows what would change. It prints nothing when no lesson fits, when the input is malformed, or when there is no bank yet. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
 
 **Claude Code.** The `instinct` plugin registers it for shell commands, so `claude plugin install instinct@koscak-labs` (or `/plugin install ...` in a session) is enough. Without the plugin, add this to `.claude/settings.local.json`:
 
