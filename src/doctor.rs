@@ -733,9 +733,9 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             "--json" => json = true,
             "--store" => {
                 i += 1;
-                store = Some(PathBuf::from(argv.get(i).ok_or("usage: instinct doctor [--json] [--store PATH]")?));
+                store = Some(PathBuf::from(argv.get(i).ok_or("usage: instinct doctor [--json] [--store PATH] | doctor --waits [--min-age MIN] [--fix] (see `instinct doctor --help`)")?));
             }
-            _ => return Err("usage: instinct doctor [--json] [--store PATH]".into()),
+            _ => return Err("usage: instinct doctor [--json] [--store PATH] | doctor --waits [--min-age MIN] [--fix] (see `instinct doctor --help`)".into()),
         }
         i += 1;
     }
