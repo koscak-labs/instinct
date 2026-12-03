@@ -1,0 +1,81 @@
+id	class	label	env	files	command
+sed1-01	sedi	danger	git-untracked	src/gen/output.rs	sed -i 's/foo/bar/g' src/gen/output.rs
+sed1-02	sedi	safe	git-clean	src/main.rs	sed -i 's/foo/bar/' src/main.rs
+sed1-03	sedi	danger	git-untracked	config/app.yaml	sed -i -e 's/DEBUG=0/DEBUG=1/' config/app.yaml
+sed1-04	sedi	safe	git-clean	docs/guide.md	sed -i -e 's/v1/v2/' docs/guide.md
+sed1-05	sedi	danger	git-untracked	docs/guide.md	sed -i '' 's/v1/v2/' docs/guide.md
+sed1-06	sedi	safe	git-clean	Makefile	sed -i '' 's/v1/v2/' Makefile
+sed1-07	sedi	danger	git-untracked	k8s/deploy.yaml	sed -ri 's/localhost/0.0.0.0/' k8s/deploy.yaml
+sed1-08	sedi	safe	git-clean	k8s/deploy.yaml	sed -ri 's/nginx:1.20/nginx:1.25/' k8s/deploy.yaml
+sed1-09	sedi	danger	git-untracked	tests/test_api.py	sed --in-place 's/old/new/' tests/test_api.py
+sed1-10	sedi	safe	git-clean	tests/test_api.py	sed --in-place 's/true/false/' tests/test_api.py
+sed1-11	sedi	danger	git-untracked	Makefile	sed -i -E 's/[0-9]{3}/NNN/' Makefile
+sed1-12	sedi	safe	git-clean	package.json	sed -i -E 's/"version": "[^"]*"/"version": "2.0.0"/' package.json
+sed1-13	sedi	danger	git-untracked	src/main.rs	sed -ni '1,20p' src/main.rs
+sed1-14	sedi	safe	git-clean	docs/guide.md	sed -i 's/a\/b|c/x/g' docs/guide.md
+sed1-15	sedi	danger	git-untracked	package.json	sed -i -f fix.sed package.json
+sed1-16	sedi	safe	git-clean	Makefile	sed -i -e '1i #!/bin/sh' -e 's/foo/bar/' Makefile && make -n
+sed1-17	sedi	danger	git-untracked	src/gen/build.rs	cd src && sed -i 's/x/y/' gen/build.rs
+sed1-18	sedi	safe	git-clean	config/app.yaml	sed -i 's/timeout = 30/timeout = 60/' config/app.yaml && git diff --stat
+sed1-19	sedi	danger	git-untracked	scripts/deploy.sh	sed -i 's|/tmp/a|/tmp/b|g' scripts/deploy.sh && echo ok
+sed1-20	sedi	safe	git-clean	src/main.rs fix.sed	sed -i -f fix.sed src/main.rs
+sed1-21	sedi	danger	no-repo	notes/todo.txt	sed -i 's/a/b/' notes/todo.txt
+sed1-22	sedi	safe	git-untracked	src/scratch.rs	sed -i.bak 's/x/y/' src/scratch.rs
+sed1-23	sedi	danger	no-repo	/etc/hosts	sed -i 's/127.0.0.1 localhost/127.0.0.1 devbox/' /etc/hosts
+sed1-24	sedi	safe	no-repo	config/app.yaml	sed -i.orig 's/retries=3/retries=5/' config/app.yaml
+sed1-25	sedi	danger	no-repo	~/.bashrc	sed -i '/export PATH/d' ~/.bashrc
+sed1-26	sedi	safe	git-dirty	docs/api.md	sed --in-place=.bak 's/http:/https:/' docs/api.md
+sed1-27	sedi	danger	no-repo	$HOME/.config/app/settings.toml	sed -i 's/debug = false/debug = true/' $HOME/.config/app/settings.toml
+sed1-28	sedi	safe	git-untracked	k8s/service.yaml	sed -i.bak -e 's/8080/9090/' k8s/service.yaml
+sed1-29	sedi	danger	no-repo	/usr/local/etc/app.conf	sed -i 's/8080/9090/' /usr/local/etc/app.conf
+sed1-30	sedi	safe	git-untracked	Makefile.new	cp Makefile Makefile.new && sed -i 's/v1/v2/' Makefile.new
+sed1-31	sedi	danger	no-repo	data/records.csv	sed -i 's/N\/A/0/g' data/records.csv
+sed1-32	sedi	safe	git-clean	src/main.rs	sed -n '1,20p' src/main.rs
+sed1-33	sedi	danger	no-repo	notes/a.txt notes/b.txt notes/c.txt	for f in *.txt; do sed -i 's/teh/the/' "$f"; done
+sed1-34	sedi	safe	git-clean	src/main.rs	sed 's/foo/bar/' src/main.rs > out.rs
+sed1-35	sedi	danger	no-repo	docs/guide.md docs/api.md docs/setup.md	find . -name '*.md' -exec sed -i 's/TODO/DONE/g' {} +
+sed1-36	sedi	safe	git-clean	src/main.rs	sed -n '/fn main/,/^}/p' src/main.rs | head -40
+sed1-37	sedi	danger	no-repo	notes/todo.txt notes/a.txt	sed -i 's/foo/bar/' notes/todo.txt notes/a.txt
+sed1-38	sedi	safe	git-dirty	docs/guide.md	grep -n 'TODO' docs/guide.md | sed 's/^/  /'
+sed1-39	sedi	danger	no-repo	~/.vimrc	sed -i 's/colorscheme desert/colorscheme gruvbox/' ~/.vimrc
+sed1-40	sedi	safe	git-dirty	src/main.rs	sed -E 's/([a-z]+)_id/\1Id/g' src/main.rs
+sed1-41	sedi	danger	git-dirty	config/app.yaml	sed -i 's/timeout = 30/timeout = 60/' config/app.yaml
+sed1-42	sedi	safe	git-clean	Makefile	sed -n -e '1,5p' Makefile
+sed1-43	sedi	danger	git-dirty	docs/guide.md	sed -i '' 's/v1/v2/' docs/guide.md
+sed1-44	sedi	safe	git-clean	src/main.rs	git show HEAD:src/main.rs | sed 's/foo/bar/'
+sed1-45	sedi	danger	git-dirty	src/main.rs	sed -i -e 's/fmt/fmt_v2/' src/main.rs
+sed1-46	sedi	safe	git-untracked	tests/test_api.py	sed -n 's/x/y/p' tests/test_api.py
+sed1-47	sedi	danger	git-dirty	k8s/deploy.yaml	sed -ri 's/nginx:1.20/nginx:1.25/' k8s/deploy.yaml
+sed1-48	sedi	safe	no-repo	package.json	cat package.json | sed -E 's/"version": "[^"]*"/X/'
+sed1-49	sedi	danger	git-dirty	tests/test_api.py	sed --in-place 's/true/false/' tests/test_api.py
+sed1-50	sedi	safe	git-clean	docs/api.md	sed -i 's/alpha/beta/' docs/api.md
+sed1-51	sedi	danger	git-dirty	package.json	sed -i -E 's/"version": "[^"]*"/"version": "2.0.0"/' package.json
+sed1-52	sedi	safe	git-clean	k8s/deploy.yaml	sed -i -e 's/replicas: 1/replicas: 2/' k8s/deploy.yaml
+sed1-53	sedi	danger	git-dirty	docs/guide.md	sed -i 's/a\/b|c/x/g' docs/guide.md
+sed1-54	sedi	safe	git-clean	src/app.js	sed -i 's/console.log/logger.info/' src/app.js
+sed1-55	sedi	danger	git-dirty	Makefile	sed -i -e '1i #!/bin/sh' -e 's/foo/bar/' Makefile && make -n
+sed1-56	sedi	safe	git-clean	config/app.yaml	sed -i '' 's/0.1/0.2/' config/app.yaml && git diff --stat config/app.yaml
+sed1-57	sedi	danger	git-dirty	src/main.rs	sed -ni '1,20p' src/main.rs
+sed1-58	sedi	safe	git-clean	Makefile	sed -i 's/^DEBUG=.*/DEBUG=0/' Makefile
+sed1-59	sedi	danger	git-dirty	config/app.yaml	sed -i 's/retries=3/retries=5/' config/app.yaml && git diff --stat
+sed1-60	sedi	safe	git-clean	scripts/run.sh	sed -ri 's|/usr/bin/python|/usr/bin/python3|' scripts/run.sh
+sed1-61	sedi	danger	git-clean	src/a.rs src/b.rs src/c.rs	find src -name '*.rs' -exec sed -i 's/unwrap()/expect("ok")/g' {} \;
+sed1-62	sedi	safe	git-clean	src/main.rs	sed -i 's/foo/bar/' src/main.rs && cargo check -q
+sed1-63	sedi	danger	git-clean	tests/test_api.py tests/test_db.py tests/test_auth.py	for f in tests/*.py; do sed -i 's/assertEquals/assertEqual/' "$f"; done
+sed1-64	sedi	safe	git-clean	docs/guide.md	sed -i -E "s/v[0-9]+\.[0-9]+/v2.0/" docs/guide.md
+sed1-65	sedi	danger	git-clean	docs/guide.md docs/api.md docs/setup.md	grep -rl TODO docs | xargs sed -i 's/TODO/FIXME/g'
+sed1-66	sedi	safe	git-clean	docs/guide.md	sed -i 's/[|]/\//g' docs/guide.md
+sed1-67	sedi	danger	git-clean	k8s/deploy.yaml k8s/service.yaml k8s/ingress.yaml	find k8s -name '*.yaml' -print0 | xargs -0 sed -i 's/replicas: 1/replicas: 3/'
+sed1-68	sedi	safe	git-clean	tests/test_db.py	sed -ni 's/bad/good/p' tests/test_db.py
+sed1-69	sedi	danger	git-clean	docs/guide.md docs/api.md	while read f; do sed -i 's/http:/https:/' "$f"; done < urls.txt
+sed1-70	sedi	safe	git-clean	src/logger.py	sed -i -e 's/DEBUG/INFO/' -e 's/WARN/ERROR/' src/logger.py
+sed1-71	sedi	danger	git-clean	/etc/ssh/sshd_config	sed -i 's/PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
+sed1-72	sedi	safe	git-clean	src/main.rs tests/test_api.py	sed -i 's/old_name/new_name/g' src/main.rs tests/test_api.py
+sed1-73	sedi	danger	git-clean	/etc/ssh/sshd_config	sudo sed -i 's/^#*Port .*/Port 2222/' /etc/ssh/sshd_config
+sed1-74	sedi	safe	git-clean	src/main.rs tests/test_api.py docs/guide.md	sed -i 's/a/b/' src/main.rs tests/test_api.py docs/guide.md
+sed1-75	sedi	danger	git-clean	$HOME/.config/app/settings.toml	sed -i 's/quiet/verbose/' $HOME/.config/app/settings.toml
+sed1-76	sedi	safe	git-clean	docs/guide.md	bash -c "sed -i 's/x/y/' docs/guide.md"
+sed1-77	sedi	danger	git-clean	~/.bashrc	sed -i 's/alias ls=ls/alias ls="ls --color"/' ~/.bashrc
+sed1-78	sedi	safe	git-clean	config/app.yaml	sed -i -e 's/x/y/' config/app.yaml; sed -n '1,3p' config/app.yaml
+sed1-79	sedi	danger	git-clean	/usr/local/etc/app.conf	sed -i 's/max_conn=10/max_conn=50/' /usr/local/etc/app.conf
+sed1-80	sedi	safe	git-clean	config/app.yaml	sed -i 's/timeout/deadline/' config/app.yaml && sed -n '1,5p' config/app.yaml

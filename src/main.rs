@@ -11,6 +11,7 @@ mod guide;
 mod case_learning;
 mod case_experiment;
 mod codex_cell;
+mod narrow;
 mod replay_lesson;
 mod audit;
 mod doctor;
