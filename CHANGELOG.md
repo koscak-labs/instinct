@@ -12,6 +12,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 - [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
 
 ### Changed
+- Recall folds precomposed Latin Extended-B and Latin Extended Additional letters (for example Vietnamese `ệ`, `ơ`, `ư`, `ạ`) to the same base as their decomposed spelling, so the two spellings match each other. Retrieval only: stored text is unchanged and ASCII bytes are identical (English recall diff: 260 identical). The normalization revision in the snapshot key moves from 2 to 3, so existing Unicode snapshots rebuild once.
 - Lexical recall normalizes Latin-1 and Latin Extended-A accents, including decomposed Latin marks, so accented and accentless queries can share retrieval keys. Stored text, generated tags and exact scope matching stay unchanged. Non-Latin text retains Unicode word-level lowercasing. Existing Unicode snapshots rebuild; ordinary ASCII snapshots retain their bytes. No language-specific suffix rules are added.
 - The prompt hook can catch an explicit project preference before a mistake. A fresh correction gets priority over a pending feedback reminder. On the next matching task the user’s recorded default appears first with its exceptions. [Paired agent trial](bench/standing/README.md#does-the-next-agent-actually-follow-a-project-default)
 
