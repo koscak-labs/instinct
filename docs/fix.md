@@ -8,9 +8,9 @@ A starter lesson lists the rewrites it owns with `fix:<rule>` tags. When the Pre
 
 | Rule | Before | After |
 |---|---|---|
-| `guard-var` | `rm -rf $BUILD/out` | `rm -rf "${BUILD:?}"/out` (aborts if `BUILD` is empty; `$HOME` is exempt) |
+| `guard-var` | `rm -rf $BUILD/out`, `rm -rf ~/$DIR`, `rm -rf "$BUILD"/out` | every unguarded variable in an `rm -rf` word becomes `"${BUILD:?}"` (inside double quotes `${BUILD:?}`); aborts if empty; `$HOME` is exempt |
 | `force-lease` | `git push --force` or `-f` | `git push --force-with-lease` |
-| `pgrep-A` | `until ! pgrep -f x; do sleep 1; done` | `pgrep -A -f x` (the loop ignores its own command line) |
+| `pgrep-A` | `until ! pgrep -f x; do sleep 1; done` | `until ! pgrep -A -f x; ...` (the loop ignores its own command line; this rule takes the loop, so `loop-timeout` does not also wrap it) |
 | `loop-timeout` | a lone `until`/`while ... sleep` loop with no deadline | `timeout 600 bash -c '<loop>'` |
 | `bg-slow` (opt-in, `INSTINCT_FIX_BG=1`) | a foreground Bash call in a class with p50 over 30 s (`instinct speed`) | `run_in_background: true` |
 
