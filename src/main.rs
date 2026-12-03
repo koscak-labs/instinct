@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod connect;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -2959,6 +2960,8 @@ everyday
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
+  connect cursor|vscode|gemini|windsurf [--user] [--dry-run]
+                           add the instinct MCP server to that harness's config (merges, backs up, idempotent)
   doctor [--json] [--store PATH]
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
@@ -3052,6 +3055,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "codex-trust" {
         return codex_trust::run(&argv[1..]);
+    }
+    if cmd == "connect" {
+        return connect::run(&argv[1..]);
     }
     if cmd == "doctor" {
         return doctor::run(&argv[1..]);
