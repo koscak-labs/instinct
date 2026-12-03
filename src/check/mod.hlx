@@ -13,6 +13,7 @@ TAA # #[allow(dead_code)]
 TAA # mod receipt;
 TAA # mod compose;
 TAA # mod pack;
+TAA # mod pack_fixtures;
 TAA # mod refine;
 TAA # mod export_boundary;
 TAA # mod integrity;

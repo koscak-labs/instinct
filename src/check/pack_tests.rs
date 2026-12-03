@@ -171,11 +171,48 @@ fn unknown_envelope_fields_do_not_grant_authority() {
 }
 // hlx:12
 #[test]
+fn synthetic_fixtures_are_bound_to_pack_and_do_not_promote() {
+    let fixture = r#"{"id":"synthetic-one","check_id":"equal","evidence_origin":"synthetic","expected":"pass","facts":{"a":"same","b":"same"},"scope":{"project":"lab","persona":"test-persona","harness":"fixture","version":"1","machine":"isolated"}}"#;
+    let raw = INPUT.replacen("{", &format!("{{\"fixtures\":[{fixture}],"), 1);
+    let p = payload(&json::parse(raw.as_bytes()).unwrap()).unwrap();
+    let fields = object(&p).unwrap();
+    let J::Arr(checks) = field(fields, "checks").unwrap() else {
+        panic!("checks")
+    };
+    let requests =
+        super::super::pack_fixtures::requests(checks, field(fields, "fixtures").unwrap()).unwrap();
+    let report = serialized(&super::super::pack_fixtures::verify(&requests).unwrap());
+    assert!(report.contains("matches_supplied_labels") && report.contains("\"promoted\":false"));
+    let hash = confirmation(&raw);
+    let exported = export(raw.as_bytes(), &hash).unwrap();
+    assert!(quarantine(exported.as_bytes())
+        .unwrap()
+        .contains("quarantined"));
+    let changed = raw.replace("\"expected\":\"pass\"", "\"expected\":\"fail\"");
+    assert!(export(changed.as_bytes(), &hash).is_err());
+    let p = payload(&json::parse(changed.as_bytes()).unwrap()).unwrap();
+    let f = object(&p).unwrap();
+    let J::Arr(c) = field(f, "checks").unwrap() else {
+        panic!("checks")
+    };
+    let r = super::super::pack_fixtures::requests(c, field(f, "fixtures").unwrap()).unwrap();
+    assert!(
+        serialized(&super::super::pack_fixtures::verify(&r).unwrap()).contains("fixture_mismatch")
+    );
+    for bad in [
+        raw.replace("\"synthetic\"", "\"adapter_observed\""),
+        raw.replace("\"check_id\":\"equal\"", "\"check_id\":\"missing\""),
+    ] {
+        assert!(preview(bad.as_bytes()).is_err());
+    }
+}
+// hlx:13
+#[test]
 fn duplicate_keys_are_rejected() {
     let bad = INPUT.replacen("{", "{\"namespace\":\"duplicate\",", 1);
     assert!(preview(bad.as_bytes()).is_err());
 }
-// hlx:13
+// hlx:14
 #[test]
 fn creation_is_exclusive_and_never_activates_a_bank() {
     let dir = std::env::temp_dir().join(format!("pack-create-{}", std::process::id()));
