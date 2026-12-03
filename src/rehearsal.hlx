@@ -8,7 +8,7 @@ GCC # pub(super) text: String
 GCC # pub(super) reference: String
 TTT # end
 
-AAA # pub(super) fn set_default(path: &PathBuf, args: &Args) -> Result<String, String>
+AAA # pub(super) fn set_default(path: &PathBuf, args: &Args, scope: &eligibility::Scope) -> Result<String, String>
 AAC # let id = args.pos.first().ok_or("default requires a lesson ID")?
 AAC # let project = args.opt("project").filter(|p| !p.trim().is_empty()).ok_or("default requires an explicit --project")?
 CAA # if args.pos.len() != 1 || args.opt("clear").is_some_and(|s| !s.is_empty())
@@ -22,9 +22,8 @@ TAC # Some(StandingInstruction { text: text.trim().into(), reference: reference.
 TAC # _ => return Err("supply --instruction TEXT --source-ref REF together, or --clear".into()),
 TAC # };
 AAC # let _lock = journal::identity_lock(path)?
-AAC # let scope = eligibility::env_scope()
 TAC # let lesson = load(path)?.into_iter().find(|d| d.id == *id && d.meta.project == project && d.meta.source == "banked"
-TAC # && eligibility::scope_check(&d.meta, &scope, now_secs()).is_ok())
+TAC # && eligibility::scope_check(&d.meta, scope, now_secs()).is_ok())
 TAC # .ok_or("no eligible directly banked lesson in this project and scope")?;
 CAA # if lesson.standing == instruction
 AAC # return Ok(format!("standing instruction already matches for {id}"))

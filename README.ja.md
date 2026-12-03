@@ -1,3 +1,13 @@
+> AI エージェントとしてセットアップする場合は [AGENTS.md](AGENTS.md) に従い、そのインストールと接続のコマンドを実行してください。hooks の接続も Instinct のセットアップに含まれます。
+
+# Instinct
+
+Instinct なら、チャットが終わっても解決方法は残ります。たとえば、プロジェクトのテストをオフラインで動かせるコマンドが見つかったら、自分でもエージェントでも手元のコンピューターに保存できます。次に同じテストで困ったときは、Instinct に接続した別のエージェントでも、そのコマンドを探せます。
+
+- **実例を見る：** [Claude が記録したルールで、新しい Codex セッションが正しい名札を4枚作れた例](bench/relay/README.md)。インストールは不要です。
+- **自分で試す：** [解決方法を一つ保存して、あとから呼び出す](#30-秒で試す)。
+- **設定を確認する：** インストール済みなら `instinct doctor` で、接続済みのツールと残りの設定を確認できます。
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
@@ -15,11 +25,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | **日本語**
 
-# Instinct
-
-**空の変数への `rm -rf` や `git push --force` の前にエージェントに警告し、CLAUDE.md 全体ではなく、その場に合うレッスンを 1 つだけ渡します。うまくいったやり方を残すローカルな記憶を、使っているすべてのエージェントで共有します。**
-
-Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
+対応ツール：Claude Code、Codex、Cursor、Copilot、Gemini CLI など（MCP 対応エージェントでも利用できます）。
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 40 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -28,17 +34,18 @@ Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP ag
 **インストール**
 
 ```sh
-cargo install --locked instinct-cli
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
 ```
 
 次に Claude Code でプラグインを追加します。最初のコマンドから危険なシェルコマンドの前に警告し、保存したレッスン（lesson）を MCP で提供します。
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
 
-ビルド済みバイナリや他のエージェントについては [インストール](#install) を参照してください。
+Claude Code のセッション内では、同じ手順は `/plugin marketplace add koscak-labs/instinct` と `/plugin install instinct@koscak-labs` です。 Windows、Rust、他のエージェントについては [インストール](#install) を参照してください。
 
 - **プロンプトあたり約 76 分の 1 のバイト数**。同じレッスンを CLAUDE.md に書いた場合との比較です。[Memory-file bench](bench/flat-file/README.md)
 - **強制終了されたシェルが 1 日 8.4 回から 0.3 回に減少**。tripwire を使い、自分たちのマシンで 57 日間測定しました。[Field report](docs/field-report.md)
@@ -46,9 +53,9 @@ cargo install --locked instinct-cli
 
 ⭐ エージェントに同じ指摘を繰り返させたくないなら、Star をお願いします。
 
-月曜日にエージェントの間違いを直したとします。火曜日に新しいセッションを開くと、同じ間違いをしますし、もう一つ使っているエージェントはその話を知りません。繰り返すたびにトークンと時間を使い、あなたへの聞き直しも発生します。
+### 保存したメモはどう使われる？
 
-Instinct は、すべてのエージェントに一つの記憶を持たせます。エージェントがうまくいく方法を見つけたとき、またはあなたが訂正したとき、その修正は短いレッスンとしてあなたのマシン上のファイルに保存されます。そのファイルを読むエージェントは、次の判断の前に、状況に合うレッスンを 1 件だけ受け取ります。合うものがなければ何も受け取りません。レッスンが対象とするコマンドの前では、Claude Code と Codex は警告としてそれを受け取ります。間違いと記録され続けたレッスンは、呼び出されなくなります。
+状況に合うメモがなければ、Instinct は何も返しません。提案が役に立ったかどうかは、ユーザーもエージェントも記録できます。何度も役に立たなかったメモは、提案されなくなります。Claude Code では、危険なコマンドを実行する前にプラグインが警告することもできます。
 
 skill、MCP server、hooks、または `AGENTS.md` に数行足す方法で、Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI、OpenCode、そのほか 70 以上のエージェントに接続できます。オフラインで動作し、API キーは不要で、エンジンはサードパーティの依存を持ちません。
 
@@ -58,7 +65,7 @@ skill、MCP server、hooks、または `AGENTS.md` に数行足す方法で、Cl
 
 ## 30 秒で試す
 
-まず `cargo install --locked instinct-cli` でインストールします（ビルド済みバイナリでも構いません。[インストール](#install) を参照）。次に、レッスンを保存し、それが当てはまる状況を書きます。
+まず上のビルド済みバイナリでインストールします（ビルドする場合は [インストール](#install) を参照）。次に、レッスンを保存し、それが当てはまる状況を書きます。
 
 ```sh
 export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"   # a throwaway bank for this try-out; skip it to use your real one
@@ -144,18 +151,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 ### 1. `instinct` コマンドをインストールする
 
-以下のどの方法もこのコマンドを呼ぶので、最初に入れてください。Rust 1.89 以降が必要です。
-
-```sh
-cargo install --locked instinct-cli
-instinct demo
-```
-
-`instinct demo` は使い捨ての bank を使い、新しいエージェントが、見覚えのある依頼と無関係な依頼に対して何を受け取るかを見せます。
-
-#### Rust なしで入れる
-
-ビルド済みバイナリは Linux（x86_64、arm64）、macOS（Intel、Apple シリコン）、Windows 向けにあります。スクリプトをダウンロードし、中身を読んでから実行してください。
+以下のどの方法もこのコマンドを呼ぶので、最初に入れてください。Linux と macOS では、スクリプトをダウンロードし、中身を読んでから実行してください。
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
@@ -169,6 +165,17 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 ```
 
 スクリプトは最新リリースからお使いのシステム用のバイナリを取得し、そのリリースの `SHA256SUMS` で検証して、一致しなければインストールしません。
+
+#### Rust で入れる
+
+Rust 1.89 以降が必要です。GitHub のリリースタグからビルドします。crates.io は GitHub のリリースより遅れるため、`cargo install --locked instinct-cli` では古いバージョンが入ることがあります。
+
+```sh
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+instinct demo
+```
+
+`instinct demo` は使い捨ての bank を使い、新しいエージェントが、見覚えのある依頼と無関係な依頼に対して何を受け取るかを見せます。
 
 ### 2. レッスンの置き場所を選ぶ
 
@@ -189,12 +196,14 @@ Instinct は、あなただけが読めるフォルダを作ります（Unix で
 npx skills add koscak-labs/instinct --skill instinct
 ```
 
-skill は、いつレッスンを検索し、いつ保存するかをエージェントに伝えます。代わりに MCP、hooks、`AGENTS.md` のブロックを使う場合は、次のセクションを見てください。Claude Code では、すべてを一度にインストールすることもできます。
+skill は、いつレッスンを検索し、いつ保存するかをエージェントに伝えます。代わりに MCP、hooks、`AGENTS.md` のブロックを使う場合は、次のセクションを見てください。Claude Code では、すべてを一度にインストールすることもできます。シェルから：
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
+
+Claude Code のセッション内では、`/plugin marketplace add koscak-labs/instinct`、続いて `/plugin install instinct@koscak-labs` です。
 
 新しいセッションを始めてください。以前は間違えていたことをエージェントが正しくできたら、次にそのレッスンを保存するよう頼みます。
 
@@ -209,7 +218,7 @@ skill は、いつレッスンを検索し、いつ保存するかをエージ�
 | Prompt hook | Claude Code（テスト済み）。Codex、Gemini CLI、Qwen Code はドキュメント上で対応 | `instinct prompt` がプロンプトごとにレッスンを検索します。[設定](docs/connect.md) |
 | Tool hook (tripwire) | Claude Code と Codex（payload でテスト済み） | `instinct guard` が、レッスンの対象であるコマンドの前に警告します。[設定](docs/connect.md#tripwires) |
 | 指示ファイル | シェルを持つすべてのエージェント（Aider を含む） | [短いブロック](docs/connect.md#any-agent-with-a-shell-the-instructions-file)を `AGENTS.md` かエージェントのルールファイルに貼る |
-| Claude Code plugin | Claude Code | `/plugin marketplace add koscak-labs/instinct`、続いて `/plugin install instinct@koscak-labs` |
+| Claude Code plugin | Claude Code | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs`（セッション内では `/plugin marketplace add ...`、続いて `/plugin install ...`） |
 
 skill 経由の方法では、エージェントの PATH に `instinct` が必要です。MCP server はエージェントに 4 つのツールを提供します。レッスンの保存、検索、hit または miss の記録、実績のあるレッスンの一覧です。Claude Code と Codex に手動で登録するには次のようにします。
 

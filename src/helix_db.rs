@@ -196,14 +196,20 @@ fn put(file: &mut File, path: &Path, event: &str) -> Result<(), String> {
 // hlx:69
 pub fn append(path: &Path, event: &str) -> Result<(), String> {
     // hlx:70
+    append_many(path, &[event])
+    // hlx:71
+}
+// hlx:74
+pub fn append_many(path: &Path, events: &[&str]) -> Result<(), String> {
+    // hlx:75
     if let Some(dir) = path.parent() {
-        // hlx:71
+        // hlx:76
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        // hlx:72
+        // hlx:77
     }
-    // hlx:73
+    // hlx:78
     let _lock = access_lock(path, true)?;
-    // hlx:74
+    // hlx:79
     let mut file = private_options()
         .read(true)
         .write(true)
@@ -211,153 +217,157 @@ pub fn append(path: &Path, event: &str) -> Result<(), String> {
         .truncate(false)
         .open(path)
         .map_err(|e| e.to_string())?;
-    // hlx:75
+    // hlx:80
     if file.metadata().map_err(|e| e.to_string())?.len() > 0 {
-        // hlx:76
+        // hlx:81
         file.seek(SeekFrom::End(-1)).map_err(|e| e.to_string())?;
-        // hlx:77
-        let mut last = [0u8];
-        // hlx:78
-        file.read_exact(&mut last).map_err(|e| e.to_string())?;
-        // hlx:79
-        if last != [b'\n'] {
-            // hlx:80
-            return Err("incomplete final Helix DB record; restore a verified copy".into());
-            // hlx:81
-        }
         // hlx:82
+        let mut last = [0u8];
+        // hlx:83
+        file.read_exact(&mut last).map_err(|e| e.to_string())?;
+        // hlx:84
+        if last != [b'\n'] {
+            // hlx:85
+            return Err("incomplete final Helix DB record; restore a verified copy".into());
+            // hlx:86
+        }
+        // hlx:87
     }
-    // hlx:83
-    put(&mut file, path, event)?;
-    // hlx:84
-    file.sync_data().map_err(|e| e.to_string())
-    // hlx:85
-}
-// hlx:88
-pub fn import(path: &Path, events: &str) -> Result<usize, String> {
-    // hlx:89
-    if !is_native(path) {
+    // hlx:88
+    for event in events {
+        // hlx:89
+        put(&mut file, path, event)?;
         // hlx:90
-        return Err("migration destination must end in .hxdb".into());
-        // hlx:91
     }
+    // hlx:91
+    file.sync_data().map_err(|e| e.to_string())
     // hlx:92
-    if let Some(dir) = path.parent() {
-        // hlx:93
-        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        // hlx:94
-    }
-    // hlx:95
-    let _lock = access_lock(path, true)?;
+}
+// hlx:95
+pub fn import(path: &Path, events: &str) -> Result<usize, String> {
     // hlx:96
-    if path.try_exists().map_err(|e| e.to_string())? {
+    if !is_native(path) {
         // hlx:97
-        return Err("migration destination already exists".into());
+        return Err("migration destination must end in .hxdb".into());
         // hlx:98
     }
     // hlx:99
+    if let Some(dir) = path.parent() {
+        // hlx:100
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        // hlx:101
+    }
+    // hlx:102
+    let _lock = access_lock(path, true)?;
+    // hlx:103
+    if path.try_exists().map_err(|e| e.to_string())? {
+        // hlx:104
+        return Err("migration destination already exists".into());
+        // hlx:105
+    }
+    // hlx:106
     let mut staging_name = path.as_os_str().to_owned();
-    // hlx:100
+    // hlx:107
     let nonce = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|e| e.to_string())?
         .as_nanos();
-    // hlx:101
+    // hlx:108
     staging_name.push(format!(".import-{}-{nonce}", std::process::id()));
-    // hlx:102
+    // hlx:109
     let staging = std::path::PathBuf::from(staging_name);
-    // hlx:103
+    // hlx:110
     let mut file = private_options()
         .read(true)
         .write(true)
         .create_new(true)
         .open(&staging)
         .map_err(|e| e.to_string())?;
-    // hlx:104
+    // hlx:111
     let result = (
         || -> Result<usize, String> {
-            // hlx:105
+            // hlx:112
             let mut normalized = String::new();
-            // hlx:106
+            // hlx:113
             let mut count = 0;
-            // hlx:107
+            // hlx:114
             for event in events.lines().filter(|s| !s.trim().is_empty()) {
-                // hlx:108
+                // hlx:115
                 if super::parse_json(event)?
                     .get("kind")
                     .and_then(super::Json::as_str)
                     .is_none()
                 {
-                    // hlx:109
+                    // hlx:116
                     return Err("expected a bank event with a string kind".into());
-                    // hlx:110
+                    // hlx:117
                 }
-                // hlx:111
+                // hlx:118
                 put(&mut file, &staging, event)?;
-                // hlx:112
-                normalized.push_str(event);
-                // hlx:113
-                normalized.push('\n');
-                // hlx:114
-                count += 1;
-                // hlx:115
-            }
-            // hlx:116
-            file.sync_all().map_err(|e| e.to_string())?;
-            // hlx:117
-            let stored = fs::read_to_string(&staging).map_err(|e| e.to_string())?;
-            // hlx:118
-            if decode(&stored)? != normalized {
                 // hlx:119
-                return Err("Helix DB import replay differs from source".into());
+                normalized.push_str(event);
                 // hlx:120
+                normalized.push('\n');
+                // hlx:121
+                count += 1;
+                // hlx:122
             }
-            // hlx:121
+            // hlx:123
+            file.sync_all().map_err(|e| e.to_string())?;
+            // hlx:124
+            let stored = fs::read_to_string(&staging).map_err(|e| e.to_string())?;
+            // hlx:125
+            if decode(&stored)? != normalized {
+                // hlx:126
+                return Err("Helix DB import replay differs from source".into());
+                // hlx:127
+            }
+            // hlx:128
             fs::hard_link(&staging, path)
                 .map_err(|e| format!("cannot publish new Helix DB: {e}"))?;
-            // hlx:122
+            // hlx:129
             Ok(count)
-            // hlx:123
+            // hlx:130
         }
-        // hlx:124
+        // hlx:131
     )();
-    // hlx:125
+    // hlx:132
     drop(file);
-    // hlx:126
-    let _ = fs::remove_file(staging);
-    // hlx:127
-    result
-    // hlx:128
-}
-// hlx:132
-pub fn cue_similarity(query: &[String], cue: &str) -> f64 {
     // hlx:133
-    let words = super::tokens(cue);
+    let _ = fs::remove_file(staging);
     // hlx:134
+    result
+    // hlx:135
+}
+// hlx:139
+pub fn cue_similarity(query: &[String], cue: &str) -> f64 {
+    // hlx:140
+    let words = super::tokens(cue);
+    // hlx:141
     if query.len() < 2 || query.len() != words.len() {
-        // hlx:135
+        // hlx:142
         return 0.0;
-        // hlx:136
+        // hlx:143
     }
-    // hlx:137
+    // hlx:144
     for (a, b) in query.iter().zip(&words) {
-        // hlx:138
+        // hlx:145
         if a != b
             && (a.chars().count().min(b.chars().count()) < 4
                 || a.chars().next() != b.chars().next()
                 || a.chars().count().abs_diff(b.chars().count()) > 1
                 || db_sim(&db_trigrams(a), &db_trigrams(b)) < 0.35)
         {
-            // hlx:139
+            // hlx:146
             return 0.0;
-            // hlx:140
+            // hlx:147
         }
-        // hlx:141
+        // hlx:148
     }
-    // hlx:142
+    // hlx:149
     db_sim(
         &db_trigrams(&query.join(" ")),
         &db_trigrams(&words.join(" ")),
     )
-    // hlx:143
+    // hlx:150
 }

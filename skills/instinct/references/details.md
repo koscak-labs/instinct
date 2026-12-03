@@ -11,7 +11,7 @@ Read this when the loop in SKILL.md is not enough.
 ## Accepted formats and defaults
 
 - When a user accepts a specific format after correcting a draft, keep the smallest approved example and the change that made it work, scoped to that user and task.
-- An explicit continuing default: `instinct default ID --project P --instruction "their words" --source-ref REF`; remove with `--clear`. A recalled `standing_instruction` lets you act on an ordinary repeat in that scope. A newer brief takes precedence. If the user withdraws the default and the replacement matters, ask for the missing detail. A hit grants no extra authority.
+- An explicit continuing default: `instinct default ID --project P --instruction "their words" --source-ref REF`; remove with `--clear`. For example, “for every client update, lead with the decision” sets a default. “Move the decision up in this draft” applies to this draft. The prompt hook puts a matching default first so the next agent can use it without asking again. A newer brief takes precedence. If the user withdraws the default and the replacement matters, ask for the missing detail. A hit grants no extra authority.
 
 ## Feedback hygiene
 

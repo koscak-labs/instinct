@@ -110,85 +110,101 @@ pub fn read(path: &Path) -> Result<String, String> {
 // hlx:29
 pub fn append(path: &Path, line: &str) -> Result<(), String> {
     // hlx:30
+    append_many(path, &[line])
+    // hlx:31
+}
+// hlx:34
+pub fn append_many(path: &Path, lines: &[&str]) -> Result<(), String> {
+    // hlx:35
+    if lines.is_empty() {
+        // hlx:36
+        return Ok(());
+        // hlx:37
+    }
+    // hlx:38
     if super::helix_db::is_native(path) {
-        // hlx:31
-        return super::helix_db::append(path, line);
-        // hlx:32
+        // hlx:39
+        return super::helix_db::append_many(path, lines);
+        // hlx:40
     }
-    // hlx:33
+    // hlx:41
     if let Some(dir) = path.parent() {
-        // hlx:34
+        // hlx:42
         fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-        // hlx:35
+        // hlx:43
     }
-    // hlx:36
+    // hlx:44
     let mut file = private_options()
         .create(true)
         .read(true)
         .append(true)
         .open(path)
         .map_err(|e| format!("cannot open {}: {e}", path.display()))?;
-    // hlx:37
+    // hlx:45
     let error = |e: std::io::Error| format!("cannot append to {}: {e}", path.display());
-    // hlx:38
+    // hlx:46
     file.lock().map_err(error)?;
-    // hlx:39
-    let mut record = String::with_capacity(line.len() + 2);
-    // hlx:40
+    // hlx:47
+    let mut record = String::with_capacity(lines.iter().map(|l| l.len() + 2).sum::<usize>());
+    // hlx:48
     if file.metadata().map_err(error)?.len() > 0 {
-        // hlx:41
+        // hlx:49
         file.seek(SeekFrom::End(-1)).map_err(error)?;
-        // hlx:42
+        // hlx:50
         let mut last = [0];
-        // hlx:43
+        // hlx:51
         file.read_exact(&mut last).map_err(error)?;
-        // hlx:44
+        // hlx:52
         if last[0] != b'\n' {
-            // hlx:46
+            // hlx:54
             file.rewind().map_err(error)?;
-            // hlx:47
+            // hlx:55
             let tail = BufReader::new(&mut file)
                 .lines()
                 .last()
                 .transpose()
                 .map_err(error)?
                 .unwrap_or_default();
-            // hlx:48
+            // hlx:56
             if !tail.trim().is_empty() {
-                // hlx:49
+                // hlx:57
                 super::parse_json(&tail)
                     .map_err(|e| format!("invalid final event in {}: {e}", path.display()))?;
-                // hlx:50
+                // hlx:58
             }
-            // hlx:51
+            // hlx:59
             record.push('\n');
-            // hlx:52
+            // hlx:60
         }
-        // hlx:53
+        // hlx:61
     }
-    // hlx:54
-    record.push_str(line);
-    // hlx:55
-    record.push('\n');
-    // hlx:56
-    file.write_all(record.as_bytes()).map_err(error)?;
-    // hlx:57
-    file.sync_data().map_err(error)
-    // hlx:58
-}
-// hlx:61
-pub fn identity_lock(path: &Path) -> Result<File, String> {
     // hlx:62
-    if let Some(parent) = path.parent() {
+    for line in lines {
         // hlx:63
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        record.push_str(line);
         // hlx:64
+        record.push('\n');
+        // hlx:65
     }
-    // hlx:65
-    let mut lock_path = path.as_os_str().to_owned();
     // hlx:66
-    lock_path.push(".lock");
+    file.write_all(record.as_bytes()).map_err(error)?;
     // hlx:67
+    file.sync_data().map_err(error)
+    // hlx:68
+}
+// hlx:71
+pub fn identity_lock(path: &Path) -> Result<File, String> {
+    // hlx:72
+    if let Some(parent) = path.parent() {
+        // hlx:73
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        // hlx:74
+    }
+    // hlx:75
+    let mut lock_path = path.as_os_str().to_owned();
+    // hlx:76
+    lock_path.push(".lock");
+    // hlx:77
     let lock = private_options()
         .create(true)
         .truncate(false)
@@ -196,9 +212,9 @@ pub fn identity_lock(path: &Path) -> Result<File, String> {
         .write(true)
         .open(lock_path)
         .map_err(|e| e.to_string())?;
-    // hlx:68
+    // hlx:78
     lock.lock().map_err(|e| e.to_string())?;
-    // hlx:69
+    // hlx:79
     Ok(lock)
-    // hlx:70
+    // hlx:80
 }

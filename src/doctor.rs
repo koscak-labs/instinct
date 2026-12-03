@@ -56,6 +56,28 @@ struct Bank {
     writable: bool,
     /// Starter tripwires the bank does not hold yet; None when the bank is missing or unreadable.
     starter_new: Option<usize>,
+    /// Starter tripwires the bank holds; None when the bank is missing or unreadable.
+    starter_held: Option<usize>,
+    /// The bank path came from `--store` or INSTINCT_STORE, so a command that targets it must say so.
+    explicit: bool,
+}
+
+impl Bank {
+    /// The exact command that adds the starter tripwires to this bank.
+    fn starter_cmd(&self) -> String {
+        match (&self.path, self.explicit) {
+            (Some(p), true) => {
+                let s = p.display().to_string();
+                let s = if s.contains(char::is_whitespace) { format!("\"{s}\"") } else { s };
+                format!("instinct starter --apply --store {s}")
+            }
+            _ => "instinct starter --apply".to_string(),
+        }
+    }
+    /// An existing, readable bank that holds none of the starter tripwires: the guard stays silent on it.
+    fn has_no_starter(&self) -> bool {
+        self.exists && self.starter_held == Some(0) && self.starter_new.is_some_and(|n| n > 0)
+    }
 }
 
 // ------------------------------------------------------------------ reading config files without printing them
@@ -133,6 +155,27 @@ fn toml_has_mcp(text: &str) -> bool {
             .iter()
             .any(|p| l.starts_with(p))
     })
+}
+
+/// `[plugins."<id>"]` in Codex's config.toml, enabled (a missing `enabled` key means enabled), by a line scan.
+fn toml_plugin_on(text: &str, id: &str) -> bool {
+    let header = format!("[plugins.\"{id}\"]");
+    let mut inside = false;
+    let mut found = false;
+    for l in text.lines().map(str::trim) {
+        if l.starts_with('[') {
+            inside = l == header;
+            found |= inside;
+        } else if inside && l.replace(' ', "") == "enabled=false" {
+            return false;
+        }
+    }
+    found
+}
+
+/// A saved Codex hook trust (`[hooks.state."<key>"]`) whose key holds every part in `parts`.
+fn toml_hook_trusted(text: &str, parts: &[&str]) -> bool {
+    text.lines().map(str::trim).any(|l| l.starts_with("[hooks.state.") && parts.iter().all(|p| l.contains(p)))
 }
 
 fn item(id: &'static str, label: &'static str, state: State, via: &'static str) -> Item {
@@ -218,8 +261,39 @@ fn codex(home: &Path) -> Harness {
     let mut items = Vec::new();
     if found {
         let hooks = read_json(&dir.join("hooks.json"));
-        items.push(from_json(&hooks, "tripwires", "tripwires (instinct guard)", "hook", &|j| has_hook(j, "guard")));
-        items.push(from_json(&hooks, "autorecall", "automatic lookup (instinct prompt)", "hook", &|j| has_hook(j, "prompt")));
+        let cfg = read_text(&dir.join("config.toml"));
+        // A plugin's hooks live in the plugin, not in hooks.json; Codex lists them under the plugin id.
+        let plugin = |id: &'static str| match &cfg {
+            Cfg::Ok(t) if toml_plugin_on(t, id) => item("plugin", "plugin", State::On, "plugin"),
+            _ => item("plugin", "plugin", State::Off, ""),
+        };
+        let tripwires = first_on(
+            "tripwires",
+            "tripwires (instinct guard)",
+            vec![from_json(&hooks, "tripwires", "tripwires", "hook", &|j| has_hook(j, "guard")), plugin("instinct@koscak-labs")],
+        );
+        let autorecall = first_on(
+            "autorecall",
+            "automatic lookup (instinct prompt)",
+            vec![from_json(&hooks, "autorecall", "autorecall", "hook", &|j| has_hook(j, "prompt")), plugin("instinct-autorecall@koscak-labs")],
+        );
+        // Codex skips a hook that is not trusted, with no message. Present, but not trusted, is not working.
+        let saved = |ev: &str, plugin_id: &str| match &cfg {
+            Cfg::Ok(t) => toml_hook_trusted(t, &["hooks.json", ev]) || toml_hook_trusted(t, &[plugin_id, ev]),
+            _ => false,
+        };
+        let wants = [(&tripwires, "pre_tool_use", "instinct@koscak-labs"), (&autorecall, "user_prompt_submit", "instinct-autorecall@koscak-labs")];
+        let installed: Vec<_> = wants.iter().filter(|(i, _, _)| i.state == State::On).collect();
+        let trust = if installed.is_empty() {
+            None
+        } else if installed.iter().all(|(_, ev, id)| saved(ev, id)) {
+            Some(item("trust", "hooks trusted by Codex", State::On, "config.toml"))
+        } else {
+            Some(item("trust", "hooks trusted by Codex", State::Off, ""))
+        };
+        items.push(tripwires);
+        items.push(autorecall);
+        items.extend(trust);
         let mcp = match read_text(&dir.join("config.toml")) {
             Cfg::Ok(t) if toml_has_mcp(&t) => item("mcp", "MCP server", State::On, "config.toml"),
             Cfg::Ok(_) | Cfg::Missing => item("mcp", "MCP server", State::Off, ""),
@@ -312,17 +386,19 @@ fn folder_writable(bank: &Path) -> bool {
     }
 }
 
-fn inspect_bank(path: Option<&Path>) -> Bank {
+fn inspect_bank(path: Option<&Path>, explicit: bool) -> Bank {
     let Some(p) = path else {
-        return Bank { path: None, exists: false, lessons: None, error: false, writable: false, starter_new: None };
+        return Bank { path: None, exists: false, lessons: None, error: false, writable: false, starter_new: None, starter_held: None, explicit };
     };
     let exists = p.exists();
     let mut starter_new = None;
+    let mut starter_held = None;
     let (lessons, error) = if exists {
         match load_plain(&p.to_path_buf()) {
             Ok(v) => {
                 let ids: HashSet<String> = v.iter().map(|d| d.id.clone()).collect();
                 starter_new = super::starter::new_in(&ids).ok();
+                starter_held = starter_new.and_then(|n| super::starter::total().map(|t| t.saturating_sub(n)));
                 (Some(v.len()), false)
             }
             Err(_) => (None, true),
@@ -330,7 +406,7 @@ fn inspect_bank(path: Option<&Path>) -> Bank {
     } else {
         (Some(0), false)
     };
-    Bank { path: Some(p.to_path_buf()), exists, lessons, error, writable: folder_writable(p), starter_new }
+    Bank { path: Some(p.to_path_buf()), exists, lessons, error, writable: folder_writable(p), starter_new, starter_held, explicit }
 }
 
 /// Last run of each hook: the newest of the meter line (`ts kind ...`) and the sessions line carrying
@@ -434,12 +510,13 @@ fn next_steps(
             let unread = i.state == State::Unreadable;
             let step = match (h.id, i.id) {
                 (_, _) if unread => format!("{}: fix or remove the unreadable config file in {}, then run `instinct doctor` again", h.name, h.dir.display()),
-                ("claude_code", "tripwires") => "/plugin marketplace add koscak-labs/instinct, then /plugin install instinct@koscak-labs".into(),
-                ("claude_code", "autorecall") => "/plugin install instinct-autorecall@koscak-labs".into(),
+                ("claude_code", "tripwires") => "claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs".into(),
+                ("claude_code", "autorecall") => "claude plugin install instinct-autorecall@koscak-labs".into(),
                 ("claude_code", "mcp") => "claude mcp add --transport stdio --scope local instinct -- instinct mcp".into(),
                 ("codex", "mcp") => "codex mcp add instinct -- instinct mcp".into(),
-                ("codex", "tripwires") => format!("Codex tripwires: add the PreToolUse hook from {CONNECT}#tripwires to ~/.codex/hooks.json"),
-                ("codex", "autorecall") => format!("Codex automatic lookup: add the UserPromptSubmit hook shown in {CONNECT}#codex-cli to ~/.codex/hooks.json"),
+                ("codex", "tripwires") => format!("Codex tripwires: codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs, then instinct codex-trust ({CONNECT}#tripwires)"),
+                ("codex", "trust") => "Codex skips hooks it has not trusted, silently: run `instinct codex-trust` once (or approve them with /hooks inside Codex)".into(),
+                ("codex", "autorecall") => format!("Codex automatic lookup: codex plugin add instinct-autorecall@koscak-labs, then instinct codex-trust ({CONNECT}#codex-cli)"),
                 ("codex", "skill") => "npx skills add koscak-labs/instinct --skill instinct".into(),
                 ("gemini_cli", "mcp") => format!("Gemini CLI MCP: add the mcpServers snippet from {CONNECT}#agents-that-use-mcpservers to ~/.gemini/settings.json"),
                 ("gemini_cli", "autorecall") => format!("Gemini CLI automatic lookup: add the BeforeAgent hook described in {CONNECT}#agents-that-use-mcpservers to ~/.gemini/settings.json"),
@@ -451,12 +528,18 @@ fn next_steps(
             v.push(step);
         }
     }
+    if bank.has_no_starter() {
+        v.push(format!(
+            "this bank holds none of the starter tripwires, so `instinct guard` stays silent on rm -rf, git push --force and the like: {}",
+            bank.starter_cmd()
+        ));
+    }
     if bank.path.is_none() {
         v.push("set INSTINCT_STORE to a bank file path, or set HOME".into());
     } else if bank.error {
         v.push("the bank could not be read; run `instinct stats` to see the error".into());
     } else if !bank.exists && !hs.iter().any(|h| h.items.iter().any(|i| i.id == "tripwires" && i.state == State::On)) {
-        v.push("or add the starter tripwires now without hooks: instinct starter --apply".into());
+        v.push(format!("or add the starter tripwires now without hooks: {}", bank.starter_cmd()));
     }
     let wired = hs.iter().any(|h| h.items.iter().any(|i| i.state == State::On && matches!(i.id, "tripwires" | "autorecall")));
     if wired && prompt.last.is_none() && guard.last.is_none() {
@@ -538,7 +621,11 @@ fn render_json(
         lessons,
         !bank.error,
         bank.writable,
-        bank.starter_new.filter(|&n| n > 0).map_or(String::new(), |n| format!(",\"starter_new\":{n}")),
+        bank.starter_new.filter(|&n| n > 0).map_or(String::new(), |n| format!(
+            ",\"starter_new\":{n},\"starter_none\":{},\"starter_command\":{}",
+            bank.has_no_starter(),
+            jstr(&bank.starter_cmd())
+        )),
         team_j,
         act(prompt),
         act(guard),
@@ -583,8 +670,13 @@ fn render_text(
                 p.display(),
                 if bank.writable { "writable" } else { "not writable" }
             ));
-            if let Some(n) = bank.starter_new.filter(|&n| n > 0) {
-                o.push_str(&format!("starter   {n} new starter tripwires: instinct starter --apply\n"));
+            if bank.has_no_starter() {
+                o.push_str(&format!(
+                    "starter   none of the starter tripwires are in this bank, so the guard is silent on rm -rf $VAR, git push --force and the like: {}\n",
+                    bank.starter_cmd()
+                ));
+            } else if let Some(n) = bank.starter_new.filter(|&n| n > 0) {
+                o.push_str(&format!("starter   {n} new starter tripwires: {}\n", bank.starter_cmd()));
             }
         }
     }
@@ -648,11 +740,13 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         .map(PathBuf::from);
     let exe = std::env::current_exe().ok();
     let pb = first_on_path(exe.as_deref());
+    let explicit_flag = store.is_some();
     let store_path = match store {
         Some(p) => Some(p),
         None => default_store().ok(),
     };
-    let bank = inspect_bank(store_path.as_deref());
+    let explicit = explicit_flag || std::env::var_os("INSTINCT_STORE").is_some_and(|v| !v.is_empty());
+    let bank = inspect_bank(store_path.as_deref(), explicit);
     let (prompt, guard) = match &store_path {
         Some(p) => activity(p),
         None => (Activity { last: None }, Activity { last: None }),

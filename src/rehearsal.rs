@@ -66,7 +66,11 @@ pub(super) struct StandingInstruction {
     // hlx:9
 }
 // hlx:11
-pub(super) fn set_default(path: &PathBuf, args: &Args) -> Result<String, String> {
+pub(super) fn set_default(
+    path: &PathBuf,
+    args: &Args,
+    scope: &eligibility::Scope,
+) -> Result<String, String> {
     // hlx:12
     let id = args.pos.first().ok_or("default requires a lesson ID")?;
     // hlx:13
@@ -103,100 +107,98 @@ pub(super) fn set_default(path: &PathBuf, args: &Args) -> Result<String, String>
     // hlx:24
     let _lock = journal::identity_lock(path)?;
     // hlx:25
-    let scope = eligibility::env_scope();
-    // hlx:26
     let lesson = load(path)?
         .into_iter()
         .find(|d| {
             d.id == *id && d.meta.project == project && d.meta.source == "banked"
-    // hlx:27
-    && eligibility::scope_check(&d.meta, &scope, now_secs()).is_ok()
+    // hlx:26
+    && eligibility::scope_check(&d.meta, scope, now_secs()).is_ok()
         })
-        // hlx:28
+        // hlx:27
         .ok_or("no eligible directly banked lesson in this project and scope")?;
-    // hlx:29
+    // hlx:28
     if lesson.standing == instruction {
-        // hlx:30
+        // hlx:29
         return Ok(format!("standing instruction already matches for {id}"));
-        // hlx:31
+        // hlx:30
     }
-    // hlx:32
+    // hlx:31
     let mut fields = vec![
-        // hlx:33
+        // hlx:32
         ("kind".into(), Json::Str("standing_instruction".into())),
-        // hlx:34
+        // hlx:33
         ("id".into(), Json::Str(id.clone())),
         ("ts".into(), Json::Num(now_secs() as f64)),
-        // hlx:35
+        // hlx:34
         ("scope_project".into(), Json::Str(lesson.meta.project)),
         ("scope_persona".into(), Json::Str(lesson.meta.persona)),
-        // hlx:36
+        // hlx:35
         (
             "action".into(),
             Json::Str(if clear { "clear" } else { "set" }.into()),
         ),
-        // hlx:37
+        // hlx:36
     ];
-    // hlx:38
+    // hlx:37
     if let Some(v) = instruction {
-        // hlx:39
+        // hlx:38
         fields.push(("instruction".into(), Json::Str(v.text)));
-        // hlx:40
+        // hlx:39
         fields.push(("source_ref".into(), Json::Str(v.reference)));
-        // hlx:41
+        // hlx:40
     }
-    // hlx:42
+    // hlx:41
     append(path, &json_out(&Json::Obj(fields)))?;
-    // hlx:43
+    // hlx:42
     Ok(format!(
         "standing instruction {} for {id}",
         if clear { "cleared" } else { "recorded" }
     ))
-    // hlx:44
+    // hlx:43
 }
-// hlx:47
+// hlx:46
 pub(super) fn dream(
     path: &PathBuf,
     usual: &str,
     changed: &str,
     scope: &eligibility::Scope,
 ) -> Result<String, String> {
-    // hlx:48
+    // hlx:47
     if usual.trim().is_empty() || changed.trim().is_empty() || usual.trim() == changed.trim() {
-        // hlx:49
+        // hlx:48
         return Err("dream requires two different situations via --q and --changed".into());
-        // hlx:50
+        // hlx:49
     }
-    // hlx:51
+    // hlx:50
     let all = super::load_scoped(path, scope, now_secs())?;
-    // hlx:52
+    // hlx:51
     let docs: Vec<_> = all.iter().map(super::Discovery::lex_text).collect();
-    // hlx:53
+    // hlx:52
     let mut cases = Vec::new();
-    // hlx:54
+    // hlx:53
     for (name, q) in [("usual", usual), ("changed", changed)] {
-        // hlx:55
+        // hlx:54
         let methods =
             super::rank_methods(path, q, 2, scope, &all, |action| super::bm25(action, &docs))?;
-        // hlx:56
+        // hlx:55
         cases.push(Json::Obj(vec![
-            // hlx:57
+            // hlx:56
             ("case".into(), Json::Str(name.into())),
             ("situation".into(), Json::Str(q.into())),
-            // hlx:58
+            // hlx:57
             ("context".into(), decision_packet(&methods)),
-            // hlx:59
+            // hlx:58
         ]));
-        // hlx:60
+        // hlx:59
     }
-    // hlx:61
+    // hlx:60
     Ok(json_out(&Json::Obj(vec![
-        // hlx:62
+        // hlx:61
         ("schema".into(), Json::Str("instinct-rehearsal/1".into())),
         ("hypothetical".into(), Json::Bool(true)),
-        // hlx:63
+        // hlx:62
         ("cases".into(), Json::Arr(cases)),
-        // hlx:64
+        // hlx:63
     ])))
-    // hlx:65
+    // hlx:64
 }

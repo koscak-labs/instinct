@@ -6,7 +6,7 @@ The bank is created on first use at `$XDG_DATA_HOME/instinct/bank.hxdb`, else `~
 
 1. **Plugin.** Claude Code installs the skill and the MCP server in two commands.
 2. **Skill folder.** `npx skills add koscak-labs/instinct --skill instinct` installs the skill into [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md). The skill runs `instinct` for the agent, so the command must be on its PATH.
-3. **MCP server.** `instinct mcp` speaks MCP over stdio and gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
+3. **MCP server.** `instinct mcp` speaks MCP over stdio and gives the agent tools to record project defaults, save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
 4. **Instructions file.** Paste the snippet at the end of this page into `AGENTS.md` or your agent's own rules file. This works with any agent that can run shell commands.
 
 Each entry below says whether we tested it on Linux on 2026-12-01 or took it from the agent's own documentation. If something here is out of date, or your agent is missing, [open a "Connect another agent" issue](https://github.com/koscak-labs/instinct/issues/new?template=connect-agent.yml) with the config that worked.
@@ -20,7 +20,7 @@ Check your setup: `instinct doctor`
 | Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |
 | --- | --- | --- | --- | --- |
 | Claude Code | plugin or `claude mcp add` | `.claude/skills/` | `UserPromptSubmit` hook | tested here |
-| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` in `hooks.json` (not tested) | MCP tested here |
+| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` hook from the autorecall plugin, once trusted | tested here (Codex 0.172.0) |
 | OpenCode | `opencode.json` | `.opencode/skills/`, `.agents/skills/` | plugins only | tested here |
 | GitHub Copilot CLI | `~/.copilot/mcp-config.json` | `.github/skills/`, `.agents/skills/` | | config tested here |
 | VS Code with Copilot | `.mcp.json` or `.vscode/mcp.json` | `.github/skills/`, `.agents/skills/` | | from docs |
@@ -47,14 +47,14 @@ In every snippet, replace `/home/you/.local/share/instinct/bank.hxdb` with your 
 
 ## Claude Code
 
-Tested here. Install the plugin:
+Tested here. Install the plugin from a shell:
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
 
-Add `/plugin install instinct-autorecall@koscak-labs` to look up a lesson on every prompt. Without the plugin, register the server yourself:
+Inside a session the same steps are `/plugin marketplace add koscak-labs/instinct` and `/plugin install instinct@koscak-labs`. Add `claude plugin install instinct-autorecall@koscak-labs` (or `/plugin install instinct-autorecall@koscak-labs`) to look up a lesson on every prompt. Without the plugin, register the server yourself:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct -- instinct mcp
@@ -101,7 +101,18 @@ codex plugin marketplace add koscak-labs/instinct
 codex plugin add instinct@koscak-labs
 ```
 
-Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit`.
+The MCP route gives recall and no tripwires. The plugin also registers the tripwire hook (`instinct guard` before a shell command); add `instinct-autorecall@koscak-labs` for the per-prompt lookup (`instinct prompt`).
+
+**Trust the hooks once.** Codex runs a hook only after it is trusted, and it skips an untrusted one without printing anything: until then neither hook does anything. Trust is a hash saved in `config.toml` (`[hooks.state."<hook key>"]`, `trusted_hash`), and it is dropped when the hook's definition changes. Run:
+
+```sh
+instinct codex-trust          # trusts only the `instinct guard` and `instinct prompt` hooks Codex lists, then checks
+instinct codex-trust --check  # lists them and changes nothing
+```
+
+It asks Codex itself over its app-server protocol (`hooks/list`, then `config/batchWrite`), so it works for the plugin and for a hand-written `hooks.json`, and honours `CODEX_HOME`. If you cannot run it, open Codex and approve the two hooks once with `/hooks`. `instinct doctor` reports `hooks trusted by Codex` as present or absent. We checked this with Codex CLI 0.172.0 and a fresh `CODEX_HOME`: before trust, `codex exec` never ran either hook and the model saw no warning; after it, a risky `rm -rf` on an empty variable surfaced "rm -rf on a shell variable that may be empty or unset" to the model before the command ran, and the prompt hook delivered its lesson. `codex exec --dangerously-bypass-hook-trust` also runs untrusted hooks, but it skips review for every hook on that run, so do not use it as the normal route.
+
+Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit` (still needs the trust step above).
 
 ## OpenCode
 
@@ -313,19 +324,19 @@ Crush treats a `crushrc` as trusted code and runs it in a full shell, so review 
 
 `instinct guard` reads a pre-tool hook payload and, when a saved lesson fits the command the agent is about to run, adds that lesson as a warning. It never blocks, and it prints nothing when no lesson fits, when the input is malformed, or when there is no bank yet. Tag command lessons with the tool and the command (for example `--tags 'tool_bash pkill'`) so the guard can match them.
 
-**Claude Code.** The `instinct` plugin registers it for shell commands, so `/plugin install instinct@koscak-labs` is enough. Without the plugin, add this to `.claude/settings.local.json`:
+**Claude Code.** The `instinct` plugin registers it for shell commands, so `claude plugin install instinct@koscak-labs` (or `/plugin install ...` in a session) is enough. Without the plugin, add this to `.claude/settings.local.json`:
 
 ```json
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
 ```
 
-**Codex.** Add the same hook to `~/.codex/hooks.json`. Codex reads the warning from the JSON that `instinct guard` prints:
+**Codex.** Install the plugin and run `instinct codex-trust` (see [Codex CLI](#codex-cli)). Or add the hook to `~/.codex/hooks.json`, with the matcher `Bash` (Codex reports every shell call as `Bash`), and trust it the same way. Codex reads the warning from the JSON that `instinct guard` prints:
 
 ```json
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
 ```
 
-Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`, but not yet inside a live session. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
+Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`. In a live Claude Code session the plugin route works. In `codex exec` (Codex CLI 0.172.0) both the plugin and `~/.codex/hooks.json` work once the hook is trusted, and the model reads the warning before the command runs; before that, Codex skips the hook silently. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
 
 ## Team memory
 

@@ -9,8 +9,8 @@ Measured at 80 lessons and 60 questions: about 301 bytes added per question agai
 ## Install
 
 - [AGENTS.md](https://github.com/koscak-labs/instinct/blob/main/AGENTS.md): for an AI agent asked to install or use Instinct: install commands, per-harness setup, verify with `instinct doctor`, what the hooks do, what never to do
-- Binary: `cargo install --locked instinct-cli`, or `install.sh` / `install.ps1` from the repo root (checksum-verified prebuilt binaries)
-- Claude Code: `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`
+- Binary: `install.sh` / `install.ps1` from the repo root (checksum-verified prebuilt binaries). With Rust: `cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli`; crates.io lags the GitHub releases
+- Claude Code: `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`)
 - Codex: `codex plugin marketplace add koscak-labs/instinct`, then `codex plugin add instinct@koscak-labs`
 - Gemini CLI: `gemini extensions install https://github.com/koscak-labs/instinct`
 - Any other agent: `npx skills add koscak-labs/instinct --skill instinct`, or the MCP server `instinct mcp` over stdio
@@ -29,7 +29,7 @@ Measured at 80 lessons and 60 questions: about 301 bytes added per question agai
 ## Try it
 
 - [Grade your CLAUDE.md and try the engine in the browser](https://koscak-labs.github.io/instinct/playground/): the real engine compiled to WebAssembly; nothing leaves the page
-- [Crate on crates.io](https://crates.io/crates/instinct-cli): `cargo install --locked instinct-cli`
+- [Crate on crates.io](https://crates.io/crates/instinct-cli): lags the GitHub releases; check `instinct --version`
 
 ## Evidence
 

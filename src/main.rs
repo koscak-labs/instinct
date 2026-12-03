@@ -10,6 +10,7 @@ mod demo;
 mod guide;
 mod audit;
 mod doctor;
+mod codex_trust;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -44,7 +45,14 @@ mod recall_index;
 #[cfg(not(target_arch = "wasm32"))]
 #[allow(dead_code)]
 mod snapshot;
+#[allow(dead_code)]
+mod sync;
 mod team;
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(dead_code)]
+mod serve_http;
+#[cfg(not(target_arch = "wasm32"))]
+mod serve;
 use journal::append;
 
 const DEFAULT_MODEL: &str = "nomic-embed-text";
@@ -2003,21 +2011,24 @@ fn recall_once_per_session(
     let mut methods = recall_methods(path, q, 1 + seen.len().min(10), scope)?;
     methods.retain(|d| !seen.contains(&d.id));
     methods.truncate(1);
-    // Check an earlier delivery before claiming this one so a prompt never asks about its own lesson.
+    // A correction is actionable on this turn. An unsettled verdict can still be requested later.
     let followup = match (kind, sid) {
-        ("prompt", Some(s)) => session::followup(path, s, &previous),
+        ("prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project)
+            .or_else(|| session::followup(path, s, &previous)),
         _ => None,
-    };
-    // One Instinct line per prompt: a verdict question wins, and the correction waits for the next prompt.
-    let followup = match (followup, kind, sid) {
-        (None, "prompt", Some(s)) => session::correction_line(path, s, &previous, q, &scope.project),
-        (f, _, _) => f,
     };
     if let Some(s) = sid {
         methods.retain(|d| session::claim_lesson(path, s, &d.id, session::Source::Prompt));
     }
-    let (text, ids) = render_recall(&methods);
-    let text = if ids.is_empty() { text } else { format!("{SELECT_FOR_TASK}\n{text}") };
+    let mut text = String::new();
+    let mut ids = Vec::new();
+    if let Some(lesson) = methods.first() {
+        ids.push(lesson.id.clone());
+        text = match &lesson.standing {
+            Some(instruction) => render_prompt_default(lesson, instruction),
+            None => format!("{SELECT_FOR_TASK}\n{}", render_entry(lesson)),
+        };
+    }
     let text = match followup {
         Some(f) if text.trim().is_empty() => f,
         Some(f) => format!("{text}\n\n{f}"),
@@ -2027,6 +2038,22 @@ fn recall_once_per_session(
         t.finish(ids.len(), text.len());
     }
     Ok((text, ids))
+}
+
+/// Keep the user's continuing instruction separate from the evidence behind the original method.
+fn render_prompt_default(lesson: &Discovery, instruction: &StandingInstruction) -> String {
+    let mut text = format!(
+        "Project default [{}] ({}): {}\nWhen: {}",
+        lesson.id, instruction.reference, instruction.text, lesson.when
+    );
+    if !lesson.reconsider.is_empty() {
+        text.push_str(&format!("\nReconsider: {}", lesson.reconsider));
+    }
+    text.push_str("\nOn a match, apply the default without asking again. The current request takes precedence.");
+    if !lesson.how.is_empty() && lesson.how != instruction.text {
+        text.push_str(&format!("\nPrior method ({}): {}", validity_text(lesson), lesson.how));
+    }
+    text
 }
 
 fn op_recall_data(
@@ -2357,6 +2384,31 @@ fn op_review(
     Ok(format!("reviewed {id}: {state}; original preserved"))
 }
 
+/// `sync pull|push|status`: file-level bank sync, the diff and merge live in sync.hlx.
+fn op_sync(path: &PathBuf, a: &Args) -> Result<String, String> {
+    let other = |flag: &str| a.opt(flag).filter(|p| !p.starts_with("--")).map(PathBuf::from).ok_or(format!("usage: instinct sync pull --from PATH | push --to PATH | status --with PATH (missing --{flag})"));
+    let done = |verb: &str, to: &Path, r: sync::Report| {
+        let conflicts = if r.conflicts > 0 { format!("; {} outcome(s) kept local: the other side holds a different verdict for the same outcome id", r.conflicts) } else { String::new() };
+        format!("{verb} {} event(s) into {} ({} already there, {} read){conflicts}", r.added, to.display(), r.had, r.source)
+    };
+    match a.pos.first().map(String::as_str) {
+        Some("pull") => {
+            let from = other("from")?;
+            Ok(done("pulled", path, sync::pull(path, &from)?))
+        }
+        Some("push") => {
+            let to = other("to")?;
+            Ok(done("pushed", &to, sync::pull(&to, path)?))
+        }
+        Some("status") => {
+            let with = other("with")?;
+            let (lacking_here, lacking_there, conflicts) = sync::status(path, &with)?;
+            Ok(format!("this bank lacks {lacking_here} event(s) from {w}; {w} lacks {lacking_there} from this bank; {conflicts} conflicting outcome(s)", w = with.display()))
+        }
+        _ => Err("usage: instinct sync pull --from PATH | push --to PATH | status --with PATH".into()),
+    }
+}
+
 /// Instincts = discoveries that kept paying off: >= min_hits hits and strength >= 0.6. One reflex line each.
 fn op_instincts(path: &PathBuf, min_hits: u32) -> Result<String, String> {
     let scope = eligibility::env_scope();
@@ -2467,7 +2519,8 @@ fn json_out(v: &Json) -> String {
 // ---------------------------------------------------------------- MCP (JSON-RPC 2.0 over newline-delimited stdio)
 
 fn tool_schema() -> &'static str {
-    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Set project for a project rule. Omit applicability_harness, applicability_version, applicability_machine and persona unless the rule actually depends on that exact dimension. Values like any or all are literal scope names, not wildcards.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+{"name":"instinct_default","description":"After banking a lesson, record the user's explicit continuing instruction for its project. Supply their exact instruction and its source reference. Use clear=true to withdraw it. One-time approvals are not continuing instructions.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"instruction":{"type":"string"},"source_ref":{"type":"string"},"clear":{"type":"boolean"}},"required":["id","project"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."}},"required":["id","paid_off"]}},
@@ -2649,6 +2702,20 @@ fn mcp_call(
                     .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
+        "instinct_default" => {
+            let mut kv = vec![("project".into(), s("project"))];
+            for (key, option) in [("instruction", "instruction"), ("source_ref", "source-ref")] {
+                if let Some(value) = args.and_then(|a| a.get(key)) {
+                    kv.push((option.into(), value.as_str().ok_or("expected text in default instruction and source_ref")?.into()));
+                }
+            }
+            match args.and_then(|a| a.get("clear")) {
+                Some(Json::Bool(true)) => kv.push(("clear".into(), String::new())),
+                None | Some(Json::Bool(false)) => {}
+                _ => return Err("clear requires a boolean".into()),
+            }
+            rehearsal::set_default(path, &Args { pos: vec![s("id")], kv }, &request_scope())
+        }
         "instinct_guide" => {
             let empty = Json::Obj(vec![]);
             guide::run(|| Ok(path.clone()), args.unwrap_or(&empty), &request_scope()).map(|v| json_out(&v))
@@ -2718,17 +2785,21 @@ fn mcp_call(
     out.map(|text| (text, Vec::new()))
 }
 
-fn mcp(path: &PathBuf) -> Result<(), String> {
-    let mut cache = None;
-    let stdin = std::io::stdin();
-    let mut out = std::io::stdout();
-    for line in stdin.lock().lines() {
-        let line = line.map_err(|e| format!("stdin: {e}"))?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let Ok(msg) = parse_json(&line) else { continue };
-        let Some(id) = msg.get("id") else { continue }; // notifications get no reply
+/// Tools that change the bank. `instinct serve` refuses them (and hides them) unless started with --allow-write.
+const WRITE_TOOLS: [&str; 3] = ["instinct_bank", "instinct_feedback", "instinct_default"];
+
+/// One JSON-RPC line in, at most one reply line out. The stdio loop and `instinct serve` both call this, so the
+/// tools are identical on both transports. `allow_write` is always true on stdio. The second value is the recall
+/// delivery receipt the caller stages after it has sent the reply.
+fn mcp_message(
+    cache: &mut Option<recall_index::Index>,
+    path: &PathBuf,
+    line: &str,
+    allow_write: bool,
+) -> Option<(String, Option<(Json, String)>)> {
+    let msg = parse_json(line).ok()?;
+    let id = msg.get("id")?; // notifications get no reply
+    {
         let id_txt = match id {
             Json::Num(n) => format!("{}", *n as i64),
             Json::Str(s) => format!("\"{}\"", escape_json(s)),
@@ -2767,9 +2838,7 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .unwrap_or("")
                     .trim();
                 let Some((_, desc, body)) = PROMPTS.iter().find(|(n, _, _)| *n == name) else {
-                    writeln!(out, "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32602,\"message\":\"unknown prompt {}\"}}}}", escape_json(name)).ok();
-                    out.flush().ok();
-                    continue;
+                    return Some((format!("{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32602,\"message\":\"unknown prompt {}\"}}}}", escape_json(name)), None));
                 };
                 let extra = if text.is_empty() { String::new() } else { format!("\n\nFrom the user: {text}") };
                 format!(
@@ -2780,7 +2849,19 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
             }
             "tools/list" => {
                 let existing = tool_schema().replace('\n', "");
-                format!("{{\"tools\":{},{}]}}", existing.trim_end_matches(']'), check::mcp::SCHEMA)
+                let all = format!("{{\"tools\":{},{}]}}", existing.trim_end_matches(']'), check::mcp::SCHEMA);
+                if allow_write {
+                    all
+                } else {
+                    // Read-only: list only the tools that cannot change the bank.
+                    let Ok(Json::Obj(mut fields)) = parse_json(&all) else { return None };
+                    for (_, v) in fields.iter_mut() {
+                        if let Json::Arr(tools) = v {
+                            tools.retain(|t| !t.get("name").and_then(Json::as_str).is_some_and(|n| WRITE_TOOLS.contains(&n)));
+                        }
+                    }
+                    json_out(&Json::Obj(fields))
+                }
             },
             "tools/call" => {
                 let p = msg.get("params");
@@ -2789,10 +2870,12 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
                     .and_then(Json::as_str)
                     .unwrap_or("");
                 let (text, picked, err) =
-                    match if name == "instinct_check" {
-                        check::mcp::call_wire(&line)
+                    match if !allow_write && WRITE_TOOLS.contains(&name) {
+                        Err(format!("{name} changes the bank and this server is read-only; restart `instinct serve` with --allow-write"))
+                    } else if name == "instinct_check" {
+                        check::mcp::call_wire(line)
                     } else {
-                        mcp_call(&mut cache, path, name, p.and_then(|p| p.get("arguments")))
+                        mcp_call(cache, path, name, p.and_then(|p| p.get("arguments")))
                     } {
                         Ok((t, ids)) => (t, ids, false),
                         Err(e) => (e, Vec::new(), true),
@@ -2813,16 +2896,24 @@ fn mcp(path: &PathBuf) -> Result<(), String> {
             }
             "ping" => "{}".into(),
             _ => {
-                writeln!(out, "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32601,\"message\":\"method not found\"}}}}").ok();
-                out.flush().ok();
-                continue;
+                return Some((format!("{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"error\":{{\"code\":-32601,\"message\":\"method not found\"}}}}"), None));
             }
         };
-        writeln!(
-            out,
-            "{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"result\":{result}}}"
-        )
-        .map_err(|e| format!("stdout: {e}"))?;
+        Some((format!("{{\"jsonrpc\":\"2.0\",\"id\":{id_txt},\"result\":{result}}}"), delivery))
+    }
+}
+
+fn mcp(path: &PathBuf) -> Result<(), String> {
+    let mut cache = None;
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout();
+    for line in stdin.lock().lines() {
+        let line = line.map_err(|e| format!("stdin: {e}"))?;
+        if line.trim().is_empty() {
+            continue;
+        }
+        let Some((reply, delivery)) = mcp_message(&mut cache, path, &line, true) else { continue };
+        writeln!(out, "{reply}").map_err(|e| format!("stdout: {e}"))?;
         out.flush().map_err(|e| format!("stdout flush: {e}"))?;
         if let Some((meta, text)) = delivery {
             if let Err(e) = receipt_stage(meta, "delivered", &text) {
@@ -2867,6 +2958,7 @@ everyday
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
+  codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--store PATH]
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
@@ -2887,11 +2979,17 @@ everyday
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
                            `bank --team` writes there, hits and misses on those lessons follow;
                            INSTINCT_TEAM=0 turns the project bank off
+  sync pull --from PATH    append the events this bank lacks from another bank file (hxdb or jsonl);
+                           a corrupt source stops the pull before any write; pulling twice adds nothing
+  sync push --to PATH      the same, in the other direction
+  sync status --with PATH  how many events each side lacks; read-only
   demo [SITUATION]         a short tour in a temporary bank
   skill [--guide]          print the agent skill
 
 hooks and agents
   mcp                      MCP server on stdio
+  serve [--port N] [--allow-write]
+                           MCP over HTTP on 127.0.0.1 only (prototype); first run `serve --init-key`, see docs/serve.md
   prompt [--project P] [--format cline|text]
                            UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
@@ -2952,6 +3050,9 @@ fn run(argv: &[String]) -> Result<(), String> {
         }
         return demo::run(argv.get(1).map(String::as_str));
     }
+    if cmd == "codex-trust" {
+        return codex_trust::run(&argv[1..]);
+    }
     if cmd == "doctor" {
         return doctor::run(&argv[1..]);
     }
@@ -2982,7 +3083,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "guard", "settle", "outcomes",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "outcomes", "sync",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -3076,7 +3177,7 @@ fn run(argv: &[String]) -> Result<(), String> {
                 applicability_machine: a.opt("applicability-machine").map(str::to_owned),
             },
         )?,
-        "default" => rehearsal::set_default(&path, &a)?,
+        "default" => rehearsal::set_default(&path, &a, &eligibility::env_scope())?,
         "dream" => rehearsal::dream(
             &path,
             &a.text("q", &mut stdin_used)?,
@@ -3164,6 +3265,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
         }
         "outcomes" => outcomes::run(&path, &a)?,
+        "sync" => op_sync(&path, &a)?,
         "show" => op_show(&path, &a.pos)?,
         "probe" => probe_recall(&path, &a, &a.text("q", &mut stdin_used)?)?,
         "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
@@ -3232,6 +3334,8 @@ fn run(argv: &[String]) -> Result<(), String> {
             format!("retracted one {of} on {id}")
         }
         "mcp" => return mcp(&path),
+        #[cfg(not(target_arch = "wasm32"))]
+        "serve" => return serve::run(&a, &path),
         _ => return Err(USAGE.into()),
     };
     if !out.is_empty() {
@@ -3829,5 +3933,48 @@ mod reliable_tests {
                 .count(),
             0
         );
+    }
+}
+
+/// `journal::append` output is pinned to the bytes the 0.3.6 code wrote (captured from origin/main before `append_many`
+/// existed), and a batch is byte-identical to the same events appended one at a time. Files written by the batch path
+/// therefore read the same under any older binary.
+#[cfg(test)]
+mod append_bytes_tests {
+    use super::*;
+    const EVENTS: [&str; 3] = [
+        "{\"kind\":\"discovery\",\"id\":\"a1\",\"title\":\"tab\\tq\\\"uote\"}",
+        "{\"kind\":\"hit\",\"id\":\"a1\",\"note\":\"caf\u{e9} \u{1f600} back\\\\slash\"}",
+        "{\"kind\":\"miss\",\"id\":\"a1\"}",
+    ];
+    const JSONL: &str = "{\"kind\":\"discovery\",\"id\":\"a1\",\"title\":\"tab\\tq\\\"uote\"}\n{\"kind\":\"hit\",\"id\":\"a1\",\"note\":\"café 😀 back\\\\slash\"}\n{\"kind\":\"miss\",\"id\":\"a1\"}\n";
+    const HXDB: &str = "event:0000000000000000\tV\t4a6948f46fe1cd09:{\"kind\":\"discovery\",\"id\":\"a1\",\"title\":\"tab\\\\tq\\\\\"uote\"}\nevent:0000000000000062\tV\t91d327060c95fec2:{\"kind\":\"hit\",\"id\":\"a1\",\"note\":\"café 😀 back\\\\\\\\slash\"}\nevent:00000000000000c7\tV\t3f9c8f27de351bc6:{\"kind\":\"miss\",\"id\":\"a1\"}\n";
+
+    #[test]
+    fn single_appends_are_byte_identical_to_the_previous_release_and_a_batch_matches_them() {
+        let d = std::env::temp_dir().join(format!("append-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        for (name, golden) in [("one.jsonl", JSONL), ("one.hxdb", HXDB)] {
+            let one = d.join(name);
+            for l in EVENTS {
+                journal::append(&one, l).unwrap();
+            }
+            assert_eq!(std::fs::read_to_string(&one).unwrap(), golden, "{name}: single appends");
+            let many = d.join(format!("many-{name}"));
+            journal::append_many(&many, &EVENTS).unwrap();
+            assert_eq!(std::fs::read_to_string(&many).unwrap(), golden, "{name}: one batch");
+            let tail = d.join(format!("tail-{name}"));
+            journal::append(&tail, EVENTS[0]).unwrap();
+            journal::append_many(&tail, &EVENTS[1..]).unwrap();
+            assert_eq!(std::fs::read_to_string(&tail).unwrap(), golden, "{name}: single then batch");
+            let before = std::fs::read_to_string(&many).unwrap();
+            journal::append_many(&many, &[]).unwrap();
+            assert_eq!(std::fs::read_to_string(&many).unwrap(), before, "{name}: empty batch");
+            let none = d.join(format!("none-{name}"));
+            journal::append_many(&none, &[]).unwrap();
+            assert!(!none.exists(), "{name}: empty batch creates nothing");
+            assert_eq!(journal::read(&many).unwrap(), journal::read(&one).unwrap());
+        }
+        std::fs::remove_dir_all(&d).ok();
     }
 }

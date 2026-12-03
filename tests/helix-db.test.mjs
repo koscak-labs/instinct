@@ -518,6 +518,33 @@ test('standing instructions, observed outcomes and hypothetical reuse stay disti
   }
 });
 
+test('prompt hook leads with an explicit project default and keeps its limits', t => {
+  const {native, run, options} = fixture(t);
+  const task = 'Draft the Juniper proof approval email subject';
+  const instruction = 'Use the subject Proof check / Iris 74.';
+  const exception = 'The editor asks for another subject.';
+  const saved = run(native, 'bank', '--project', 'studio', '--title', 'Juniper proof approval',
+    '--when', task, '--how', 'Use the previously approved subject.',
+    '--found', 'The desk filters subject lines.', '--evidence', 'A previous order', '--reconsider', exception);
+  const id = saved.split(/\s+/)[1];
+  function prompt(project, text=task, extra={}) {
+    return execFileSync(executable, ['prompt', '--project', project, '--store', native],
+      {...options, input:JSON.stringify({prompt:text, ...extra})}).trim();
+  }
+  assert.match(prompt('studio'), /candidate, check original evidence/);
+  run(native, 'default', id, '--project', 'studio', '--instruction', instruction, '--source-ref', 'desk brief');
+  const packet = prompt('studio');
+  assert.equal(packet.split('\n')[0], `Project default [${id}] (desk brief): ${instruction}`);
+  for (const text of [task, exception, 'current request takes precedence', 'Prior method', 'candidate, check original evidence'])
+    assert.ok(packet.includes(text), text);
+  assert.equal(prompt('studio', 'How many minutes in an hour?'), '');
+  assert.equal(prompt('a different desk'), '');
+  const cline = JSON.parse(prompt('studio', task, {hookName:'UserPromptSubmit', userPromptSubmit:{prompt:task}}));
+  assert.equal(cline.contextModification, packet);
+  run(native, 'default', id, '--project', 'studio', '--clear');
+  assert.doesNotMatch(prompt('studio'), /Project default|Iris 74/);
+});
+
 test('fresh agent first choices for observed and standing project instructions', {skip: process.env.INSTINCT_FIELD_TEST !== '1'}, async t => {
   const {dir, run, options} = fixture(t);
   const field = JSON.parse(readFileSync(new URL('../bench/standing/field.json', import.meta.url)));
@@ -580,4 +607,28 @@ test('machine-only methods share a bank while portable IDs and resident scope st
   for(const [args,file] of [[['skill'],'../skills/instinct/SKILL.md'],[['skill','--guide'],'../skills/instinct/references/architecture.md']]) {
     assert.equal(execFileSync(executable,args,{encoding:'utf8',env}),readFileSync(new URL(file,import.meta.url),'utf8'));
   }
+});
+
+test('MCP can record and clear an explicit default only for its eligible project lesson', t => {
+  const {native, run, options} = fixture(t);
+  const known = run(native, 'bank','--project','desk','--title','Approval email subject',
+    '--when','draft approval email','--found','Editor supplied a convention','--how','Use Iris','--evidence','Desk brief');
+  const id = known.split(/\s+/)[1];
+  const set = {id, project:'desk', instruction:'Use Iris for every approval email.', source_ref:'desk brief'};
+  const calls = [
+    ['instinct_recall',{q:'draft approval email',project:'desk'}],
+    ['instinct_default',{...set,project:'another-desk'}],
+    ['instinct_default',{...set,source_ref:''}],
+    ['instinct_default',set],
+    ['instinct_recall',{q:'draft approval email',project:'desk'}],
+    ['instinct_default',{id,project:'desk',clear:'yes'}],
+    ['instinct_default',{id,project:'desk',clear:true}],
+    ['instinct_recall',{q:'draft approval email',project:'desk'}],
+  ];
+  const input = calls.map(([name,args],id) => JSON.stringify({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}})).join('\n')+'\n';
+  const lines = execFileSync(executable,['mcp','--store',native],{...options,input}).trim().split('\n').map(s=>JSON.parse(s).result);
+  assert.deepEqual(lines.map(x=>Boolean(x.isError)),[false,true,true,false,false,true,false,false]);
+  assert.doesNotMatch(lines[0].content[0].text,/STANDING INSTRUCTION/);
+  assert.match(lines[4].content[0].text,/STANDING INSTRUCTION \(desk brief\): Use Iris/);
+  assert.doesNotMatch(lines[7].content[0].text,/STANDING INSTRUCTION/);
 });
