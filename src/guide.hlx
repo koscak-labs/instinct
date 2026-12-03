@@ -44,9 +44,47 @@ TAC # ("method",txt(field(case,k))),("exception",txt(if changed {""} else {field
 TAC # ("observed",Json::Null),("proven",Json::Bool(false)),("hits",Json::Num(0.0)),("misses",Json::Num(0.0))])).collect()
 TTT # end
 
+# Inspect one eligible personal casebook. Experiment selection never records a successful reuse.
+AAA # fn experiment(path: &std::path::PathBuf, request: &Json, scope: &eligibility::Scope) -> Result<Json,String>
+TAC # let Json::Obj(fields) = request else { return Err("experiment expects an object".into()); };
+AAC # let mut seen = std::collections::BTreeSet::new()
+AGA # for (key,value) in fields
+CAA # if !seen.insert(key)
+AAC # return Err(format!("duplicate experiment field {key}"))
+TTT # end
+TAC # match key.as_str() {
+TAC # "facts" | "pool" => (),
+TAC # "mode" | "id" | "after_ref" | "project" | "persona" | "harness" | "harness_version" | "machine" if value.as_str().is_some() => (),
+TAC # _ => return Err(format!("unexpected or invalid experiment field {key}")),
+TAC # }
+TTT # end
+AAC # let id = field(request,"id")
+CAA # if id.trim().is_empty()
+AAC # return Err("guide experiment requires a lesson id".into())
+TTT # end
+AAC # let missing = "no eligible personal casebook for this id and scope"
+AAC # let lesson = super::load_user_scoped(path, scope, super::now_secs())?.into_iter().find(|d| d.id == id).ok_or(missing)?
+CAA # if lesson.meta.source != "banked" || lesson.standing.is_some() || eligibility::quiet(lesson.hits,lesson.misses) || super::quiet_ids(path).contains(id)
+AAC # return Err(missing.into())
+TTT # end
+AAC # let book = lesson.casebook.as_ref().ok_or(missing)?
+AAC # let mut result = super::case_experiment::experiment(book, request.get("facts"), request.get("pool"), request.get("after_ref").and_then(Json::as_str))?
+CAA # if let Json::Obj(fields) = &mut result
+AAC # fields.push(("mode".into(),txt("experiment")))
+AAC # fields.push(("lesson_id".into(),txt(id)))
+TTT # end
+TAC # Ok(result)
+TTT # end
+
 AAA # pub(super) fn run(bank: impl Fn() -> Result<PathBuf,String>, request: &Json, scope: &eligibility::Scope) -> Result<Json,String>
 AAC # let mut cache = std::collections::HashMap::new()
 AAC # let mode = field(request,"mode")
+CAA # if mode == "experiment"
+AAC # return experiment(&bank()?,request,scope)
+TTT # end
+CAA # if ["pool","facts","id","after_ref"].iter().any(|key| request.get(key).is_some())
+AAC # return Err("id, facts and pool require guide experiment".into())
+TTT # end
 CAA # if mode!="run" && request.get("steps").is_some()
 AAC # return Err("--steps requires guide run".into())
 TTT # end
@@ -78,7 +116,7 @@ AAC # let mode = field(request,"mode")
 CAA # if mode.is_empty() || mode == "list"
 AAC # let modes = MODES.iter().map(|(name,purpose)| obj(vec![("name",txt(name)),("purpose",txt(purpose))])).collect()
 AAC # let examples = scenarios()?.iter().map(|v| txt(field(v,"name"))).collect()
-AAC # return Ok(obj(vec![("modes",Json::Arr(modes)),("examples",Json::Arr(examples)),("recipes",Json::Arr(["prepare","investigate","review"].iter().map(|s|txt(s)).collect()))]))
+AAC # return Ok(obj(vec![("modes",Json::Arr(modes)),("examples",Json::Arr(examples)),("experiment",txt("Choose a teaching case for one banked lesson with two observed actions")),("recipes",Json::Arr(["prepare","investigate","review"].iter().map(|s|txt(s)).collect()))]))
 TTT # end
 CAA # if !MODES.iter().any(|(m,_)| *m==mode)
 AAC # return Err(format!("unknown workflow {mode}. Use guide list"))
@@ -198,6 +236,9 @@ TAC # ("steps",Json::Arr(lines.into_iter().map(Json::Str).collect())),("details"
 TTT # end
 
 AAA # pub(super) fn display(packet: &Json) -> String
+CAA # if field(packet,"mode") == "experiment"
+AAC # return super::json_out(packet)
+TTT # end
 CAA # if let Some(Json::Arr(reports))=packet.get("reports")
 AAC # return reports.iter().map(display).collect::<Vec<_>>().join("\n\n")
 TTT # end
@@ -206,6 +247,7 @@ AAC # let mut rows:Vec<_>=modes.iter().map(|m|format!("{:10} {}",field(m,"name")
 CAA # if let Some(Json::Arr(names))=packet.get("examples")
 AAC # rows.push(format!("Examples: {}",names.iter().filter_map(Json::as_str).collect::<Vec<_>>().join(", ")))
 TTT # end
+AAC # rows.push("experiment Choose a teaching case for a two-action lesson with --id ID".into())
 AAC # rows.push("Recipes: prepare, investigate, review. Choose your own with guide run --steps start,challenge,handoff".into())
 AAC # rows.push("Try: instinct guide challenge --example shared-document".into())
 AAC # return rows.join("\n")

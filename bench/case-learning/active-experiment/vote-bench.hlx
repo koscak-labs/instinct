@@ -1,0 +1,176 @@
+# Exact vote construction, independent scalar and blocked references [GAMMA-Codon/S].
+TAG # #[allow(dead_code)]
+TAG # #[path = "../../../src/case_learning.rs"]
+TAC # mod case_learning;
+TAG # #[allow(dead_code)]
+TAG # #[derive(Clone, Debug, PartialEq)]
+GCA # enum Json
+GCC # Null
+GCC # Bool(bool)
+GCC # Num(f64)
+GCC # Str(String)
+GCC # Arr(Vec<Json>)
+GCC # Obj(Vec<(String, Json)>)
+TTT # end
+GCA # impl Json
+AAA # fn get(&self, key:&str) -> Option<&Json>
+TAC # let Self::Obj(fields) = self else {return None};
+TAC # fields.iter().find(|(k,_)| k==key).map(|(_,v)|v)
+TTT # end
+AAA # fn as_str(&self) -> Option<&str>
+TAC # match self { Self::Str(s)=>Some(s), _=>None }
+TTT # end
+AAA # fn as_f64(&self) -> Option<f64>
+TAC # match self { Self::Num(n)=>Some(*n), _=>None }
+TTT # end
+TTT # end
+
+TAG # #[allow(dead_code)]
+CGC # mod case_experiment
+TAC # include!("../../../src/case_experiment.rs");
+AAC # use std::hint::black_box
+AAC # use std::time::Instant
+
+# Typed parsing supplies the observed labels. Two switch positions introduce
+# nonnumeric characters; the remaining positions independently choose a digit.
+AAA # fn observed(mask:u16) -> bool
+TAC # let input:String=(0..16).map(|i| match (i, mask & (1<<i)!=0) {
+TAC # (0,false)=>'X', (1,false)=>'Y', (_,false)=>'2', (_,true)=>'1' }).collect();
+TAC # input.parse::<u64>().is_ok()
+TTT # end
+
+AAA # fn direct(rules:&[Rule]) -> Vec<i32>
+TAC # (0..=u16::MAX).map(|input| rules.iter().filter(|r| r.at(input)).count() as i32).collect()
+TTT # end
+
+# All 64 low-input combinations of each block occupy contiguous lanes. When a
+# high bit changes, its precomputed 64-lane contribution changes only by a
+# scalar from the other high bits. Both tables include integer terms only.
+AAA # fn blocked(rules:&[Rule]) -> Vec<i32>
+AAC # const LOW:usize = 6
+AAC # const LANES:usize = 1 << LOW
+AAC # let mut constant=0
+AAC # let mut linear=[0;16]
+AAC # let mut pair=[[0;16];16]
+AGA # for &r in rules
+AAC # let origin=i32::from(r.at(0))
+AAC # constant+=origin
+AGA # for bit in [r.first,r.second].into_iter().filter(|&bit| bit!=0)
+AAC # linear[bit.trailing_zeros() as usize]+=i32::from(r.at(bit))-origin
+TTT # end
+CAA # if r.second!=0
+AAC # let (i,j)=(r.first.trailing_zeros() as usize,r.second.trailing_zeros() as usize)
+AAC # let cross=i32::from(r.at(r.first|r.second))-i32::from(r.at(r.first))-i32::from(r.at(r.second))+origin
+AAC # pair[i][j]+=cross
+AAC # pair[j][i]+=cross
+TTT # end
+TTT # end
+AAC # let mut votes=vec![0;1<<16]
+AAC # votes[0]=constant
+AAC # let mut contributions=[[0;LANES];16-LOW]
+AGA # for hi in LOW..16
+AAC # contributions[hi-LOW][0]=linear[hi]
+TTT # end
+AGA # for low in 1..LANES
+AAC # let bit=low.trailing_zeros() as usize
+AAC # let rest=low & (low-1)
+AAC # votes[low]=votes[rest]+linear[bit]
+AAC # let mut other=rest
+CAA # while other!=0
+AAC # votes[low]+=pair[bit][other.trailing_zeros() as usize]
+AAC # other &= other-1
+TTT # end
+AGA # for hi in LOW..16
+AAC # contributions[hi-LOW][low]=contributions[hi-LOW][rest]+pair[hi][bit]
+TTT # end
+TTT # end
+AGA # for high in 1usize..(1<<(16-LOW))
+AAC # let bit=high.trailing_zeros() as usize
+AAC # let rest=high & (high-1)
+AAC # let mut other=rest
+AAC # let mut offset=0
+CAA # while other!=0
+AAC # offset+=pair[LOW+bit][LOW+other.trailing_zeros() as usize]
+AAC # other &= other-1
+TTT # end
+AAC # let (earlier,later)=votes.split_at_mut(high*LANES)
+AAC # let parent=&earlier[rest*LANES..(rest+1)*LANES]
+AGA # for ((dest, &src), &change) in later[..LANES].iter_mut().zip(parent).zip(&contributions[bit])
+AAC # *dest=src+change+offset
+TTT # end
+TTT # end
+TAC # votes
+TTT # end
+
+# First measured product implementation, frozen so later revisions compare like for like.
+AAA # fn original_quadratic(n: usize, rules: &[Rule]) -> Vec<i32>
+AAC # let mut constant = 0
+AAC # let mut linear = [0;16]
+AAC # let mut pair = [[0;16];16]
+AGA # for &rule in rules
+AAC # let base = i32::from(rule.at(0))
+AAC # constant += base
+CAA # if rule.first != 0
+AAC # let a = rule.first.trailing_zeros() as usize
+AAC # let only_a = i32::from(rule.at(rule.first))
+AAC # linear[a] += only_a - base
+CAA # if rule.second != 0
+AAC # let b = rule.second.trailing_zeros() as usize
+AAC # let only_b = i32::from(rule.at(rule.second))
+AAC # linear[b] += only_b - base
+AAC # pair[b][a] += i32::from(rule.at(rule.first | rule.second)) - only_a - only_b + base
+TTT # end
+TTT # end
+TTT # end
+AAC # let mut votes = vec![constant; 1usize << n]
+AGA # for i in 0..n
+AAC # let high = 1usize << i
+AAC # votes[high] = votes[0] + linear[i]
+AGA # for row in 1..high
+AAC # let rest = row & (row-1)
+AAC # votes[high+row] = votes[high+rest] + votes[row] - votes[rest] + pair[i][row.trailing_zeros() as usize]
+TTT # end
+TTT # end
+TAC # votes
+TTT # end
+
+AAA # fn median(values:&mut [f64]) -> f64
+AAC # values.sort_by(f64::total_cmp)
+TAC # (values[(values.len()-1)/2]+values[values.len()/2])/2.
+TTT # end
+AAA # pub fn run()
+AAC # let observations=[0, u16::MAX, 0x5555, 0xaaaa, 0x3333, 0x0f0f]
+AGA # for labels in [2,6]
+TAC # let data:Vec<_>=observations[..labels].iter().map(|&m|(m,observed(m))).collect();
+TAC # let rules:Vec<_>=family(16).into_iter().filter(|r| data.iter().all(|&(m,y)|r.at(m)==y)).collect();
+AAC # assert!(!rules.is_empty())
+AAC # let expected=direct(&rules)
+AAC # let mut samples=[Vec::new(),Vec::new(),Vec::new(),Vec::new()]
+AAC # let mut ratios=[Vec::new(),Vec::new(),Vec::new()]
+AGA # for trial in 0..16
+AAC # let mut times=[0.;4]
+AGA # for step in 0..4
+AAC # let variant=(trial+step)%4
+AAC # let start=Instant::now()
+TAC # let votes=match variant {0=>direct(black_box(&rules)), 1=>original_quadratic(16,black_box(&rules)), 2=>blocked(black_box(&rules)), _=>votes_on_cube(16,black_box(&rules))};
+AAC # times[variant]=start.elapsed().as_nanos() as f64
+TAC # assert!(black_box(&votes)==&expected,"different vote count: labels={labels} trial={trial} variant={variant}");
+TTT # end
+CAA # if trial>=4
+AGA # for (s,&v) in samples.iter_mut().zip(&times)
+AAC # s.push(v)
+TTT # end
+AGA # for i in 0..3
+AAC # ratios[i].push(times[i]/times[3])
+TTT # end
+TTT # end
+TTT # end
+AAC # let [d,q,b,p]=samples.each_mut().map(|v|median(v))
+AAC # let [rd,rq,rb]=ratios.each_mut().map(|v|median(v))
+TAC # println!("labels={labels} rules={} rows=65536 repeats=12 direct_ns={d:.0} original_ns={q:.0} blocked_ns={b:.0} production_ns={p:.0} direct_over_production={rd:.2} original_over_production={rq:.2} blocked_over_production={rb:.2} all_equal=true",rules.len());
+TTT # end
+TTT # end
+TTT # end
+AAA # fn main()
+TAC # case_experiment::run()
+TTT # end
