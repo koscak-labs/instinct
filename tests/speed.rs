@@ -23,6 +23,7 @@ fn run(s: &Path, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, Stri
     c.args(args)
         .env("INSTINCT_STORE", s)
         .env("HOME", s.parent().unwrap())
+        .env("INSTINCT_FIX", "0")
         .env_remove("INSTINCT_TIMING")
         .env_remove("INSTINCT_TIMING_NOW_MS");
     c.envs(env.iter().copied());
@@ -608,4 +609,26 @@ fn compound_lines_are_classed_by_their_slowest_part_and_waits_are_first_class() 
         text.contains("Do not wait for CI") && text.contains("run_in_background"),
         "{text}"
     );
+}
+
+#[test]
+fn a_slow_foreground_class_is_run_in_the_background_by_the_fix() {
+    let s = store("bgfix");
+    let on = [("INSTINCT_FIX", "1")];
+    for n in 1..=3 {
+        let out = call(&s, n, "cargo test", false, 95_000, &on);
+        assert!(!out.contains("updatedInput"), "run {n}: {out}");
+    }
+    let fourth = call(&s, 4, "cargo test", false, 95_000, &on);
+    assert!(
+        fourth.contains("\"updatedInput\":{\"command\":\"cargo test\",\"run_in_background\":true}"),
+        "{fourth}"
+    );
+    assert!(fourth.contains("Instinct ran this call in the background"), "{fourth}");
+    // already in the background: left alone
+    let bg = call(&s, 5, "cargo test", true, 95_000, &on);
+    assert!(!bg.contains("updatedInput"), "{bg}");
+    // the switch
+    let off = call(&s, 6, "cargo test", false, 95_000, &[("INSTINCT_FIX", "0")]);
+    assert!(!off.contains("updatedInput") && off.contains("usually takes"), "{off}");
 }
