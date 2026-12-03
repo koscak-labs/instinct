@@ -187,6 +187,71 @@ fn bad_confirmation_and_private_fields_do_not_write() {
 // hlx:11
 #[cfg(unix)]
 #[test]
+fn verify_synthetic_fixtures_is_read_only_and_preserves_mismatches() {
+    let f = Fixture::new();
+    let fixture = r#"{"id":"one","check_id":"rule","evidence_origin":"synthetic","expected":"pass","facts":{"a":"same","b":"same"},"scope":{"project":"lab"}}"#;
+    let raw = INPUT.replacen("{", &format!("{{\"fixtures\":[{fixture}],"), 1);
+    let (ok, preview) = f.call(&["preview", "--input", "-"], &raw);
+    assert!(ok, "{preview}");
+    let hash = digest(&preview);
+    assert!(
+        f.call(
+            &[
+                "export",
+                "--input",
+                "-",
+                "--confirm",
+                &hash,
+                "--output",
+                "pack.json"
+            ],
+            &raw
+        )
+        .0
+    );
+    let pack = fs::read_to_string(f.0.join("pack.json")).unwrap();
+    let (ok, out) = f.call(&["verify", "--input", "-"], &pack);
+    assert!(
+        ok && out.contains("matches_supplied_labels") && out.contains("\"promoted\":false"),
+        "{out}"
+    );
+    assert_eq!(fs::read_dir(&f.0).unwrap().count(), 2);
+    let changed = raw.replace("\"expected\":\"pass\"", "\"expected\":\"fail\"");
+    let (_, preview) = f.call(&["preview", "--input", "-"], &changed);
+    let hash = digest(&preview);
+    assert!(
+        f.call(
+            &[
+                "export",
+                "--input",
+                "-",
+                "--confirm",
+                &hash,
+                "--output",
+                "wrong.json"
+            ],
+            &changed
+        )
+        .0
+    );
+    let wrong = fs::read_to_string(f.0.join("wrong.json")).unwrap();
+    let (ok, out) = f.call(&["verify", "--input", "-"], &wrong);
+    assert!(
+        ok && out.contains("fixture_mismatch") && out.contains("\"mismatches\":1"),
+        "{out}"
+    );
+    assert!(
+        !f.call(
+            &["verify", "--input", "-", "--output", "not-written.json"],
+            &wrong
+        )
+        .0
+    );
+    assert!(!f.0.join("not-written.json").exists());
+}
+// hlx:12
+#[cfg(unix)]
+#[test]
 fn symlink_output_cannot_overwrite_existing_file() {
     use std::os::unix::fs::symlink;
     let f = Fixture::new();
