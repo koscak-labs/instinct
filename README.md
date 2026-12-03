@@ -107,6 +107,9 @@ When you are done, run `unset INSTINCT_STORE` so the next commands use your real
 
 Run `instinct guide review --example spreadsheet` to see an agent catch a postal code that lost its leading zeros, draft a lesson and hand the check to the next agent. For your own task, try `instinct guide prepare --q "Check the shared document for a guest"`. To take the interactive guide onto a phone or laptop, run `instinct guidebook > instinct-guidebook.html` and open the file in a browser. The same workflows are available from MCP or as a skill in ordinary chat. [Explore the ten workflows and ten examples](skills/instinct/references/workflows.md)
 
+If the same symptom has led to different fixes, teach the agent which check distinguished them. For example, when a file arrives out of date, the right first move depends on what the recipient actually opened. Try `instinct bank --from builtin:verify-handoff --project handoff`, then `instinct recall --project handoff --q "verify an artifact handoff"`. [Teach an agent from observed cases](skills/instinct/references/case-learning.md)
+
+
 ## What it saves your agents
 
 | | What we measured | Details |
@@ -114,6 +117,7 @@ Run `instinct guide review --example spreadsheet` to see an agent catch a postal
 | Tokens | At 80 lessons, a lookup adds about 280 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 82 times more. | [Memory-file bench](bench/flat-file/README.md) |
 | Lookup time | A warm lookup through the MCP server takes 0.22 ms at 10,000 lessons. A cold CLI call takes about 5 ms at 100 lessons. | [Storage measurements](docs/helix-showcase.md) |
 | Asking you again | With the lesson available, a fresh Codex printed all four badges. With an empty bank, it stopped and asked for the desk note. | [Handoff test](bench/relay/README.md) |
+| Choosing the next check | Three fresh agents faced six routing decisions. Instinct and a written note containing the same examples each scored 6/6 in ten checks. The agent without examples abstained on all six. | [Decisions, checks and answer key](bench/case-learning/receiver-trial.json) |
 | Context per task | Across six first-use tasks, the lessons handed over came to 4,365 bytes, against 13,776 for always including the whole bank. | [First-use replies](bench/first-use/README.md) |
 
 These are small, scripted tests on one machine, and they measure what reaches the agent more than what it does with it. In one run, framing the lesson for the agent made replies slower end to end (9.7 to 13.9 s against 3.0 to 5.2 s unaided), so measure it on your own work. [Transfer experiment](bench/README.md)

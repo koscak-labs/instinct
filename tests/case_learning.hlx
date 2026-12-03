@@ -1,0 +1,289 @@
+# Local acceptance tests for the shipped handoff casebook [GAMMA-Codon/S].
+# The decision oracle below uses only the requested revision and the topology of
+# three independently readable stages. It does not import the training examples.
+TAG # #[allow(dead_code)]
+TAG # #[path = "../src/check/json.rs"]
+TAC # mod json;
+AAC # use json::J
+AAC # use std::collections::BTreeMap
+AAC # use std::fs
+AAC # use std::io::Write
+AAC # use std::path::{Path, PathBuf}
+AAC # use std::process::{Command, Stdio}
+AAC # use std::time::{SystemTime, UNIX_EPOCH}
+
+AAC # const QUERY: &str = "Verify an artifact handoff when a recipient sees an old file or the wrong revision after delivery"
+AAC # const REBUILD: &str = "Locate or rebuild the expected producer artifact before publishing."
+AAC # const PUBLISH: &str = "Publish the verified producer artifact to the intended destination."
+AAC # const TRACE: &str = "Trace the recipient's selected version or read path."
+AAC # const REPORT: &str = "Report the verified recipient read and its revision."
+AAC # const REQUESTED: &[u8] = b"reviewed artifact\x00revision-42\xff"
+AAC # const STALE: &[u8] = b"reviewed artifact\x00revision-41\xff"
+
+TAC # struct Sandbox(PathBuf);
+GCA # impl Sandbox
+AAA # fn new(label: &str) -> Self
+AAC # let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+AAC # let path = std::env::temp_dir().join(format!("instinct-case-{label}-{}-{nonce}", std::process::id()))
+AAC # fs::create_dir(&path).unwrap()
+AAC # let sandbox = Self(path)
+AAC # let result = sandbox.run(&["bank","--from","builtin:verify-handoff","--project","handoff"], None)
+AAC # assert!(result.starts_with("banked "), "{result}")
+TAC # sandbox
+TTT # end
+
+AAA # fn run(&self, args: &[&str], input: Option<&str>) -> String
+AAC # let out = self.output(args, input)
+AAC # assert!(out.status.success(), "{args:?}: {}", String::from_utf8_lossy(&out.stderr))
+TAC # String::from_utf8(out.stdout).unwrap()
+TTT # end
+
+AAA # fn output(&self, args: &[&str], input: Option<&str>) -> std::process::Output
+AAC # let mut cmd = Command::new(env!("CARGO_BIN_EXE_instinct"))
+AGA # for (key, _) in std::env::vars_os()
+CAA # if key.to_string_lossy().starts_with("INSTINCT_")
+AAC # cmd.env_remove(key)
+TTT # end
+TTT # end
+TAC # cmd.args(args).current_dir(&self.0).env("INSTINCT_STORE", self.0.join("bank.hxdb"))
+TAC # .env("INSTINCT_TEAM","0").env("INSTINCT_STARTER","0").stdout(Stdio::piped()).stderr(Stdio::piped());
+AAC # cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+AAC # let mut child = cmd.spawn().unwrap()
+CAA # if let Some(text) = input
+AAC # child.stdin.take().unwrap().write_all(text.as_bytes()).unwrap()
+TTT # end
+TAC # child.wait_with_output().unwrap()
+TTT # end
+TTT # end
+
+GCA # impl Drop for Sandbox
+AAA # fn drop(&mut self)
+AAC # let _ = fs::remove_dir_all(&self.0)
+TTT # end
+TTT # end
+
+AAA # fn field<'a>(object: &'a J, name: &str) -> &'a J
+TAC # let J::Obj(fields) = object else { panic!("expected object, got {object:?}") };
+TAC # &fields.iter().find(|(k,_)| k == name).unwrap_or_else(|| panic!("missing {name} in {object:?}")).1
+TTT # end
+
+AAA # fn string<'a>(object: &'a J, name: &str) -> &'a str
+TAC # match field(object,name) { J::Str(s) => s, other => panic!("expected text at {name}, got {other:?}") }
+TTT # end
+
+AAA # fn experiences(packet: &J) -> &[J]
+TAC # match field(packet,"experiences") { J::Arr(rows) => rows, other => panic!("expected experiences array, got {other:?}") }
+TTT # end
+
+AAA # fn only_lesson(packet: &J) -> &J
+TAC # let [lesson] = experiences(packet) else { panic!("expected exactly one lesson: {packet:?}") };
+TAC # lesson
+TTT # end
+
+# The reader can select an old local revision even after the intended destination
+# has received fresh bytes. Changing its selection is independent of publishing.
+AAA # fn recipient_read(dir: &Path) -> Vec<u8>
+AAC # let selection = fs::read_to_string(dir.join("selected-version")).unwrap()
+TAC # fs::read(dir.join(selection)).unwrap()
+TTT # end
+
+AAA # fn observe(dir: &Path, key: &str) -> bool
+TAC # let bytes = match key {
+TAC # "producer_matches" => fs::read(dir.join("producer.bin")).unwrap(),
+TAC # "destination_matches" => fs::read(dir.join("destination.bin")).unwrap(),
+TAC # "recipient_matches" => recipient_read(dir),
+TAC # key => panic!("unexpected handoff question {key}"),
+TAC # };
+TAC # bytes == REQUESTED
+TTT # end
+
+AAA # fn next_action(sandbox: &Sandbox, dir: &Path) -> String
+AAC # let mut facts = BTreeMap::<String, bool>::new()
+AGA # for _ in 0..=3
+AAC # let mut args = vec!["decide","--q",QUERY,"--project","handoff"]
+TAC # let encoded = format!("{{{}}}", facts.iter().map(|(k,v)| format!("\"{k}\":{v}")).collect::<Vec<_>>().join(","));
+CAA # if !facts.is_empty()
+AAC # args.extend(["--facts", encoded.as_str()])
+TTT # end
+AAC # let out = sandbox.run(&args,None)
+AAC # let packet = json::parse(out.as_bytes()).unwrap()
+TAC # let [lesson] = experiences(&packet) else { panic!("expected one scoped lesson: {out}") };
+AAC # let advice = field(lesson, "case_advice")
+TAC # match string(advice, "status") {
+TAC # "ask" => {
+AAC # let key = string(advice,"key")
+AAC # assert!(!facts.contains_key(key), "repeated check {key}: {out}")
+AAC # facts.insert(key.into(), observe(dir,key))
+TAC # }
+TAC # "candidate_action" => {
+AAC # let action = string(advice,"candidate_action")
+TAC # if action == REPORT { assert_eq!(facts.get("recipient_matches"), Some(&true), "reported delivery without a fresh recipient read: {out}"); }
+TAC # return action.into();
+TAC # }
+TAC # status => panic!("handoff decision returned {status}: {out}"),
+TAC # }
+TTT # end
+TAC # panic!("all three checks answered without an action")
+TTT # end
+
+AAA # fn fixture_succeeds(sandbox: &Sandbox, mask: u8)
+AAC # let dir = sandbox.0.join(format!("handoff-{mask}"))
+AAC # fs::create_dir(&dir).unwrap()
+AAC # let (producer, destination, recipient) = (mask & 4 != 0, mask & 2 != 0, mask & 1 != 0)
+AGA # for (name, matches) in [("producer.bin",producer),("destination.bin",destination),("cached.bin",recipient)]
+AAC # fs::write(dir.join(name), if matches { REQUESTED } else { STALE }).unwrap()
+TTT # end
+AAC # fs::write(dir.join("selected-version"), "cached.bin").unwrap()
+# Calculate the minimal repair sequence independently of all CLI output.
+AAC # let mut expected = Vec::new()
+CAA # if !recipient
+CAA # if !destination
+CAA # if !producer
+AAC # expected.push(REBUILD)
+TTT # end
+AAC # expected.push(PUBLISH)
+TTT # end
+AAC # expected.push(TRACE)
+TTT # end
+AAC # expected.push(REPORT)
+AGA # for recommendation in expected
+# Start a fresh decision after every actual file change, discarding old facts.
+AAC # let action = next_action(sandbox, &dir)
+AAC # assert_eq!(action,recommendation, "wrong next action for initial fixture {mask:03b}")
+TAC # match action.as_str() {
+TAC # REBUILD => fs::write(dir.join("producer.bin"), REQUESTED).unwrap(),
+TAC # PUBLISH => { fs::copy(dir.join("producer.bin"), dir.join("destination.bin")).unwrap(); }
+TAC # TRACE => fs::write(dir.join("selected-version"), "destination.bin").unwrap(),
+TAC # REPORT => assert_eq!(recipient_read(&dir), REQUESTED, "stale bytes reported complete in fixture {mask:03b}"),
+TAC # other => panic!("unknown handoff action {other}"),
+TAC # }
+TTT # end
+AAC # assert_eq!(recipient_read(&dir), REQUESTED, "recipient mismatch in fixture {mask:03b}")
+TTT # end
+
+TAG # #[test]
+AAA # fn shipped_handoff_recovers_the_requested_bytes_in_all_eight_initial_states()
+AAC # let sandbox = Sandbox::new("eight")
+AGA # for mask in 0..8
+AAC # fixture_succeeds(&sandbox, mask)
+TTT # end
+TTT # end
+
+TAG # #[test]
+AAA # fn ordinary_recall_and_prompt_give_the_first_check_only_in_the_right_project()
+AAC # let sandbox = Sandbox::new("scope")
+AAC # let out = sandbox.run(&["decide","--project","handoff","--q",QUERY],None)
+AAC # let packet = json::parse(out.as_bytes()).unwrap()
+TAC # let [lesson] = experiences(&packet) else { panic!("expected one scoped lesson: {out}") };
+AAC # let advice = field(lesson, "case_advice")
+AAC # assert_eq!(string(advice,"status"),"ask")
+AAC # let question = string(advice,"question")
+AAC # let key = string(advice,"key")
+AAC # assert_eq!(key,"recipient_matches")
+TAC # let prompt = format!("{{\"prompt\":\"{QUERY}\",\"session_id\":\"case-learning-scope\"}}");
+AGA # for project in ["unrelated","handoff"]
+AAC # let recall = sandbox.run(&["recall","--project",project,"--q",QUERY],None)
+AAC # let hook = sandbox.run(&["prompt","--format","text","--project",project],Some(&prompt))
+AGA # for text in [recall, hook]
+CAA # if project == "handoff"
+AAC # assert!(text.contains(question) && text.contains(key), "missing initial check: {text}")
+CAC # else
+AAC # assert!(text.trim().is_empty(), "unexpected cross-project advice: {text}")
+TTT # end
+TTT # end
+TTT # end
+AAC # let guide = sandbox.run(&["guide","start","--project","handoff","--q",QUERY],None)
+AAC # assert!(guide.contains(question) && guide.contains(key), "guide missed the initial check: {guide}")
+AAC # let outside = sandbox.run(&["guide","start","--project","unrelated","--q",QUERY],None)
+AAC # assert!(!outside.contains(question), "guide leaked the initial check: {outside}")
+AAC # let unrelated = sandbox.run(&["decide","--project","unrelated","--q",QUERY],None)
+AAC # assert!(experiences(&json::parse(unrelated.as_bytes()).unwrap()).is_empty())
+TTT # end
+
+TAG # #[test]
+AAA # fn lexical_miss_uses_two_observed_facts_only_for_a_unique_scoped_casebook()
+AAC # let sandbox = Sandbox::new("fact-match")
+AAC # let nonsense = "zorpel xyltrium kwezzit"
+TAC # let facts = r#"{"recipient_matches":false,"destination_matches":false}"#;
+TAC # let resolve = |project: &str, observed: &str| {
+TAC # let out = sandbox.run(&["decide","--q",nonsense,"--project",project,"--facts",observed], None);
+TAC # json::parse(out.as_bytes()).unwrap()
+TAC # };
+AAC # assert!(experiences(&resolve("handoff", "{}")).is_empty())
+AAC # assert!(experiences(&resolve("handoff", r#"{"recipient_matches":false}"#)).is_empty())
+AAC # assert!(experiences(&resolve("other-project", facts)).is_empty())
+AAC # let matched = resolve("handoff",facts)
+AAC # let lesson = only_lesson(&matched)
+AAC # assert_eq!(string(field(lesson,"case_advice"),"key"),"producer_matches")
+AAC # let alternate = include_str!("../skills/instinct/references/verify-handoff.json").replacen("Verify delivery at the recipient","Verify a second delivery method",1)
+AAC # let result = sandbox.run(&["bank","--from","-","--project","handoff"],Some(&alternate))
+AAC # assert!(result.starts_with("banked ") && !result.contains(string(lesson,"id")), "{result}")
+AAC # assert!(experiences(&resolve("handoff",facts)).is_empty(), "ambiguous evidence selected a casebook")
+AAC # let empty_store = sandbox.0.join("empty.hxdb")
+AGA # for cmd in ["decide","recall"]
+AAC # let bad = sandbox.output(&[cmd,"--q",nonsense,"--project","handoff","--store",empty_store.to_str().unwrap(),"--facts",r#"{"a":"true"}"#], None)
+AAC # assert!(!bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("Boolean"), "{cmd}: {bad:?}")
+TTT # end
+TTT # end
+
+AAA # fn mcp_call(seq: usize, tool: &str, args: &str) -> String
+TAC # format!(r#"{{"jsonrpc":"2.0","id":{seq},"method":"tools/call","params":{{"name":"{tool}","arguments":{args}}}}}"#)
+TTT # end
+
+AAA # fn tool_text(line: &str, seq: usize) -> String
+AAC # let reply = json::parse(line.as_bytes()).unwrap()
+AAC # assert_eq!(field(&reply,"id"), &J::Num(seq.to_string()))
+AAC # let result = field(&reply,"result")
+AAC # assert_eq!(field(result,"isError"), &J::Bool(false), "{line}")
+TAC # let J::Arr(parts) = field(result,"content") else { panic!("invalid tool content: {line}") };
+TAC # string(&parts[0],"text").into()
+TTT # end
+
+TAG # #[test]
+AAA # fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome()
+AAC # let sandbox = Sandbox::new("case-feedback")
+AAC # let dir = &sandbox.0
+AAC # fs::write(dir.join("producer.bin"), REQUESTED).unwrap()
+AAC # fs::write(dir.join("destination.bin"), STALE).unwrap()
+AAC # fs::write(dir.join("cached.bin"), STALE).unwrap()
+AAC # fs::write(dir.join("archive.bin"), REQUESTED).unwrap()
+AAC # fs::write(dir.join("selected-version"), "cached.bin").unwrap()
+TAC # let facts = format!(r#"{{"producer_matches":{},"destination_matches":{},"recipient_matches":{}}}"#, observe(dir,"producer_matches"),observe(dir,"destination_matches"),observe(dir,"recipient_matches"));
+TAC # let decide = || json::parse(sandbox.run(&["decide","--q",QUERY,"--project","handoff","--facts",&facts],None).as_bytes()).unwrap();
+AAC # let before = decide()
+AAC # let lesson = only_lesson(&before)
+AAC # let id = string(lesson,"id")
+AAC # assert_eq!(string(field(lesson,"case_advice"),"candidate_action"),PUBLISH)
+# Publishing updated the intended file but the recipient remained stale. An
+# independently read archived revision restored the recipient's selected cache.
+AAC # fs::copy(dir.join("producer.bin"),dir.join("destination.bin")).unwrap()
+AAC # assert_eq!(recipient_read(dir), STALE)
+AAC # assert_eq!(fs::read(dir.join("archive.bin")).unwrap(),REQUESTED)
+AAC # fs::copy(dir.join("archive.bin"),dir.join("cached.bin")).unwrap()
+AAC # assert_eq!(recipient_read(dir), REQUESTED)
+AAC # let actual = "Restore the confirmed archived revision into the recipient cache."
+AAC # let outcome = "observed-local-archive"
+TAC # let feedback = format!(r#"{{"id":"{id}","project":"handoff","paid_off":false,"outcome_id":"{outcome}","note":"Recipient stayed stale after publish; restoring its cache returned the requested bytes.","case":{{"facts":{facts},"action":"{actual}"}}}}"#);
+TAC # let recall = format!(r#"{{"project":"handoff","q":"{QUERY}","facts":{facts}}}"#);
+# All five calls share one running MCP server, including its initial recall cache.
+TAC # let requests = [mcp_call(1,"instinct_recall",&recall),mcp_call(2,"instinct_feedback",&feedback),mcp_call(3,"instinct_recall",&recall),mcp_call(4,"instinct_feedback",&feedback),mcp_call(5,"instinct_recall",&recall)].join("\n") + "\n";
+AAC # let output = sandbox.run(&["mcp"],Some(&requests))
+AAC # let replies: Vec<_> = output.lines().enumerate().map(|(i,line)| tool_text(line, i+1)).collect()
+TAC # let [prior,saved,after,retry,again] = replies.as_slice() else { panic!("unexpected MCP replies: {output}") };
+AAC # assert!(prior.contains(PUBLISH), "{prior}")
+AAC # assert!(saved.contains("miss and observation recorded"), "{saved}")
+AAC # assert!(retry.contains("already recorded"), "{retry}")
+AAC # let cli_recall = sandbox.run(&["recall","--project","handoff","--q",QUERY,"--facts",&facts],None)
+AGA # for response in [after,again,&cli_recall]
+AAC # assert!(response.contains("different actions for identical facts") && response.contains(outcome), "{response}")
+TTT # end
+AAC # let packet = decide()
+AAC # let lesson = only_lesson(&packet)
+AAC # assert_eq!(field(lesson,"misses"), &J::Num("1".into()))
+AAC # assert_eq!(field(lesson,"hits"), &J::Num("0".into()))
+AAC # let advice = field(lesson,"case_advice")
+AAC # assert_eq!(string(advice,"status"),"conflict")
+AAC # assert_eq!(field(advice,"distinct_cases"), &J::Num("2".into()))
+AAC # assert_eq!(field(advice,"conflicting_refs"), &J::Arr(vec![J::Str("file-handoff-5".into()),J::Str(outcome.into())]))
+AAC # assert_eq!(field(advice,"actions"), &J::Arr(vec![J::Str(PUBLISH.into()),J::Str(actual.into())]))
+TTT # end

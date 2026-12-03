@@ -663,3 +663,86 @@ fn online_when_current_says_up_to_date() {
     assert!(out.contains(&format!("latest release is {}: up to date", env!("CARGO_PKG_VERSION"))), "{out}");
     assert!(!out.contains("the latest release is"), "{out}");
 }
+
+/// `doctor --fix` with no `claude` or `codex` on PATH, so it takes the file-writing routes and never reaches the network.
+fn fix(m: &Machine, extra: &[&str]) -> (i32, String) {
+    let nothing = m.root.join("emptybin");
+    std::fs::create_dir_all(&nothing).unwrap();
+    let mut a = vec!["doctor", "--fix"];
+    a.extend_from_slice(extra);
+    let mut c = m.cmd(&a);
+    c.env("PATH", &nothing);
+    let o = c.output().unwrap();
+    (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned())
+}
+
+#[test]
+fn fix_adds_the_starter_tripwires_once_and_a_second_run_changes_nothing() {
+    let m = Machine::new("fixstarter");
+    let b = m.cmd(&["bank", "--title", "One", "--when", "w", "--found", "f", "--how", "h", "--evidence", "e"]).output().unwrap();
+    assert!(b.status.success());
+    let (_, plain, _) = m.doctor(&[]);
+    assert!(plain.contains("none of the starter tripwires"), "{plain}");
+    let (code, out) = fix(&m, &[]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("fix: add the starter tripwires to the bank ($ instinct starter --apply)"), "{out}");
+    assert!(out.contains("    done"), "{out}");
+    assert!(!out.contains("none of the starter tripwires"), "the report after the fix reads the new bank: {out}");
+    let before = m.snapshot();
+    let (code, again) = fix(&m, &[]);
+    assert_eq!(code, 0, "{again}");
+    assert!(again.contains("fix: nothing to fix"), "{again}");
+    assert!(!again.contains("$ instinct"), "{again}");
+    assert_eq!(m.snapshot(), before, "a second --fix must not change any file");
+}
+
+#[test]
+fn fix_connects_claude_code_to_the_project_and_a_second_run_changes_nothing() {
+    let m = Machine::new("fixclaude");
+    m.dir(".claude");
+    let (code, out) = fix(&m, &[]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("fix: connect Claude Code (plugins at project scope) ($ instinct connect claude)"), "{out}");
+    let local = std::fs::read_to_string(m.root.join(".claude").join("settings.local.json")).unwrap();
+    assert!(local.contains("instinct guard") && local.contains("instinct prompt"), "{local}");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project hook)"), "{out}");
+    let before = m.snapshot();
+    let (_, again) = fix(&m, &[]);
+    assert!(again.contains("fix: nothing to fix"), "{again}");
+    assert_eq!(m.snapshot(), before);
+}
+
+#[test]
+fn a_plugin_installed_at_project_scope_counts_as_on() {
+    let m = Machine::new("projplugin");
+    m.dir(".claude");
+    std::fs::create_dir_all(m.root.join(".claude")).unwrap();
+    std::fs::write(
+        m.root.join(".claude").join("settings.local.json"),
+        "{\"enabledPlugins\":{\"instinct@koscak-labs\":true,\"instinct-autorecall@koscak-labs\":true}}",
+    )
+    .unwrap();
+    let (_, out, _) = m.doctor(&[]);
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "automatic lookup").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "MCP server").contains("on"), "{out}");
+    let (_, out) = fix(&m, &[]);
+    assert!(!out.contains("connect Claude Code"), "already connected: {out}");
+}
+
+#[test]
+fn fix_leaves_an_unreadable_config_to_a_human() {
+    let m = Machine::new("fixbad");
+    m.put(".claude/settings.json", "{not json");
+    let (code, out) = fix(&m, &[]);
+    assert_eq!(code, 0, "{out}");
+    assert!(!out.contains("connect Claude Code"), "{out}");
+    assert!(out.contains("unreadable"), "{out}");
+}
+
+#[test]
+fn doctor_help_lists_fix() {
+    let m = Machine::new("fixhelp");
+    let o = m.cmd(&["--help"]).output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("doctor [--json] [--online] [--store PATH] [--fix]"));
+}

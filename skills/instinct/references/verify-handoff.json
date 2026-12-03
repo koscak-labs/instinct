@@ -1,0 +1,102 @@
+{
+  "title": "Verify delivery at the recipient",
+  "when": "Verify an artifact handoff when a recipient sees an old file or the wrong revision after delivery",
+  "found": "Producer, destination and recipient can return different revisions. A recipient read establishes what arrived.",
+  "how": "Compare the requested revision at the relevant point before changing an artifact or its delivery path.",
+  "evidence": "Eight reproducible local file-handoff fixtures vary the bytes read at producer, destination and recipient. Each candidate repair is checked by a fresh recipient read.",
+  "reconsider": "Use for a named revision and a readable recipient path. If access or permission to change a destination is missing, report that constraint.",
+  "tags": "artifact handoff;stale export;verify delivery;wrong revision",
+  "cases": {
+    "checks": [
+      {
+        "key": "producer_matches",
+        "question": "Does the producer's artifact contain the requested revision?",
+        "cost": 1
+      },
+      {
+        "key": "destination_matches",
+        "question": "Does a fresh read of the intended destination return the requested revision?",
+        "cost": 1
+      },
+      {
+        "key": "recipient_matches",
+        "question": "Does a fresh read through the recipient's actual path return the requested revision?",
+        "cost": 1
+      }
+    ],
+    "examples": [
+      {
+        "ref": "file-handoff-1",
+        "facts": {
+          "producer_matches": false,
+          "destination_matches": false,
+          "recipient_matches": false
+        },
+        "action": "Locate or rebuild the expected producer artifact before publishing."
+      },
+      {
+        "ref": "file-handoff-2",
+        "facts": {
+          "producer_matches": false,
+          "destination_matches": false,
+          "recipient_matches": true
+        },
+        "action": "Report the verified recipient read and its revision."
+      },
+      {
+        "ref": "file-handoff-3",
+        "facts": {
+          "producer_matches": false,
+          "destination_matches": true,
+          "recipient_matches": false
+        },
+        "action": "Trace the recipient's selected version or read path."
+      },
+      {
+        "ref": "file-handoff-4",
+        "facts": {
+          "producer_matches": false,
+          "destination_matches": true,
+          "recipient_matches": true
+        },
+        "action": "Report the verified recipient read and its revision."
+      },
+      {
+        "ref": "file-handoff-5",
+        "facts": {
+          "producer_matches": true,
+          "destination_matches": false,
+          "recipient_matches": false
+        },
+        "action": "Publish the verified producer artifact to the intended destination."
+      },
+      {
+        "ref": "file-handoff-6",
+        "facts": {
+          "producer_matches": true,
+          "destination_matches": false,
+          "recipient_matches": true
+        },
+        "action": "Report the verified recipient read and its revision."
+      },
+      {
+        "ref": "file-handoff-7",
+        "facts": {
+          "producer_matches": true,
+          "destination_matches": true,
+          "recipient_matches": false
+        },
+        "action": "Trace the recipient's selected version or read path."
+      },
+      {
+        "ref": "file-handoff-8",
+        "facts": {
+          "producer_matches": true,
+          "destination_matches": true,
+          "recipient_matches": true
+        },
+        "action": "Report the verified recipient read and its revision."
+      }
+    ]
+  }
+}
