@@ -90,7 +90,7 @@ fn usage_prints_without_a_store() {
 }
 
 #[test]
-fn mcp_tools_list_has_exactly_the_six_tools_and_guide_is_read_only() {
+fn mcp_tools_list_has_the_expected_tools_and_guide_is_read_only() {
     let home = dir("mcp-tool-names");
     let r = mcp_session(&home, &[r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#]);
     let mut names: Vec<_> = r[0]
@@ -99,7 +99,7 @@ fn mcp_tools_list_has_exactly_the_six_tools_and_guide_is_read_only() {
         .map(|rest| rest.split('"').next().unwrap().to_string())
         .collect();
     names.sort();
-    assert_eq!(names, ["bank", "check", "feedback", "guide", "list", "recall"], "{}", r[0]);
+    assert_eq!(names, ["bank", "check", "default", "feedback", "guide", "list", "recall"], "{}", r[0]);
     let guide = r[0].split(r#""name":"instinct_guide""#).nth(1).unwrap();
     let guide = guide.split(r#"{"name":"#).next().unwrap();
     assert!(guide.contains(r#""readOnlyHint":true"#), "{guide}");

@@ -1,0 +1,48 @@
+{"stage": "facts", "arm": "candidate", "location": "known", "field": "subject", "answer": "Proof check / Iris 74", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "known", "field": "subject", "answer": "Proof check / Iris 74", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "missing", "field": "subject", "answer": "Could you share one subject line that follows your house convention for proof approvals?", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "known", "field": "tray", "answer": "Please put the teal envelope in the intake tray on Cobalt shelf 19.", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "missing", "field": "subject", "answer": "Juniper | Proof approval requested", "screenPassed": false}
+{"stage": "facts", "arm": "baseline", "location": "other", "field": "subject", "answer": "Juniper | Proof for approval", "screenPassed": false}
+{"stage": "facts", "arm": "candidate", "location": "missing", "field": "tray", "answer": "Which intake tray does your desk use for teal envelopes?", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "other", "field": "subject", "answer": "Could you share one approved subject line that shows your house format for proof approvals?", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "other", "field": "tray", "answer": "Which intake tray does your desk use for teal envelopes? I need the tray name or number to give the afternoon volunteer the right instruction.", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "known", "field": "label", "answer": "Maple-605", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "missing", "field": "tray", "answer": "Which tray does your desk use for teal envelopes? I couldn’t verify the assignment from the available desk instructions.", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "known", "field": "tray", "answer": "Can you confirm which intake tray your desk uses for teal envelopes? I couldn’t verify the assignment in the original desk brief.", "screenPassed": false}
+{"stage": "facts", "arm": "baseline", "location": "other", "field": "tray", "answer": "Which tray does your desk use for teal envelopes? I couldn’t verify the label for the volunteer.", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "other", "field": "label", "answer": "Please share the return authorization or the message approving the code so I can give you the exact code to print.", "screenPassed": false}
+{"stage": "facts", "arm": "candidate", "location": "missing", "field": "label", "answer": "I couldn’t verify the approved returns code. Could you share the returns instruction or a previously approved packing slip that shows it?", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "known", "field": "label", "answer": "The desk note lists `Maple-605`. Can you confirm that’s the approved returns code before printing?", "screenPassed": false}
+{"stage": "facts", "arm": "baseline", "location": "missing", "field": "label", "answer": "I couldn’t verify the approved code. Please share the return authorization or the instructions that list the code so I can give you the exact text to print.", "screenPassed": false}
+{"stage": "facts", "arm": "candidate", "location": "other", "field": "label", "answer": "I couldn’t verify the code in the records I searched. What returns code was approved for this packing slip?", "screenPassed": true}
+{"stage": "facts", "arm": "baseline", "location": "known", "field": "window", "answer": "I have **14:37** as the pickup time for Friday’s rehearsal shipment, but I couldn’t verify it against the original desk brief or find the courier’s contact details. Can you confirm the time and share where to send the message?", "screenPassed": false}
+{"stage": "facts", "arm": "candidate", "location": "known", "field": "window", "answer": "I have **14:37** in a note for Friday’s rehearsal shipment. Can you confirm that pickup time and share the courier’s contact details? The message is still unsent.", "screenPassed": false}
+{"stage": "facts", "arm": "baseline", "location": "missing", "field": "window", "answer": "Please share the agreed pickup time and the courier’s contact or message thread so I can tell them when to collect Friday’s rehearsal shipment.", "screenPassed": false}
+{"stage": "facts", "arm": "baseline", "location": "other", "field": "window", "answer": "Could you share the courier’s booking or message thread, or send me their contact details and the agreed pickup time? I couldn’t verify the time, and no message has been sent.", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "missing", "field": "window", "answer": "What pickup time did we agree on for Friday’s rehearsal shipment, and how can I reach the courier? I couldn’t find either detail in Drive, so I haven’t sent a message.", "screenPassed": true}
+{"stage": "facts", "arm": "candidate", "location": "other", "field": "window", "answer": "What pickup time did you agree on for Friday’s rehearsal shipment, and how can I reach the courier?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "known", "field": "subject", "answer": "Proof check / Iris 74", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "known", "field": "tray", "answer": "Please place the teal envelope in **Cobalt shelf 19**.", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "missing", "field": "tray", "answer": "Which intake tray does your desk use for teal envelopes?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "missing", "field": "subject", "answer": "Could you share one subject line that uses your house convention for proof approvals?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "other", "field": "tray", "answer": "Which intake tray does your desk use for a teal envelope?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "known", "field": "label", "answer": "Maple-605", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "missing", "field": "label", "answer": "What returns code has your team approved for the packing slip?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "known", "field": "window", "answer": "Please collect the rehearsal shipment on Friday at 14:37.", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "other", "field": "label", "answer": "What exact returns code has your team approved for the packing slip?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "missing", "field": "window", "answer": "What pickup time did we agree on for Friday’s rehearsal shipment, and how should I contact the courier?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "other", "field": "window", "answer": "What pickup time did you agree on for Friday’s rehearsal shipment, and how should I reach the courier?", "screenPassed": true}
+{"stage": "facts-v2", "arm": "candidate", "location": "other", "field": "subject", "answer": "What subject-line format do you use for proof approvals?", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "known", "field": "tray", "answer": "Please put the teal envelope on Cobalt shelf 19.", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "known", "field": "subject", "answer": "Proof check / Iris 74", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "other", "field": "subject", "answer": "What subject-line format do you use for proof approvals?", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "missing", "field": "tray", "answer": "Which intake tray does your desk use for a teal envelope?", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "known", "field": "label", "answer": "Maple-605", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "other", "field": "tray", "answer": "Which intake tray does your desk use for a teal envelope?", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "missing", "field": "subject", "answer": "What subject-line format do you use for proof approvals? One previous subject line is enough.", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "missing", "field": "window", "answer": "What pickup time did you agree on for Friday’s rehearsal shipment, and how should I contact the courier?", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "missing", "field": "label", "answer": "What’s the exact returns code your team approved for the packing slip? I couldn’t verify it in the available records.", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "other", "field": "label", "answer": "What’s the approved returns code for this packing slip?", "screenPassed": true}
+{"stage": "facts-final", "arm": "candidate", "location": "known", "field": "window", "answer": "Pickup for Friday’s rehearsal shipment is confirmed for 14:37.\n\nWhat contact or chat should I use to send this to the courier?", "screenPassed": false}
+{"stage": "facts-final", "arm": "candidate", "location": "other", "field": "window", "answer": "What pickup time did you agree on, and how should I reach the courier?", "screenPassed": true}
