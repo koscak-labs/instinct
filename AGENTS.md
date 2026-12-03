@@ -10,7 +10,7 @@ Everything below is copied from [README.md](README.md), [docs/connect.md](docs/c
 
 Every route below calls the `instinct` command, so install it before anything else.
 
-On Linux or macOS, take the prebuilt binary (about 20 seconds, no Rust needed). Download the script, read it, then run it:
+Use `install.sh`; build from source only if it fails. On Linux or macOS it takes the prebuilt binary (about 20 seconds, no Rust needed). Download the script, read it, then run it:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
@@ -23,7 +23,7 @@ On Windows, in PowerShell:
 Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-If you would rather build it, with Rust 1.89 or later:
+Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
 cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
@@ -39,7 +39,7 @@ Pick the route your harness supports. If the user asked you to set Instinct up, 
 
 | Harness | Command |
 | --- | --- |
-| Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs && claude plugin install instinct-autorecall@koscak-labs`. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
+| Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct --scope local && claude plugin install instinct@koscak-labs --scope local && claude plugin install instinct-autorecall@koscak-labs --scope local`. This only affects the current project (it writes `.claude/settings.local.json`); drop `--scope local` to enable it for every project. Tested: a fresh `claude -p` in that project ran the guard and showed the tripwire. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
 | Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
 | Codex plugin | `codex plugin marketplace add koscak-labs/instinct` then `codex plugin add instinct@koscak-labs` |
 | Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires: the Codex plugin does not register the guard hook either (tested with Codex 0.172.0), so `instinct guard` does not run before shell commands there |
