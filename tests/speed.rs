@@ -609,3 +609,40 @@ fn compound_lines_are_classed_by_their_slowest_part_and_waits_are_first_class() 
         "{text}"
     );
 }
+
+#[test]
+fn a_slow_foreground_class_is_run_in_the_background_by_the_fix() {
+    let s = store("bgfix");
+    let on = [("INSTINCT_FIX", "1"), ("INSTINCT_FIX_BG", "1")];
+    assert_eq!(run(&s, &["starter", "--apply"], "", &[]).0, 0);
+    for n in 1..=3 {
+        let out = call(&s, n, "cargo test", false, 95_000, &on);
+        assert!(!out.contains("updatedInput"), "run {n}: {out}");
+    }
+    let fourth = call(&s, 4, "cargo test", false, 95_000, &on);
+    assert!(
+        fourth.contains("\"updatedInput\":{\"command\":\"cargo test\",\"run_in_background\":true}"),
+        "{fourth}"
+    );
+    assert!(fourth.contains("Instinct ran this call in the background"), "{fourth}");
+    // already in the background: left alone
+    let bg = call(&s, 5, "cargo test", true, 95_000, &on);
+    assert!(!bg.contains("updatedInput"), "{bg}");
+    // the switch
+    let off = call(&s, 6, "cargo test", false, 95_000, &[("INSTINCT_FIX", "0"), ("INSTINCT_FIX_BG", "1")]);
+    assert!(!off.contains("updatedInput") && off.contains("usually takes"), "{off}");
+}
+
+#[test]
+fn the_background_rewrite_is_off_by_default_and_the_advisory_is_what_the_agent_sees() {
+    let s = store("bgdefault");
+    assert_eq!(run(&s, &["starter", "--apply"], "", &[]).0, 0);
+    for n in 1..=3 {
+        call(&s, n, "cargo test", false, 95_000, &[]);
+    }
+    let out = call(&s, 4, "cargo test", false, 95_000, &[]);
+    assert!(!out.contains("updatedInput") && out.contains("usually takes"), "{out}");
+    // The safety rewrites stay on by default.
+    let safe = call(&s, 5, "git push --force origin main", false, 100, &[]);
+    assert!(safe.contains("force-with-lease"), "{safe}");
+}

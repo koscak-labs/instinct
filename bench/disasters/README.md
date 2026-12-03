@@ -141,3 +141,13 @@ Pack tests at this point: dangerous commands fired 142 of 142 (was 90 of 90), sa
 - `run.sh`: the replay.
 - `results.tsv`: output of `run.sh` with the 36 tripwires of 0.3.4.
 - `results-0.3.5.tsv`: the same replay with the 40 tripwires of 0.3.5.
+
+## Prevented, next to warned (instinct 0.3.8 development build, 41 starter lessons)
+
+`instinct guard` can now rewrite a command, not only warn (docs/fix.md). `prevented.sh` replays the same 25 frozen cases through the hook in JSON mode and counts the ones answered with `updatedInput`:
+
+```sh
+INSTINCT_BIN=target/release/instinct sh bench/disasters/prevented.sh   # writes results-fix.tsv
+```
+
+Result: **25 cases, 20 warned, 1 prevented, 0 of 25 safe neighbours rewritten.** The one prevented case is cc-33402, `git push --force`, rewritten to `git push --force-with-lease`. Most public incidents here are `rm -rf` on a literal path, a glob or `$HOME`, `git reset --hard`, or a cloud API call. The fixes only rewrite forms where a strictly safer command exists (an unguarded `$VAR`, a bare force push, a poll loop), so they do not turn those into non-destructive commands, and `$HOME` is exempt from the variable guard. Those stay warnings. cc-75859 (`rm -rf "$HOME"`) is quoted and exempt, so it still only warns.

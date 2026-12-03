@@ -149,7 +149,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
-An empty bank has nothing to say, so the hooks add the 43 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
+An empty bank has nothing to say, so the hooks add the 44 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
 
 ## Team memory
 
@@ -320,7 +320,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
 | `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
-| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. `--json`, `--store PATH`. |
+| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. It also flags another `instinct` on PATH that is older or newer than the one running (it reads their `--version`); `--online` adds one request to GitHub for the latest release. `--json`, `--online`, `--store PATH`. |
 | `instinct audit CLAUDE.md` | Grade a memory file: tokens it adds to every prompt, and what Instinct would add instead. `--share`, `--json`, `--k N`. |
 | `instinct import CLAUDE.md --apply` | Turn each rule in a memory file into a lesson. Without `--apply` it only shows what it would save. Running it twice adds nothing new. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |

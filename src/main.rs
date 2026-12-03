@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod connect;
 mod waits;
 mod brief;
 mod brief_action;
@@ -35,6 +36,7 @@ mod rehearsal;
 mod trust;
 mod check;
 mod tripwire;
+mod fix;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -2961,8 +2963,11 @@ everyday
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
+  connect codex [--trust] | connect claude [--user]
+                           wire the hooks: Codex hooks.json (--trust: trust only those), or the Claude Code
+                           plugins at project scope (--user: every project)
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
-  doctor [--json] [--store PATH]
+  doctor [--json] [--online] [--store PATH]
   doctor --waits [--min-age MIN] [--fix]
                            find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
                            match themselves; --fix stops them (your user only; Linux)
@@ -2980,6 +2985,7 @@ everyday
                            what your agent got wrong in the last 30 days and what Instinct would have caught;
                            reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
+  fix --dry-run COMMAND
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
@@ -3060,6 +3066,9 @@ fn run(argv: &[String]) -> Result<(), String> {
         }
         return demo::run(argv.get(1).map(String::as_str));
     }
+    if cmd == "connect" {
+        return connect::run(&argv[1..]);
+    }
     if cmd == "codex-trust" {
         return codex_trust::run(&argv[1..]);
     }
@@ -3081,6 +3090,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
             _ => Err("usage: instinct team init".into()),
         };
+    }
+    if cmd == "fix" {
+        return fix::run(&argv[1..]);
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);

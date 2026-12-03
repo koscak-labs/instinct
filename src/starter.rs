@@ -323,6 +323,51 @@ pub fn guard_pick(
     best.map(|(i, _)| all[i].clone())
 }
 
+
+// ---------------------------------------------------------------- fixes for `instinct guard`
+
+/// The `fix:<rule>` names a tag string carries.
+fn fix_tags(tags: &str) -> Vec<String> {
+    tags.split(';').filter_map(|t| t.trim().strip_prefix("fix:")).map(str::to_owned).collect()
+}
+
+/// The fix rules that are on for this bank: those whose pack lesson is in the bank and still deliverable (not
+/// retracted, quiet or out of scope). A bank without the starter lessons gets no rewrites, like it gets no
+/// tripwires; `instinct starter --apply` adds them.
+pub fn fix_rules_on(path: &PathBuf, scope: &eligibility::Scope) -> HashSet<String> {
+    let mut on = HashSet::new();
+    let Ok(lessons) = pack() else { return on };
+    let Ok(plain) = load_plain(path) else { return on };
+    let present: HashSet<String> = plain.into_iter().map(|d| d.id).collect();
+    let now = now_secs();
+    let live = load_scoped_for_cmd(path, scope, now).unwrap_or_default();
+    let quiet = quiet_ids(path);
+    for l in lessons {
+        let rules = fix_tags(&l.tags);
+        let Ok(id) = bank_id(&l) else { continue };
+        if rules.is_empty() || !present.contains(&id) {
+            continue;
+        }
+        let ok = live.iter().find(|d| d.id == id).is_some_and(|d| {
+            eligibility::eligible(&d.meta, scope, now, None, d.hits, quiet.contains(&d.id)).is_ok()
+                && !eligibility::quiet(d.hits, d.misses)
+        });
+        if ok {
+            on.extend(rules);
+        }
+    }
+    on
+}
+
+/// The pack lesson id that carries a fix rule, for the "Instinct rewrote" line.
+pub fn fix_lesson(rule: &str) -> String {
+    pack()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|l| fix_tags(&l.tags).iter().any(|r| r == rule))
+        .map(|l| l.pack_id)
+        .unwrap_or_default()
+}
 // ---------------------------------------------------------------- for `instinct scan`
 
 /// The pack as (id, title, tags) triples, for matching past commands against the tripwires. Empty if the pack is unreadable.
