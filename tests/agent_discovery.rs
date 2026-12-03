@@ -118,3 +118,16 @@ fn the_three_readmes_carry_the_same_install_and_connect_commands_in_the_same_ord
     }
     assert!(read("AGENTS.md").lines().take(4).any(|l| l.contains("run the install and connect commands below, including the hooks")), "AGENTS.md first lines");
 }
+
+#[test]
+fn the_consent_line_is_the_same_in_readme_agents_llms_and_the_fresh_agent_test() {
+    let line = "Set up Instinct from github.com/koscak-labs/instinct, including its hooks.";
+    for file in ["README.md", "AGENTS.md", "llms.txt", "docs/llms.txt"] {
+        assert!(read(file).contains(line), "{file} lacks the consent line");
+    }
+    // the test script reads the line from the README quickstart instead of carrying its own copy
+    let script = read("tools/fresh-agent-test.sh");
+    assert!(script.contains("README.md") && !script.contains("Set up https://"), "fresh-agent-test.sh must take its prompt from the README");
+    // AGENTS.md keeps its rule for requests that do not include the hooks
+    assert!(read("AGENTS.md").contains("otherwise ask once"));
+}
