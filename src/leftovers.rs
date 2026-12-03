@@ -73,6 +73,18 @@ pub fn in_service(cgroup: &str) -> bool {
     cgroup.lines().any(|l| l.rsplit(':').next().unwrap_or("").split('/').any(|c| c.ends_with(".service") && !c.starts_with("user@")))
 }
 
+/// The `.service` units named in a cgroup file (the user manager itself excluded).
+fn service_units(cgroup: &str) -> Vec<&str> {
+    cgroup.lines().flat_map(|l| l.rsplit(':').next().unwrap_or("").split('/')).filter(|c| c.ends_with(".service") && !c.starts_with("user@")).collect()
+}
+
+/// True when the process is in a service the caller is NOT part of. When the caller itself runs inside a service (a CI
+/// runner's job, a systemd-run unit), orphans left in that same unit are the caller's own leftovers, not another service's.
+pub fn in_foreign_service(cgroup: &str, own_cgroup: &str) -> bool {
+    let own = service_units(own_cgroup);
+    service_units(cgroup).iter().any(|u| !own.contains(u))
+}
+
 #[cfg(target_os = "linux")]
 fn git(dir: &Path, args: &[&str]) -> Option<(bool, String)> {
     let o = std::process::Command::new("git").arg("-C").arg(dir).args(args).stdin(std::process::Stdio::null()).output().ok()?;
@@ -180,6 +192,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             }
         }
         // (b) orphaned leftovers
+        let own_cg = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
         let systemd_user: Vec<u32> = waits::linux::mine_all().iter().filter(|p| p.args.first().is_some_and(|a| a.ends_with("/systemd") || a == "systemd") && p.args.iter().any(|a| a == "--user")).map(|p| p.pid).collect();
         for p in &procs {
             if safe.contains(&p.pid) || covered.contains(&p.pid) || p.tty != 0 {
@@ -193,7 +206,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
                 continue;
             }
             let cg = fs::read_to_string(format!("/proc/{}/cgroup", p.pid)).unwrap_or_default();
-            if cg.is_empty() || in_service(&cg) {
+            if cg.is_empty() || in_foreign_service(&cg, &own_cg) {
                 continue;
             }
             let Some(shape) = leftover_shape(&p.args, &home) else { continue };
@@ -266,6 +279,10 @@ mod tests {
         assert!(in_service("0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-foo@autostart.service\n"));
         assert!(!in_service("0::/user.slice/user-1000.slice/user@1000.service/app.slice/ptyxis-spawn-1.scope\n"));
         assert!(!in_service("0::/user.slice/user-1000.slice/session-3.scope\n"));
+        let ci = "0::/system.slice/hosted-compute-agent.service\n";
+        assert!(in_foreign_service(ci, "0::/user.slice/user-1000.slice/session-3.scope\n"), "another service's process stays exempt");
+        assert!(!in_foreign_service(ci, ci), "orphans in the caller's own service are the caller's leftovers");
+        assert!(in_foreign_service("0::/system.slice/nginx.service\n", ci));
     }
 }
 
