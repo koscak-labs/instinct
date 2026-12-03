@@ -688,7 +688,7 @@ fn waiting_counts_the_three_classes_and_times_what_it_can() {
     assert!(out.contains("\"id\":\"wait-pid-from-pgrep\",\"count\":1,\"measured\":0,\"measured_background\":0,\"seconds\":0,\"longest_seconds\":0"), "{out}");
     // the pgrep loop has no deadline either, so it is in this class too, with the background loop (3600 s, ended
     // by its notice) and the Codex loop (30 s)
-    assert!(out.contains("\"id\":\"wait-unbounded-poll\",\"count\":3,\"measured\":3,\"measured_background\":1,\"seconds\":4230,\"longest_seconds\":3600"), "{out}");
+    assert!(out.contains("\"id\":\"wait-no-deadline\",\"count\":3,\"measured\":3,\"measured_background\":1,\"seconds\":4230,\"longest_seconds\":3600"), "{out}");
     // each command once, whatever its class: 4 commands, 3 timed, 600 + 3600 + 30 s
     assert!(out.contains("\"total\":{\"count\":4,\"measured\":3,\"measured_background\":1,\"seconds\":4230,\"longest_seconds\":3600}"), "{out}");
     assert!(out.contains("\"measured_as\":\"floor"), "{out}");

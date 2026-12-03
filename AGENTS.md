@@ -86,7 +86,7 @@ Write `--when` in the words someone would use when the problem comes back. Then 
 
 - `instinct guard` runs before a shell command (PreToolUse in Claude Code and Codex). If a saved lesson is about that command, you get it as a warning. It never blocks or rewrites the command, and it stays silent when nothing fits.
 - `instinct prompt` runs on each user prompt. It adds at most one lesson, never the same one twice in a session. If the user corrects you, it asks you once to save the rule with `instinct bank`.
-- The first time a hook meets a bank that does not exist yet, it saves 44 starter tripwires (`rm -rf` on an empty variable, `git push --force`, `DROP TABLE` and similar) and tells you once. `INSTINCT_STARTER=0` skips this and `INSTINCT_CORRECTIONS=0` turns off the correction prompt.
+- The first time a hook meets a bank that does not exist yet, it saves 43 starter tripwires (`rm -rf` on an empty variable, `git push --force`, `DROP TABLE` and similar) and tells you once. `INSTINCT_STARTER=0` skips this and `INSTINCT_CORRECTIONS=0` turns off the correction prompt.
 - The Claude Code plugin ships the guard. `instinct-autorecall@koscak-labs` adds the per-prompt lesson.
 
 ## Never

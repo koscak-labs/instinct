@@ -85,7 +85,7 @@ pub struct Report {
 }
 
 /// The three wait tripwires of the starter pack, in the order the report lists them.
-const WAIT_IDS: [&str; 3] = ["wait-pgrep-self-match", "wait-pid-from-pgrep", "wait-unbounded-poll"];
+const WAIT_IDS: [&str; 3] = ["wait-pgrep-self-match", "wait-pid-from-pgrep", "wait-no-deadline"];
 const WAIT_NAMES: [&str; 3] = [
     "pgrep -f loop that matches its own shell",
     "tail --pid or wait on a PID guessed with pgrep",
