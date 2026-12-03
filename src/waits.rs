@@ -17,7 +17,7 @@ pub enum Why {
 }
 
 impl Why {
-    fn text(&self) -> String {
+    pub fn text(&self) -> String {
         match self {
             Why::FileExists(f) => format!("the file it waits for already exists: {f}"),
             Why::ProcessGone(p) => format!("the process it waits for (pid {p}) is gone"),
@@ -99,7 +99,7 @@ pub fn analyze(script: &str, cwd: &str, exists: &dyn Fn(&str) -> bool, alive: &d
 }
 
 #[cfg(target_os = "linux")]
-mod linux {
+pub(crate) mod linux {
     use super::*;
     use std::os::unix::fs::MetadataExt;
 
@@ -107,27 +107,48 @@ mod linux {
         pub pid: u32,
         pub ppid: u32,
         pub start: u64,
+        pub tty: i64,
         pub args: Vec<String>,
         pub cwd: String,
     }
 
-    fn stat(pid: u32) -> Option<(u32, u64)> {
+    fn stat(pid: u32) -> Option<(u32, u64, i64)> {
         let s = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
         // comm may hold spaces and parens: fields start after the last ')'.
         let rest = &s[s.rfind(')')? + 2..];
         let f: Vec<&str> = rest.split(' ').collect();
-        Some((f.get(1)?.parse().ok()?, f.get(19)?.parse().ok()?))
+        Some((f.get(1)?.parse().ok()?, f.get(19)?.parse().ok()?, f.get(4)?.parse().ok()?))
     }
 
     pub fn uptime_ticks() -> u64 {
         fs::read_to_string("/proc/uptime").ok().and_then(|s| s.split(' ').next().and_then(|v| v.parse::<f64>().ok())).map(|s| (s * 100.0) as u64).unwrap_or(0)
     }
 
+    pub fn ticks_to_min(now: u64, start: u64) -> u64 {
+        now.saturating_sub(start) / 100 / 60
+    }
+
     pub fn alive(pid: u32) -> bool {
         Path::new(&format!("/proc/{pid}")).exists()
     }
 
+    /// Test seam: `INSTINCT_LEFTOVERS_SCOPE_PIDS=1,2,3` limits every scan, and so every `--fix`, to those pids and
+    /// their children. Nothing outside the scope is listed or touched.
+    fn scope() -> Option<Vec<u32>> {
+        let v = std::env::var("INSTINCT_LEFTOVERS_SCOPE_PIDS").ok()?;
+        Some(v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
+    }
+
+    /// Every process of this user, ignoring the test scope (needed to recognise the user's systemd as a parent).
     pub fn mine() -> Vec<Proc> {
+        let mut v = mine_all();
+        if let Some(s) = scope() {
+            v.retain(|p| s.contains(&p.pid) || s.contains(&p.ppid));
+        }
+        v
+    }
+
+    pub fn mine_all() -> Vec<Proc> {
         let me = fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(u32::MAX);
         let mut v = Vec::new();
         let Ok(rd) = fs::read_dir("/proc") else { return v };
@@ -136,13 +157,76 @@ mod linux {
             if fs::metadata(e.path()).map(|m| m.uid()).ok() != Some(me) {
                 continue;
             }
-            let Some((ppid, start)) = stat(pid) else { continue };
+            let Some((ppid, start, tty)) = stat(pid) else { continue };
             let Ok(raw) = fs::read(e.path().join("cmdline")) else { continue };
             let args: Vec<String> = raw.split(|b| *b == 0).filter(|a| !a.is_empty()).map(|a| String::from_utf8_lossy(a).into_owned()).collect();
             let cwd = fs::read_link(e.path().join("cwd")).map(|p| p.display().to_string()).unwrap_or_default();
-            v.push(Proc { pid, ppid, start, args, cwd });
+            v.push(Proc { pid, ppid, start, tty, args, cwd });
         }
         v
+    }
+}
+
+
+/// A stale wait loop: its shell, its age, a snippet of its script and why it qualifies.
+#[cfg(target_os = "linux")]
+pub struct Stale {
+    pub pid: u32,
+    pub age_min: u64,
+    pub snippet: String,
+    pub why: Vec<Why>,
+}
+
+/// pids that must never be touched: this process and its ancestors.
+#[cfg(target_os = "linux")]
+pub fn safe_pids(procs: &[linux::Proc]) -> Vec<u32> {
+    let own = std::process::id();
+    let mut safe = vec![own];
+    let mut cur = own;
+    while let Some(p) = procs.iter().find(|p| p.pid == cur) {
+        if p.ppid <= 1 || safe.contains(&p.ppid) {
+            break;
+        }
+        safe.push(p.ppid);
+        cur = p.ppid;
+    }
+    safe
+}
+
+#[cfg(target_os = "linux")]
+pub fn stale_waits(procs: &[linux::Proc], safe: &[u32], min_age: u64) -> Vec<Stale> {
+    let now = linux::uptime_ticks();
+    let mut out = Vec::new();
+    for p in procs {
+        let shell = p.args.first().map(|a| a.rsplit('/').next().unwrap_or("")).unwrap_or("");
+        if safe.contains(&p.pid) || !matches!(shell, "bash" | "sh" | "zsh" | "dash") {
+            continue;
+        }
+        let Some(ci) = p.args.iter().position(|a| a == "-c") else { continue };
+        let Some(script) = p.args.get(ci + 1) else { continue };
+        let age_min = linux::ticks_to_min(now, p.start);
+        if age_min < min_age {
+            continue;
+        }
+        let exists = |f: &str| Path::new(f).exists() && fs::metadata(f).map(|m| m.len() > 0 || f.ends_with('/')).unwrap_or(false);
+        let why = analyze(script, &p.cwd, &exists, &linux::alive);
+        if why.is_empty() {
+            continue;
+        }
+        let snippet: String = script.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect();
+        out.push(Stale { pid: p.pid, age_min, snippet, why });
+    }
+    out
+}
+
+/// Stops `pid` and its direct children with SIGTERM; prints one line each.
+#[cfg(target_os = "linux")]
+pub fn stop_tree(procs: &[linux::Proc], pid: u32) {
+    let mut targets: Vec<u32> = procs.iter().filter(|c| c.ppid == pid).map(|c| c.pid).collect();
+    targets.push(pid);
+    for t in targets {
+        let ok = std::process::Command::new("kill").arg(t.to_string()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
+        println!("    {} pid {t}", if ok { "stopped" } else { "could not stop" });
     }
 }
 
@@ -172,48 +256,16 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             i += 1;
         }
         let procs = linux::mine();
-        let now = linux::uptime_ticks();
-        let own = std::process::id();
-        // Never touch this process or any ancestor (the shell that launched us may itself hold a loop text).
-        let mut safe = vec![own];
-        let mut cur = own;
-        while let Some(p) = procs.iter().find(|p| p.pid == cur) {
-            if p.ppid <= 1 || safe.contains(&p.ppid) {
-                break;
-            }
-            safe.push(p.ppid);
-            cur = p.ppid;
-        }
+        let safe = safe_pids(&procs);
         let mut found = 0;
-        for p in &procs {
-            let shell = p.args.first().map(|a| a.rsplit('/').next().unwrap_or("")).unwrap_or("");
-            if safe.contains(&p.pid) || !matches!(shell, "bash" | "sh" | "zsh" | "dash") {
-                continue;
-            }
-            let Some(ci) = p.args.iter().position(|a| a == "-c") else { continue };
-            let Some(script) = p.args.get(ci + 1) else { continue };
-            let age_min = now.saturating_sub(p.start) / 100 / 60;
-            if age_min < min_age {
-                continue;
-            }
-            let exists = |f: &str| Path::new(f).exists() && fs::metadata(f).map(|m| m.len() > 0 || f.ends_with('/')).unwrap_or(false);
-            let why = analyze(script, &p.cwd, &exists, &linux::alive);
-            if why.is_empty() {
-                continue;
-            }
+        for s in stale_waits(&procs, &safe, min_age) {
             found += 1;
-            let snippet: String = script.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(100).collect();
-            println!("pid {}  {} min old  {snippet}", p.pid, age_min);
-            for w in &why {
+            println!("pid {}  {} min old  {}", s.pid, s.age_min, s.snippet);
+            for w in &s.why {
                 println!("    why: {}", w.text());
             }
             if fix {
-                let mut targets: Vec<u32> = procs.iter().filter(|c| c.ppid == p.pid).map(|c| c.pid).collect();
-                targets.push(p.pid);
-                for t in targets {
-                    let ok = std::process::Command::new("kill").arg(t.to_string()).stderr(std::process::Stdio::null()).status().map(|s| s.success()).unwrap_or(false);
-                    println!("    {} pid {t}", if ok { "stopped" } else { "could not stop" });
-                }
+                stop_tree(&procs, s.pid);
             }
         }
         if found == 0 {
