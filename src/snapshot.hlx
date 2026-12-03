@@ -82,9 +82,9 @@ TAC # break
 TTT # end
 TTT # end
 AAC # let (mut a, b) = finish(h, &tail, total)
-# Lexical normalization revision 2: preserve contextual non-Latin lowercase; ASCII snapshot bytes stay identical.
+# Lexical normalization revision 3: also fold precomposed Latin Extended-B and Additional letters (Vietnamese); revision 2 preserved contextual non-Latin lowercase; ASCII snapshot bytes stay identical.
 CAA # if encoding.unicode
-AAC # a ^= 0x554E49434F444532
+AAC # a ^= 0x554E49434F444533
 TTT # end
 AAC # let (w, t, body) = super::lex_weights()
 TAC # Some(Key { len: total, a, b, weights: [w as u8, t as u8, body as u8, super::concepts::enabled() as u8] })

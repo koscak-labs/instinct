@@ -693,6 +693,9 @@ fn render_text(
     };
     o.push_str(&line("prompt", prompt));
     o.push_str(&line("guard", guard));
+    if let Some(p) = &bank.path {
+        o.push_str(&speed::doctor_line(p));
+    }
     for h in hs.iter().filter(|h| h.found) {
         o.push_str(&format!("\n{} ({})\n", h.name, h.dir.display()));
         for i in &h.items {
