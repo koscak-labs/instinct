@@ -138,10 +138,15 @@ fn t(name: &str, input: &str) -> String {
 const DONE: &[(&str, &str)] = &[("INSTINCT_DONE_GATE", "1")];
 const CORRECTION: &str = "No, that is not what I asked, it still does not work";
 
+/// A path as a JSON string body: backslashes (Windows) and quotes escaped.
+fn jpath(p: &std::path::Path) -> String {
+    p.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\"")
+}
+
 fn stop(sid: &str, transcript: &PathBuf, msg: &str, active: bool) -> String {
     format!(
         "{{\"session_id\":\"{sid}\",\"transcript_path\":\"{}\",\"hook_event_name\":\"Stop\",\"stop_hook_active\":{active},\"last_assistant_message\":\"{msg}\"}}",
-        transcript.display()
+        jpath(transcript)
     )
 }
 
@@ -280,8 +285,8 @@ fn done_gate_v2_reads_verify_on_lessons_of_the_project_bank() {
     std::fs::write(&tr, [u("make the button blue"), t("Edit", "{\"file_path\":\"a.css\"}"), t("Bash", "{\"command\":\"npm test\"}"), a("All done.")].concat()).unwrap();
     let payload = format!(
         "{{\"session_id\":\"a\",\"cwd\":\"{}\",\"transcript_path\":\"{}\",\"stop_hook_active\":false,\"last_assistant_message\":\"All done.\"}}",
-        repo.display(),
-        tr.display()
+        jpath(&repo),
+        jpath(&tr)
     );
     let (_, out) = run(&home, V2, &["stop"], &payload);
     assert!(out.contains("did not touch what the user will use: the iphone"), "{out}");
