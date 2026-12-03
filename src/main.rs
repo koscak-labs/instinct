@@ -12,6 +12,7 @@ mod audit;
 mod doctor;
 mod codex_trust;
 mod connect;
+mod connect_mcp;
 mod waits;
 mod brief;
 mod brief_action;
@@ -2967,6 +2968,8 @@ everyday
   connect codex [--trust] | connect claude [--user]
                            wire the hooks: Codex hooks.json (--trust: trust only those), or the Claude Code
                            plugins at project scope (--user: every project)
+  connect cursor|vscode|gemini|windsurf [--user] [--dry-run]
+                           add the instinct MCP server to that harness's config (merges, backs up, idempotent)
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--online] [--store PATH]
   doctor --waits [--min-age MIN] [--fix]

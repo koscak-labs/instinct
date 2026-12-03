@@ -15,6 +15,8 @@ Desktop apps started from a dock or menu often do not see your shell's PATH. If 
 
 Check your setup: `instinct doctor`
 
+For Cursor, VS Code, Gemini CLI and Windsurf, one command writes the config below for you: `instinct connect cursor` (project `.cursor/mcp.json`, or `--user`), `instinct connect vscode` (`.vscode/mcp.json`), `instinct connect gemini`, `instinct connect windsurf`. It merges into the existing file without losing other servers, copies the old file to `<file>.bak-instinct`, changes nothing on a second run, and `--dry-run` shows the change without writing it.
+
 ## At a glance
 
 | Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |
