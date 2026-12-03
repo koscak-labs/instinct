@@ -388,6 +388,18 @@ fn codex_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
                 ..ev(Kind::ToolUse, line)
             });
         }
+        // Code mode: shell commands run inside a JavaScript cell (`custom_tool_call` named `exec`).
+        Some("custom_tool_call") if p.get("name").and_then(Json::as_str) == Some("exec") => {
+            let input = p.get("input").and_then(Json::as_str).unwrap_or("");
+            for call in codex_cell::exec_calls(input) {
+                out.push(Ev {
+                    text: "exec_command".into(),
+                    cmd: call.cmd,
+                    id: p.get("call_id").and_then(Json::as_str).unwrap_or("").into(),
+                    ..ev(Kind::ToolUse, line)
+                });
+            }
+        }
         Some("function_call_output") => {
             let raw = p.get("output").and_then(Json::as_str).unwrap_or("");
             // older sessions wrap the result: {"output": "...", "metadata": {"exit_code": N}}

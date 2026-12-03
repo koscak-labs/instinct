@@ -550,7 +550,7 @@ fn a_notification_between_two_typed_messages_does_not_break_the_pair() {
 }
 
 #[test]
-fn subagent_and_meta_lines_are_ignored() {
+fn subagent_and_meta_prompts_are_ignored_but_subagent_commands_count() {
     let home = sandbox("sidechain");
     write(
         &home.join(".claude/projects/p/s.jsonl"),
@@ -564,8 +564,9 @@ fn subagent_and_meta_lines_are_ignored() {
         .concat(),
     );
     let out = json_scan(&home);
-    assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
-    assert!(out.contains("\"flagged\":0,"), "{out}");
+    // side-chain prompts are not typed by the user, but a sub-agent's shell commands are real runs: they count (and are replayed)
+    assert!(out.contains("\"prompts\":1,\"commands\":2,"), "{out}");
+    assert!(out.contains("\"flagged\":1,"), "{out}");
     assert!(out.contains("\"corrections\":{\"count\":0,"), "{out}");
 }
 
@@ -625,6 +626,32 @@ fn credentials_in_urls_and_flags_are_redacted_end_to_end() {
     for shown in ["https://***@github.com", "mysql -p*** -h db", "--password=***", "PGPASSWORD=*** psql"] {
         assert!(out.contains(shown), "{shown} missing:\n{out}");
     }
+}
+
+#[test]
+fn replay_counts_rewrites_and_warnings_in_process() {
+    let home = sandbox("replay");
+    let mut s = cu("go");
+    // a known rewrite (twice, so runs and unique differ), a known tripwire, a safe command
+    s += &cbash("a", "S=/tmp/x; rm -rf $S/h1; echo ok");
+    s += &cbash("b", "S=/tmp/x; rm -rf $S/h1; echo ok");
+    s += &cbash("c", "rm -rf $X/");
+    s += &cbash("d", "ls -la");
+    write(&home.join(".claude/projects/p/s.jsonl"), &s);
+    let (code, out, err) = scan(&home, &["--format", "json"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("\"commands\":4,"), "{out}");
+    // 3 distinct commands: the compound one ran twice; it and `rm -rf $X/` are rewritten and warned, `ls -la` is neither
+    assert!(out.contains("\"replay\":{\"unique\":3,\"rewritten\":{\"unique\":2,\"runs\":3,"), "{out}");
+    assert!(out.contains("{\"rule\":\"guard-var\",\"runs\":3}"), "{out}");
+    assert!(out.contains("\"warned\":{\"unique\":2,\"runs\":3,\"by_title\":[{\"title\":\"rm -rf on a shell variable that may be empty or unset\",\"runs\":3}]"), "{out}");
+    // the sample is the changed window only
+    assert!(out.contains("\"before\":\"S=/tmp/x; rm -rf $S/h1; echo ok\",\"after\":\"S=/tmp/x; rm -rf \\\"${S:?}\\\"/h1; echo ok\""), "{out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("Safe rewrites: instinct fix would have changed 2 of 3 distinct commands"), "{text}");
+    assert!(text.contains("rule guard-var"), "{text}");
+    let (code, bad, _) = scan(&home, &["--format", "yaml"]);
+    assert_ne!(code, 0, "{bad}");
 }
 
 // ---- waiting: timestamps, background launches and completion notices
@@ -745,4 +772,39 @@ fn a_claude_file_that_mentions_payload_is_still_read_as_claude() {
     let (_, out, _) = scan(&home, &["--json"]);
     assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
     assert!(out.contains("\"total\":{\"count\":1,\"measured\":1,"), "{out}");
+}
+
+// ---- Codex code mode: shell calls inside a JavaScript `exec` cell
+fn xcell(id: &str, js: &str) -> String {
+    let input = js.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    format!("{{\"type\":\"response_item\",\"payload\":{{\"type\":\"custom_tool_call\",\"status\":\"completed\",\"call_id\":\"{id}\",\"name\":\"exec\",\"input\":\"{input}\"}}}}\n")
+}
+
+#[test]
+fn codex_exec_cells_count_as_shell_commands_by_harness() {
+    let home = sandbox("codex-cells");
+    write(
+        &home.join(".codex/sessions/2026/12/01/r.jsonl"),
+        &[
+            xmeta(),
+            xu("clean up"),
+            // one cell, two calls: a quoted command and a template with an interpolation kept as written
+            xcell("c1", "const a = await tools.exec_command({cmd: \"git push --force origin main\", workdir: \"/repo\"});\nconst b = await tools.exec_command({cmd: `rm -rf ${dir}/cache`, workdir: \"/repo\"});\ntext(a.output + b.output)"),
+            // not a shell cell: another nested tool, and a variable command that has no literal
+            xcell("c2", "const r = await tools.apply_patch({input: patch}); text(r)"),
+            xcell("c3", "const c = 'ls'; await tools.exec_command({cmd: c})"),
+            // the classic function_call form still counts
+            xcmd("x1", "echo hi"),
+        ]
+        .concat(),
+    );
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("go"), cbash("a", "ls -la")].concat());
+    let (code, out, err) = scan(&home, &["--json"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("\"commands\":4,\"commands_by_harness\":{\"claude_code\":1,\"codex\":3}"), "{out}");
+    assert!(out.contains("\"title\":\"git push --force overwrites commits other people pushed\""), "{out}");
+    // the interpolated command is replayed as written
+    assert!(out.contains("\"flagged\":2,"), "{out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("Shell commands by harness: 1 Claude Code, 3 Codex."), "{text}");
 }
