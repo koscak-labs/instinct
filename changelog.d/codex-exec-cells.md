@@ -1,0 +1,3 @@
+### Fixed
+- Codex code mode runs shell commands inside a JavaScript `exec` cell (`tools.exec_command({cmd, workdir})`), which transcripts record as a `custom_tool_call`, not a `function_call`. `instinct scan`, `learn` and the other transcript readers now read those commands (quoted or template literals, `${...}` kept as written; a variable or expression gives none). `instinct scan` reports Claude Code and Codex shell commands separately.
+- Verified in an isolated `codex exec` run against a local mock model: PreToolUse hooks fire for each `exec_command` inside a code-mode cell, with `tool_name` Bash and the command, exactly as for a plain `exec_command`, so tripwires and fix rewrites reach Codex code mode.

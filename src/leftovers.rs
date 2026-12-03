@@ -69,6 +69,7 @@ pub fn leftover_shape(args: &[String], home: &str) -> Option<&'static str> {
 
 /// True when the process runs inside a systemd `.service` unit. The user manager itself (`user@1000.service`) holds the
 /// whole login session, so it does not count: a terminal or agent scope under it is not a service.
+#[cfg(test)]
 pub fn in_service(cgroup: &str) -> bool {
     cgroup.lines().any(|l| l.rsplit(':').next().unwrap_or("").split('/').any(|c| c.ends_with(".service") && !c.starts_with("user@")))
 }
