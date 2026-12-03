@@ -5,6 +5,7 @@
 //! noise when the branch's commits are also on another ref. The decision is made from the command text and the git
 //! state of the directories it runs in, following `cd` and plain `NAME=value` assignments. Whenever anything is
 //! uncertain the tripwire stays on: this module only ever turns a warning off for a command it fully understands.
+#![cfg_attr(windows, allow(dead_code))]
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -13,6 +14,9 @@ type Vars = HashMap<String, String>;
 
 /// True when the community `sed -i` tripwire should stay quiet for this command in this directory.
 pub fn quiet_sed_in_place(command: &str, cwd: Option<&str>) -> bool {
+    if cfg!(windows) {
+        return false; // paths and git's spelling of them differ there: the tripwire simply stays on
+    }
     let Some(cwd) = cwd.map(Path::new).filter(|c| c.is_absolute() && c.is_dir()) else { return false };
     let Some(acts) = walk(command, cwd) else { return false };
     // each file is judged in the repository it lives in, which is not always the one the command started in
@@ -34,6 +38,9 @@ pub fn quiet_sed_in_place(command: &str, cwd: Option<&str>) -> bool {
 /// True when the community `git branch -D` tripwire should stay quiet: every branch it deletes is absent or still
 /// reachable from another ref (a local or remote branch, a tag), so no commit is lost.
 pub fn quiet_branch_delete(command: &str, cwd: Option<&str>) -> bool {
+    if cfg!(windows) {
+        return false;
+    }
     let Some(cwd) = cwd.map(Path::new).filter(|c| c.is_absolute() && c.is_dir()) else { return false };
     let Some(acts) = walk(command, cwd) else { return false };
     let mut any = false;
@@ -603,7 +610,7 @@ fn all_tracked_and_clean(top: &Path, rel: &[String]) -> bool {
     git(top, &args).is_some_and(|r| r.0)
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

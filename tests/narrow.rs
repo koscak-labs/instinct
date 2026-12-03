@@ -1,3 +1,4 @@
+#![cfg(unix)]
 //! The `sed -i` and `git branch -D` tripwires stay quiet where the risk is not real, and only there: tracked and
 //! unmodified files, a branch whose commits live on elsewhere. Real repositories, the real `instinct guard`.
 use std::fs;
