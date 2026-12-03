@@ -134,9 +134,9 @@ fn fix_step(path: &PathBuf, scope: &eligibility::Scope, event: &Event, store_inp
     if rewritten.is_none() && !slow {
         return None;
     }
-    let off = super::starter::fix_rules_off(path, scope);
-    let rewritten = if off.is_empty() { rewritten } else { fix::rewrite(cmd, &|r| !off.contains(r)) };
-    let background = slow && !off.contains("bg-slow") && !event.codex;
+    let on = super::starter::fix_rules_on(path, scope);
+    let rewritten = rewritten.and_then(|_| fix::rewrite(cmd, &|r| on.contains(r)));
+    let background = slow && on.contains("bg-slow") && !event.codex;
     if rewritten.is_none() && !background {
         return None;
     }
