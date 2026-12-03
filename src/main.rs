@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod waits;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -2962,6 +2963,9 @@ everyday
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--store PATH]
+  doctor --waits [--min-age MIN] [--fix]
+                           find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
+                           match themselves; --fix stops them (your user only; Linux)
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
                            gap; reads only, never writes, exit 0
