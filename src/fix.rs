@@ -15,7 +15,8 @@
 //!                 loop does not match its own command line (procps-ng 4).
 //!   loop-timeout  a command that is exactly one `until`/`while` poll loop with `sleep` and no deadline is wrapped:
 //!                 `timeout 600 bash -c '<loop>'`.
-//! A fifth rule, `bg-slow` (a foreground Bash call whose class usually takes over 30 s runs in the background),
+//! A fifth rule, `bg-slow` (a foreground Bash call whose class usually takes over 30 s runs in the background), is
+//! OPT-IN with `INSTINCT_FIX_BG=1` (a live trial found no wall-time gain);
 //! needs the timing data and lives in `guard.rs`.
 //!
 //! Off with `INSTINCT_FIX=0`. `instinct fix --dry-run CMD` prints what would change.

@@ -127,7 +127,7 @@ fn fix_step(path: &PathBuf, scope: &eligibility::Scope, event: &Event, store_inp
     let args = event.payload.get("tool_input")?;
     let cmd = args.get("command").and_then(Json::as_str)?;
     let rewritten = fix::rewrite(cmd, &|_| true);
-    let slow = speed::slow_foreground(path, store_input);
+    let slow = speed::bg_fix_enabled() && speed::slow_foreground(path, store_input);
     if rewritten.is_none() && !slow {
         return None;
     }
