@@ -1,0 +1,196 @@
+# End-to-end learning against Git's own ignore decisions [GAMMA-Codon/S].
+TAG # #[allow(dead_code)]
+TAG # #[path = "../src/check/json.rs"]
+TAC # mod json;
+AAC # use json::J
+AAC # use std::collections::BTreeSet
+AAC # use std::fs
+AAC # use std::io::{ErrorKind, Write}
+AAC # use std::path::PathBuf
+AAC # use std::process::{Command, Output, Stdio}
+AAC # use std::time::{SystemTime, UNIX_EPOCH}
+
+AAC # const KEYS: [&str; 5] = ["generated", "log_file", "nested", "draft", "long_stem"]
+AAC # const TRACKABLE: &str = "trackable"
+AAC # const IGNORED: &str = "ignored"
+
+AAA # fn field<'a>(object: &'a J, name: &str) -> &'a J
+TAC # let J::Obj(fields) = object else { panic!("expected object: {object:?}") };
+TAC # &fields.iter().find(|(k,_)| k == name).unwrap_or_else(|| panic!("missing {name}: {object:?}")).1
+TTT # end
+AAA # fn text(value: &J) -> &str
+TAC # let J::Str(s) = value else { panic!("expected text: {value:?}") };
+TAC # s
+TTT # end
+AAA # fn facts(mask: u8) -> String
+TAC # let fields = KEYS.iter().enumerate().map(|(i,k)| format!(r#""{k}":{}"#, mask & (1 << i) != 0)).collect::<Vec<_>>();
+TAC # format!("{{{}}}",fields.join(","))
+TTT # end
+AAA # fn decode(mask_facts: &J) -> u8
+TAC # let J::Obj(fields) = mask_facts else { panic!("invalid proposed facts: {mask_facts:?}") };
+AAC # assert_eq!(fields.len(), KEYS.len())
+TAC # KEYS.iter().enumerate().fold(0, |mask, (i,k)| match field(mask_facts,k) {
+TAC # J::Bool(true) => mask | (1 << i), J::Bool(false) => mask, other => panic!("missing Boolean {k}: {other:?}") })
+TTT # end
+AAA # fn relative_path(mask: u8) -> String
+AAC # let root = if mask & 1 != 0 { "generated" } else { "authored" }
+AAC # let ext = if mask & 2 != 0 { "log" } else { "txt" }
+AAC # let subdir = if mask & 4 != 0 { "archive/" } else { "" }
+AAC # let name = if mask & 8 != 0 { "draft" } else { "report" }
+AAC # let suffix = if mask & 16 != 0 { "-supplement" } else { "" }
+TAC # format!("{root}/{subdir}{name}{suffix}.{ext}")
+TTT # end
+AAA # fn example(reference: &str, mask: u8, action: &str) -> String
+TAC # format!(r#"{{"ref":"{reference}","facts":{},"action":"{action}"}}"#,facts(mask))
+TTT # end
+
+TAC # struct Sandbox(PathBuf);
+GCA # impl Sandbox
+AAA # fn new() -> Option<Self>
+AAC # let n = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+AAC # let dir = std::env::temp_dir().join(format!("instinct-active-ignore-{}-{n}",std::process::id()))
+AAC # fs::create_dir(&dir).unwrap()
+AAC # let s = Self(dir)
+TAC # match s.git().args(["init","--quiet"]).output() {
+TAC # Err(e) if e.kind()==ErrorKind::NotFound => { eprintln!("Git unavailable; skipping the external Git fixture."); return None; },
+TAC # res => { let out = res.expect("start git"); assert!(out.status.success(), "git init: {out:?}"); }
+TAC # }
+AAC # fs::write(s.0.join(".gitignore"), "/generated/**/*.log\n").unwrap()
+AGA # for mask in 0..32
+AAC # let path = s.0.join(relative_path(mask))
+AAC # fs::create_dir_all(path.parent().unwrap()).unwrap()
+AAC # fs::write(path, b"fixture revision\n").unwrap()
+TTT # end
+TAC # Some(s)
+TTT # end
+AAA # fn git(&self) -> Command
+AAC # let mut cmd = Command::new("git")
+AGA # for (k, _) in std::env::vars_os()
+CAA # if k.to_string_lossy().starts_with("GIT_")
+AAC # cmd.env_remove(k)
+TTT # end
+TTT # end
+TAC # cmd.current_dir(&self.0).env("GIT_CONFIG_NOSYSTEM","1").env("HOME",&self.0).env("XDG_CONFIG_HOME",&self.0);
+TAC # cmd
+TTT # end
+AAA # fn label(&self, mask: u8) -> &'static str
+AAC # let out = self.git().args(["check-ignore","--quiet","--",&relative_path(mask)]).output().unwrap()
+TAC # match out.status.code() {Some(0)=>IGNORED, Some(1)=>TRACKABLE, other=>panic!("git check-ignore {mask} failed: {other:?} {out:?}")}
+TTT # end
+AAA # fn store(&self) -> PathBuf
+TAC # self.0.join("bank.hxdb")
+TTT # end
+AAA # fn cli(&self, args: &[&str], input: Option<&str>) -> Output
+AAC # let mut cmd = Command::new(env!("CARGO_BIN_EXE_instinct"))
+AGA # for (k, _) in std::env::vars_os()
+CAA # if k.to_string_lossy().starts_with("INSTINCT_")
+AAC # cmd.env_remove(k)
+TTT # end
+TTT # end
+TAC # cmd.current_dir(&self.0).args(args).env("INSTINCT_STORE",self.store()).env("INSTINCT_TEAM","0")
+TAC # .env("INSTINCT_STARTER","0").stdin(if input.is_some() {Stdio::piped()} else {Stdio::null()}).stdout(Stdio::piped()).stderr(Stdio::piped());
+AAC # let mut child = cmd.spawn().unwrap()
+CAA # if let Some(data) = input
+AAC # child.stdin.take().unwrap().write_all(data.as_bytes()).unwrap()
+TTT # end
+TAC # child.wait_with_output().unwrap()
+TTT # end
+AAA # fn run(&self,args:&[&str], input:Option<&str>) -> String
+AAC # let out = self.cli(args,input)
+AAC # assert!(out.status.success(),"{args:?}: {out:?}")
+TAC # String::from_utf8(out.stdout).unwrap()
+TTT # end
+AAA # fn bank(&self, rows: &[String]) -> String
+TAC # let checks = KEYS.iter().map(|k| format!(r#"{{"key":"{k}","question":"Check {k}?","cost":1}}"#)).collect::<Vec<_>>().join(",");
+TAC # let payload = format!(r#"{{"title":"Check local ignore policy","when":"Determine whether Git ignores a project file","found":"The repository policy selects which paths Git ignores.","how":"Query git check-ignore on candidate files.","evidence":"Observed exit statuses on real local paths.","cases":{{"checks":[{checks}],"examples":[{}]}}}}"#,rows.join(","));
+TAC # self.run(&["bank","--project","ignore-study","--from","-"],Some(&payload))
+TTT # end
+AAA # fn experiment(&self,id:&str,pool:&str,observations:Option<&str>) -> J
+AAC # let mut args = vec!["guide","experiment","--project","ignore-study","--id",id,"--pool",pool,"--json"]
+CAA # if let Some(value) = observations
+AAC # args.extend(["--facts",value])
+TTT # end
+TAC # json::parse(self.run(&args,None).as_bytes()).unwrap()
+TTT # end
+AAA # fn mcp(&self, id: &str, project: &str, pool: &str, observations:&str) -> J
+TAC # let request = format!(r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"instinct_guide","arguments":{{"mode":"experiment","project":"{project}","id":"{id}","pool":{pool},"facts":{observations}}}}}}}"#)+"\n";
+TAC # json::parse(self.run(&["mcp"],Some(&request)).as_bytes()).unwrap()
+TTT # end
+TTT # end
+GCA # impl Drop for Sandbox
+AAA # fn drop(&mut self)
+AAC # let _ = fs::remove_dir_all(&self.0)
+TTT # end
+TTT # end
+
+TAG # #[test]
+AAA # fn agents_learn_a_repositories_ignore_policy_and_withdraw_after_a_real_policy_change()
+TAC # let Some(s) = Sandbox::new() else { return };
+# Even parity makes 16 feasible training patterns, with 16 disjoint held-out
+# patterns. The agent sees teaching inputs and each purchased Git outcome only.
+TAC # let training: Vec<u8> = (0u8..32).filter(|m| m.count_ones() % 2 == 0).collect();
+AAC # let pool = format!("[{}]",training.iter().map(|&m| facts(m)).collect::<Vec<_>>().join(","))
+AAC # let initial = [0,3]
+AAC # let starting_labels = initial.map(|m| (m, s.label(m)))
+AAC # assert_ne!(starting_labels[0].1, starting_labels[1].1)
+TAC # let rows = starting_labels.map(|(m,label)| example(&format!("git-{m}"),m,label));
+AAC # let created = s.bank(&rows)
+AAC # let id = created.split_whitespace().nth(1).expect("a banked lesson id")
+AAC # let mut purchased: BTreeSet<u8> = initial.into_iter().collect()
+AAC # let before = fs::read(s.store()).unwrap()
+AAC # let first = s.experiment(id,&pool,None)
+AAC # assert_eq!(text(field(&first,"status")),"learning")
+AAC # assert_eq!(s.experiment(id,&pool,None),first,"the same evidence must give a fresh agent the same proposed experiment")
+AGA # for tail in [vec!["--pools","[]"],vec!["--pool","[]","--pool","[]"],vec!["--pool"]]
+AAC # let mut args = vec!["guide","experiment","--id",id,"--project","ignore-study"]
+AAC # args.extend(tail)
+AAC # assert!(!s.cli(&args,None).status.success(),"ambiguous or misspelled case limit accepted")
+TTT # end
+AAC # let hidden = s.cli(&["guide","experiment","--project","other","--id",id,"--json"],None)
+AAC # assert!(!hidden.status.success(),"wrong project received case advice: {hidden:?}")
+AAC # let rejected = s.mcp(id,"other",&pool,"{}")
+AAC # assert_eq!(field(field(&rejected,"result"),"isError"),&J::Bool(true))
+AAC # assert_eq!(fs::read(s.store()).unwrap(),before, "planning or a rejected request wrote a lesson or hit")
+AAC # let mut result = first
+CAA # while text(field(&result,"status")) == "learning"
+AAC # let proposed = decode(field(field(&result,"next_case"),"facts"))
+AAC # assert!(training.contains(&proposed),"proposed an infeasible input")
+AAC # assert!(purchased.insert(proposed),"repeated a paid-for Git check")
+AAC # let observed = s.label(proposed)
+AAC # s.bank(&[example(&format!("git-{proposed}"),proposed,observed)])
+AAC # result = s.experiment(id,&pool,None)
+TTT # end
+AAC # assert_eq!(text(field(&result,"status")),"identified","{result:?}")
+AAC # assert_eq!(field(&result,"surviving_models"),&J::Num("1".into()))
+AAC # assert!(purchased.len() < training.len(),"the learner exhausted all available training labels")
+AAC # let checkpoint = fs::read(s.store()).unwrap()
+AAC # let mut outcomes = BTreeSet::new()
+AAC # let mut held_out = 0
+AGA # for probe in (0u8..32).filter(|m| !training.contains(m))
+AAC # let input = facts(probe)
+AAC # let predicted = s.experiment(id,"[]",Some(&input))
+AAC # let tool = s.mcp(id,"ignore-study","[]",&input)
+AAC # let reply = field(&tool,"result")
+AAC # assert_eq!(field(reply,"isError"), &J::Bool(false))
+TAC # let J::Arr(parts) = field(reply,"content") else {panic!("missing MCP result: {tool:?}")};
+AAC # let from_tool = json::parse(text(field(&parts[0],"text")).as_bytes()).unwrap()
+AAC # assert_eq!(from_tool,predicted, "different CLI and MCP predictions on {probe}")
+AAC # let observed = s.label(probe)
+AAC # assert_eq!(text(field(&predicted,"prediction")),observed, "wrong held-out action for {}",relative_path(probe))
+AAC # outcomes.insert(observed)
+AAC # held_out += 1
+TTT # end
+AAC # assert_eq!(outcomes.len(),2)
+AAC # assert_eq!(held_out,16)
+AAC # assert_eq!(fs::read(s.store()).unwrap(),checkpoint,"asking for hypotheses must not write evidence")
+TAC # eprintln!("Git fixture: {} verified teaching labels, {held_out}/{held_out} disjoint path predictions, identical CLI/MCP results.",purchased.len());
+# The same previously ignored path becomes trackable in a later revision.
+AAC # fs::write(s.0.join(".gitignore"), "# All files eligible in this revision.\n").unwrap()
+AAC # let revised_label = s.label(3)
+AAC # assert_eq!(revised_label, TRACKABLE)
+AAC # s.bank(&[example("revision-2-git-3",3,revised_label)])
+AAC # let revised = s.experiment(id,&pool,Some(&facts(31)))
+AAC # assert_eq!(text(field(&revised,"status")),"falsified")
+AAC # assert_eq!(field(&revised,"prediction"),&J::Null)
+AAC # assert_eq!(field(&revised,"next_case"),&J::Null)
+TTT # end

@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod guide;
 mod case_learning;
+mod case_experiment;
 mod replay_lesson;
 mod audit;
 mod doctor;
@@ -2778,7 +2779,7 @@ fn tool_schema() -> &'static str {
     r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Set project for a project rule. Omit applicability_harness, applicability_version, applicability_machine and persona unless the rule actually depends on that exact dimension. Values like any or all are literal scope names, not wildcards.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."},"cases":{"type":"object","description":"Optional observed examples of one decision. Rebank the same lesson with new evidence references to extend it.","properties":{"checks":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"object","properties":{"key":{"type":"string"},"question":{"type":"string"},"cost":{"type":"integer","minimum":1}},"required":["key","question","cost"],"additionalProperties":false}},"examples":{"type":"array","minItems":1,"maxItems":128,"items":{"type":"object","properties":{"ref":{"type":"string"},"facts":{"type":"object","additionalProperties":{"type":"boolean"}},"action":{"type":"string"}},"required":["ref","facts","action"],"additionalProperties":false}}},"required":["checks","examples"],"additionalProperties":false},"replay":{"type":"object","description":"A completed gnosis-1 check report. Bank its recomputed held-out result with optional scope fields."}},"oneOf":[{"required":["title","when","found","how","evidence"]},{"required":["replay"]}]}},
 {"name":"instinct_default","description":"After banking a lesson, record the user's explicit continuing instruction for its project. Supply their exact instruction and its source reference. Use clear=true to withdraw it. One-time approvals are not continuing instructions.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"instruction":{"type":"string"},"source_ref":{"type":"string"},"clear":{"type":"boolean"}},"required":["id","project"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"},"facts":{"type":"object","additionalProperties":{"type":"boolean"},"description":"Checks already observed on this task, keyed as given by a casebook on the initial recall. Omit unknown checks."}},"required":["q"]}},
-{"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},
+{"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction. Experiment chooses a feasible teaching case for a lesson with two observed actions or predicts conditionally under a two-check assumption.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief","experiment"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"},"id":{"type":"string","description":"The banked personal lesson to study in experiment mode."},"facts":{"type":"object","additionalProperties":{"type":"boolean"},"description":"Observed facts of a case to predict. Omit unknown checks."},"pool":{"type":"array","maxItems":512,"items":{"type":"object","additionalProperties":{"type":"boolean"}},"description":"Feasible teaching cases with all check values and no outcomes. An empty list disables suggestions."},"after_ref":{"type":"string","description":"Show how many explanations this observed reference alone rules out when all other evidence and action labels are held fixed."}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."},"case":{"type":"object","description":"Append a measured example to this lesson’s existing casebook. Supply the actual successful action, all its observed Boolean facts, matching scope and a stable outcome_id. On a miss use the verified correction.","properties":{"facts":{"type":"object","additionalProperties":{"type":"boolean"}},"action":{"type":"string"}},"required":["facts","action"],"additionalProperties":false},"project":{"type":"string","description":"Current task scope when teaching case feedback."},"persona":{"type":"string","description":"Current task scope when teaching case feedback."},"harness":{"type":"string","description":"Current task scope when teaching case feedback."},"harness_version":{"type":"string","description":"Current task scope when teaching case feedback."},"machine":{"type":"string","description":"Current task scope when teaching case feedback."}},"required":["id","paid_off"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
@@ -2988,6 +2989,9 @@ fn bank_from(path: &PathBuf, args: &Args, source: &str) -> Result<String, String
         return Err("use bank --from SOURCE with optional --project, --persona and --store".into());
     }
     let raw = match source {
+        "builtin:zip-handoff" => {
+            include_str!("../skills/instinct/references/zip-handoff.json").to_owned()
+        }
         "builtin:verify-handoff" => {
             include_str!("../skills/instinct/references/verify-handoff.json").to_owned()
         }
@@ -3303,7 +3307,7 @@ deterministic checks
 
 everyday
   bank --title T --when W --found F --how H --evidence E [--tags a,b] [--cases JSON|-]
-  bank --from FILE|-|builtin:verify-handoff [--project NAME]
+  bank --from FILE|-|builtin:verify-handoff|builtin:zip-handoff [--project NAME]
                            save a lesson; write WHEN in the words a future question will use
   recall --q QUESTION [--k 5] [--facts JSON|-]
                            the lessons that fit (a lesson marked proven has paid off in use)
@@ -3391,6 +3395,7 @@ maintenance
   retract hit|miss ID | unsupersede ID | review ID --state quarantined --reason WHY --source-ref REF
   default ID --project P (--instruction TEXT --source-ref REF | --clear)
   guidebook                print the self-contained HTML field guide
+  guide experiment --id ID [--pool JSON|-] [--facts JSON|-] [--after-ref REF]    choose a teaching case or inspect a conditional prediction
   guide [MODE]             explore ten decision workflows. Try guide list or guide challenge --example website
   dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--facts JSON|-]
   bank scope options: --project P --persona P --applicability-harness H --applicability-version V
@@ -3558,13 +3563,31 @@ fn run(argv: &[String]) -> Result<(), String> {
         if a.pos.len() > 1 {
             return Err("supply one guide mode. Use guide list".into());
         }
+        if a.pos.first().is_some_and(|mode| mode == "experiment") {
+            let mut seen = HashSet::new();
+            for (key, value) in &a.kv {
+                let allowed = matches!(key.as_str(), "id" | "facts" | "pool" | "after-ref" | "json"
+                    | "store" | "project" | "persona" | "machine" | "harness" | "harness-version");
+                if !allowed || !seen.insert(key) || (key == "json") != value.is_empty() {
+                    return Err(format!("invalid or repeated guide experiment option --{key}"));
+                }
+            }
+        }
         let mut fields = vec![("mode".into(), Json::Str(a.pos.first().cloned().unwrap_or_default()))];
-        for key in ["q", "example", "steps", "changed", "expected", "observed", "correction", "method", "test", "prediction", "exception"] {
+        for key in ["q", "example", "steps", "changed", "expected", "observed", "correction", "method", "test", "prediction", "exception", "id"] {
             if a.flag(key) {
                 if a.opt(key) == Some("-") && stdin_used {
                     return Err("only one guide input can come from stdin".into());
                 }
                 fields.push((key.into(), Json::Str(a.text(key, &mut stdin_used)?)));
+            }
+        }
+        if a.flag("after-ref") {
+            fields.push(("after_ref".into(), Json::Str(a.text("after-ref", &mut stdin_used)?)));
+        }
+        for key in ["facts", "pool"] {
+            if let Some(value) = a.optional_json(key, &mut stdin_used)? {
+                fields.push((key.into(), value));
             }
         }
         let result = guide::run(|| store_path(&a), &Json::Obj(fields), &eligibility::env_scope())?;
