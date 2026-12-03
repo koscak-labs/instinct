@@ -21,6 +21,7 @@ mod unicode_words;
 mod consolidation;
 mod guard;
 mod session;
+mod continuation;
 mod corrections;
 mod outcomes;
 mod meter;
@@ -3041,6 +3042,9 @@ fn run(argv: &[String]) -> Result<(), String> {
     if matches!(cmd, "--version" | "-V") {
         println!("instinct {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
+    }
+    if cmd == "continue-tasks" {
+        return continuation::cli(&argv[1..]);
     }
     if cmd == "skill" {
         let content = match &argv[1..] {
