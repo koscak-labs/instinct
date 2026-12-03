@@ -388,6 +388,18 @@ fn codex_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
                 ..ev(Kind::ToolUse, line)
             });
         }
+        // Code mode: shell commands run inside a JavaScript cell (`custom_tool_call` named `exec`).
+        Some("custom_tool_call") if p.get("name").and_then(Json::as_str) == Some("exec") => {
+            let input = p.get("input").and_then(Json::as_str).unwrap_or("");
+            for call in codex_cell::exec_calls(input) {
+                out.push(Ev {
+                    text: "exec_command".into(),
+                    cmd: call.cmd,
+                    id: p.get("call_id").and_then(Json::as_str).unwrap_or("").into(),
+                    ..ev(Kind::ToolUse, line)
+                });
+            }
+        }
         Some("function_call_output") => {
             let raw = p.get("output").and_then(Json::as_str).unwrap_or("");
             // older sessions wrap the result: {"output": "...", "metadata": {"exit_code": N}}
@@ -844,7 +856,7 @@ fn transient(text: &str) -> bool {
 }
 
 /// Commands or paths that change credentials or access. Such windows are never mined, whatever happened next.
-fn touches_credentials(s: &str) -> bool {
+pub(crate) fn touches_credentials(s: &str) -> bool {
     let t = s.to_lowercase();
     const MARKERS: [&str; 18] = [
         "authorized_keys", ".ssh/", ".ssh ", "~/.ssh", ".netrc", "sshpass", "passwd", "keychain", ".gnupg",
@@ -1137,7 +1149,7 @@ pub(crate) fn collect(path: &Path, out: &mut Vec<PathBuf>, depth: usize) {
     }
 }
 
-fn default_files() -> Vec<PathBuf> {
+pub(crate) fn default_files() -> Vec<PathBuf> {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     let mut out = Vec::new();
     // Claude Code: one folder per project, one .jsonl per session (sub-agent logs sit deeper and are skipped)
@@ -1156,7 +1168,7 @@ fn default_files() -> Vec<PathBuf> {
     out
 }
 
-fn recent(p: &Path, since: u64) -> bool {
+pub(crate) fn recent(p: &Path, since: u64) -> bool {
     let m = fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
     m.is_some_and(|m| m.as_secs() + since >= now_secs())
 }

@@ -14,7 +14,7 @@ When the same command fails twice in a session, the third attempt gets one line 
   `cd X &&`, a trailing `2>&1` and a trailing `| tail|head -N` are removed and whitespace is collapsed. Nothing else
   changes the form, so a different flag or path is a different command.
 - For a direct `python3 script.py input.csv` (or `python`) with simple filenames in the event workspace, the warning can stay quiet after a verified change. The two latest failures must both report the same absolute Python missing-file exception. The tracker checks that the argument is absent each time; the guard then checks that the same argument in the same workspace has become a regular file. This only removes the repeat warning. The next command still determines whether the repair worked. A symbolic link, a relative-only diagnostic or an opaque exit preserves the warning.
-- Once per form per session. It never blocks and never rewrites the command.
+- Once per form per session. This line never blocks and never rewrites the command itself (the separate `instinct fix` rewrites are described in the guard docs).
 - `instinct track` (PostToolUseFailure) records a failed Bash command as a hash of its form plus the exit status. Eligible missing inputs add a workspace-bound hash. The ledger contains no filename or traceback.
   `instinct guard` (PreToolUse, already wired for tripwires) reads the count and adds the line.
 

@@ -85,7 +85,7 @@ Write `--when` in the words someone would use when the problem comes back. Then 
 
 ## What the hooks do
 
-- `instinct guard` runs before a shell command (PreToolUse in Claude Code and Codex). If a saved lesson is about that command, you get it as a warning. It never blocks or rewrites the command, and it stays silent when nothing fits.
+- `instinct guard` runs before a shell command (PreToolUse in Claude Code and Codex). If a saved lesson is about that command, you get it as a warning. It never blocks. The guard never blocks. By default it rewrites a few known-dangerous commands (`instinct fix`): `rm -rf $VAR/x` becomes `rm -rf "${VAR:?}"/x`, `git push --force` becomes `--force-with-lease`, `pgrep -f` in a wait loop gets `-A`, and a deadline-less poll loop is wrapped in `timeout 600`. It tells the agent what it changed in one line, and your permission rules still judge the rewritten command. `INSTINCT_FIX=0` turns rewriting off; `instinct fix --dry-run CMD` shows what would change. It stays silent when nothing fits.
 - `instinct prompt` runs on each user prompt. It adds at most one lesson, never the same one twice in a session. If the user corrects you, it asks you once to save the rule with `instinct bank`.
 - The first time a hook meets a bank that does not exist yet, it saves 45 starter tripwires (`rm -rf` on an empty variable, `git push --force`, `DROP TABLE` and similar) and tells you once. `INSTINCT_STARTER=0` skips this and `INSTINCT_CORRECTIONS=0` turns off the correction prompt.
 - The Claude Code plugin ships the guard. `instinct-autorecall@koscak-labs` adds the per-prompt lesson.

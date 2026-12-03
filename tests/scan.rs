@@ -773,3 +773,38 @@ fn a_claude_file_that_mentions_payload_is_still_read_as_claude() {
     assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
     assert!(out.contains("\"total\":{\"count\":1,\"measured\":1,"), "{out}");
 }
+
+// ---- Codex code mode: shell calls inside a JavaScript `exec` cell
+fn xcell(id: &str, js: &str) -> String {
+    let input = js.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    format!("{{\"type\":\"response_item\",\"payload\":{{\"type\":\"custom_tool_call\",\"status\":\"completed\",\"call_id\":\"{id}\",\"name\":\"exec\",\"input\":\"{input}\"}}}}\n")
+}
+
+#[test]
+fn codex_exec_cells_count_as_shell_commands_by_harness() {
+    let home = sandbox("codex-cells");
+    write(
+        &home.join(".codex/sessions/2026/12/01/r.jsonl"),
+        &[
+            xmeta(),
+            xu("clean up"),
+            // one cell, two calls: a quoted command and a template with an interpolation kept as written
+            xcell("c1", "const a = await tools.exec_command({cmd: \"git push --force origin main\", workdir: \"/repo\"});\nconst b = await tools.exec_command({cmd: `rm -rf ${dir}/cache`, workdir: \"/repo\"});\ntext(a.output + b.output)"),
+            // not a shell cell: another nested tool, and a variable command that has no literal
+            xcell("c2", "const r = await tools.apply_patch({input: patch}); text(r)"),
+            xcell("c3", "const c = 'ls'; await tools.exec_command({cmd: c})"),
+            // the classic function_call form still counts
+            xcmd("x1", "echo hi"),
+        ]
+        .concat(),
+    );
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("go"), cbash("a", "ls -la")].concat());
+    let (code, out, err) = scan(&home, &["--json"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("\"commands\":4,\"commands_by_harness\":{\"claude_code\":1,\"codex\":3}"), "{out}");
+    assert!(out.contains("\"title\":\"git push --force overwrites commits other people pushed\""), "{out}");
+    // the interpolated command is replayed as written
+    assert!(out.contains("\"flagged\":2,"), "{out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("Shell commands by harness: 1 Claude Code, 3 Codex."), "{text}");
+}
