@@ -39,8 +39,8 @@ Pick the route your harness supports. If the user asked you to set Instinct up, 
 | --- | --- |
 | Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs && claude plugin install instinct-autorecall@koscak-labs`. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
 | Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
-| Codex plugin | `codex plugin marketplace add koscak-labs/instinct` then `codex plugin add instinct@koscak-labs` |
-| Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires: the Codex plugin does not register the guard hook either (tested with Codex 0.172.0), so `instinct guard` does not run before shell commands there |
+| Codex plugin (tripwires, skill, MCP) | `codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs && codex plugin add instinct-autorecall@koscak-labs`, then `instinct codex-trust`. Codex skips a hook it has not trusted, with no message, so the last step is required: `instinct codex-trust` asks Codex to trust the `instinct guard` and `instinct prompt` hooks and checks that it took. If you cannot run it, approve the hooks once with `/hooks` inside Codex. Tested with Codex 0.172.0: the warning reached the model before a risky shell command |
+| Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires; use the plugin above for those |
 | Gemini CLI extension | `gemini extensions install https://github.com/koscak-labs/instinct` |
 | Cursor, VS Code, any MCP client | register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
 | Windsurf | add the `mcpServers` JSON to `~/.codeium/windsurf/mcp_config.json` or `~/.config/devin/mcp_config.json` (Cascade: Open MCP config file) |

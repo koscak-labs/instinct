@@ -223,8 +223,8 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | --- | --- | --- |
 | Skill | [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md), including Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp, OpenCode and Warp | `npx skills add koscak-labs/instinct --skill instinct` |
 | MCP server | Claude Code, Codex, OpenCode, Copilot CLI, VS Code, Cursor, Gemini CLI, Qwen Code, Cline, Roo Code, Kilo Code, Continue, Zed, Junie, Kiro, Claude Desktop, Goose, Amp, Droid, Windsurf, Warp and Crush | `instinct mcp` over stdio. [Config for each agent](docs/connect.md) |
-| Prompt hook | Claude Code (tested), plus Codex, Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
-| Tool hook (tripwire) | Claude Code and Codex (payload-tested) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
+| Prompt hook | Claude Code and Codex (tested; Codex needs `instinct codex-trust` once), plus Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
+| Tool hook (tripwire) | Claude Code and Codex (live-tested; Codex needs `instinct codex-trust` once) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add ...`, then `/plugin install ...`) |
 

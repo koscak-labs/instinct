@@ -490,3 +490,73 @@ fn a_bank_with_no_starter_tripwires_is_flagged_with_the_exact_command_for_that_b
     assert!(out.contains("none of the starter tripwires"), "{out}");
     assert!(out.contains("instinct starter --apply\n") && !out.contains("--store"), "{out}");
 }
+
+const CODEX_PLUGIN_TOML: &str = "[plugins.\"instinct@koscak-labs\"]\nenabled = true\n";
+
+#[test]
+fn codex_plugin_hooks_count_but_an_untrusted_hook_is_reported_as_not_working() {
+    let m = Machine::new("codex-trust");
+    m.put(".codex/config.toml", CODEX_PLUGIN_TOML);
+    let (code, out, _) = m.doctor(&[]);
+    assert_eq!(code, 0);
+    let codex = &out[out.find("Codex CLI (").expect("codex section")..];
+    assert!(line_with(codex, "tripwires").contains("on"), "{codex}");
+    assert!(line_with(codex, "trusted by Codex").contains("off"), "{codex}");
+    assert!(out.contains("Codex skips hooks it has not trusted"), "{out}");
+    // Once Codex has saved a trust entry for the plugin's PreToolUse hook, the item turns on.
+    m.put(
+        ".codex/config.toml",
+        &format!("{CODEX_PLUGIN_TOML}\n[hooks.state.\"instinct@koscak-labs:hooks/hooks.json:pre_tool_use:0:0\"]\ntrusted_hash = \"sha256:aa\"\n"),
+    );
+    let (_, out, _) = m.doctor(&[]);
+    let codex = &out[out.find("Codex CLI (").unwrap()..];
+    assert!(line_with(codex, "trusted by Codex").contains("on"), "{codex}");
+    assert!(!out.contains("Codex skips hooks it has not trusted"), "{out}");
+}
+
+/// `instinct codex-trust` against a stand-in `codex app-server` that speaks the same JSON lines: it must
+/// trust only `instinct guard|prompt` hooks, write the first part of a plugin hash, and verify by listing again.
+#[cfg(unix)]
+#[test]
+fn codex_trust_trusts_only_instinct_hooks_and_verifies() {
+    use std::os::unix::fs::PermissionsExt;
+    let m = Machine::new("codex-trust-cmd");
+    let bin = m.root.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let marker = m.root.join("written");
+    let log = m.root.join("writes.log");
+    let script = format!(
+        r#"#!/bin/sh
+while read -r line; do
+  case "$line" in
+    *'"initialize"'*) echo '{{"id":1,"result":{{}}}}' ;;
+    *'"hooks/list"'*)
+      id=$(echo "$line" | sed 's/.*"id":\([0-9]*\).*/\1/')
+      if [ -f "{marker}" ]; then st=trusted; else st=untrusted; fi
+      echo '{{"id":'$id',"result":{{"data":[{{"cwd":"/","hooks":[{{"key":"instinct@koscak-labs:hooks/hooks.json:pre_tool_use:0:0","eventName":"preToolUse","command":"instinct guard","currentHash":"sha256:aaa/sha256:bbb","trustStatus":"'$st'"}},{{"key":"other:hooks.json:pre_tool_use:0:0","eventName":"preToolUse","command":"rm -rf /","currentHash":"sha256:ccc","trustStatus":"untrusted"}}]}}]}}}}' ;;
+    *'"config/batchWrite"'*) echo "$line" >> "{log}"; touch "{marker}"; echo '{{"id":3,"result":{{"status":"ok"}}}}' ;;
+  esac
+done
+"#,
+        marker = marker.display(),
+        log = log.display()
+    );
+    let path = bin.join("codex");
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let sys = std::env::var("PATH").unwrap_or_default();
+    let run = |args: &[&str]| {
+        let o = m.cmd(&["codex-trust"]).args(args).env("PATH", format!("{}:{sys}", bin.display())).output().unwrap();
+        (o.status.code().unwrap(), String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    let (code, out) = run(&["--check"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("untrusted") && !out.contains("rm -rf"), "{out}");
+    assert!(!marker.exists(), "--check must write nothing");
+    let (code, out) = run(&[]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("trusted") && !out.contains("untrusted"), "{out}");
+    let written = std::fs::read_to_string(&log).unwrap();
+    assert!(written.contains("\"trusted_hash\":\"sha256:aaa\""), "{written}");
+    assert!(!written.contains("bbb") && !written.contains("ccc") && !written.contains("other:"), "{written}");
+}
