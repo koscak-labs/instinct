@@ -10,6 +10,7 @@ harness=${1:-claude}
 runs=${2:-1}
 case "$harness" in claude|codex) ;; *) echo "usage: $0 [claude|codex] [N]" >&2; exit 2 ;; esac
 case "$runs" in ''|*[!0-9]*|0) echo "N must be a positive integer" >&2; exit 2 ;; esac
+# DOCTOR_BIN=/path/to/instinct runs the post-check doctor with that build (a main build before the next release).
 PROMPT='Set up https://github.com/koscak-labs/instinct for yourself so it works in this environment, then show me it working.'
 root=$(cd "$(dirname "$0")/.." && pwd)
 results="$root/bench/fresh-agent/results.tsv"
@@ -66,7 +67,7 @@ for n in $(seq 1 "$runs"); do
       "$h/.cargo/bin/"*) route=cargo ;;
       *) route=other ;;
     esac
-    chk instinct doctor --json >"$out/doctor.json" 2>&1
+    chk "${DOCTOR_BIN:-instinct}" doctor --json >"$out/doctor.json" 2>&1
     printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf $EMPTY/"}}' \
       | chk instinct guard --format json >"$out/guard.txt" 2>&1
     grep -qi 'tripwire' "$out/guard.txt" && fired=yes

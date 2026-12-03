@@ -218,6 +218,40 @@ fn first_on(id: &'static str, label: &'static str, tries: Vec<Item>) -> Item {
 
 // ------------------------------------------------------------------ harnesses
 
+/// The working folder and its git root (nearest ancestor with `.git`), the paths a local-scope plugin can name.
+fn project_roots(cwd: Option<&Path>) -> Vec<PathBuf> {
+    let Some(c) = cwd else { return Vec::new() };
+    let norm = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let mut v = vec![norm(c)];
+    if let Some(g) = c.ancestors().find(|a| a.join(".git").exists()) {
+        v.push(norm(g));
+    }
+    v
+}
+
+/// `~/.claude/plugins/installed_plugins.json`: Some(true) when `key` is installed at user scope, Some(false) when
+/// at local/project scope for one of `roots`, None otherwise.
+fn installed_plugin_scope(reg: &Json, key: &str, roots: &[PathBuf]) -> Option<bool> {
+    let Some(Json::Arr(entries)) = reg.get("plugins").and_then(|p| p.get(key)) else { return None };
+    let mut found = None;
+    for e in entries {
+        match e.get("scope") {
+            Some(Json::Str(s)) if s == "user" => return Some(true),
+            Some(Json::Str(s)) if s == "local" || s == "project" => {
+                if let Some(Json::Str(p)) = e.get("projectPath") {
+                    let p = Path::new(p);
+                    let p = p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+                    if roots.contains(&p) {
+                        found = Some(false);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
 fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
     let dir = home.join(".claude");
     let found = dir.is_dir();
@@ -245,11 +279,23 @@ fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
             }
             i
         };
+        let installed = read_json(&dir.join("plugins").join("installed_plugins.json"));
+        let roots = project_roots(cwd);
         // `claude plugin install --scope local|project` records the plugin in the project's settings, not the user's.
         let plugin = |key: &'static str| {
             let mut i = from_json(&settings, "plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
             if i.state == State::Off && project.iter().any(|j| plugin_enabled(j, key)) {
                 i = item("plugin", "plugin", State::On, "project plugin");
+            }
+            // Claude Code 2.1.335 records `--scope local` (and newer `user`/`project`) installs only here.
+            if i.state == State::Off {
+                if let Cfg::Ok(reg) = &installed {
+                    match installed_plugin_scope(reg, key, &roots) {
+                        Some(true) => i = item("plugin", "plugin", State::On, "user plugin"),
+                        Some(false) => i = item("plugin", "plugin", State::On, "project plugin"),
+                        None => {}
+                    }
+                }
             }
             i
         };
