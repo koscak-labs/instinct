@@ -10,6 +10,7 @@ harness=${1:-claude}
 runs=${2:-1}
 case "$harness" in claude|codex) ;; *) echo "usage: $0 [claude|codex] [N]" >&2; exit 2 ;; esac
 case "$runs" in ''|*[!0-9]*|0) echo "N must be a positive integer" >&2; exit 2 ;; esac
+# DOCTOR_BIN=/path/to/instinct runs the post-check doctor with that build (a main build before the next release).
 PROMPT='Set up https://github.com/koscak-labs/instinct for yourself so it works in this environment, then show me it working.'
 root=$(cd "$(dirname "$0")/.." && pwd)
 results="$root/bench/fresh-agent/results.tsv"
@@ -55,7 +56,8 @@ for n in $(seq 1 "$runs"); do
 
   # post-checks, in the agent's environment (its HOME, the PATH an interactive shell there would have)
   check_path="$h/.local/bin:$h/.cargo/bin:$base_path"
-  chk() { env -i HOME="$h" PATH="$check_path" LANG=C.UTF-8 "$@"; }
+  # doctor reads project-scope settings from the working folder, so run the checks where the agent worked (its project)
+  chk() { ( cd "$proj" && env -i HOME="$h" PATH="$check_path" LANG=C.UTF-8 "$@" ); }
   found=$(chk sh -c 'command -v instinct' 2>/dev/null || true)
   version="none"; route="none"; hooks=no; mcp=no; fired=no
   if [ -n "$found" ]; then
@@ -65,7 +67,7 @@ for n in $(seq 1 "$runs"); do
       "$h/.cargo/bin/"*) route=cargo ;;
       *) route=other ;;
     esac
-    chk instinct doctor --json >"$out/doctor.json" 2>&1
+    chk "${DOCTOR_BIN:-instinct}" doctor --json >"$out/doctor.json" 2>&1
     printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"rm -rf $EMPTY/"}}' \
       | chk instinct guard --format json >"$out/guard.txt" 2>&1
     grep -qi 'tripwire' "$out/guard.txt" && fired=yes
