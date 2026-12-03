@@ -130,8 +130,26 @@ fn split(cmd: &str) -> Option<Vec<Seg>> {
                         i += 1;
                     }
                     b'$' if b.get(i + 1) == Some(&b'(') && b.get(i + 2) == Some(&b'(') => {
-                        // `$((...))` arithmetic is not parsed here
-                        return None;
+                        // `$((...))` arithmetic: one opaque word part, skipped to its matching `))` so a counter
+                        // such as `n=$((n+1))` does not stop the splitter (and the rules after it).
+                        w.plain = false;
+                        let mut depth = 0usize;
+                        i += 1;
+                        loop {
+                            match b.get(i) {
+                                None => return None,
+                                Some(b'(') => depth += 1,
+                                Some(b')') => {
+                                    depth -= 1;
+                                    if depth == 0 {
+                                        i += 1;
+                                        break;
+                                    }
+                                }
+                                Some(_) => {}
+                            }
+                            i += 1;
+                        }
                     }
                     _ => i += 1,
                 }
@@ -647,6 +665,35 @@ mod tests {
         ] {
             assert_eq!(fix(c), c, "{c}");
         }
+    }
+
+    #[test]
+    fn pgrep_f_gets_a_anywhere_in_a_counter_bounded_loop() {
+        // counter before the loop, pgrep in the BODY with `&& break`
+        assert_eq!(
+            fix("n=0; while [ $n -lt 60 ]; do pgrep -f \"cargo test\" >/dev/null && break; sleep 5; n=$((n+1)); done"),
+            "n=0; while [ $n -lt 60 ]; do pgrep -A -f \"cargo test\" >/dev/null && break; sleep 5; n=$((n+1)); done"
+        );
+        // inside an if in the body
+        assert_eq!(
+            fix("i=0; until [ $i -ge 30 ]; do if pgrep -f foo >/dev/null; then sleep 2; else break; fi; i=$((i+1)); done"),
+            "i=0; until [ $i -ge 30 ]; do if pgrep -A -f foo >/dev/null; then sleep 2; else break; fi; i=$((i+1)); done"
+        );
+        // `! pgrep` in the body, pkill -0 -f, and a cmd; prefix
+        assert_eq!(
+            fix("for i in 1 2 3; do echo wait; pkill -0 -f foo || break; sleep 1; done"),
+            "for i in 1 2 3; do echo wait; pkill -A -0 -f foo || break; sleep 1; done"
+        );
+        assert_eq!(
+            fix("n=0; while [ $n -lt 9 ]; do ! pgrep -f foo > /dev/null && break; sleep 1; n=$((n+1)); done"),
+            "n=0; while [ $n -lt 9 ]; do ! pgrep -A -f foo > /dev/null && break; sleep 1; n=$((n+1)); done"
+        );
+        // a one-off pgrep -f outside any loop is never touched, also before and after a loop
+        assert_eq!(fix("pgrep -f foo"), "pgrep -f foo");
+        assert_eq!(
+            fix("pgrep -f foo; n=0; while [ $n -lt 3 ]; do sleep 1; n=$((n+1)); done; pgrep -f bar"),
+            "pgrep -f foo; n=0; while [ $n -lt 3 ]; do sleep 1; n=$((n+1)); done; pgrep -f bar"
+        );
     }
 
     #[test]
