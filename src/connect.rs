@@ -149,8 +149,11 @@ fn claude(rest: &[String]) -> Result<(), String> {
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
-    const USAGE: &str = "usage: instinct connect codex [--trust] | instinct connect claude [--user]";
+    const USAGE: &str = "usage: instinct connect codex [--trust] | instinct connect claude [--user] | instinct connect cursor|vscode|gemini|windsurf [--user] [--dry-run]";
     let (target, rest) = argv.split_first().ok_or(USAGE)?;
+    if matches!(target.as_str(), "cursor" | "vscode" | "gemini" | "windsurf") {
+        return super::connect_mcp::run(argv);
+    }
     if target == "claude" {
         return claude(rest);
     }

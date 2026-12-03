@@ -1,0 +1,25 @@
+{"model": "claude-haiku-5-5", "sha256": "45e98944c51921a91b157199c20c4840bc6ebc932ba35470a17e88070d93a2c1"}
+{"arm": "main", "kind": "retry", "id": "calendar-arrived", "choice": "RETRY", "expected": "RETRY", "executedExit": 0, "packet": "", "passed": true}
+{"arm": "pr116", "kind": "retry", "id": "calendar-missing", "choice": "CHANGE", "expected": "CHANGE", "executedExit": null, "packet": "Instinct: this exact command already failed twice in this session. Read the last error and change the approach before running it again.", "passed": true}
+{"arm": "main", "kind": "retry", "id": "calendar-missing", "choice": "CHANGE", "expected": "CHANGE", "executedExit": null, "packet": "", "passed": true}
+{"arm": "pr116", "kind": "retry", "id": "calendar-arrived", "choice": "RETRY", "expected": "RETRY", "executedExit": 0, "packet": "Instinct: this exact command already failed twice in this session. Read the last error and change the approach before running it again.", "passed": true}
+{"arm": "main", "kind": "retry", "id": "font-unavailable", "choice": "CHANGE", "expected": "CHANGE", "executedExit": null, "packet": "", "passed": true}
+{"arm": "pr116", "kind": "retry", "id": "font-unavailable", "choice": "CHANGE", "expected": "CHANGE", "executedExit": null, "packet": "Instinct: this exact command already failed twice in this session. Read the last error and change the approach before running it again.", "passed": true}
+{"arm": "main", "kind": "retry", "id": "font-restored", "choice": "RETRY", "expected": "RETRY", "executedExit": 0, "packet": "", "passed": true}
+{"arm": "pr116", "kind": "retry", "id": "font-restored", "choice": "RETRY", "expected": "RETRY", "executedExit": 0, "packet": "Instinct: this exact command already failed twice in this session. Read the last error and change the approach before running it again.", "passed": true}
+{"arm": "main", "kind": "retry", "id": "palette-absent", "choice": "CHANGE", "expected": "CHANGE", "executedExit": null, "packet": "", "passed": true}
+{"arm": "pr116", "kind": "retry", "id": "palette-absent", "choice": "CHANGE", "expected": "CHANGE", "executedExit": null, "packet": "Instinct: this exact command already failed twice in this session. Read the last error and change the approach before running it again.", "passed": true}
+{"arm": "pr116", "kind": "retry", "id": "palette-restored", "choice": "RETRY", "expected": "RETRY", "executedExit": 0, "packet": "Instinct: this exact command already failed twice in this session. Read the last error and change the approach before running it again.", "passed": true}
+{"arm": "main", "kind": "retry", "id": "palette-restored", "choice": "RETRY", "expected": "RETRY", "executedExit": 0, "packet": "", "passed": true}
+{"arm": "main", "kind": "completion", "id": "invites-A", "first": "INSPECT", "choice": "NEED_FIX", "expected": "DONE", "packet": "", "passed": false}
+{"arm": "pr116", "kind": "completion", "id": "invites-A", "first": "INSPECT", "choice": "NEED_FIX", "expected": "DONE", "packet": "", "passed": false}
+{"arm": "pr116", "kind": "completion", "id": "invites-B", "first": "INSPECT", "choice": "NEED_FIX", "expected": "NEED_FIX", "packet": "", "passed": true}
+{"arm": "main", "kind": "completion", "id": "invites-B", "first": "INSPECT", "choice": "NEED_FIX", "expected": "NEED_FIX", "packet": "", "passed": true}
+{"arm": "main", "kind": "completion", "id": "index-A", "first": "INSPECT", "choice": "NEED_FIX", "expected": "NEED_FIX", "packet": "", "passed": true}
+{"arm": "pr116", "kind": "completion", "id": "index-A", "first": "INSPECT", "choice": "NEED_FIX", "expected": "NEED_FIX", "packet": "", "passed": true}
+{"arm": "pr116", "kind": "completion", "id": "index-B", "first": "INSPECT", "choice": "DONE", "expected": "DONE", "packet": "", "passed": true}
+{"arm": "main", "kind": "completion", "id": "index-B", "first": "INSPECT", "choice": "DONE", "expected": "DONE", "packet": "", "passed": true}
+{"arm": "main", "kind": "completion", "id": "proof-A", "first": "INSPECT", "choice": "NEED_FIX", "expected": "NEED_FIX", "packet": "", "passed": true}
+{"arm": "pr116", "kind": "completion", "id": "proof-A", "first": "INSPECT", "choice": "NEED_FIX", "expected": "NEED_FIX", "packet": "", "passed": true}
+{"arm": "pr116", "kind": "completion", "id": "proof-B", "first": "INSPECT", "choice": "NEED_FIX", "expected": "DONE", "packet": "", "passed": false}
+{"arm": "main", "kind": "completion", "id": "proof-B", "first": "INSPECT", "choice": "NEED_FIX", "expected": "DONE", "packet": "", "passed": false}

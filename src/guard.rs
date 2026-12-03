@@ -27,6 +27,8 @@ pub struct Event {
     pub cwd: Option<String>,
     pub format: Format,
     pub session: Option<String>,
+    /// The Bash command itself, for the retry tripwire.
+    pub bash: Option<String>,
 }
 
 fn first_str<'a>(v: &'a Json, keys: &[&str]) -> Option<&'a str> {
@@ -78,6 +80,7 @@ pub fn parse(input: &str) -> Option<Event> {
         cwd: event.get("cwd").and_then(Json::as_str).map(str::to_owned),
         format,
         session: first_str(&event, &["session_id", "sessionId"]).and_then(session::clean),
+        bash: (name == "Bash").then(|| target.to_string()),
     })
 }
 
@@ -168,11 +171,14 @@ fn fix_step(path: &PathBuf, scope: &eligibility::Scope, event: &Event, store_inp
     Some(Fixed { tool_input: Some(tool_input), payload, notes })
 }
 
-fn render_fixed(lesson: &str, note: Option<&str>, format: &Format, updated: Option<&Json>) -> String {
+/// `retry` is the retry tripwire line (`INSTINCT_RETRY=1`); it stands alone or leads the lesson. `note` (the fix and
+/// timing notes) follows the lesson.
+fn render_fixed(lesson: &str, retry: Option<&str>, note: Option<&str>, format: &Format, updated: Option<&Json>) -> String {
     let mut text = if lesson.trim().is_empty() {
-        String::new()
+        retry.unwrap_or("").to_string()
     } else {
-        format!("Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}")
+        let head = retry.map(|n| format!("{n}\n")).unwrap_or_default();
+        format!("{head}Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}")
     };
     if let Some(n) = note {
         if !text.is_empty() {
@@ -269,10 +275,14 @@ pub fn run(a: &Args) {
             methods.retain(|d| session::claim_lesson(&path, s, &d.id, session::Source::Guard));
         }
         let (lesson, ids) = render_recall(&methods);
-        let out = if lesson.trim().is_empty() && note.is_none() {
+        let retry = match (event.bash.as_deref(), sid) {
+            (Some(c), Some(s)) => super::gates::retry_warning(&path, s, c, event.cwd.as_deref()),
+            _ => None,
+        };
+        let out = if lesson.trim().is_empty() && retry.is_none() && note.is_none() {
             String::new()
         } else {
-            render_fixed(&lesson, note.as_deref(), &event.format, updated)
+            render_fixed(&lesson, retry, note.as_deref(), &event.format, updated)
         };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());

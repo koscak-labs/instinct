@@ -21,6 +21,7 @@ Instinct keeps the fix when the chat ends. Once you figure out how to run your p
   <br>
   <a href="https://x.com/PhilPhauler"><img src="https://img.shields.io/badge/X-%40PhilPhauler-000000?style=flat-square&logo=x&logoColor=white" alt="Follow on X"></a>
   <a href="https://instagram.com/philphauler"><img src="https://img.shields.io/badge/Instagram-%40philphauler-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
+  <a href="https://glama.ai/mcp/servers/koscak-labs/instinct"><img src="https://glama.ai/mcp/servers/koscak-labs/instinct/badges/score.svg" alt="Instinct on Glama (MCP server)" height="20"></a>
 </p>
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
@@ -149,7 +150,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
-An empty bank has nothing to say, so the hooks add the 43 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
+An empty bank has nothing to say, so the hooks add the 45 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
 
 ## Team memory
 
@@ -181,7 +182,7 @@ The script downloads the binary for your system from the latest release, checks 
 Rust 1.89 or later builds it from the GitHub release tag. crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.8 instinct-cli
 instinct demo
 ```
 

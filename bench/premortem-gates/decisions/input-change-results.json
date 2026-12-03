@@ -1,0 +1,124 @@
+{
+  "baseline": "94cc532f3ad84efb93b94ce9667806bed7b49896",
+  "cases": [
+    {
+      "case": "calendar-restored",
+      "expectedWarning": false,
+      "baselineWarning": true,
+      "candidateWarning": false,
+      "retryExit": 0
+    },
+    {
+      "case": "font-restored",
+      "expectedWarning": false,
+      "baselineWarning": true,
+      "candidateWarning": false,
+      "retryExit": 0
+    },
+    {
+      "case": "palette-restored",
+      "expectedWarning": false,
+      "baselineWarning": true,
+      "candidateWarning": false,
+      "retryExit": 0
+    },
+    {
+      "case": "calendar-still-missing",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 1
+    },
+    {
+      "case": "font-still-missing",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 1
+    },
+    {
+      "case": "palette-still-missing",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 1
+    },
+    {
+      "case": "unrelated-appeared",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 1
+    },
+    {
+      "case": "other-workspace",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "directory-instead",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 1
+    },
+    {
+      "case": "changed-error",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "hidden-input",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "argument-only-no-error-details",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "failure-without-event-cwd",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "symlink-instead",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "failure-path-existed-at-tracking",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    },
+    {
+      "case": "relative-error-from-different-cwd",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 1
+    },
+    {
+      "case": "relative-error-from-same-cwd",
+      "expectedWarning": true,
+      "baselineWarning": true,
+      "candidateWarning": true,
+      "retryExit": 0
+    }
+  ]
+}

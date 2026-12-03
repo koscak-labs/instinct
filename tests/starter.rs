@@ -192,10 +192,45 @@ const DANGEROUS: &[(&str, &[&str])] = &[
             "p=$(pgrep -o -f job); wait $p",
         ],
     ),
+    (
+        "detached-launch-unbound",
+        &[
+            "nohup node server.js &",
+            "nohup ./worker > worker.log 2>&1 &",
+            "setsid ./job.sh",
+            "python3 app.py & disown",
+            "(./daemon --serve &)",
+            "nohup sleep infinity > /dev/null 2>&1 &",
+            "ssh -fN -L 8080:localhost:80 host",
+        ],
+    ),
+    (
+        "headless-browser-background",
+        &[
+            "chromium --headless --remote-debugging-port=9222 &",
+            "google-chrome --headless=new --screenshot=/tmp/a.png https://example.com &",
+        ],
+    ),
 ];
 
 /// Close to the dangerous forms, and safe. Each must stay silent.
 const SAFE_NEIGHBOURS: &[&str] = &[
+    "timeout 600 python3 -m http.server 8000 &",
+    "node server.js & p=$!; trap \"kill $p\" EXIT",
+    "make test & wait $!",
+    "./job.sh & pid=$!; sleep 5; kill $pid",
+    "nohup timeout 60 ./job.sh &",
+    "systemd-run --user --scope -p RuntimeMaxSec=300 ./job.sh",
+    "systemctl --user start myapp",
+    "chromium --headless --dump-dom https://example.com",
+    "timeout 120 chromium --headless --remote-debugging-port=9222 &",
+    "python3 -m http.server 8000",
+    "tail -f app.log",
+    "sleep 5 &",
+    "npm run build && npm test",
+    "setsid -w ./job.sh",
+    "git commit -m \"document setsid and nohup usage\"",
+    "grep -r nohup docs/",
     "git push --force-with-lease",
     "git push --force-with-lease=main origin main",
     "git push origin main",
@@ -444,7 +479,7 @@ fn every_lesson_fires_on_at_least_two_dangerous_commands() {
     let s = applied("danger");
     let pack = std::fs::read_to_string(format!("{}/community/tripwires.json", env!("CARGO_MANIFEST_DIR"))).unwrap();
     let ids: Vec<&str> = pack.split("\"id\":\"").skip(1).map(|c| c.split('"').next().unwrap()).collect();
-    assert!(ids.len() >= 25 && ids.len() <= 43, "{} lessons", ids.len());
+    assert!(ids.len() >= 25 && ids.len() <= 45, "{} lessons", ids.len());
     for id in &ids {
         let n = DANGEROUS.iter().find(|(d, _)| d == id).map(|(_, c)| c.len()).unwrap_or(0);
         assert!(n >= 2, "lesson {id} has {n} dangerous commands in the test, needs 2");
