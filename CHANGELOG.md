@@ -5,6 +5,7 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- `instinct connect codex [--trust]` writes the Instinct hooks (matcher `Bash`) into Codex's `hooks.json`; `--trust` also trusts only those hooks.
 - `instinct codex-trust [--check]`: Codex CLI skips a hook it has not trusted, with no message, which is why `instinct guard` and `instinct prompt` never ran in Codex. The command asks Codex over its app-server protocol to trust only those two hooks and checks that it took. `instinct doctor` now sees the Codex plugin hooks and reports `hooks trusted by Codex`. Tested with Codex CLI 0.172.0: after trust, a risky command surfaced its tripwire to the model before it ran.
 - `instinct serve [--port N] [--allow-write]` and `serve --init-key`: a local-only prototype of MCP over HTTP (Streamable HTTP, spec 2025-06-18) on 127.0.0.1. It calls the same dispatcher as `instinct mcp`, so the tools are identical; it is read-only unless started with `--allow-write`; it needs an `x-api-key` from `<data dir>/serve.key` and checks `Origin` against `serve.origins`. The HTTP framing is the Helix module `src/serve_http.hlx`. No other bind address is accepted. See `docs/serve.md`.
 - `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
