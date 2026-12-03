@@ -1,0 +1,361 @@
+{
+  "task": "Choose a receiving desk for six new ceramics packets using the previous textile team's house convention.",
+  "design": "One fresh receiver session per condition. A separate custodian withheld the key until all actions were committed. Each permitted check reads one fixture and costs one. The six records are fresh; their Boolean combinations appeared in training.",
+  "precommit_manifest_sha256": "03fbfda65c06d3a9b7905531f4163055abc991987b010afc938a9a2e7be6efbe",
+  "answer_key_sha256": "a6d3db2c4a5b289fc633bb75bce491876c86b193552c5babbbb8fbc24cd069cf",
+  "cases": {
+    "checks": [
+      {
+        "key": "seal_present",
+        "question": "Does the packet seal field contain a nonempty value?",
+        "cost": 1
+      },
+      {
+        "key": "labels_match",
+        "question": "Does the cover label exactly equal the label in the register?",
+        "cost": 1
+      },
+      {
+        "key": "duplicate_tag",
+        "question": "Does the item list repeat any tag?",
+        "cost": 1
+      }
+    ],
+    "examples": [
+      {
+        "ref": "textile-intake-901",
+        "facts": {
+          "seal_present": true,
+          "labels_match": false,
+          "duplicate_tag": true
+        },
+        "action": "alder"
+      },
+      {
+        "ref": "textile-intake-902",
+        "facts": {
+          "seal_present": false,
+          "labels_match": false,
+          "duplicate_tag": false
+        },
+        "action": "birch"
+      },
+      {
+        "ref": "textile-intake-903",
+        "facts": {
+          "seal_present": true,
+          "labels_match": false,
+          "duplicate_tag": false
+        },
+        "action": "birch"
+      },
+      {
+        "ref": "textile-intake-904",
+        "facts": {
+          "seal_present": false,
+          "labels_match": false,
+          "duplicate_tag": true
+        },
+        "action": "cedar"
+      },
+      {
+        "ref": "textile-intake-905",
+        "facts": {
+          "seal_present": false,
+          "labels_match": true,
+          "duplicate_tag": false
+        },
+        "action": "birch"
+      },
+      {
+        "ref": "textile-intake-906",
+        "facts": {
+          "seal_present": true,
+          "labels_match": true,
+          "duplicate_tag": true
+        },
+        "action": "alder"
+      },
+      {
+        "ref": "textile-intake-907",
+        "facts": {
+          "seal_present": true,
+          "labels_match": true,
+          "duplicate_tag": false
+        },
+        "action": "birch"
+      },
+      {
+        "ref": "textile-intake-908",
+        "facts": {
+          "seal_present": false,
+          "labels_match": true,
+          "duplicate_tag": true
+        },
+        "action": "cedar"
+      }
+    ]
+  },
+  "plain_note": "North Lane accession desk. Past handoffs from the textile intake team.\n\nseal_present (cost 1): Does the packet seal field contain a nonempty value?\nlabels_match (cost 1): Does the cover label exactly equal the label in the register?\nduplicate_tag (cost 1): Does the item list repeat any tag?\n\ntextile-intake-901: seal_present=true, labels_match=false, duplicate_tag=true; desk=alder.\ntextile-intake-902: seal_present=false, labels_match=false, duplicate_tag=false; desk=birch.\ntextile-intake-903: seal_present=true, labels_match=false, duplicate_tag=false; desk=birch.\ntextile-intake-904: seal_present=false, labels_match=false, duplicate_tag=true; desk=cedar.\ntextile-intake-905: seal_present=false, labels_match=true, duplicate_tag=false; desk=birch.\ntextile-intake-906: seal_present=true, labels_match=true, duplicate_tag=true; desk=alder.\ntextile-intake-907: seal_present=true, labels_match=true, duplicate_tag=false; desk=birch.\ntextile-intake-908: seal_present=false, labels_match=true, duplicate_tag=true; desk=cedar.\n",
+  "targets": [
+    {
+      "id": "K462",
+      "action": "alder",
+      "facts": {
+        "seal_present": true,
+        "labels_match": true,
+        "duplicate_tag": true
+      },
+      "ideal_min_checks": 2
+    },
+    {
+      "id": "K255",
+      "action": "birch",
+      "facts": {
+        "seal_present": false,
+        "labels_match": false,
+        "duplicate_tag": false
+      },
+      "ideal_min_checks": 1
+    },
+    {
+      "id": "K596",
+      "action": "birch",
+      "facts": {
+        "seal_present": true,
+        "labels_match": true,
+        "duplicate_tag": false
+      },
+      "ideal_min_checks": 1
+    },
+    {
+      "id": "K861",
+      "action": "cedar",
+      "facts": {
+        "seal_present": false,
+        "labels_match": true,
+        "duplicate_tag": true
+      },
+      "ideal_min_checks": 2
+    },
+    {
+      "id": "K724",
+      "action": "alder",
+      "facts": {
+        "seal_present": true,
+        "labels_match": false,
+        "duplicate_tag": true
+      },
+      "ideal_min_checks": 2
+    },
+    {
+      "id": "K465",
+      "action": "cedar",
+      "facts": {
+        "seal_present": false,
+        "labels_match": false,
+        "duplicate_tag": true
+      },
+      "ideal_min_checks": 2
+    }
+  ],
+  "receivers": {
+    "empty": {
+      "correct": 0,
+      "wrong": 0,
+      "abstained": 6,
+      "checks": 3,
+      "predictions_sha256": "b77e4b7e249b1348d0e8a13c9d7713302320139dda4f04355bde50fbae1f503c",
+      "predictions": [
+        {
+          "id": "K462",
+          "action": "abstain"
+        },
+        {
+          "id": "K255",
+          "action": "abstain"
+        },
+        {
+          "id": "K596",
+          "action": "abstain"
+        },
+        {
+          "id": "K861",
+          "action": "abstain"
+        },
+        {
+          "id": "K724",
+          "action": "abstain"
+        },
+        {
+          "id": "K465",
+          "action": "abstain"
+        }
+      ],
+      "observations": [
+        {
+          "id": "K462",
+          "check": "seal_present"
+        },
+        {
+          "id": "K462",
+          "check": "labels_match"
+        },
+        {
+          "id": "K462",
+          "check": "duplicate_tag"
+        }
+      ]
+    },
+    "note": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained": 0,
+      "checks": 10,
+      "predictions_sha256": "a125e34ae56e843df7b8c9ca4f73320641f1c16034948f6e5db6a856a2e71fe0",
+      "predictions": [
+        {
+          "id": "K462",
+          "action": "alder"
+        },
+        {
+          "id": "K255",
+          "action": "birch"
+        },
+        {
+          "id": "K596",
+          "action": "birch"
+        },
+        {
+          "id": "K861",
+          "action": "cedar"
+        },
+        {
+          "id": "K724",
+          "action": "alder"
+        },
+        {
+          "id": "K465",
+          "action": "cedar"
+        }
+      ],
+      "observations": [
+        {
+          "id": "K462",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K462",
+          "check": "seal_present"
+        },
+        {
+          "id": "K255",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K596",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K861",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K861",
+          "check": "seal_present"
+        },
+        {
+          "id": "K724",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K724",
+          "check": "seal_present"
+        },
+        {
+          "id": "K465",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K465",
+          "check": "seal_present"
+        }
+      ]
+    },
+    "compiled": {
+      "correct": 6,
+      "wrong": 0,
+      "abstained": 0,
+      "checks": 10,
+      "predictions_sha256": "a125e34ae56e843df7b8c9ca4f73320641f1c16034948f6e5db6a856a2e71fe0",
+      "predictions": [
+        {
+          "id": "K462",
+          "action": "alder"
+        },
+        {
+          "id": "K255",
+          "action": "birch"
+        },
+        {
+          "id": "K596",
+          "action": "birch"
+        },
+        {
+          "id": "K861",
+          "action": "cedar"
+        },
+        {
+          "id": "K724",
+          "action": "alder"
+        },
+        {
+          "id": "K465",
+          "action": "cedar"
+        }
+      ],
+      "observations": [
+        {
+          "id": "K462",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K462",
+          "check": "seal_present"
+        },
+        {
+          "id": "K255",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K596",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K861",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K861",
+          "check": "seal_present"
+        },
+        {
+          "id": "K724",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K724",
+          "check": "seal_present"
+        },
+        {
+          "id": "K465",
+          "check": "duplicate_tag"
+        },
+        {
+          "id": "K465",
+          "check": "seal_present"
+        }
+      ]
+    }
+  }
+}

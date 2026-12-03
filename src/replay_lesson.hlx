@@ -1,0 +1,278 @@
+# Replay a scoped GNOSIS model comparison from its held-out observations [DELTA-Codon/S].
+AAC # use super::Json
+AAC # use std::collections::{BTreeMap, BTreeSet}
+
+AAA # fn field<'a>(obj: &'a Json, key: &str) -> Result<&'a Json, String>
+TAC # obj.get(key).ok_or_else(|| format!("missing GNOSIS field {key}"))
+TTT # end
+AAA # fn text<'a>(obj: &'a Json, key: &str) -> Result<&'a str, String>
+TAC # field(obj, key)?.as_str().filter(|s| !s.trim().is_empty() && s.trim() == *s && !s.chars().any(char::is_control))
+TAC # .ok_or_else(|| format!("{key} must contain a nonempty single-line label"))
+TTT # end
+AAA # fn rows<'a>(obj: &'a Json, key: &str) -> Result<&'a [Json], String>
+TAC # match field(obj, key)? { Json::Arr(a) => Ok(a), _ => Err(format!("{key} must be an array")) }
+TTT # end
+AAA # fn check_row_units(row: &Json) -> Result<(), String>
+TGT # v1 has report-level x/y units only. A row override has no defined conversion or association.
+CAA # if ["unit","units","x_unit","y_unit","observed_unit","predicted_unit"].iter().any(|key| row.get(key).is_some())
+AAC # return Err("gnosis-1 requires uniform report-level units".into())
+TTT # end
+TAC # Ok(())
+TTT # end
+AAA # fn positive(obj: &Json, key: &str) -> Result<f64, String>
+TAC # field(obj, key)?.as_f64().filter(|v| v.is_finite() && *v > 0.0).ok_or_else(|| format!("{key} must be finite and positive"))
+TTT # end
+AAA # fn same(a: f64, b: f64) -> bool
+TAC # a.is_finite() && b.is_finite() && (a-b).abs() <= 32.0 * f64::EPSILON * a.abs().max(b.abs())
+TTT # end
+AAA # fn verify_num(obj: &Json, key: &str, expected: f64) -> Result<(), String>
+CAA # if field(obj,key)?.as_f64().is_some_and(|v| same(v,expected))
+TAC # Ok(())
+CAC # else
+TAC # Err(format!("reported {key} disagrees with the paired data"))
+TTT # end
+TTT # end
+AAA # fn unique_fields(value: &Json) -> Result<(), String>
+AAC # let mut pending = vec![value]
+AGA # while let Some(node) = pending.pop()
+ACG # match node
+TAC # Json::Obj(fields) => {
+AAC # let mut seen = BTreeSet::new()
+AGA # for (key, child) in fields
+TAC # if !seen.insert(key) { return Err(format!("duplicate GNOSIS field {key}")); }
+AAC # pending.push(child)
+TTT # end
+TAC # }
+TAC # Json::Arr(items) => pending.extend(items),
+TAC # _ => (),
+TTT # end
+TTT # end
+TAC # Ok(())
+TTT # end
+
+AAA # fn axis(report: &Json, key: &str) -> Result<String, String>
+AAC # let obj = field(report, key)?
+AAC # let name = text(obj, "name")?
+AAC # let unit = text(obj, "unit")?
+TGT # v1 supplies display units only, without calibration or a conversion table. Never infer units from the measured numbers.
+TAC # let known = matches!(unit, "1" | "dimensionless" | "%" | "K" | "\u{b0}C" | "\u{b0}F" | "Pa" | "hPa" | "kPa" | "MPa" | "bar" | "mbar" | "atm"
+TAC # | "nm" | "\u{b5}m" | "\u{3bc}m" | "um" | "mm" | "cm" | "m" | "km" | "in" | "ft" | "mi" | "m\u{b2}" | "m\u{b3}" | "m/s" | "km/s" | "m/s\u{b2}"
+TAC # | "ns" | "\u{b5}s" | "\u{3bc}s" | "us" | "ms" | "s" | "min" | "h" | "d" | "day" | "days" | "Hz" | "kHz" | "MHz" | "GHz"
+TAC # | "mg" | "g" | "kg" | "mL" | "L" | "mol" | "mmol" | "mol/L" | "kg/m\u{b3}" | "V" | "mV" | "A" | "mA" | "W" | "kW" | "J" | "kJ" | "N" | "rad" | "deg" | "count" | "counts");
+TAC # if !known { return Err(format!("unrecognized {key} unit {unit:?}")); }
+TAC # Ok(format!("{name} [{unit}]"))
+TTT # end
+
+TAG # #[derive(Default)]
+GCA # struct Errors
+GCC # covered: usize
+GCC # log: f64
+GCC # percent: f64
+GCC # worst_percent: f64
+GCC # absolute: f64
+TTT # end
+GCA # impl Errors
+AAA # fn add(&mut self, predicted: f64, observed: f64, n: usize)
+AAC # let total = n as f64
+AAC # let absolute = (predicted - observed).abs()
+AAC # let relative = absolute / observed
+AAC # self.covered += 1
+AAC # self.log += (predicted.ln() - observed.ln()).abs() / total
+AAC # self.absolute += absolute / total
+AAC # self.percent += relative * (100.0 / total)
+AAC # self.worst_percent = self.worst_percent.max(relative * 100.0)
+TTT # end
+AAA # fn verify(&self, summary: &Json, n: usize) -> Result<(), String>
+AAC # verify_num(summary,"covered",self.covered as f64)?
+AGA # for (key, val) in [("mean_absolute_log_error",self.log),("mae",self.absolute),("mape_percent",self.percent),("max_absolute_percent_error",self.worst_percent)]
+CAA # if self.covered == n
+AAC # verify_num(summary,key,val)?
+CAC # else if !matches!(field(summary,key)?,Json::Null)
+AAC # return Err(format!("partial forecast must have null {key}"))
+TTT # end
+TTT # end
+TAC # Ok(())
+TTT # end
+TTT # end
+
+# Reconcile per-model columns against their summary names on every row; missing is different from explicit null.
+AAA # fn model_columns<'a>(report: &'a Json, summaries: &str, column: &str, paired: &[(&Json, f64)]) -> Result<Vec<(&'a str, Option<f64>)>,String>
+AAC # let summaries = rows(report,summaries)?
+AAC # let mut errors = BTreeMap::new()
+AGA # for summary in summaries
+TAC # if errors.insert(text(summary,"family")?,Errors::default()).is_some() { return Err("duplicate model summary".into()); }
+TTT # end
+AGA # for &(row,observed) in paired
+TAC # let Json::Obj(models) = field(row, column)? else {return Err(format!("{column} must be an object"));};
+TAC # if models.len() != errors.len() { return Err(format!("incomplete {column}")); }
+AGA # for (name, value) in models
+AAC # let model = errors.get_mut(name.as_str()).ok_or_else(||format!("unreported forecast {name}"))?
+ACG # match value
+TAC # Json::Null => (),
+TAC # Json::Num(p) if p.is_finite() && *p > 0.0 => model.add(*p,observed,paired.len()),
+TAC # _ => return Err(format!("invalid forecast for {name}")),
+TTT # end
+TTT # end
+TTT # end
+AAC # let mut scores = Vec::new()
+AGA # for summary in summaries
+AAC # let name = text(summary, "family")?
+AAC # let e = &errors[name]
+AAC # e.verify(summary,paired.len())?
+AAC # scores.push((name,(e.covered == paired.len()).then_some(e.log)))
+TTT # end
+TAC # Ok(scores)
+TTT # end
+
+AAA # pub(super) fn from_gnosis(report: &Json) -> Result<Json, String>
+AAC # unique_fields(report)?
+CAA # if text(report,"protocol")? != "gnosis-1" || text(report,"mode")? != "check" || text(report,"metric")? != "mean_absolute_log_error"
+AAC # return Err("expected a scored gnosis-1 check using mean_absolute_log_error".into())
+TTT # end
+AAC # let case = text(report,"case_id")?
+AAC # let title = text(report,"title")?
+AAC # let source = field(report,"source")?
+AAC # let citation = text(source,"title")?
+AAC # let url = text(source,"url")?
+AAC # let limits = text(report,"limits")?
+AAC # let x = axis(report,"x")?
+AAC # let y = axis(report,"y")?
+AAC # let selected = text(report,"selected_family")?
+AAC # let recommended = text(report,"recommended_model")?
+AAC # let evaluation = field(report,"evaluation")?
+AAC # let training = rows(report,"training")?
+AAC # let forecasts = rows(report,"predictions")?
+AAC # let observations = rows(evaluation,"observations")?
+AAC # let n = forecasts.len()
+CAA # if !(4..=128).contains(&training.len()) || !(1..=512).contains(&n) || observations.len() != n
+AAC # return Err("incomplete or out-of-range GNOSIS split".into())
+TTT # end
+AAC # verify_num(report,"n_train",training.len() as f64)?
+AAC # verify_num(report,"n_test",n as f64)?
+AAC # let mut ids = BTreeSet::new()
+AGA # for row in training
+AAC # check_row_units(row)?
+TAC # if !ids.insert(text(row,"id")?) { return Err("duplicate training ID".into()); }
+AAC # positive(row,"x")?
+AAC # positive(row,"y")?
+TTT # end
+AAC # let mut outcomes = BTreeMap::new()
+AGA # for obs in observations
+AAC # check_row_units(obs)?
+TAC # if outcomes.insert(text(obs,"id")?, obs).is_some() { return Err("duplicate observed ID".into()); }
+TTT # end
+AAC # let mut paired = Vec::with_capacity(n)
+AAC # let mut selected_errors = Errors::default()
+AAC # let mut recommended_errors = Errors::default()
+AGA # for row in forecasts
+AAC # check_row_units(row)?
+AAC # let id = text(row,"id")?
+TAC # if !ids.insert(id) { return Err("duplicate forecast ID or overlap with training".into()); }
+AAC # positive(row,"x")?
+AAC # let obs = outcomes.remove(id).ok_or("forecast has no matching observation")?
+AAC # let observed = positive(obs,"observed")?
+AAC # let forecast = positive(row,"predicted")?
+AAC # let advice = positive(row,"recommended")?
+AAC # let controls = field(row,"control_predictions")?
+TAC # if let Some(value) = controls.get(selected) { if value.as_f64() != Some(forecast) { return Err("selected family disagrees with its control column".into()); } }
+AAC # let advised_forecast = if selected == recommended { Some(forecast) } else { controls.get(recommended).and_then(Json::as_f64) }
+TAC # if advised_forecast != Some(advice) { return Err("recommended model disagrees with its forecast column".into()); }
+AAC # verify_num(obs,"absolute_error",(forecast-observed).abs())?
+AAC # selected_errors.add(forecast,observed,n)
+AAC # recommended_errors.add(advice,observed,n)
+AAC # paired.push((row,observed))
+TTT # end
+AGA # for (key,name,errors) in [("selected",selected,&selected_errors),("recommended",recommended,&recommended_errors)]
+AAC # let summary = field(evaluation,key)?
+TAC # if text(summary,"family")? != name { return Err(format!("mismatched {key} family")); }
+AAC # errors.verify(summary,n)?
+TTT # end
+AAC # let controls = model_columns(report,"controls","control_predictions",&paired)?
+TGT # gnosis-1 always produces these controls, even when a particular fit yields only null predictions.
+AGA # for required in ["median","linear","local_linear","local_log_log","local_reciprocal_log"]
+TAC # if !controls.iter().any(|(name,_)| *name == required) { return Err(format!("missing gnosis-1 control {required}")); }
+TTT # end
+AAC # model_columns(report,"transfer_scores","donor_predictions",&paired)?
+TAC # let full: Vec<_> = controls.into_iter().filter_map(|(name,score)| Some((name,score?))).collect();
+AAC # let declared = text(evaluation,"strongest_observed_control")?
+AAC # let best = full.iter().min_by(|a,b| a.1.total_cmp(&b.1)).ok_or("no fully covered control")?
+TAC # if !full.iter().any(|(name,score)| *name == declared && *score == best.1) { return Err("strongest observed control disagrees with recomputed scores".into()); }
+AAC # let margin = 0.001
+AAC # verify_num(evaluation,"margin_log_units",margin)?
+AAC # let verdict = |s: f64, c: f64| if s + margin < c { "lower_error_on_this_split" } else if c + margin < s { "control_wins" } else { "within_margin" }
+TAC # if text(evaluation,"verdict")? != verdict(selected_errors.log,best.1) { return Err("reported verdict disagrees with recomputed scores".into()); }
+TGT # The producer's controls can include the selected model itself. Use a distinct family for the lesson.
+TAC # let (rival,other) = full.iter().filter(|(name,_)| *name != selected).min_by(|a,b| a.1.total_cmp(&b.1)).ok_or("no distinct fully covered rival")?;
+AAC # let decision = match verdict(selected_errors.log,*other) { "control_wins" => format!("{rival} had lower error"), "lower_error_on_this_split" => format!("{selected} had lower error"), _ => "the difference was within the comparison margin".into() }
+TAC # let values = [
+TAC # ("title", format!("Compare held-out model errors for {title}")),
+TAC # ("when", format!("Comparing forecasts for {y} from {x} on the {case} case, or planning a paired held-out comparison in a new case.")),
+TAC # ("found", format!("On the {case} split, {decision}. Mean absolute log error was {:.8e} for {selected} and {:.8e} for {rival} across {n} paired observations.", selected_errors.log,other)),
+TAC # ("how", "Freeze competing forecasts before measuring outcomes. Match each forecast to its held-out observation by unique ID. Use the same positive observations and units for every model. Compute the mean absolute difference of their natural logs. Compare the selected family with the lowest-error, fully covered alternative and apply the declared margin.".into()),
+TAC # ("evidence", format!("GNOSIS check {case}. {citation} ({url}). Split size {} training and {n} held out. Input {x}. Output {y}. Comparison margin {margin} log units.",training.len())),
+TAC # ("reconsider",format!("{limits} Recompute the comparison on fresh observations when the source, units, range or competing models change.")),
+TAC # ("tags","gnosis;held-out prediction;model comparison".into())];
+TAC # Ok(Json::Obj(values.into_iter().map(|(key,value)| (key.into(),Json::Str(value))).collect()))
+TTT # end
+
+TAG # #[cfg(test)]
+CGC # mod tests
+AAC # use super::*
+AAC # use crate::parse_json
+
+# Constant synthetic readings keep the fixture's arithmetic independently inspectable. Reverse the observation order.
+AAA # fn paired_report() -> String
+TAC # let good = r#"{"covered":2,"mean_absolute_log_error":0,"mae":0,"mape_percent":0,"max_absolute_percent_error":0}"#;
+TAC # let bad = r#"{"covered":2,"mean_absolute_log_error":0.6931471805599453,"mae":3,"mape_percent":100,"max_absolute_percent_error":100}"#;
+TAC # let partial = r#"{"covered":1,"mean_absolute_log_error":null,"mae":null,"mape_percent":null,"max_absolute_percent_error":null}"#;
+TAC # let summary = |name:&str, s:&str| format!(r#"{{"family":"{name}",{}"#, &s[1..]);
+TAC # let controls = [("median",bad),("linear",partial),("local_linear",good),("local_log_log",bad),("local_reciprocal_log",bad)].map(|(name,data)| summary(name,data)).join(",");
+TAC # let forecasts = [("held-red",4,2,"null"),("held-blue",8,4,"5")].map(|(id,p,y,linear)|
+TAC # format!(r#"{{"id":"{id}","x":1,"predicted":{p},"recommended":{y},"control_predictions":{{"median":{p},"linear":{linear},"local_linear":{y},"local_log_log":{p},"local_reciprocal_log":{p}}},"donor_predictions":{{}}}}"#)).join(",");
+TAC # let training = (0..4).map(|i| format!(r#"{{"id":"train-{i}","x":1,"y":1}}"#)).collect::<Vec<_>>().join(",");
+TAC # format!(r#"{{"protocol":"gnosis-1","mode":"check","metric":"mean_absolute_log_error","title":"Synthetic instrument","case_id":"synth","source":{{"title":"Test records","url":"urn:instrument:S","notes":"Synthetic values"}},"limits":"This instrument only.","x":{{"name":"time","unit":"s"}},"y":{{"name":"length","unit":"m"}},"n_train":4,"n_test":2,"training":[{training}],"predictions":[{forecasts}],"selected_family":"power","recommended_model":"local_linear","controls":[{controls}],"transfer_scores":[],"evaluation":{{"selected":{},"recommended":{},"strongest_observed_control":"local_linear","margin_log_units":0.001,"verdict":"control_wins","observations":[{{"id":"held-blue","observed":4,"absolute_error":4}},{{"id":"held-red","observed":2,"absolute_error":2}}]}}}}"#, summary("power",bad),summary("local_linear",good))
+TTT # end
+
+TAG # #[test]
+AAA # fn learns_only_a_scoped_method_from_identically_paired_rows()
+AAC # let lesson = from_gnosis(&parse_json(&paired_report()).unwrap()).unwrap()
+AAC # assert!(text(&lesson,"found").unwrap().contains("local_linear had lower error"))
+AAC # assert!(text(&lesson,"evidence").unwrap().contains("urn:instrument:S"))
+AAC # assert!(text(&lesson,"reconsider").unwrap().contains("This instrument only."))
+TAC # let Json::Obj(fields) = lesson else { panic!("expected lesson object"); };
+AAC # assert_eq!(fields.len(),7)
+AAC # assert!(fields.iter().all(|(_,v)| !v.as_str().unwrap().contains("held-red")))
+TTT # end
+
+TAG # #[test]
+AAA # fn rejects_unscored_wrongly_paired_or_tampered_reports()
+AAC # let report = paired_report()
+TAC # let mutations = [
+TAC # (r#""mode":"check""#,r#""mode":"predict""#),
+TAC # (r#""unit":"s""#,r#""unit":"unknown""#),
+TAC # (r#""id":"held-blue","observed""#,r#""id":"held-red","observed""#),
+TAC # (r#""id":"held-red","observed""#,r#""id":"no-match","observed""#),
+TAC # (r#""id":"held-blue","x""#,r#""id":"train-1","x""#),
+TAC # (r#""observed":2"#,r#""observed":0"#),
+TAC # (r#""observed":2"#,r#""observed":2,"unit":"km""#),
+TAC # (r#""n_test":2"#,r#""n_test":3"#),
+TAC # (r#""predicted":4"#,r#""predicted":null"#),
+TAC # (r#""control_predictions":{"median":4"#,r#""control_predictions":{"median":-4"#),
+TAC # (r#""strongest_observed_control":"local_linear""#,r#""strongest_observed_control":"median""#),
+TAC # (r#""verdict":"control_wins""#,r#""verdict":"within_margin""#),
+TAC # (r#""mean_absolute_log_error":0.6931471805599453"#,r#""mean_absolute_log_error":0.7"#),
+TAC # (r#""mean_absolute_log_error":null"#,r#""mean_absolute_log_error":0"#),
+TAC # (r#""margin_log_units":0.001"#,r#""margin_log_units":1"#),
+TAC # (r#""covered":1"#,r#""covered":2"#),
+TAC # (r#""mape_percent":100"#,r#""mape_percent":10"#),
+TAC # (r#""recommended":2"#,r#""recommended":4"#),
+TAC # (r#""limits":"This instrument only.""#,r#""limits":"""#),
+TAC # (r#""case_id":"synth""#,r#""case_id":"synth","case_id":"other""#),
+TAC # ];
+AGA # for (old,new) in mutations
+AAC # let tampered = report.replacen(old,new,1)
+AAC # assert_ne!(report,tampered,"fixture mutation {old}")
+AAC # assert!(from_gnosis(&parse_json(&tampered).unwrap()).is_err(),"accepted {new}")
+TTT # end
+TTT # end
+TTT # end

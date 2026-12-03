@@ -93,9 +93,12 @@ pub fn recall_text(
     q: &str,
     k: usize,
     scope: &eligibility::Scope,
+    facts: Option<&Json>,
 ) -> Result<String, String> {
     let t = start(path, kind);
-    let (text, ids) = op_recall_data(path, q, k, scope)?;
+    let methods = recall_methods(path, q, k, scope)?;
+    let methods = if k == 0 { methods } else { case_candidates(path,q,scope,facts,methods)? };
+    let (text, ids) = render_recall_with_facts(&methods, facts)?;
     if let Some(t) = t {
         t.finish(ids.len(), text.len());
     }
