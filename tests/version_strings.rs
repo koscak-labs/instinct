@@ -27,6 +27,7 @@ const COPIED: &[&str] = &[
     "docs/llms.txt",
     "CHANGELOG.md",
     "RELEASE.md",
+    "changelog.d/README.md",
 ];
 
 fn read(root: &Path, path: &str) -> String {
@@ -139,8 +140,28 @@ fn the_bump_script_moves_every_place_and_only_those() {
             .output()
             .unwrap()
     };
+    // A malformed fragment stops the bump before anything changes.
+    fs::write(dir.join("changelog.d/bad.md"), "- no category line\n").unwrap();
+    let refused = run(&["99.98.97"]);
+    assert!(!refused.status.success());
+    assert_eq!(cargo_version(&dir), old, "a refused bump must change nothing");
+    fs::remove_file(dir.join("changelog.d/bad.md")).unwrap();
+    // Fragments fold in after the bullets already under Unreleased, by category, and are deleted.
+    fs::write(dir.join("changelog.d/zeta.md"), "### Fixed\n- zeta fix\n").unwrap();
+    fs::write(dir.join("changelog.d/alpha.md"), "### Added\n- alpha feature\n  continued on a second line\n\n- alpha second\n").unwrap();
     let out = run(&["99.98.97", "--date", "2031-02-03"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(!dir.join("changelog.d/zeta.md").exists() && !dir.join("changelog.d/alpha.md").exists());
+    assert!(dir.join("changelog.d/README.md").exists());
+    let folded = read(&dir, "CHANGELOG.md");
+    let section = folded.split("## 99.98.97 - 2031-02-03\n").nth(1).unwrap().split("\n## ").next().unwrap().to_owned();
+    let added = section.find("### Added").unwrap();
+    let fixed = section.find("### Fixed").unwrap();
+    assert!(added < fixed, "Added comes before Fixed:\n{section}");
+    assert!(section[added..].contains("- alpha feature\n  continued on a second line\n- alpha second\n"), "{section}");
+    assert!(section[fixed..].contains("- zeta fix"), "{section}");
+    assert!(section.find("alpha feature").unwrap() > section.find("### Added").unwrap());
+    assert!(!folded.split("## 99.98.97").next().unwrap().contains("alpha"), "fragments belong in the new section only");
     assert_eq!(cargo_version(&dir), "99.98.97");
     let problems = stale(&dir, "99.98.97");
     assert!(problems.is_empty(), "{}", problems.join("\n"));
@@ -161,8 +182,12 @@ fn the_bump_script_moves_every_place_and_only_those() {
     // The script's own --check agrees once RELEASE.md has the new section.
     let release = read(&dir, "RELEASE.md").replacen("## ", "## 99.98.97\n\nnotes\n\n## ", 1);
     fs::write(dir.join("RELEASE.md"), release).unwrap();
-    let check = run(&["--check"]);
+    let check = run(&["--check", "--release"]);
     assert!(check.status.success(), "{}", String::from_utf8_lossy(&check.stderr));
+    // --release also fails while a fragment is waiting.
+    fs::write(dir.join("changelog.d/late.md"), "### Added\n- late\n").unwrap();
+    assert!(!run(&["--check", "--release"]).status.success());
+    assert!(run(&["--check"]).status.success());
     fs::remove_dir_all(dir).unwrap();
 }
 

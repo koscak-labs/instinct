@@ -1,5 +1,34 @@
 # Instinct releases
 
+## 0.3.7
+
+**An agent can set Instinct up on its own, Codex now sees the tripwires, and lessons are found in more languages.**
+
+- **Easier for an agent to set up.** We told fresh Claude Code and Codex agents only "set up Instinct so it works here". In 6 runs no agent turned on the hooks, 5 built from source or picked up an old crates.io copy (0.3.0), and one left a bank with no safety warnings. Now:
+  - The setup page gives the one-command install first, then the Claude Code hook install that works without a screen. It installs for the current project only by default, because one agent declined to add hooks to every session.
+  - The Japanese and Chinese READMEs carry the same commands in the same order as the English one, and a test fails if they drift.
+  - The first paragraph on GitHub and on the crates.io page now explains the product in plain words and points to a first example.
+  - crates.io and the MCP Registry now carry each release as it ships, so an agent gets a current version either way.
+  - `instinct doctor` flags a bank that has none of the starter tripwires and prints the exact command to add them.
+  - We have not yet re-run the setup test with the new docs.
+- **Codex now shows the tripwires to the model.** Codex skips a hook it has not trusted, with no message, so `instinct guard` and `instinct prompt` never ran there. `instinct codex-trust` asks Codex to trust just those two hooks and checks that it took, and `instinct doctor` reports whether Codex trusts them. Tested with Codex CLI 0.172.0: after trusting, a risky command showed its tripwire to the model before it ran. Claude Code output is unchanged.
+- **Lessons in other languages are found more often.** Accents no longer get in the way: a Slovak question typed as "zapis" now finds a lesson written as "zápis", and the other way round. On our blind set of 120 multilingual questions, lessons found went from 51 to 70, with 0 wrong lessons delivered and 0 of 66 off-topic questions answered. English results did not change on 260 test questions, and lookup time stayed at about 8 ms with 2,000 lessons. Vietnamese letters typed as one character or as a letter plus a mark now match each other too (166 letters). The gain is on test sets we wrote, covers accents only, and does not add word-ending rules for any language.
+- **A default you state once comes back first.** Say "for this project, always lead customer updates with the decision" and the agent is now offered a way to save that rule before it makes a mistake. A correction is handled before a pending "did that work?" reminder. On the next matching task your recorded default appears first, with its exceptions. In a test with a fresh Codex agent on a fictional house rule, the exact first answer went from 0 of 4 to 4 of 4 on the cases where the rule was continuing, and the text sent to the agent dropped from 773 to 552 bytes. One model, one rule and two repeats, so treat it as a first signal. A one-time edit still does not become a default. Correction detection is unchanged at 79 of 100 with 0 false alarms, and the tripwires still warn on 40 of 40 dangerous commands and 0 of 40 safe ones.
+- **Cline gets lessons on each prompt.** `instinct prompt --format cline` reads Cline's hook, finds the lesson for the current workspace and adds it once per Cline task. It was tested with VS Code 1.149.0 and Cline 4.1.28 on Linux: a local model received the scoped lesson and the original prompt still arrived in every run.
+- **Check that a lesson reaches the next project.** `instinct probe --expect ID --q "question"` says whether a fresh lookup in the receiving project selects that lesson, and at what rank, without recording anything. A new test of one correction handed to a fresh agent (42 decisions) found:
+  - Claude with no lesson got 4 of 7 first answers right, and 7 of 7 with it.
+  - Codex with no lesson got 3 of 7 right first time and asked for a reference card 4 times; with the lesson it got 7 of 7 with no extra requests, using 149,048 tokens against 232,428.
+  - With two projects that disagree, each fresh agent got its own project's rule, and a third project with no rule got none.
+  - For unattended Codex runs the docs now show the one approval setting that lets it read your lessons.
+- **A warning before a slow command.** `instinct speed` learns how long each kind of command takes on your machine, shows the slowest ones with a faster route, and the guard now says once, before a command that usually takes over 30 seconds in the foreground (after at least 3 runs), that it could run in the background or be narrowed. It never blocks anything, never fires for background runs, and keeps only the kind of command, not its text. `INSTINCT_TIMING=0` turns it off.
+- **Save a default through MCP.** The new `instinct_default` tool records, or withdraws, your continuing instruction for a lesson in its project, the same as `instinct default` on the command line. The server now lists seven tools; the six existing ones are unchanged apart from a clearer `instinct_bank` description. `instinct serve` hides this write tool unless you start it with `--allow-write`.
+- **Exact fractions in checks.** A check can now compare a fact written as `1/3` or `2/4` exactly, with no rounding, so `2/4` equals `1/2`. An older version rejects the new type instead of guessing.
+- **Copy lessons between two banks.** `instinct sync pull --from PATH`, `sync push --to PATH` and `sync status --with PATH` bring a bank up to date with another one on the same machine or a shared folder, in either file format. It adds only what the other side lacks, checks every record first and writes nothing if one is damaged, and gives the same result when repeated or run in either order. No network.
+- **`instinct serve` (prototype).** The same MCP tools over HTTP on your own machine only, for tools that cannot start a local program. It is read-only unless you start it with `--allow-write`, it needs a key file, and it refuses any address except localhost. Measured at 2,000 lessons, a lookup takes 31.9 ms (p50) over HTTP against 29.1 ms over the usual route. Not for exposure to a network.
+- **Releases are now one pull request.** `tools/bump-version.sh X.Y.Z` moves every version string, a test fails if one is left behind, and merging the release pull request tags and publishes it.
+
+Internal: one small checksum file per Helix source instead of one shared file (no more merge conflicts), a cleaner README badge row, the HTTP framing for `serve` and the diff for `sync` written in Helix.
+
 ## 0.3.6
 
 **Check attachment now works on Windows, and Instinct can walk an agent through a decision.**

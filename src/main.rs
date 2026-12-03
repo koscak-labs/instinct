@@ -12,6 +12,8 @@ mod audit;
 mod doctor;
 mod codex_trust;
 mod connect;
+mod connect_mcp;
+mod waits;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -20,10 +22,12 @@ mod unicode_words;
 mod consolidation;
 mod guard;
 mod session;
+mod continuation;
 mod corrections;
 mod outcomes;
 mod meter;
 mod speed;
+mod speed_import;
 mod eval;
 mod mine;
 mod scan;
@@ -34,6 +38,7 @@ mod rehearsal;
 mod trust;
 mod check;
 mod tripwire;
+mod fix;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -2960,10 +2965,16 @@ everyday
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
-  codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
+  connect codex [--trust] | connect claude [--user]
+                           wire the hooks: Codex hooks.json (--trust: trust only those), or the Claude Code
+                           plugins at project scope (--user: every project)
   connect cursor|vscode|gemini|windsurf [--user] [--dry-run]
                            add the instinct MCP server to that harness's config (merges, backs up, idempotent)
-  doctor [--json] [--store PATH]
+  codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
+  doctor [--json] [--online] [--store PATH]
+  doctor --waits [--min-age MIN] [--fix]
+                           find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
+                           match themselves; --fix stops them (your user only; Linux)
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
                            gap; reads only, never writes, exit 0
@@ -2978,6 +2989,7 @@ everyday
                            what your agent got wrong in the last 30 days and what Instinct would have caught;
                            reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
+  fix --dry-run COMMAND
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
@@ -3000,7 +3012,7 @@ hooks and agents
                            pre-tool hook: warns when a saved lesson fits the command
   timing                   PostToolUse hook: records how long each kind of Bash command takes (the class only,
                            never the command); INSTINCT_TIMING=0 turns it off
-  speed [--json] [--limit N]
+  speed [--json] [--limit N] | speed --import [--days 30]
                            where the time goes: slowest command classes, p50/p95, a faster route for each
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used
@@ -3034,6 +3046,9 @@ fn run(argv: &[String]) -> Result<(), String> {
         println!("instinct {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    if cmd == "continue-tasks" {
+        return continuation::cli(&argv[1..]);
+    }
     if cmd == "skill" {
         let content = match &argv[1..] {
             [] => include_str!("../skills/instinct/SKILL.md"),
@@ -3058,11 +3073,11 @@ fn run(argv: &[String]) -> Result<(), String> {
         }
         return demo::run(argv.get(1).map(String::as_str));
     }
-    if cmd == "codex-trust" {
-        return codex_trust::run(&argv[1..]);
-    }
     if cmd == "connect" {
         return connect::run(&argv[1..]);
+    }
+    if cmd == "codex-trust" {
+        return codex_trust::run(&argv[1..]);
     }
     if cmd == "doctor" {
         return doctor::run(&argv[1..]);
@@ -3082,6 +3097,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
             _ => Err("usage: instinct team init".into()),
         };
+    }
+    if cmd == "fix" {
+        return fix::run(&argv[1..]);
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);

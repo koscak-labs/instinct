@@ -1,285 +1,191 @@
-//! `instinct connect cursor|vscode|gemini|windsurf [--user] [--dry-run]`: one command per harness.
-//!
-//! Each target is an `mcpServers` (or, for VS Code, `servers`) entry named `instinct` that runs `instinct mcp`, merged into
-//! the harness's JSON config without touching any other server or key. Before a file is changed, the old bytes are copied
-//! to `<file>.bak-instinct`; a second run changes nothing. `--dry-run` prints the same report and writes nothing.
-//! A config that is not plain JSON (comments, trailing commas) is left alone with a message, never rewritten.
-//! The config shapes come from docs/connect.md. Sibling access goes through `super::` because the playground compiles
-//! main.rs as a submodule.
+//! `instinct connect codex [--trust]`: writes the Instinct hooks into Codex CLI's `hooks.json`
+//! (`$CODEX_HOME`, else `~/.codex`): `instinct guard` before shell commands, `instinct prompt` on each prompt.
+//! Codex skips a hook it has not trusted, silently. Without `--trust` this prints the exact trust step; with
+//! `--trust` it records trust only for the hooks in the file it just wrote, never for any other hook.
+//! Use `--trust` when the user asked you to set Instinct up.
 use super::*;
 
-const USAGE: &str = "usage: instinct connect cursor|vscode|gemini|windsurf [--user] [--dry-run]\n  cursor    project .cursor/mcp.json (--user: ~/.cursor/mcp.json)\n  vscode    project .vscode/mcp.json (\"servers\" key)\n  gemini    `gemini extensions install` when the gemini CLI exists, else ~/.gemini/settings.json\n  windsurf  ~/.codeium/windsurf/mcp_config.json";
-const GEMINI_EXT: &str = "https://github.com/koscak-labs/instinct";
+const GUARD: &str = "instinct guard";
+const PROMPT: &str = "instinct prompt";
 
-/// The server entry. VS Code's file also wants `"type": "stdio"`.
-fn entry(vscode: bool) -> Vec<(String, Json)> {
-    let mut v = Vec::new();
-    if vscode {
-        v.push(("type".to_string(), Json::Str("stdio".into())));
+fn codex_home() -> Result<PathBuf, String> {
+    if let Some(h) = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()) {
+        return Ok(PathBuf::from(h));
     }
-    v.push(("command".to_string(), Json::Str("instinct".into())));
-    v.push(("args".to_string(), Json::Arr(vec![Json::Str("mcp".into())])));
-    v
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).ok_or("no HOME")?;
+    Ok(PathBuf::from(home).join(".codex"))
 }
 
-/// Pretty JSON, two spaces, arrays of scalars on one line. Integers print without a fraction.
-fn ser(j: &Json, depth: usize, out: &mut String) {
-    let pad = |n: usize| "  ".repeat(n);
+fn to_json(j: &Json) -> String {
     match j {
-        Json::Null => out.push_str("null"),
-        Json::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        Json::Num(n) if n.fract() == 0.0 && n.abs() < 1e15 => out.push_str(&format!("{}", *n as i64)),
-        Json::Num(n) => out.push_str(&format!("{n}")),
-        Json::Str(s) => out.push_str(&format!("\"{}\"", escape_json(s))),
-        Json::Arr(items) if items.is_empty() => out.push_str("[]"),
-        Json::Arr(items) if items.iter().all(|i| !matches!(i, Json::Arr(_) | Json::Obj(_))) => {
-            out.push('[');
-            for (n, i) in items.iter().enumerate() {
-                if n > 0 {
-                    out.push_str(", ");
-                }
-                ser(i, depth, out);
-            }
-            out.push(']');
-        }
-        Json::Arr(items) => {
-            out.push_str("[\n");
-            for (n, i) in items.iter().enumerate() {
-                out.push_str(&pad(depth + 1));
-                ser(i, depth + 1, out);
-                out.push_str(if n + 1 < items.len() { ",\n" } else { "\n" });
-            }
-            out.push_str(&pad(depth));
-            out.push(']');
-        }
-        Json::Obj(fields) if fields.is_empty() => out.push_str("{}"),
-        Json::Obj(fields) => {
-            out.push_str("{\n");
-            for (n, (k, v)) in fields.iter().enumerate() {
-                out.push_str(&format!("{}\"{}\": ", pad(depth + 1), escape_json(k)));
-                ser(v, depth + 1, out);
-                out.push_str(if n + 1 < fields.len() { ",\n" } else { "\n" });
-            }
-            out.push_str(&pad(depth));
-            out.push('}');
-        }
-    }
-}
-
-/// One-line form of a value, for the "- old / + new" report.
-fn compact(j: &Json) -> String {
-    match j {
-        Json::Arr(items) => format!("[{}]", items.iter().map(compact).collect::<Vec<_>>().join(", ")),
-        Json::Obj(fields) => format!(
+        Json::Null => "null".into(),
+        Json::Bool(b) => b.to_string(),
+        Json::Num(n) if n.fract() == 0.0 && n.abs() < 1e15 => format!("{}", *n as i64),
+        Json::Num(n) => n.to_string(),
+        Json::Str(s) => format!("\"{}\"", escape_json(s)),
+        Json::Arr(a) => format!("[{}]", a.iter().map(to_json).collect::<Vec<_>>().join(",")),
+        Json::Obj(o) => format!(
             "{{{}}}",
-            fields.iter().map(|(k, v)| format!("\"{}\": {}", escape_json(k), compact(v))).collect::<Vec<_>>().join(", ")
+            o.iter().map(|(k, v)| format!("\"{}\":{}", escape_json(k), to_json(v))).collect::<Vec<_>>().join(",")
         ),
-        scalar => {
-            let mut s = String::new();
-            ser(scalar, 0, &mut s);
-            s
+    }
+}
+
+fn has_command(group_list: &Json, cmd: &str) -> bool {
+    let Json::Arr(groups) = group_list else { return false };
+    groups.iter().any(|g| {
+        matches!(g.get("hooks"), Some(Json::Arr(hs)) if hs.iter().any(|h| h.get("command").and_then(Json::as_str) == Some(cmd)))
+    })
+}
+
+fn group(matcher: Option<&str>, cmd: &str, timeout: u32) -> Json {
+    let mut f = Vec::new();
+    if let Some(m) = matcher {
+        f.push(("matcher".to_string(), Json::Str(m.into())));
+    }
+    let hook = Json::Obj(vec![
+        ("type".into(), Json::Str("command".into())),
+        ("command".into(), Json::Str(cmd.into())),
+        ("timeout".into(), Json::Num(timeout as f64)),
+    ]);
+    f.push(("hooks".into(), Json::Arr(vec![hook])));
+    Json::Obj(f)
+}
+
+/// The hooks.json text with both Instinct hooks present, and whether anything was added.
+fn merged(existing: &str) -> Result<(String, bool), String> {
+    let mut root = if existing.trim().is_empty() { Json::Obj(vec![]) } else { parse_json(existing).map_err(|e| format!("hooks.json is not valid JSON ({e}); fix or move it first"))? };
+    let Json::Obj(top) = &mut root else { return Err("hooks.json is not a JSON object".into()) };
+    if !top.iter().any(|(k, _)| k == "hooks") {
+        top.push(("hooks".into(), Json::Obj(vec![])));
+    }
+    let Some((_, Json::Obj(events))) = top.iter_mut().find(|(k, _)| k == "hooks") else { return Err("`hooks` in hooks.json is not an object".into()) };
+    let mut changed = false;
+    for (event, matcher, cmd, timeout) in [("PreToolUse", Some("Bash"), GUARD, 10u32), ("UserPromptSubmit", None, PROMPT, 10)] {
+        if !events.iter().any(|(k, _)| k == event) {
+            events.push((event.into(), Json::Arr(vec![])));
+        }
+        let Some((_, Json::Arr(list))) = events.iter_mut().find(|(k, _)| k == event) else { return Err(format!("`hooks.{event}` is not an array")) };
+        if !has_command(&Json::Arr(list.clone()), cmd) {
+            list.push(group(matcher, cmd, timeout));
+            changed = true;
         }
     }
+    Ok((to_json(&root), changed))
 }
 
-/// Where the old bytes go: `<file>.bak-instinct`, then `-2`, `-3`... so an earlier backup is never overwritten.
-fn backup_path(path: &Path) -> PathBuf {
-    let base = format!("{}.bak-instinct", path.display());
-    let mut p = PathBuf::from(&base);
-    let mut n = 2;
-    while p.exists() {
-        p = PathBuf::from(format!("{base}-{n}"));
-        n += 1;
-    }
-    p
-}
-
-/// Merge the `instinct` server into `path` under `key` and say exactly what happened.
-fn merge_file(name: &str, path: &Path, key: &str, vscode: bool, dry: bool) -> Result<String, String> {
-    let want = entry(vscode);
-    let (mut doc, existed, old_bytes) = match fs::read_to_string(path) {
-        Ok(t) if t.trim().is_empty() => (Json::Obj(Vec::new()), true, t),
-        Ok(t) => match parse_json(&t) {
-            Ok(j @ Json::Obj(_)) => (j, true, t),
-            Ok(_) => return Err(format!("{}: the top level is not a JSON object; left untouched. Add the entry by hand (docs/connect.md)", path.display())),
-            Err(e) => return Err(format!("{}: not plain JSON ({e}); left untouched. Add the entry by hand (docs/connect.md)", path.display())),
-        },
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Json::Obj(Vec::new()), false, String::new()),
-        Err(e) => return Err(format!("{}: {e}", path.display())),
+/// Adds both hooks to `file` (backing up an existing one as `<name>.bak-instinct`). Returns whether it changed.
+fn write_hooks(file: &Path) -> Result<bool, String> {
+    let existing = match fs::read_to_string(file) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(format!("cannot read {}: {e}", file.display())),
     };
-    let Json::Obj(top) = &mut doc else { unreachable!() };
-    if !top.iter().any(|(k, _)| k == key) {
-        top.push((key.to_string(), Json::Obj(Vec::new())));
+    let (text, changed) = merged(&existing)?;
+    if !changed {
+        println!("{} already has both Instinct hooks", file.display());
+        return Ok(false);
     }
-    let servers = match top.iter_mut().find(|(k, _)| k == key) {
-        Some((_, Json::Obj(s))) => s,
-        _ => return Err(format!("{}: \"{key}\" is not an object; left untouched", path.display())),
-    };
-    let before: Option<String> = servers.iter().find(|(k, _)| k == "instinct").map(|(_, v)| compact(v));
-    match servers.iter_mut().find(|(k, _)| k == "instinct") {
-        None => servers.push(("instinct".to_string(), Json::Obj(want.clone()))),
-        Some((_, Json::Obj(have))) => {
-            // Our fields are set in place; anything else the user added (env, timeout) stays.
-            for (k, v) in &want {
-                match have.iter_mut().find(|(hk, _)| hk == k) {
-                    Some((_, hv)) => *hv = v.clone(),
-                    None => have.push((k.clone(), v.clone())),
-                }
-            }
-        }
-        Some((_, other)) => *other = Json::Obj(want.clone()),
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     }
-    let after = compact(servers.iter().find(|(k, _)| k == "instinct").map(|(_, v)| v).unwrap());
-    if before.as_deref() == Some(after.as_str()) {
-        return Ok(format!("{name}: already connected, no change: {}\n  entry {after}\n", path.display()));
+    if !existing.trim().is_empty() {
+        let bak = file.with_extension("json.bak-instinct");
+        fs::write(&bak, &existing).map_err(|e| format!("cannot back up to {}: {e}", bak.display()))?;
+        println!("backed up the old file to {}", bak.display());
     }
-    let mut text = String::new();
-    ser(&doc, 0, &mut text);
-    text.push('\n');
-    let mut report = String::new();
-    let verb = if dry { "would " } else { "" };
-    let bak = (existed && !old_bytes.trim().is_empty()).then(|| backup_path(path));
-    match (&before, existed) {
-        (_, false) => report.push_str(&format!("{name}: {verb}create {}\n", path.display())),
-        (None, true) => report.push_str(&format!("{name}: {verb}add the instinct server to {}\n", path.display())),
-        (Some(_), true) => report.push_str(&format!("{name}: {verb}update the instinct server in {}\n", path.display())),
-    }
-    if let Some(b) = &before {
-        report.push_str(&format!("  - {b}\n"));
-    }
-    report.push_str(&format!("  + {after}\n"));
-    if let Some(b) = &bak {
-        report.push_str(&format!("  {verb}back up the old file to {}\n", b.display()));
-    }
-    if dry {
-        return Ok(report);
-    }
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    }
-    if let Some(b) = &bak {
-        fs::write(b, &old_bytes).map_err(|e| format!("{}: {e}", b.display()))?;
-    }
-    let tmp = PathBuf::from(format!("{}.instinct-tmp", path.display()));
-    fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
-    fs::rename(&tmp, path).map_err(|e| {
-        let _ = fs::remove_file(&tmp);
-        format!("{}: {e}", path.display())
-    })?;
-    Ok(report)
+    fs::write(file, format!("{text}\n")).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
+    println!("wrote `{GUARD}` (PreToolUse, matcher Bash) and `{PROMPT}` (UserPromptSubmit) to {}", file.display());
+    Ok(true)
 }
 
-/// Run `cmd` with no stdin for at most `secs` seconds. Err(None): it cannot start (not installed). Err(Some(msg)): it failed.
-/// Two reader threads send each stream when it closes, so the wait is a channel timeout, not a poll.
-fn run_cli(mut cmd: std::process::Command, secs: u64) -> Result<String, Option<String>> {
-    use std::io::Read;
-    use std::process::Stdio;
-    let mut child = match cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn() {
-        Ok(c) => c,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(None),
-        Err(e) => return Err(Some(e.to_string())),
-    };
-    let (tx, rx) = std::sync::mpsc::channel::<(bool, String)>();
-    if let Some(o) = child.stdout.take() {
-        let tx = tx.clone();
-        std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = o.take(1 << 16).read_to_string(&mut s);
-            let _ = tx.send((true, s));
-        });
-    }
-    if let Some(e) = child.stderr.take() {
-        let tx = tx.clone();
-        std::thread::spawn(move || {
-            let mut s = String::new();
-            let _ = e.take(1 << 16).read_to_string(&mut s);
-            let _ = tx.send((false, s));
-        });
-    }
-    drop(tx);
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(secs);
-    let (mut out, mut err) = (String::new(), String::new());
-    for _ in 0..2 {
-        match rx.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())) {
-            Ok((true, s)) => out = s,
-            Ok((false, s)) => err = s,
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(Some(format!("timed out after {secs} s")));
+/// Runs `claude <args>` and prints what it did; false when it could not run or failed.
+fn claude_step(args: &[&str]) -> bool {
+    println!("$ claude {}", args.join(" "));
+    match std::process::Command::new("claude").args(args).stdin(std::process::Stdio::null()).output() {
+        Ok(o) => {
+            for l in String::from_utf8_lossy(&o.stdout).lines().chain(String::from_utf8_lossy(&o.stderr).lines()).filter(|l| !l.trim().is_empty()).take(6) {
+                println!("    {l}");
             }
+            o.status.success()
         }
-    }
-    match child.wait() {
-        Ok(s) if s.success() => Ok(out),
-        Ok(_) => Err(Some(if err.trim().is_empty() { out.trim().to_string() } else { err.trim().to_string() })),
-        Err(e) => Err(Some(e.to_string())),
+        Err(e) => {
+            println!("    could not run claude: {e}");
+            false
+        }
     }
 }
 
-fn gemini(home: &Path, dry: bool) -> Result<String, String> {
-    let mut list = std::process::Command::new("gemini");
-    list.args(["extensions", "list"]);
-    match run_cli(list, 30) {
-        Err(None) => merge_file("gemini", &home.join(".gemini").join("settings.json"), "mcpServers", false, dry)
-            .map(|r| format!("{r}  (the gemini CLI was not found on PATH, so the settings file was used)\n")),
-        Err(Some(e)) => Err(format!("gemini: `gemini extensions list` failed: {e}")),
-        Ok(listing) if listing.lines().any(|l| l.contains("instinct")) => Ok("gemini: already connected, no change: the instinct extension is installed\n".into()),
-        Ok(_) if dry => Ok(format!("gemini: would run: gemini extensions install {GEMINI_EXT}\n")),
-        Ok(_) => {
-            let mut install = std::process::Command::new("gemini");
-            install.args(["extensions", "install", GEMINI_EXT]);
-            match run_cli(install, 180) {
-                Ok(_) => Ok(format!("gemini: ran: gemini extensions install {GEMINI_EXT}\n")),
-                Err(e) => Err(format!("gemini: `gemini extensions install {GEMINI_EXT}` failed: {}", e.unwrap_or_default())),
-            }
-        }
+fn claude(rest: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: instinct connect claude [--user]";
+    if rest.iter().any(|a| a != "--user") {
+        return Err(USAGE.into());
     }
+    let scope = if rest.is_empty() { "local" } else { "user" };
+    let have_cli = std::process::Command::new("claude").arg("--version").stdin(std::process::Stdio::null()).output().is_ok();
+    if have_cli {
+        println!("scope: {scope} ({})", if scope == "local" { "this project only, not shared" } else { "every project for this user" });
+        let mut ok = true;
+        // A marketplace that is already added reports an error; the installs below are what matter.
+        claude_step(&["plugin", "marketplace", "add", "koscak-labs/instinct", "--scope", scope]);
+        for p in ["instinct@koscak-labs", "instinct-autorecall@koscak-labs"] {
+            ok &= claude_step(&["plugin", "install", p, "--scope", scope]);
+        }
+        if !ok {
+            return Err("a claude command failed (see above); nothing else was changed".into());
+        }
+        println!("installed the Instinct plugin (tripwires, skill, MCP) and the autorecall plugin at {scope} scope. Start a new Claude Code session to load them.");
+        return Ok(());
+    }
+    let file = if scope == "local" {
+        std::env::current_dir().map_err(|e| e.to_string())?.join(".claude").join("settings.local.json")
+    } else {
+        PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).ok_or("no HOME")?).join(".claude").join("settings.json")
+    };
+    println!("the claude CLI is not on PATH, so the hooks go into the settings file instead");
+    write_hooks(&file)?;
+    println!("for MCP recall, run: claude mcp add --transport stdio --scope {scope} instinct -- instinct mcp");
+    Ok(())
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
-    let (mut target, mut user, mut dry) = (None::<&str>, false, false);
-    for a in argv {
-        match a.as_str() {
-            "--user" => user = true,
-            "--dry-run" => dry = true,
-            s if s.starts_with('-') => return Err(USAGE.into()),
-            s if target.is_none() => target = Some(s),
-            _ => return Err(USAGE.into()),
-        }
+    const USAGE: &str = "usage: instinct connect codex [--trust] | instinct connect claude [--user] | instinct connect cursor|vscode|gemini|windsurf [--user] [--dry-run]";
+    let (target, rest) = argv.split_first().ok_or(USAGE)?;
+    if matches!(target.as_str(), "cursor" | "vscode" | "gemini" | "windsurf") {
+        return super::connect_mcp::run(argv);
     }
-    let Some(target) = target else { return Err(USAGE.into()) };
-    if user && target != "cursor" {
-        return Err(format!(
-            "`instinct connect {target}` has no --user form: {}",
-            match target {
-                "gemini" | "windsurf" => "its config already lives in your home folder",
-                "vscode" => "VS Code keeps the user-level MCP list inside its own settings (see docs/connect.md)",
-                _ => "unknown harness",
-            }
-        ));
+    if target == "claude" {
+        return claude(rest);
     }
-    let home = || {
-        std::env::var_os("HOME")
-            .filter(|v| !v.is_empty())
-            .or_else(|| std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()))
-            .map(PathBuf::from)
-            .ok_or_else(|| "cannot find your home folder (set HOME)".to_string())
-    };
-    let cwd = || std::env::current_dir().map_err(|e| e.to_string());
-    let report = match target {
-        "cursor" => {
-            let base = if user { home()? } else { cwd()? };
-            merge_file("cursor", &base.join(".cursor").join("mcp.json"), "mcpServers", false, dry)?
-        }
-        "vscode" => merge_file("vscode", &cwd()?.join(".vscode").join("mcp.json"), "servers", true, dry)?,
-        "gemini" => gemini(&home()?, dry)?,
-        "windsurf" => merge_file("windsurf", &home()?.join(".codeium").join("windsurf").join("mcp_config.json"), "mcpServers", false, dry)?,
-        _ => return Err(USAGE.into()),
-    };
-    print!("{report}");
-    if dry {
-        println!("dry run: nothing was written");
+    if target != "codex" || rest.iter().any(|a| a != "--trust") {
+        return Err(USAGE.into());
     }
-    Ok(())
+    let trust = !rest.is_empty();
+    let file = codex_home()?.join("hooks.json");
+    write_hooks(&file)?;
+    if trust {
+        println!("--trust: recording trust only for the hooks in {} that run `{GUARD}` or `{PROMPT}`; no other hook is touched", file.display());
+        codex_trust::trust(false, Some(&format!("{}:", file.display())))
+    } else {
+        println!("Codex skips a hook it has not trusted, with no message. Trust these once: `instinct codex-trust` (or `instinct connect codex --trust`, if the user asked you to set Instinct up), or approve them with /hooks inside Codex.");
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::merged;
+
+    #[test]
+    fn adds_both_hooks_once_and_keeps_other_hooks() {
+        let (a, changed) = merged("").unwrap();
+        assert!(changed && a.contains("\"matcher\":\"Bash\"") && a.contains("instinct prompt"));
+        let (b, changed) = merged(&a).unwrap();
+        assert!(!changed);
+        assert_eq!(a, b);
+        let other = "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"mine\"}]}]}}";
+        let (c, changed) = merged(other).unwrap();
+        assert!(changed && c.contains("\"command\":\"mine\"") && c.contains("instinct guard"));
+        assert!(merged("[1]").is_err());
+    }
 }

@@ -44,7 +44,9 @@ Scope keys: `project`, `persona`, `harness`, `version`, `machine`. Values are no
 
 - `rational`: a string `numerator/denominator`; both components use the canonical signed-i128 decimal syntax above, with a strictly positive denominator. Equivalent unreduced forms (`2/4`, `1/2`) compare equal; input-byte receipt identity remains distinct. `eq`, `lt`, and `lte` accept two rational operands without implicit integer coercion. Comparisons use bounded continued-fraction descent, not floating point or overflowing cross-products, and charge each descent step to the evaluation budget.
 
-Graph-specific operations remain unsupported and tracked in M1. Older kernels reject the new rational type rather than approximate it.
+- `graph`: an object containing exactly `nodes` (unique nonempty strings) and `edges` (unique directed pairs of declared node strings). At most 10,000 nodes plus edges, also charged to the request-wide fact-entry limit. Self-loops and cycles are allowed. Equality compares labelled nodes and directed edges, independent of input order; it is **not graph isomorphism**. Older kernels reject new types rather than approximate them.
+
+`reachable` takes `graph`, `from`, and `to` fact operands (graph/string/string). It checks directed reachability including a zero-length path from a declared node to itself. An undeclared endpoint yields abstention, not false; a disconnected pair of declared nodes yields fail. Each traversal step consumes fuel. Graphs are caller-supplied evidence: this does not prove a real dependency inventory is complete or that a route is safe.
 
 All supplied facts must be declared and correctly typed, even when a short-circuit could avoid reading them. Unknown keys or wrong types are errors. Missing declared facts are permitted and propagate abstention when needed. Conditions are a map of declared required-condition names to booleans. Missing/false required conditions abstain; unknown condition names are rejected. A caller saying true remains caller-reported, not independently observed evidence.
 
@@ -56,12 +58,16 @@ Operands are `{"fact":"declared-name"}` only in the first version. This keeps th
 |---|---|---|
 | `subset`, `disjoint` | `op`, `left`, `right` | both `set<string>` |
 | `contains` | `op`, `left`, `right` | `set<string>`, `string` |
+| `reachable` | `op`, `graph`, `from`, `to` | `graph`, `string`, `string` |
 | `eq` | `op`, `left`, `right` | identical supported types |
 | `lt`, `lte` | `op`, `left`, `right` | both `int`, or both `rational` |
 | `all`, `any` | `op`, `args` | nonempty array of predicates |
 | `not` | `op`, `arg` | one predicate |
+| `implies` | `op`, `if`, `then` | two predicates |
 
 Unknown fields/operators/references and mixed types are errors during compilation, even in unreachable branches. `all`/`any` operands are evaluated deterministically in document order within fuel; no external effects occur. `all`: any false => fail; otherwise unknown => abstain; all true => pass. `any`: any true => pass; otherwise unknown => abstain; all false => fail. `not` preserves unknown. A missing required condition or mismatched scope abstains at the check level, regardless of the claim expression.
+
+`implies` is material implication compiled to `any(not(if), then)` using the existing evaluator. False premise or true conclusion passes; true premise with false conclusion fails; the remaining unknown combinations abstain. A pass with false premise does not establish the conclusion. Explain shows the expanded expression. Generated nodes count toward AST and fuel limits; both branches are type-checked even if evaluation short-circuits.
 
 Witnesses are deterministic and bounded: first lexicographic unexpected member for a failed subset, first common member for disjoint failure, otherwise a concise reason without exposing unrelated fact values. Explain reports the checked predicate/type/required evidence; it does not invent a rationale or expose the whole input.
 

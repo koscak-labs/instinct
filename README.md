@@ -181,7 +181,7 @@ The script downloads the binary for your system from the latest release, checks 
 Rust 1.89 or later builds it from the GitHub release tag. crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
 instinct demo
 ```
 
@@ -320,7 +320,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
 | `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
-| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. `--json`, `--store PATH`. |
+| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. It also flags another `instinct` on PATH that is older or newer than the one running (it reads their `--version`); `--online` adds one request to GitHub for the latest release. `--json`, `--online`, `--store PATH`. |
 | `instinct audit CLAUDE.md` | Grade a memory file: tokens it adds to every prompt, and what Instinct would add instead. `--share`, `--json`, `--k N`. |
 | `instinct import CLAUDE.md --apply` | Turn each rule in a memory file into a lesson. Without `--apply` it only shows what it would save. Running it twice adds nothing new. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |

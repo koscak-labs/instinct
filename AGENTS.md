@@ -26,7 +26,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
 ```
 
 crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version. Check `instinct --version` after any install.
@@ -40,8 +40,9 @@ Pick the route your harness supports. If the user asked you to set Instinct up, 
 | Harness | Command |
 | --- | --- |
 | Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct --scope local && claude plugin install instinct@koscak-labs --scope local && claude plugin install instinct-autorecall@koscak-labs --scope local`. This only affects the current project (it writes `.claude/settings.local.json`); drop `--scope local` to enable it for every project. Tested: a fresh `claude -p` in that project ran the guard and showed the tripwire. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
+| Claude Code, one command | `instinct connect claude` runs the three plugin commands above at project (`local`) scope and prints each one; `--user` makes it every project. With no `claude` CLI on PATH it writes the hooks to `./.claude/settings.local.json` and prints the MCP add command |
 | Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
-| Codex plugin (tripwires, skill, MCP) | `codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs && codex plugin add instinct-autorecall@koscak-labs`, then `instinct codex-trust`. Codex skips a hook it has not trusted, with no message, so the last step is required: `instinct codex-trust` asks Codex to trust the `instinct guard` and `instinct prompt` hooks and checks that it took. If you cannot run it, approve the hooks once with `/hooks` inside Codex. Tested with Codex 0.172.0: the warning reached the model before a risky shell command |
+| Codex plugin (tripwires, skill, MCP) | `codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs && codex plugin add instinct-autorecall@koscak-labs`, then `instinct codex-trust`. Codex skips a hook it has not trusted, with no message, so the last step is required: `instinct codex-trust` asks Codex to trust the `instinct guard` and `instinct prompt` hooks and checks that it took. If you cannot run it, approve the hooks once with `/hooks` inside Codex. Without the plugin: `instinct connect codex --trust` writes the hooks into `hooks.json` and trusts only those two (use `--trust` when the user asked you to set Instinct up). Tested with Codex 0.172.0: the warning reached the model before a risky shell command |
 | Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires; use the plugin above for those |
 | Gemini CLI extension | `instinct connect gemini` (runs `gemini extensions install https://github.com/koscak-labs/instinct` when the gemini CLI exists, otherwise merges into `~/.gemini/settings.json`). By hand: `gemini extensions install https://github.com/koscak-labs/instinct` |
 | Cursor | `instinct connect cursor` (project `.cursor/mcp.json`; `--user` for `~/.cursor/mcp.json`). By hand: register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
@@ -101,3 +102,5 @@ Write `--when` in the words someone would use when the problem comes back. Then 
 ## Working on this repo
 
 Run `cargo test --locked --offline` before you push. `tests/readme_quickstart.rs` runs the README quickstart commands, so keep them working.
+
+For contributors: record your change in `changelog.d/<short-slug>.md` (format in `changelog.d/README.md`), never in `CHANGELOG.md`.
