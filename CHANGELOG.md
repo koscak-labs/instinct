@@ -4,6 +4,8 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.3.7 - 2026-12-03
+
 ### Added
 - `instinct speed`: learns how long each kind of agent Bash command takes on this machine (new PostToolUse hook `instinct timing`, paired with the guard by `tool_use_id`), warns once before a command class whose median foreground run is over 30 s (3 runs minimum, never in the background, never blocking), reports the slowest classes with p50, p95, total and a faster route (`--json`), and links a lesson whose HOW is that route so `instinct hit`/`miss` records whether it worked. Stores only the command class in `<store>.timing`, mode 600; `INSTINCT_TIMING=0` turns it off; `instinct doctor` shows a `timing` line. See `docs/speed.md`.
 - `instinct_default`: an MCP tool that records (or with `clear` withdraws) a user's explicit continuing instruction for a directly banked lesson in its project, the operation `instinct default` already had on the command line. It is a write tool, so `instinct serve` hides and refuses it unless started with `--allow-write`. `tools/list` now holds seven tools; the six existing schemas are unchanged except that the `instinct_bank` description now tells the agent to set `project` for a project rule and to leave unrelated applicability fields empty.
