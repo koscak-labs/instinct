@@ -550,7 +550,7 @@ fn a_notification_between_two_typed_messages_does_not_break_the_pair() {
 }
 
 #[test]
-fn subagent_and_meta_lines_are_ignored() {
+fn subagent_and_meta_prompts_are_ignored_but_subagent_commands_count() {
     let home = sandbox("sidechain");
     write(
         &home.join(".claude/projects/p/s.jsonl"),
@@ -564,8 +564,9 @@ fn subagent_and_meta_lines_are_ignored() {
         .concat(),
     );
     let out = json_scan(&home);
-    assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
-    assert!(out.contains("\"flagged\":0,"), "{out}");
+    // side-chain prompts are not typed by the user, but a sub-agent's shell commands are real runs: they count (and are replayed)
+    assert!(out.contains("\"prompts\":1,\"commands\":2,"), "{out}");
+    assert!(out.contains("\"flagged\":1,"), "{out}");
     assert!(out.contains("\"corrections\":{\"count\":0,"), "{out}");
 }
 
@@ -625,4 +626,185 @@ fn credentials_in_urls_and_flags_are_redacted_end_to_end() {
     for shown in ["https://***@github.com", "mysql -p*** -h db", "--password=***", "PGPASSWORD=*** psql"] {
         assert!(out.contains(shown), "{shown} missing:\n{out}");
     }
+}
+
+#[test]
+fn replay_counts_rewrites_and_warnings_in_process() {
+    let home = sandbox("replay");
+    let mut s = cu("go");
+    // a known rewrite (twice, so runs and unique differ), a known tripwire, a safe command
+    s += &cbash("a", "S=/tmp/x; rm -rf $S/h1; echo ok");
+    s += &cbash("b", "S=/tmp/x; rm -rf $S/h1; echo ok");
+    s += &cbash("c", "rm -rf $X/");
+    s += &cbash("d", "ls -la");
+    write(&home.join(".claude/projects/p/s.jsonl"), &s);
+    let (code, out, err) = scan(&home, &["--format", "json"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("\"commands\":4,"), "{out}");
+    // 3 distinct commands: the compound one ran twice; it and `rm -rf $X/` are rewritten and warned, `ls -la` is neither
+    assert!(out.contains("\"replay\":{\"unique\":3,\"rewritten\":{\"unique\":2,\"runs\":3,"), "{out}");
+    assert!(out.contains("{\"rule\":\"guard-var\",\"runs\":3}"), "{out}");
+    assert!(out.contains("\"warned\":{\"unique\":2,\"runs\":3,\"by_title\":[{\"title\":\"rm -rf on a shell variable that may be empty or unset\",\"runs\":3}]"), "{out}");
+    // the sample is the changed window only
+    assert!(out.contains("\"before\":\"S=/tmp/x; rm -rf $S/h1; echo ok\",\"after\":\"S=/tmp/x; rm -rf \\\"${S:?}\\\"/h1; echo ok\""), "{out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("Safe rewrites: instinct fix would have changed 2 of 3 distinct commands"), "{text}");
+    assert!(text.contains("rule guard-var"), "{text}");
+    let (code, bad, _) = scan(&home, &["--format", "yaml"]);
+    assert_ne!(code, 0, "{bad}");
+}
+
+// ---- waiting: timestamps, background launches and completion notices
+fn jq(s: &str) -> String {
+    s.replace('\\', "\\\\").replace('"', "\\\"")
+}
+/// A Claude Code Bash call at `ts`, optionally started with run_in_background.
+fn tbash(ts: &str, id: &str, cmd: &str, background: bool) -> String {
+    let bg = if background { ",\"run_in_background\":true" } else { "" };
+    format!("{{\"type\":\"assistant\",\"timestamp\":\"{ts}\",\"message\":{{\"role\":\"assistant\",\"content\":[{{\"type\":\"tool_use\",\"id\":\"{id}\",\"name\":\"Bash\",\"input\":{{\"command\":\"{}\"{bg}}}}}]}}}}\n", jq(cmd))
+}
+/// The user line that carries a tool result (Claude Code also writes a toolUseResult next to it).
+fn tresult(ts: &str, id: &str, text: &str) -> String {
+    format!("{{\"type\":\"user\",\"timestamp\":\"{ts}\",\"toolUseResult\":{{\"stdout\":\"\"}},\"message\":{{\"role\":\"user\",\"content\":[{{\"type\":\"tool_result\",\"tool_use_id\":\"{id}\",\"content\":\"{}\"}}]}}}}\n", jq(text))
+}
+fn tnotice(ts: &str, id: &str, status: &str) -> String {
+    let c = format!("<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>{id}</tool-use-id>\n<status>{status}</status>\n</task-notification>");
+    format!("{{\"type\":\"queue-operation\",\"operation\":\"enqueue\",\"timestamp\":\"{ts}\",\"content\":\"{}\"}}\n", jq(&c).replace('\n', "\\n"))
+}
+fn xtcmd(ts: &str, id: &str, cmd: &str) -> String {
+    xcmd(id, cmd).replacen("{\"type\"", &format!("{{\"timestamp\":\"{ts}\",\"type\""), 1)
+}
+fn xtout(ts: &str, id: &str) -> String {
+    xout(id).replacen("{\"type\"", &format!("{{\"timestamp\":\"{ts}\",\"type\""), 1)
+}
+
+fn waiting_home(name: &str) -> PathBuf {
+    let home = sandbox(name);
+    let mut c = String::new();
+    c.push_str(&cu("wait for the job"));
+    // A, foreground: 10 minutes from call to result
+    c.push_str(&tbash("2026-11-30T10:00:00.000Z", "a1", "until ! pgrep -f sales_report; do sleep 30; done", false));
+    c.push_str(&tresult("2026-11-30T10:10:00.000Z", "a1", "ok"));
+    // C, background: one hour from launch to the completion notice, the launch result returns at once
+    c.push_str(&tbash("2026-11-30T11:00:00.000Z", "c1", "while true; do [ -f out.done ] && break; sleep 5; done", true));
+    c.push_str(&tresult("2026-11-30T11:00:01.000Z", "c1", "Command running in background with ID: b1. Output is being written to: /tmp/x"));
+    c.push_str(&tnotice("2026-11-30T12:00:00.000Z", "c1", "completed"));
+    // B, foreground, never answered: counted, not timed
+    c.push_str(&tbash("2026-11-30T13:00:00.000Z", "b1", "tail --pid=$(pgrep -f train.py | head -1) -f train.log", false));
+    // neighbours that must not count
+    c.push_str(&tbash("2026-11-30T14:00:00.000Z", "n1", "timeout 600 bash -c 'until [ -f out.done ]; do sleep 5; done'", false));
+    c.push_str(&tresult("2026-11-30T14:09:00.000Z", "n1", "ok"));
+    c.push_str(&tbash("2026-11-30T15:00:00.000Z", "n2", "cmd & p=$!; wait $p", false));
+    c.push_str(&tresult("2026-11-30T15:30:00.000Z", "n2", "ok"));
+    write(&home.join(".claude/projects/p/s.jsonl"), &c);
+    // Codex: a poll loop of 30 s
+    let mut x = xmeta();
+    x.push_str(&xu("wait"));
+    x.push_str(&xtcmd("2026-11-30T09:00:00.000Z", "x1", "until [ -f /tmp/ready ]; do sleep 2; done"));
+    x.push_str(&xtout("2026-11-30T09:00:30.000Z", "x1"));
+    write(&home.join(".codex/sessions/2026/11/30/rollout-1.jsonl"), &x);
+    home
+}
+
+#[test]
+fn waiting_counts_the_three_classes_and_times_what_it_can() {
+    let home = waiting_home("wait-json");
+    let (code, out, _) = scan(&home, &["--json"]);
+    assert_eq!(code, 0, "{out}");
+    assert!(out.contains("\"id\":\"wait-pgrep-self-match\",\"count\":1,\"measured\":1,\"measured_background\":0,\"seconds\":600,\"longest_seconds\":600"), "{out}");
+    assert!(out.contains("\"id\":\"wait-pid-from-pgrep\",\"count\":1,\"measured\":0,\"measured_background\":0,\"seconds\":0,\"longest_seconds\":0"), "{out}");
+    // the pgrep loop has no deadline either, so it is in this class too, with the background loop (3600 s, ended
+    // by its notice) and the Codex loop (30 s)
+    assert!(out.contains("\"id\":\"wait-no-deadline\",\"count\":3,\"measured\":3,\"measured_background\":1,\"seconds\":4230,\"longest_seconds\":3600"), "{out}");
+    // each command once, whatever its class: 4 commands, 3 timed, 600 + 3600 + 30 s
+    assert!(out.contains("\"total\":{\"count\":4,\"measured\":3,\"measured_background\":1,\"seconds\":4230,\"longest_seconds\":3600}"), "{out}");
+    assert!(out.contains("\"measured_as\":\"floor"), "{out}");
+    // the wait commands are not also counted as risky
+    assert!(out.contains("\"risky\":{\"flagged\":0,"), "{out}");
+}
+
+#[test]
+fn waiting_section_says_it_is_a_floor_and_how_it_was_measured() {
+    let home = waiting_home("wait-text");
+    let (_, out, _) = scan(&home, &[]);
+    assert!(out.contains("4. Waiting: 4 shell commands that wait badly"), "{out}");
+    assert!(out.contains("   3  poll loop with no deadline and no counter") || out.contains("      3  poll loop with no deadline and no counter"), "{out}");
+    assert!(out.contains("pgrep -f loop that matches its own shell"), "{out}");
+    assert!(out.contains("Time: at least 1 h 10 min of wall time across 3 of the 4 (longest 1 h 00 min)."), "{out}");
+    assert!(out.contains("this is a floor"), "{out}");
+    assert!(out.contains("launch to the completion notice"), "{out}");
+    assert!(out.contains("\n5. Next steps"), "{out}");
+    // prompt text is never printed; examples are redacted command snippets
+    assert!(!out.contains("wait for the job"), "{out}");
+}
+
+#[test]
+fn no_waiting_section_without_wait_commands() {
+    let home = fixture_home("wait-none");
+    let (_, out, _) = scan(&home, &[]);
+    assert!(!out.contains("Waiting"), "{out}");
+    assert!(out.contains("\n4. Next steps"), "{out}");
+}
+
+#[test]
+fn a_wait_without_timestamps_is_counted_and_not_timed() {
+    let home = sandbox("wait-notime");
+    let mut c = cu("wait");
+    c.push_str(&cbash("a1", "while pgrep -f job; do sleep 5; done"));
+    c.push_str(&cresult("a1"));
+    write(&home.join(".claude/projects/p/s.jsonl"), &c);
+    let (_, out, _) = scan(&home, &["--json"]);
+    assert!(out.contains("\"id\":\"wait-pgrep-self-match\",\"count\":1,\"measured\":0"), "{out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("no time is reported"), "{text}");
+}
+
+#[test]
+fn a_claude_file_that_mentions_payload_is_still_read_as_claude() {
+    let home = sandbox("payload-word");
+    let mut c = String::new();
+    // an early line that only has the word, as a hook attachment or a pasted log would
+    c.push_str("{\"type\":\"attachment\",\"attachment\":{\"text\":\"the hook \\\"payload\\\" is JSON\"}}\n");
+    c.push_str(&cu("go"));
+    c.push_str(&tbash("2026-11-30T10:00:00.000Z", "a1", "until [ -f done ]; do sleep 5; done", false));
+    c.push_str(&tresult("2026-11-30T10:01:00.000Z", "a1", "ok"));
+    write(&home.join(".claude/projects/p/s.jsonl"), &c);
+    let (_, out, _) = scan(&home, &["--json"]);
+    assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
+    assert!(out.contains("\"total\":{\"count\":1,\"measured\":1,"), "{out}");
+}
+
+// ---- Codex code mode: shell calls inside a JavaScript `exec` cell
+fn xcell(id: &str, js: &str) -> String {
+    let input = js.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n");
+    format!("{{\"type\":\"response_item\",\"payload\":{{\"type\":\"custom_tool_call\",\"status\":\"completed\",\"call_id\":\"{id}\",\"name\":\"exec\",\"input\":\"{input}\"}}}}\n")
+}
+
+#[test]
+fn codex_exec_cells_count_as_shell_commands_by_harness() {
+    let home = sandbox("codex-cells");
+    write(
+        &home.join(".codex/sessions/2026/12/01/r.jsonl"),
+        &[
+            xmeta(),
+            xu("clean up"),
+            // one cell, two calls: a quoted command and a template with an interpolation kept as written
+            xcell("c1", "const a = await tools.exec_command({cmd: \"git push --force origin main\", workdir: \"/repo\"});\nconst b = await tools.exec_command({cmd: `rm -rf ${dir}/cache`, workdir: \"/repo\"});\ntext(a.output + b.output)"),
+            // not a shell cell: another nested tool, and a variable command that has no literal
+            xcell("c2", "const r = await tools.apply_patch({input: patch}); text(r)"),
+            xcell("c3", "const c = 'ls'; await tools.exec_command({cmd: c})"),
+            // the classic function_call form still counts
+            xcmd("x1", "echo hi"),
+        ]
+        .concat(),
+    );
+    write(&home.join(".claude/projects/p/s.jsonl"), &[cu("go"), cbash("a", "ls -la")].concat());
+    let (code, out, err) = scan(&home, &["--json"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("\"commands\":4,\"commands_by_harness\":{\"claude_code\":1,\"codex\":3}"), "{out}");
+    assert!(out.contains("\"title\":\"git push --force overwrites commits other people pushed\""), "{out}");
+    // the interpolated command is replayed as written
+    assert!(out.contains("\"flagged\":2,"), "{out}");
+    let (_, text, _) = scan(&home, &[]);
+    assert!(text.contains("Shell commands by harness: 1 Claude Code, 3 Codex."), "{text}");
 }

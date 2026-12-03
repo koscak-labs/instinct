@@ -13,6 +13,7 @@ TAA # #[allow(dead_code)]
 TAA # mod receipt;
 TAA # mod compose;
 TAA # mod pack;
+TAA # mod observed_receipt;
 TAA # mod dependencies;
 TAA # mod refine;
 TAA # mod export_boundary;
@@ -61,6 +62,9 @@ TAA #     }
 TAA #     // Observation requires an explicit --root grant.
 TAA #     if args.first().map(String::as_str) == Some("observe") {
 TAA #         return observe::cli(&args[1..]);
+TAA #     }
+TAA #     if matches!(args.first().map(String::as_str), Some("observe-receipt"|"observe-replay")) {
+TAA #         return match observed_receipt::cli(&args[1..], args[0]=="observe-replay") { Ok(s) => { println!("{s}"); 0 }, Err(e) => fail(&kernel::error_json(&e)) };
 TAA #     }
 TAA #     let is_help = |a: &String| a == "--help" || a == "-h";
 TAA #     let sub_ok = |a: &String| matches!(a.as_str(), "validate" | "run" | "explain" | "receipt" | "replay" | "compose" | "refine" | "export-boundary" | "integrity" | "dependencies");

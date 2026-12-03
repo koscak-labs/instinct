@@ -874,6 +874,7 @@ fn render_text(
     if let Some(p) = &bank.path {
         o.push_str(&speed::doctor_line(p));
     }
+    o.push_str(&super::leftovers::doctor_line());
     for h in hs.iter().filter(|h| h.found) {
         o.push_str(&format!("\n{} ({})\n", h.name, h.dir.display()));
         for i in &h.items {
@@ -902,6 +903,9 @@ fn render_text(
 const USAGE: &str = "usage: instinct doctor [--json] [--online] [--store PATH] [--fix]";
 
 pub fn run(argv: &[String]) -> Result<(), String> {
+    if argv.iter().any(|a| a == "--leftovers") {
+        return super::leftovers::run(argv);
+    }
     if argv.iter().any(|a| a == "--waits") {
         return super::waits::run(argv);
     }
