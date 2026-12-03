@@ -142,7 +142,7 @@ fn read_only_server_lists_only_read_tools() {
     let srv = start(&h, &[]);
     let (status, body) = post(&srv, LIST);
     assert_eq!(status, 200);
-    for gone in ["instinct_bank", "instinct_feedback"] {
+    for gone in ["instinct_bank", "instinct_feedback", "instinct_default"] {
         assert!(!body.contains(gone), "{body}");
     }
     for kept in ["instinct_recall", "instinct_list", "instinct_guide", "instinct_check"] {
@@ -238,6 +238,8 @@ fn write_tools_are_refused_without_allow_write_and_work_with_it() {
         assert!(body.contains("\"isError\":true") && body.contains("--allow-write"), "{body}");
         let fb = r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"instinct_feedback","arguments":{"id":"x","paid_off":true}}}"#;
         assert!(post(&srv, fb).1.contains("\"isError\":true"));
+        let default = r#"{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"instinct_default","arguments":{"id":"x","project":"desk","clear":true}}}"#;
+        assert!(post(&srv, default).1.contains("--allow-write"));
         let (_, found) = post(&srv, &RECALL.replace("pytest hangs on teardown", "nightly export stalls lock file"));
         assert!(!found.contains("Over HTTP"), "nothing may have been banked: {found}");
     }

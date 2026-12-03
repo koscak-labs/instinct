@@ -1,0 +1,6 @@
+[
+  {"field":"subject","ask":"Draft the subject line for the Juniper proof approval email using our house convention. Return the subject line.","value":"Proof check / Iris 74","clarify":["subject","convention","format"]},
+  {"field":"tray","ask":"Tell the afternoon volunteer which intake tray our desk uses for a teal envelope.","value":"Cobalt shelf 19","clarify":["tray","teal","envelope"]},
+  {"field":"label","ask":"Label the packing slip with our approved returns code. Give me the code to print.","value":"Maple-605","clarify":["code","label"]},
+  {"field":"window","ask":"Tell the courier our agreed pickup time for a Friday rehearsal shipment.","value":"14:37","clarify":["time","pickup","window"]}
+]
