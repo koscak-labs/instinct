@@ -2,6 +2,10 @@
 //! parent is init (or the user's systemd subreaper) and they have no controlling terminal (`setsid`).
 #![cfg(target_os = "linux")]
 use std::process::{Command, Stdio};
+use std::sync::Mutex;
+
+/// Every test here runs `--fix` machine-wide, so they must not overlap.
+static SERIAL: Mutex<()> = Mutex::new(());
 
 fn doctor(args: &[&str], envs: &[(&str, &str)]) -> String {
     let o = Command::new(env!("CARGO_BIN_EXE_instinct"))
@@ -53,6 +57,7 @@ fn gone(pid: u32) -> bool {
 
 #[test]
 fn orphans_with_a_leftover_shape_are_stopped_and_everything_else_survives() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     // Distinct sleep durations give each fixture a unique command line.
     let marker = 600_000 + (std::process::id() % 1000);
     let leftover = orphan(&format!("sleep {marker}"));
@@ -89,6 +94,7 @@ fn unsafe_kill(pid: u32) {
 
 #[test]
 fn young_processes_survive_the_default_age_and_opt_out_works() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let marker = 610_000 + (std::process::id() % 1000);
     let young = orphan(&format!("sleep {marker}"));
     let o = Command::new(env!("CARGO_BIN_EXE_instinct")).args(["doctor", "--leftovers", "--fix"]).current_dir(std::env::temp_dir()).output().unwrap();
@@ -102,6 +108,7 @@ fn young_processes_survive_the_default_age_and_opt_out_works() {
 
 #[test]
 fn a_merged_clean_idle_worktree_is_removed_but_a_dirty_one_is_not() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let root = std::env::temp_dir().join(uniq("wt"));
     let main = root.join("main");
     std::fs::create_dir_all(&main).unwrap();
