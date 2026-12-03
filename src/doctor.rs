@@ -218,41 +218,63 @@ fn first_on(id: &'static str, label: &'static str, tries: Vec<Item>) -> Item {
 
 // ------------------------------------------------------------------ harnesses
 
+/// The Claude Code settings layers, lowest precedence first: user `~/.claude/settings.json`, then for each folder from
+/// the git root down to the working folder (the working folder alone when there is no git root) the project
+/// `.claude/settings.json` and the local `.claude/settings.local.json`. Each layer is tagged with its scope.
+fn claude_layers(home: &Path, cwd: Option<&Path>) -> Vec<(&'static str, Cfg<Json>)> {
+    let mut layers = vec![("user", read_json(&home.join(".claude").join("settings.json")))];
+    if let Some(c) = cwd {
+        let mut dirs: Vec<&Path> = Vec::new();
+        let mut rooted = false;
+        for d in c.ancestors().take(64) {
+            dirs.push(d);
+            if d.join(".git").exists() {
+                rooted = true;
+                break;
+            }
+        }
+        if !rooted {
+            dirs.clear();
+            dirs.push(c);
+        }
+        dirs.reverse();
+        for d in dirs {
+            // The user folder's own settings are the user layer, not a project one.
+            if d == home {
+                continue;
+            }
+            for (scope, f) in [("project", "settings.json"), ("local", "settings.local.json")] {
+                layers.push((scope, read_json(&d.join(".claude").join(f))));
+            }
+        }
+    }
+    layers
+}
+
+/// The fixed label for a hook or plugin that a settings layer supplies; the user layer keeps the plain label.
+fn scoped(scope: &'static str, kind: &'static str) -> &'static str {
+    match (scope, kind) {
+        ("project" | "local", "hook") => "project hook",
+        ("project" | "local", _) => "project plugin",
+        (_, "hook") => "hook",
+        _ => "plugin",
+    }
+}
+
 fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
     let dir = home.join(".claude");
-    let found = dir.is_dir();
+    let layers = claude_layers(home, cwd);
+    let found = dir.is_dir() || layers.iter().any(|(s, c)| *s != "user" && !matches!(c, Cfg::Missing));
     let mut items = Vec::new();
     if found {
-        let settings = read_json(&dir.join("settings.json"));
         let state_file = read_json(&home.join(".claude.json"));
-        // Project hook files named in docs/connect.md (`.claude/settings.local.json`); a bad one is just ignored.
-        let project: Vec<Json> = cwd
-            .map(|c| {
-                ["settings.local.json", "settings.json"]
-                    .iter()
-                    .filter_map(|f| match read_json(&c.join(".claude").join(f)) {
-                        Cfg::Ok(j) => Some(j),
-                        _ => None,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default();
-        let proj_hook = |sub: &str| project.iter().any(|j| has_hook(j, sub));
-        let hook = |sub: &'static str| {
-            let mut i = from_json(&settings, "hook", "hook", "hook", &|j| has_hook(j, sub));
-            if i.state == State::Off && proj_hook(sub) {
-                i = item("hook", "hook", State::On, "project hook");
-            }
-            i
+        // Any layer may supply it; the first that does is named (user, then project, then local, nearest folder last).
+        let across = |id: &'static str, label: &'static str, kind: &'static str, f: &dyn Fn(&Json) -> bool| {
+            let tries = layers.iter().map(|(scope, cfg)| from_json(cfg, id, label, scoped(scope, kind), f)).collect();
+            first_on(id, label, tries)
         };
-        // `claude plugin install --scope local|project` records the plugin in the project's settings, not the user's.
-        let plugin = |key: &'static str| {
-            let mut i = from_json(&settings, "plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
-            if i.state == State::Off && project.iter().any(|j| plugin_enabled(j, key)) {
-                i = item("plugin", "plugin", State::On, "project plugin");
-            }
-            i
-        };
+        let hook = |sub: &'static str| across("hook", "hook", "hook", &|j| has_hook(j, sub));
+        let plugin = |key: &'static str| across("plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
         items.push(first_on(
             "tripwires",
             "tripwires (instinct guard)",
@@ -265,7 +287,7 @@ fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
         ));
         let direct = from_json(&state_file, "mcp", "mcp", "mcp server", &mcp_anywhere);
         let via_plugin = plugin("instinct@koscak-labs");
-        let via_plugin = if via_plugin.state == State::On { item("mcp", "mcp", State::On, "plugin") } else { via_plugin };
+        let via_plugin = if via_plugin.state == State::On { item("mcp", "mcp", State::On, via_plugin.via) } else { via_plugin };
         items.push(first_on("mcp", "MCP server", vec![direct, via_plugin]));
     }
     Harness { id: "claude_code", name: "Claude Code", dir, found, items }
