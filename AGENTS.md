@@ -65,7 +65,7 @@ Start a fresh session after you connect. The MCP server gives you tools to recor
 instinct doctor
 ```
 
-It reads only. It shows the bank path and lesson count, when the prompt and tripwire hooks last ran, which of Claude Code, Codex, Gemini CLI and Cursor are wired, and the exact command for anything missing. `instinct doctor --json` gives the same report for scripts. To see the loop work on a throwaway bank, run `instinct demo`. If you set `INSTINCT_STORE` yourself, the bank starts without tripwires and `instinct guard` stays silent on it: run `instinct starter --apply` once. `instinct doctor` flags this and prints the exact command for your bank.
+It reads only. It shows the bank path and lesson count, when the prompt and tripwire hooks last ran, which of Claude Code, Codex, Gemini CLI and Cursor are wired, and the exact command for anything missing. `instinct doctor --json` gives the same report for scripts. To see the loop work on a throwaway bank, run `instinct demo`. If anything is missing, run `instinct doctor --fix`: it runs the repairs that only touch Instinct's own bank and hooks (starter tripwires, connecting Claude Code at project scope, Codex hooks and trust), prints each action, and is a no-op when nothing is needed. It only prints the rest, such as an older instinct earlier on PATH. If you set `INSTINCT_STORE` yourself, the bank starts without tripwires and `instinct guard` stays silent on it: `instinct doctor --fix` adds them (or run `instinct starter --apply` once).
 
 ## 4. Use it
 
