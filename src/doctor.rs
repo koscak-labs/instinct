@@ -719,6 +719,9 @@ fn render_text(
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
+    if argv.iter().any(|a| a == "--waits") {
+        return super::waits::run(argv);
+    }
     let mut json = false;
     let mut store: Option<PathBuf> = None;
     let mut i = 0;
