@@ -1,0 +1,23 @@
+# Exact bounded rational ordering without cross-products or floating point.
+TAA # use std::cmp::Ordering;
+TAA # #[derive(Debug,Clone,Copy)]
+TAA # pub(super) struct Rational { numerator:i128, denominator:u128 }
+TAA # impl Rational {
+TAA # pub(super) fn parse(text:&str)->Option<Self>{let(n,d)=text.split_once('/')?;let numerator=super::canonical_int(n)?;let denominator=super::canonical_int(d)?;if denominator<=0{return None}Some(Self{numerator,denominator:denominator as u128})}
+TAA # /// Continued fractions compare integer quotients and invert positive remainders.
+TAA # /// Euclidean descent strictly shrinks denominators; at most 256 rounds for u128.
+TAA # pub(super) fn compare(self,other:Self)->(Ordering,u64){
+TAA # if self.numerator.is_negative()!=other.numerator.is_negative(){return(self.numerator.cmp(&other.numerator),1)}
+TAA # let(mut a,mut b,mut c,mut d)=(self.numerator.unsigned_abs(),self.denominator,other.numerator.unsigned_abs(),other.denominator);
+TAA # let mut reverse=self.numerator.is_negative();let mut steps=0;
+TAA # loop {steps+=1;let order=(a/b).cmp(&(c/d));if order!=Ordering::Equal{return(if reverse{order.reverse()}else{order},steps)}let(ar,cr)=(a%b,c%d);if ar==0||cr==0{let order=ar.cmp(&cr);return(if reverse{order.reverse()}else{order},steps)}(a,b,c,d)=(b,ar,d,cr);reverse=!reverse;}
+TAA # }
+TAA # }
+TAA # #[cfg(test)]
+TAA # mod tests {
+TAA # use super::*;
+TAA # #[test] fn exhaustive_small_fractions_match_cross_product_oracle(){for a in -12i128..=12{for b in 1u128..=12{for c in -12i128..=12{for d in 1u128..=12{let(x,steps)=Rational{numerator:a,denominator:b}.compare(Rational{numerator:c,denominator:d});assert_eq!(x,(a*d as i128).cmp(&(c*b as i128)));assert!((1..=256).contains(&steps));}}}}}
+TAA # #[test] fn extremes_never_multiply_or_negate_min(){let min=Rational{numerator:i128::MIN,denominator:1};let max=Rational{numerator:i128::MAX,denominator:1};assert_eq!(min.compare(max).0,Ordering::Less);assert_eq!(min.compare(min).0,Ordering::Equal);let x=Rational{numerator:i128::MAX,denominator:i128::MAX as u128-1};let y=Rational{numerator:i128::MAX-1,denominator:i128::MAX as u128-2};assert_eq!(x.compare(y).0,Ordering::Less);}
+TAA # #[test] fn parsing_is_strict(){for bad in ["1","1/0","1/-2","01/2","-0/2","1/+2","1/02","1/2/3"," 1/2","1/2.0","1e2/3","1/170141183460469231731687303715884105728"]{assert!(Rational::parse(bad).is_none(),"{bad}");}for good in["0/1","-1/2","2/4","-170141183460469231731687303715884105728/1"]{assert!(Rational::parse(good).is_some());}}
+TAA # #[test] fn equivalent_forms_compare_equal(){assert_eq!(Rational::parse("2/4").unwrap().compare(Rational::parse("1/2").unwrap()).0,Ordering::Equal);assert_eq!(Rational::parse("0/17").unwrap().compare(Rational::parse("0/1").unwrap()).0,Ordering::Equal);}
+TAA # }
