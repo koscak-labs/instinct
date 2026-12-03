@@ -6,7 +6,9 @@
 //!       test binary under `target/*/deps`, or a node/bash script run from /tmp or ~/.cache;
 //!   (c) git worktrees of the current repo whose branch is merged into origin/main, that are clean, older than
 //!       MIN, and that no process has as its working directory (removed with `git worktree remove`, never forced).
-//! Each item prints why. `--fix` stops (SIGTERM) or removes only those. `--quiet` prints only what `--fix` did.
+//! Each item prints why, the class of command that made it, and the tripwire or habit that would have prevented
+//! it: the report is a learning signal first. It is report-only unless asked: `--fix`, or `INSTINCT_CLEANUP=fix`
+//! (which the SessionEnd hook honours). `--quiet` prints nothing unless something was found, and to stderr.
 //! `INSTINCT_CLEANUP=0` turns the whole thing off. Linux /proc only; elsewhere it says so.
 use super::*;
 
@@ -14,9 +16,16 @@ pub fn enabled() -> bool {
     !matches!(std::env::var("INSTINCT_CLEANUP").as_deref(), Ok("0") | Ok("off") | Ok("false") | Ok("no"))
 }
 
+/// `INSTINCT_CLEANUP=fix`: SessionEnd stops what it finds instead of only reporting it.
+pub fn fix_by_default() -> bool {
+    matches!(std::env::var("INSTINCT_CLEANUP").as_deref(), Ok("fix"))
+}
+
 pub fn doctor_line() -> String {
-    if enabled() {
-        "cleanup   on (SessionEnd runs `instinct doctor --leftovers --fix --quiet`); INSTINCT_CLEANUP=0 turns it off\n".into()
+    if fix_by_default() {
+        "cleanup   fixing (INSTINCT_CLEANUP=fix): SessionEnd stops leftover agent processes\n".into()
+    } else if enabled() {
+        "cleanup   report-only (SessionEnd lists leftovers and how to avoid them); INSTINCT_CLEANUP=fix to also stop them, =0 to turn off\n".into()
     } else {
         "cleanup   off (INSTINCT_CLEANUP=0)\n".into()
     }
@@ -119,7 +128,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
     }
     #[cfg(target_os = "linux")]
     {
-        let (mut fix, mut quiet, mut min_age) = (false, false, 15u64);
+        let (mut fix, mut quiet, mut min_age) = (fix_by_default() && argv.iter().any(|a| a == "--quiet"), false, 15u64);
         let mut i = 0;
         while i < argv.len() {
             match argv[i].as_str() {
@@ -147,7 +156,9 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         let mut found = 0;
         let mut stopped = 0;
         let say = |s: String| {
-            if !quiet {
+            if quiet {
+                eprintln!("{s}");
+            } else {
                 println!("{s}");
             }
         };
@@ -156,6 +167,8 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         for s in waits::stale_waits(&procs, &safe, min_age) {
             found += 1;
             say(format!("wait loop   pid {}  {} min old  {}", s.pid, s.age_min, s.snippet));
+            say(format!("    class: {}", speed::class_of(&s.snippet).unwrap_or_else(|| "shell wait loop (until/while + sleep)".into())));
+            say("    prevent: the wait tripwires. Wait on a saved PID or the output file with a deadline, run it in the background, or arm `gh pr merge --auto`.".into());
             for w in &s.why {
                 say(format!("    why: {}", w.text()));
             }
@@ -167,7 +180,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             }
         }
         // (b) orphaned leftovers
-        let systemd_user: Vec<u32> = procs.iter().filter(|p| p.args.first().is_some_and(|a| a.ends_with("/systemd") || a == "systemd") && p.args.iter().any(|a| a == "--user")).map(|p| p.pid).collect();
+        let systemd_user: Vec<u32> = waits::linux::mine_all().iter().filter(|p| p.args.first().is_some_and(|a| a.ends_with("/systemd") || a == "systemd") && p.args.iter().any(|a| a == "--user")).map(|p| p.pid).collect();
         for p in &procs {
             if safe.contains(&p.pid) || covered.contains(&p.pid) || p.tty != 0 {
                 continue;
@@ -188,6 +201,8 @@ pub fn run(argv: &[String]) -> Result<(), String> {
             let cmd: String = p.args.join(" ").chars().take(100).collect();
             say(format!("leftover    pid {}  {} min old  {cmd}", p.pid, age_min));
             say(format!("    why: {shape}; parent is init or your systemd, no terminal, not a systemd service"));
+            say(format!("    class: {}", speed::class_of(&cmd).unwrap_or_else(|| shape.to_string())));
+            say("    prevent: the orphan tripwire (a detached launch: setsid, nohup, or `&` that outlives its caller). Start it with run_in_background and stop it when its job is done.".into());
             if fix {
                 waits::stop_tree(&procs, p.pid);
                 stopped += 1;
@@ -199,6 +214,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
                 found += 1;
                 say(format!("worktree    {}  (branch {branch})", path.display()));
                 say("    why: the branch is merged into origin/main, the tree is clean, and no process is working in it".into());
+                say("    prevent: reuse one slot per builder (slot.sh claim / done) instead of a worktree per task.".into());
                 if fix {
                     let ok = git(&cwd, &["worktree", "remove", &path.display().to_string()]).is_some_and(|(ok, _)| ok);
                     println!("    {} worktree {}", if ok { "removed" } else { "could not remove" }, path.display());
@@ -206,9 +222,11 @@ pub fn run(argv: &[String]) -> Result<(), String> {
                 }
             }
         }
-        if quiet && fix && stopped > 0 {
-            println!("instinct cleanup: stopped or removed {stopped} leftover(s)");
-        } else if !quiet {
+        if quiet {
+            if found > 0 {
+                eprintln!("instinct cleanup: {found} leftover(s) found{}", if fix { format!(", {stopped} stopped or removed") } else { "; `instinct doctor --leftovers --fix` stops them".into() });
+            }
+        } else {
             if found == 0 {
                 println!("no leftovers older than {min_age} min");
             } else if !fix {

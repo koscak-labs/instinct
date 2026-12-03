@@ -1,5 +1,5 @@
 {
-  "description": "Instinct tripwires: before a shell command runs, warn when a saved lesson fits it, and when its kind of command usually runs long in the foreground. After it runs, record how long that kind of command took (the class only, never the command). Advisory only; it never blocks or rewrites the command. At session end it also stops leftover agent processes (INSTINCT_CLEANUP=0 turns that off).",
+  "description": "Instinct tripwires: before a shell command runs, warn when a saved lesson fits it, and when its kind of command usually runs long in the foreground. After it runs, record how long that kind of command took (the class only, never the command). Advisory only; it never blocks or rewrites the command. At session end it also lists leftover agent processes and how to avoid them (INSTINCT_CLEANUP=fix also stops them, =0 turns it off).",
   "hooks": {
     "PreToolUse": [
       {
@@ -42,7 +42,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "instinct doctor --leftovers --fix --quiet",
+            "command": "instinct doctor --leftovers --quiet",
             "timeout": 5
           }
         ]

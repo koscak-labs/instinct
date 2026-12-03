@@ -4,8 +4,13 @@
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 
-/// Every test here runs `--fix` machine-wide, so they must not overlap.
+/// Every `--fix` here is limited to the fixture pids by INSTINCT_LEFTOVERS_SCOPE_PIDS, so nothing the tests did not
+/// start can be touched, on a contributor's machine or in CI. The lock keeps the tests from overlapping anyway.
 static SERIAL: Mutex<()> = Mutex::new(());
+
+fn scope(pids: &[u32]) -> String {
+    pids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+}
 
 fn doctor(args: &[&str], envs: &[(&str, &str)]) -> String {
     let o = Command::new(env!("CARGO_BIN_EXE_instinct"))
@@ -64,26 +69,34 @@ fn orphans_with_a_leftover_shape_are_stopped_and_everything_else_survives() {
     let tail = orphan("tail -f /dev/null");
     // Not a leftover shape: an orphan with no known shape must survive.
     let other = orphan("tail -f /etc/hostname");
+    // A live orphan-shaped process this test did NOT put in scope: it must survive every --fix below.
+    let bystander = orphan(&format!("sleep {}", marker + 2));
     // Has a controlling terminal / is a child of this test (its parent is not init): must survive.
     let mut child = Command::new("sleep").arg((marker + 1).to_string()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
 
-    let report = doctor(&[], &[]);
+    let sc = scope(&[leftover, tail, other, child.id()]);
+    let env = [("INSTINCT_LEFTOVERS_SCOPE_PIDS", sc.as_str())];
+    let report = doctor(&[], &env);
     assert!(report.contains(&format!("pid {leftover}")), "{report}");
+    assert!(report.contains("prevent:") && report.contains("class:"), "each leak names its class and what prevents it: {report}");
+    assert!(!report.contains(&format!("pid {bystander}")), "out of scope: not even listed: {report}");
     assert!(report.contains(&format!("pid {tail}")), "{report}");
     assert!(!report.contains(&format!("pid {other}")), "{report}");
     assert!(!report.contains(&format!("pid {}", child.id())), "{report}");
     assert!(alive(leftover) && alive(tail), "no --fix: nothing stopped");
 
-    let fixed = doctor(&["--fix"], &[]);
+    let fixed = doctor(&["--fix"], &env);
     assert!(fixed.contains("stopped pid"), "{fixed}");
     assert!(gone(leftover) && gone(tail), "{fixed}");
     assert!(alive(other), "an orphan without a leftover shape must survive");
+    assert!(alive(bystander), "a leftover-shaped orphan outside the scope must survive --fix");
     assert!(child.try_wait().unwrap().is_none(), "a child of the caller is not an orphan");
     // Second run: idempotent.
-    let again = doctor(&["--fix"], &[]);
+    let again = doctor(&["--fix"], &env);
     assert!(!again.contains(&format!("pid {leftover}")), "{again}");
 
     unsafe_kill(other);
+    unsafe_kill(bystander);
     let _ = child.kill();
     let _ = child.wait();
 }
@@ -97,11 +110,12 @@ fn young_processes_survive_the_default_age_and_opt_out_works() {
     let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let marker = 610_000 + (std::process::id() % 1000);
     let young = orphan(&format!("sleep {marker}"));
-    let o = Command::new(env!("CARGO_BIN_EXE_instinct")).args(["doctor", "--leftovers", "--fix"]).current_dir(std::env::temp_dir()).output().unwrap();
+    let sc = scope(&[young]);
+    let o = Command::new(env!("CARGO_BIN_EXE_instinct")).args(["doctor", "--leftovers", "--fix"]).env("INSTINCT_LEFTOVERS_SCOPE_PIDS", &sc).current_dir(std::env::temp_dir()).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(!out.contains(&format!("pid {young}")), "15 minutes is the default age: {out}");
     assert!(alive(young));
-    let off = doctor(&["--fix"], &[("INSTINCT_CLEANUP", "0")]);
+    let off = doctor(&["--fix"], &[("INSTINCT_CLEANUP", "0"), ("INSTINCT_LEFTOVERS_SCOPE_PIDS", sc.as_str())]);
     assert!(off.contains("cleanup is off") && alive(young), "{off}");
     unsafe_kill(young);
 }
@@ -134,7 +148,7 @@ fn a_merged_clean_idle_worktree_is_removed_but_a_dirty_one_is_not() {
     std::fs::write(dirty.join("wip.txt"), "uncommitted").unwrap();
 
     let run = |args: &[&str]| {
-        let o = Command::new(env!("CARGO_BIN_EXE_instinct")).args(["doctor", "--leftovers", "--min-age", "0"]).args(args).current_dir(&main).output().unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_instinct")).args(["doctor", "--leftovers", "--min-age", "0"]).args(args).env("INSTINCT_LEFTOVERS_SCOPE_PIDS", "0").current_dir(&main).output().unwrap();
         String::from_utf8_lossy(&o.stdout).into_owned()
     };
     let report = run(&[]);
@@ -148,3 +162,28 @@ fn a_merged_clean_idle_worktree_is_removed_but_a_dirty_one_is_not() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+
+#[test]
+fn session_end_reports_by_default_and_only_fixes_when_asked() {
+    let _serial = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let marker = 620_000 + (std::process::id() % 1000);
+    let p = orphan(&format!("sleep {marker}"));
+    let sc = scope(&[p]);
+    let run = |extra: &[(&str, &str)]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_instinct"))
+            .args(["doctor", "--leftovers", "--quiet", "--min-age", "0"])
+            .env("INSTINCT_LEFTOVERS_SCOPE_PIDS", &sc)
+            .envs(extra.iter().copied())
+            .current_dir(std::env::temp_dir())
+            .output()
+            .unwrap();
+        // The report goes to stderr (SessionEnd shows it to the user); the stop lines go to stdout.
+        String::from_utf8_lossy(&o.stderr).into_owned() + &String::from_utf8_lossy(&o.stdout)
+    };
+    let report = run(&[]);
+    assert!(report.contains(&format!("pid {p}")) && report.contains("prevent:"), "{report}");
+    assert!(alive(p), "the SessionEnd command is report-only by default");
+    let fixed = run(&[("INSTINCT_CLEANUP", "fix")]);
+    assert!(fixed.contains("stopped pid"), "{fixed}");
+    assert!(gone(p));
+}

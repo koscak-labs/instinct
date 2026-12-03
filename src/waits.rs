@@ -132,7 +132,23 @@ pub(crate) mod linux {
         Path::new(&format!("/proc/{pid}")).exists()
     }
 
+    /// Test seam: `INSTINCT_LEFTOVERS_SCOPE_PIDS=1,2,3` limits every scan, and so every `--fix`, to those pids and
+    /// their children. Nothing outside the scope is listed or touched.
+    fn scope() -> Option<Vec<u32>> {
+        let v = std::env::var("INSTINCT_LEFTOVERS_SCOPE_PIDS").ok()?;
+        Some(v.split(',').filter_map(|p| p.trim().parse().ok()).collect())
+    }
+
+    /// Every process of this user, ignoring the test scope (needed to recognise the user's systemd as a parent).
     pub fn mine() -> Vec<Proc> {
+        let mut v = mine_all();
+        if let Some(s) = scope() {
+            v.retain(|p| s.contains(&p.pid) || s.contains(&p.ppid));
+        }
+        v
+    }
+
+    pub fn mine_all() -> Vec<Proc> {
         let me = fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(u32::MAX);
         let mut v = Vec::new();
         let Ok(rd) = fs::read_dir("/proc") else { return v };
