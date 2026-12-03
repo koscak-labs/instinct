@@ -159,7 +159,7 @@ pub(crate) fn gate_events(text: &str) -> Vec<Ev> {
         let results = top.get("type").and_then(Json::as_str) == Some("user")
             && matches!(top.get("message").and_then(|m| m.get("content")),
                 Some(Json::Arr(bs)) if bs.iter().any(|b| b.get("type").and_then(Json::as_str) == Some("tool_result")));
-        claude_events(&top, i + 1, &mut out, !results);
+        claude_events(&top, i + 1, &mut out, !results, false);
     }
     out
 }
