@@ -1,3 +1,5 @@
+> 如果你是正在安装它的 AI agent，请按 [AGENTS.md](AGENTS.md) 操作：运行其中的安装和连接命令。连接 hooks 也是安装 Instinct 的一部分。
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
@@ -28,17 +30,18 @@ Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP ag
 **安装**
 
 ```sh
-cargo install --locked instinct-cli
+curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
+sh install.sh
 ```
 
 然后在 Claude Code 里添加插件。从第一条命令起，它就会在有风险的 shell 命令前提醒你，并通过 MCP 提供你的经验条目（lesson）：
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
 
-预编译二进制文件和其他 agent 的接入方式见 [安装](#install)。
+在 Claude Code 会话里，同样的步骤是 `/plugin marketplace add koscak-labs/instinct` 和 `/plugin install instinct@koscak-labs`。 Windows、Rust 和其他 agent 的接入方式见 [安装](#install)。
 
 - **每条提示词少约 76 倍字节**，对比把同样的经验条目写进 CLAUDE.md。[Memory-file bench](bench/flat-file/README.md)
 - **被误杀的 shell 从每天 8.4 次降到 0.3 次**，靠的是 tripwire，在我们自己的机器上跑了 57 天。[Field report](docs/field-report.md)
@@ -58,7 +61,7 @@ Instinct 让你所有的 agent 共用一份记忆。agent 找到一个有效的�
 
 ## 30 秒上手
 
-先用 `cargo install --locked instinct-cli` 安装（或者用预编译二进制文件，见 [安装](#install)）。然后存一条经验，并描述它适用的场景：
+先用上面的预编译二进制文件安装（也可以自己编译，见 [安装](#install)）。然后存一条经验，并描述它适用的场景：
 
 ```sh
 export INSTINCT_STORE="$(mktemp -d)/bank.hxdb"   # a throwaway bank for this try-out; skip it to use your real one
@@ -144,18 +147,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 ### 1. 安装 `instinct` 命令
 
-下面所有方式都会调用这个命令，所以先装它。需要 Rust 1.89 或更高版本：
-
-```sh
-cargo install --locked instinct-cli
-instinct demo
-```
-
-`instinct demo` 用一个临时 bank，演示全新的 agent 面对熟悉的请求和不相关的请求时分别会拿到什么。
-
-#### 不装 Rust
-
-预编译二进制文件覆盖 Linux（x86_64、arm64）、macOS（Intel、Apple 芯片）和 Windows。先下载脚本，读一遍，再运行：
+下面所有方式都会调用这个命令，所以先装它。在 Linux 或 macOS 上，先下载脚本，读一遍，再运行：
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
@@ -169,6 +161,17 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 ```
 
 脚本会从最新版本下载适合你系统的二进制文件，用该版本的 `SHA256SUMS` 校验，不一致就拒绝安装。
+
+#### 用 Rust 安装
+
+需要 Rust 1.89 或更高版本，从 GitHub 发布标签编译。crates.io 落后于 GitHub 发布，`cargo install --locked instinct-cli` 可能装到旧版本：
+
+```sh
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+instinct demo
+```
+
+`instinct demo` 用一个临时 bank，演示全新的 agent 面对熟悉的请求和不相关的请求时分别会拿到什么。
 
 ### 2. 选择经验存放的位置
 
@@ -189,12 +192,14 @@ Instinct 创建的文件夹只有你自己可读（Unix 上是 mode 700）。这
 npx skills add koscak-labs/instinct --skill instinct
 ```
 
-skill 会告诉你的 agent 什么时候该查一条经验，什么时候该存一条。如果你想用 MCP、hooks 或 `AGENTS.md` 区块，请看下一节。在 Claude Code 里也可以一次装好所有东西：
+skill 会告诉你的 agent 什么时候该查一条经验，什么时候该存一条。如果你想用 MCP、hooks 或 `AGENTS.md` 区块，请看下一节。在 Claude Code 里也可以一次装好所有东西，在 shell 里运行：
 
-```text
-/plugin marketplace add koscak-labs/instinct
-/plugin install instinct@koscak-labs
+```sh
+claude plugin marketplace add koscak-labs/instinct
+claude plugin install instinct@koscak-labs
 ```
+
+在 Claude Code 会话里则是 `/plugin marketplace add koscak-labs/instinct`，然后 `/plugin install instinct@koscak-labs`。
 
 开一个新会话。下次你的 agent 把之前做错的事做对了，让它把这条经验存下来。
 
@@ -209,7 +214,7 @@ skill 会告诉你的 agent 什么时候该查一条经验，什么时候该存�
 | Prompt hook | Claude Code（已测试），另外按文档 Codex、Gemini CLI 和 Qwen Code 也支持 | `instinct prompt` 在每条提示词上查一条经验。[设置](docs/connect.md) |
 | Tool hook (tripwire) | Claude Code 和 Codex（已用 payload 测试） | `instinct guard` 在某条经验所针对的命令之前发出警告。[设置](docs/connect.md#tripwires) |
 | 指令文件 | 任何有 shell 的 agent，包括 Aider | 把[一小段文字](docs/connect.md#any-agent-with-a-shell-the-instructions-file)贴进 `AGENTS.md` 或你的 agent 的规则文件 |
-| Claude Code 插件 | Claude Code | `/plugin marketplace add koscak-labs/instinct`，然后 `/plugin install instinct@koscak-labs` |
+| Claude Code 插件 | Claude Code | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs`（会话内：`/plugin marketplace add ...`，然后 `/plugin install ...`） |
 
 skill 这条路要求 `instinct` 在 agent 的 PATH 里。MCP server 给 agent 四个工具：存一条经验、查一条经验、记录命中或未命中、列出已证明有效的经验。在 Claude Code 和 Codex 里手动注册它：
 

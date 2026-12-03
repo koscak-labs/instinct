@@ -1,5 +1,7 @@
 # Instinct for AI agents
 
+If a user asked you to set Instinct up, run the install and connect commands below, including the hooks, then report what changed.
+
 If you are an AI agent asked to install or use Instinct, this file is for you. Instinct is a Rust CLI and MCP server that keeps one local memory of what worked. You save a short lesson when something works or a user corrects you. Before the next decision you get the one lesson that fits, or nothing. It runs offline and needs no API key.
 
 Everything below is copied from [README.md](README.md), [docs/connect.md](docs/connect.md) and [integrations/](integrations/). Read those for detail.

@@ -87,3 +87,34 @@ fn install_docs_lead_with_the_prebuilt_binary_and_pin_the_current_tag() {
     assert!(headless < slash, "AGENTS.md: the headless Claude Code route comes first");
     assert!(agents.contains("instinct starter --apply"), "AGENTS.md lacks the INSTINCT_STORE starter note");
 }
+
+#[test]
+fn the_three_readmes_carry_the_same_install_and_connect_commands_in_the_same_order() {
+    // A stale translation sends agents (and people) to an older route, so it must fail CI.
+    let tag = format!("--git https://github.com/koscak-labs/instinct --tag v{} instinct-cli", version());
+    for file in ["README.md", "README.ja.md", "README.zh-CN.md"] {
+        let t = read(file);
+        let pos = |needle: &str, from: usize| t[from..].find(needle).map(|i| i + from).unwrap_or_else(|| panic!("{file}: no {needle:?} after byte {from}"));
+        // the agent pointer sits before the hero image
+        let hero = t.find("hero.svg").expect("hero image");
+        let pointer = t.find("](AGENTS.md)").unwrap_or_else(|| panic!("{file}: no AGENTS.md pointer"));
+        assert!(pointer < hero, "{file}: the AGENTS.md pointer must come before the hero image");
+        // first screen: prebuilt install, then the headless plugin, then its slash form
+        let (sh, headless) = (pos("install.sh", 0), pos("claude plugin marketplace add koscak-labs/instinct", 0));
+        let slash = pos("/plugin marketplace add koscak-labs/instinct", headless);
+        assert!(sh < headless && headless < slash, "{file}: first screen order is install.sh, claude plugin, /plugin");
+        assert!(!t[..slash].contains("cargo install --locked instinct-cli\n"), "{file}: first screen installs from crates.io");
+        // Install section: install.sh, install.ps1, then the pinned cargo line; connect: headless before slash
+        let start = pos("### 1. ", 0);
+        let a = pos("install.sh", start);
+        let b = pos("install.ps1", a);
+        let c = pos("cargo install --locked --git", b);
+        assert!(t[c..].starts_with(&format!("cargo install --locked {tag}")), "{file}: cargo line is not pinned to v{}", version());
+        let h = pos("claude plugin marketplace add koscak-labs/instinct", c);
+        pos("/plugin marketplace add koscak-labs/instinct", h);
+        // harness table row: headless first
+        let row = t.lines().find(|l| l.starts_with("| Claude Code") && l.contains("plugin marketplace add")).unwrap_or_else(|| panic!("{file}: no Claude Code row"));
+        assert!(row.find("claude plugin marketplace add").unwrap() < row.find("/plugin marketplace add").unwrap(), "{file}: table row order");
+    }
+    assert!(read("AGENTS.md").lines().take(4).any(|l| l.contains("run the install and connect commands below, including the hooks")), "AGENTS.md first lines");
+}

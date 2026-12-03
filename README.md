@@ -1,3 +1,5 @@
+> AI agent setting this up? Follow [AGENTS.md](AGENTS.md): run its install and connect commands. Connecting the hooks is part of setting Instinct up.
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
