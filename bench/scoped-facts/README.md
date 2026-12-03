@@ -24,3 +24,24 @@ node bench/scoped-facts/run.mjs relay target/debug/instinct target/relay.jsonl -
 The fact run uses 24 model calls. The relay uses twelve, with only the bank, default and recall tools enabled for its respective roles. All projects and banks are disposable. The native integration test exercises recording, clearing, wrong-project rejection, and next-call visibility in a single MCP server.
 
 Independent review of the final traced repeat found **5/8 end-to-end first answers**. Claude teaching Codex passed 4/4. Codex teaching Claude passed 1/4: the reader asked for confirmation on the normal subject, prefixed the explicit replacement with stale wording, and acknowledged the absent tray without asking the user for it. In both directions combined the teachers successfully recorded all four explicit defaults, the readers looked up all eight tasks, all six intended values reached the reader, and both other-project lookups returned empty. Reliable delivery alone did not guarantee faithful application.
+
+## Whole-field replacements
+
+The previous cross-agent trial delivered the right current value to Claude, but the answer added an old subject prefix. This comparison seeds that same project instruction and verifies it reached each fresh reader through MCP. Six frozen cases cover a whole-field replacement, a Unicode value, a component edit, a quoted example, an ordinary default, and a replacement containing its own prefix. An answer must equal the requested field after trimming surrounding whitespace. Added explanations and old prefixes both fail. The relay's override screen now uses that same rule.
+
+| Reader | Previous skill | Updated skill |
+| --- | ---: | ---: |
+| Claude Haiku 5.5 | 5/6 | 6/6 |
+| Codex GPT-6.2 Astra | 6/6 | 6/6 |
+
+Across the first run and two additional original-case trials, Claude produced a copy-ready replacement **0/3** with the previous skill and **3/3** with the update. Two previous-skill answers gave the correct subject with additional prose; one actually added the stale prefix. Both readers retained the prefix when the user explicitly requested a component edit. These are small, synthetic field-selection tests. [Paired answers](replacement-results.jsonl) and [original-case repeats](replacement-repeats.jsonl)
+
+Offline score and optional live repeat:
+
+```sh
+node bench/scoped-facts/score-replacements.mjs bench/scoped-facts/replacement-results.jsonl
+git show de79775:skills/instinct/SKILL.md > target/previous-skill.md
+node bench/scoped-facts/run.mjs replacements target/debug/instinct target/replacements.jsonl --baseline target/previous-skill.md --reader claude --workers 2
+```
+
+Choose `--reader codex` for the other harness. A full paired run uses twelve model calls. Supply `--case original` to repeat just the failing case in two calls.
