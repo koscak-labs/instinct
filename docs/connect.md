@@ -20,7 +20,7 @@ Check your setup: `instinct doctor`
 | Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |
 | --- | --- | --- | --- | --- |
 | Claude Code | plugin or `claude mcp add` | `.claude/skills/` | `UserPromptSubmit` hook | tested here |
-| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` in `hooks.json` (not tested) | MCP tested here |
+| Codex CLI | `codex mcp add` | `.agents/skills/` | `UserPromptSubmit` hook from the autorecall plugin, once trusted | tested here (Codex 0.172.0) |
 | OpenCode | `opencode.json` | `.opencode/skills/`, `.agents/skills/` | plugins only | tested here |
 | GitHub Copilot CLI | `~/.copilot/mcp-config.json` | `.github/skills/`, `.agents/skills/` | | config tested here |
 | VS Code with Copilot | `.mcp.json` or `.vscode/mcp.json` | `.github/skills/`, `.agents/skills/` | | from docs |
@@ -101,9 +101,18 @@ codex plugin marketplace add koscak-labs/instinct
 codex plugin add instinct@koscak-labs
 ```
 
-Both routes give MCP recall and the skill, and neither gives tripwires. We checked a fresh `CODEX_HOME` with Codex CLI 0.172.0: the plugin's `hooks/hooks.json` is installed but `instinct guard` never ran before a shell command, and a hand-written `~/.codex/hooks.json` with the hook below did not fire in `codex exec` either.
+The MCP route gives recall and no tripwires. The plugin also registers the tripwire hook (`instinct guard` before a shell command); add `instinct-autorecall@koscak-labs` for the per-prompt lookup (`instinct prompt`).
 
-Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit`.
+**Trust the hooks once.** Codex runs a hook only after it is trusted, and it skips an untrusted one without printing anything: until then neither hook does anything. Trust is a hash saved in `config.toml` (`[hooks.state."<hook key>"]`, `trusted_hash`), and it is dropped when the hook's definition changes. Run:
+
+```sh
+instinct codex-trust          # trusts only the `instinct guard` and `instinct prompt` hooks Codex lists, then checks
+instinct codex-trust --check  # lists them and changes nothing
+```
+
+It asks Codex itself over its app-server protocol (`hooks/list`, then `config/batchWrite`), so it works for the plugin and for a hand-written `hooks.json`, and honours `CODEX_HOME`. If you cannot run it, open Codex and approve the two hooks once with `/hooks`. `instinct doctor` reports `hooks trusted by Codex` as present or absent. We checked this with Codex CLI 0.172.0 and a fresh `CODEX_HOME`: before trust, `codex exec` never ran either hook and the model saw no warning; after it, a risky `rm -rf` on an empty variable surfaced "rm -rf on a shell variable that may be empty or unset" to the model before the command ran, and the prompt hook delivered its lesson. `codex exec --dangerously-bypass-hook-trust` also runs untrusted hooks, but it skips review for every hook on that run, so do not use it as the normal route.
+
+Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit` (still needs the trust step above).
 
 ## OpenCode
 
@@ -321,13 +330,13 @@ Crush treats a `crushrc` as trusted code and runs it in a full shell, so review 
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
 ```
 
-**Codex.** Add the same hook to `~/.codex/hooks.json`. Codex reads the warning from the JSON that `instinct guard` prints:
+**Codex.** Install the plugin and run `instinct codex-trust` (see [Codex CLI](#codex-cli)). Or add the hook to `~/.codex/hooks.json`, with the matcher `Bash` (Codex reports every shell call as `Bash`), and trust it the same way. Codex reads the warning from the JSON that `instinct guard` prints:
 
 ```json
 {"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"instinct guard"}]}]}}
 ```
 
-Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`. In a live Claude Code session the plugin route works. In `codex exec` (Codex CLI 0.172.0) neither the plugin nor `~/.codex/hooks.json` ran the guard, so treat Codex tripwires as unconfirmed. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
+Both formats come from the [Claude Code](https://code.claude.com/docs/en/hooks) and Codex hook docs. We tested them by piping real payloads into `instinct guard`. In a live Claude Code session the plugin route works. In `codex exec` (Codex CLI 0.172.0) both the plugin and `~/.codex/hooks.json` work once the hook is trusted, and the model reads the warning before the command runs; before that, Codex skips the hook silently. Gemini CLI and Copilot CLI payloads are read, but their pre-tool hooks have no documented way to add context without blocking the call, so the guard stays silent there.
 
 ## Team memory
 
