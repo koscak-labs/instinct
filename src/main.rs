@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod waits;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -23,6 +24,7 @@ mod corrections;
 mod outcomes;
 mod meter;
 mod speed;
+mod speed_import;
 mod eval;
 mod mine;
 mod scan;
@@ -2961,6 +2963,9 @@ everyday
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--online] [--store PATH]
+  doctor --waits [--min-age MIN] [--fix]
+                           find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
+                           match themselves; --fix stops them (your user only; Linux)
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
                            gap; reads only, never writes, exit 0
@@ -2997,7 +3002,7 @@ hooks and agents
                            pre-tool hook: warns when a saved lesson fits the command
   timing                   PostToolUse hook: records how long each kind of Bash command takes (the class only,
                            never the command); INSTINCT_TIMING=0 turns it off
-  speed [--json] [--limit N]
+  speed [--json] [--limit N] | speed --import [--days 30]
                            where the time goes: slowest command classes, p50/p95, a faster route for each
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used

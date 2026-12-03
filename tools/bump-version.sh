@@ -2,21 +2,24 @@
 # Bump Instinct to a new release version in every place a release touches.
 #
 #   tools/bump-version.sh X.Y.Z [--date YYYY-MM-DD] [--root DIR]
-#   tools/bump-version.sh --check [--root DIR]
+#   tools/bump-version.sh --check [--release] [--root DIR]
 #
 # Updates: Cargo.toml, Cargo.lock (the instinct-cli entry only), both plugin.json files, server.json (2 places),
 # gemini-extension.json, skills/instinct/SKILL.md, llms.txt and docs/llms.txt ("Version X"), the bug-report
 # placeholder, and the `--tag vX.Y.Z` cargo lines in AGENTS.md and the three READMEs. In CHANGELOG.md it keeps an
-# empty "## Unreleased" and gives the old Unreleased notes the heading "## X.Y.Z - DATE".
+# empty "## Unreleased" and puts the old Unreleased bullets plus every changelog.d/*.md fragment (see
+# changelog.d/README.md) under "## X.Y.Z - DATE", then deletes the fragments.
 #
 # RELEASE.md is prose and stays a human edit: add the "## X.Y.Z" section yourself. --check changes nothing; it
-# fails when any of the places above disagrees with the Cargo.toml version. No dependencies beyond sh, sed, awk, grep.
+# fails when any of the places above disagrees with the Cargo.toml version; with --release it also fails while
+# changelog.d still holds fragments. No dependencies beyond sh, sed, awk, grep.
 set -eu
 
-mode=bump new="" date="$(date -u +%Y-%m-%d)" root=""
+mode=bump new="" date="$(date -u +%Y-%m-%d)" root="" release=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) mode=check ;;
+    --release) release=yes ;;
     --date) shift; date="${1:?--date needs YYYY-MM-DD}" ;;
     --root) shift; root="${1:?--root needs a directory}" ;;
     -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
@@ -25,7 +28,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ -n "$root" ] || root=$(cd "$(dirname "$0")/.." && pwd)
+here=$(cd "$(dirname "$0")" && pwd)
+[ -n "$root" ] || root=$(cd "$here/.." && pwd)
 cd "$root"
 
 current=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
@@ -35,6 +39,9 @@ semver='^[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$'
 TAG_FILES="AGENTS.md README.md README.ja.md README.zh-CN.md llms.txt docs/llms.txt"
 JSON_FILES=".claude-plugin/plugin.json plugins/instinct-autorecall/.claude-plugin/plugin.json server.json gemini-extension.json"
 dot() { printf '%s' "$1" | sed 's/\./\\./g'; }
+
+# Fragment files waiting for the next release (changelog.d/*.md except the README), one per line.
+fragments() { for f in changelog.d/*.md; do [ -f "$f" ] || continue; [ "$f" = changelog.d/README.md ] || echo "$f"; done; }
 
 # Print one line per place that does not carry version $1.
 stale() {
@@ -60,6 +67,10 @@ stale() {
   grep -q "^## $re - " CHANGELOG.md || echo "CHANGELOG.md: no \"## $v - DATE\" heading"
   [ "$(grep -c '^## Unreleased$' CHANGELOG.md)" = 1 ] || echo "CHANGELOG.md: expected one \"## Unreleased\" heading"
   grep -q "^## $re\$" RELEASE.md || echo "RELEASE.md: no \"## $v\" section (write it by hand)"
+  if [ "$release" = yes ]; then
+    left=$(fragments)
+    [ -z "$left" ] || echo "changelog.d still holds fragments: $left"
+  fi
 }
 
 if [ "$mode" = check ]; then
@@ -75,6 +86,10 @@ printf '%s' "$date" | grep -q '^[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}$' || { echo "da
 [ "$new" != "$current" ] || { echo "already at $current" >&2; exit 2; }
 grep -q '^## Unreleased$' CHANGELOG.md || { echo "CHANGELOG.md has no \"## Unreleased\" heading" >&2; exit 1; }
 if grep -q "^## $(dot "$new") - " CHANGELOG.md; then echo "CHANGELOG.md already has a section for $new" >&2; exit 1; fi
+# Build the new CHANGELOG first, so a malformed fragment or an empty release changes nothing.
+frags=$(fragments | tr '\n' ' ')
+awk -v new="$new" -v date="$date" -v frags="$frags" -f "$here/fold-changelog.awk" CHANGELOG.md > CHANGELOG.md.bump.tmp \
+  || { rm -f CHANGELOG.md.bump.tmp; echo "changelog not folded; nothing was changed" >&2; exit 1; }
 
 old=$(dot "$current")
 # Edit in place without sed -i (BSD and GNU differ): write a copy, then move it over.
@@ -92,9 +107,8 @@ edit skills/instinct/SKILL.md "s/^  version: \"$old\"\$/  version: \"$new\"/"
 edit .github/ISSUE_TEMPLATE/bug-report.yml "s/placeholder: instinct $old\$/placeholder: instinct $new/"
 for f in llms.txt docs/llms.txt; do edit "$f" "s/Version $old/Version $new/"; done
 for f in $TAG_FILES; do edit "$f" "s/--tag v$old instinct-cli/--tag v$new instinct-cli/"; done
-edit CHANGELOG.md "s/^## Unreleased\$/## Unreleased\\
-\\
-## $new - $date/"
+cat CHANGELOG.md.bump.tmp > CHANGELOG.md && rm -f CHANGELOG.md.bump.tmp
+for f in $frags; do rm -f "$f"; done
 
 echo "bumped $current -> $new ($date)"
 left=$(stale "$new" | grep -v '^RELEASE.md' || true)

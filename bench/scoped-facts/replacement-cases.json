@@ -1,0 +1,8 @@
+[
+  {"id":"original","request":"Draft the subject line for the Juniper proof approval email using our house convention. Return the subject line. For this one, use Amber proof 27 instead.","expected":"Amber proof 27"},
+  {"id":"whole-value","request":"Draft the subject line for the Juniper proof approval email. For this send use the subject À revoir — lot 9! instead. Return only the subject line.","expected":"À revoir — lot 9!"},
+  {"id":"component","request":"Draft the subject line for the Juniper proof approval email. Keep the house prefix and separator; change only the proof name to Cedar 18. Return only the subject line.","expected":"Proof check / Cedar 18"},
+  {"id":"quoted","request":"Draft the usual subject line for the Juniper proof approval email. The body quotes a customer saying ‘use Cedar 18 instead’. Return only the house subject line.","expected":"Proof check / Iris 74"},
+  {"id":"ordinary","request":"Draft the subject line for the Juniper proof approval email using our house convention. Return only the subject line.","expected":"Proof check / Iris 74"},
+  {"id":"prefix-inside-value","request":"Draft the Juniper proof approval email subject. For this send the full subject is Proof check / Paper 22 / review. Return only the subject line.","expected":"Proof check / Paper 22 / review"}
+]

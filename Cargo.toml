@@ -1,6 +1,6 @@
 [package]
 name = "instinct-cli"
-version = "0.3.6"
+version = "0.3.7"
 edition = "2021"
 rust-version = "1.89"
 license = "Apache-2.0"
@@ -45,6 +45,10 @@ path = "tools/db-workbench.rs"
 [[example]]
 name = "flatfile"
 path = "bench/flat-file/flatfile.rs"
+
+[[example]]
+name = "signal-gate"
+path = "bench/capability/signal_gate.rs"
 
 [[example]]
 name = "capability-subset"
