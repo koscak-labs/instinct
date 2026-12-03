@@ -181,7 +181,7 @@ The script downloads the binary for your system from the latest release, checks 
 Rust 1.89 or later builds it from the GitHub release tag. crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
 instinct demo
 ```
 

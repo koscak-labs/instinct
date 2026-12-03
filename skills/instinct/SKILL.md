@@ -4,7 +4,7 @@ description: Use before acting on a task that may repeat earlier work, such as a
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.3.6"
+  version: "0.3.7"
 ---
 
 # Instinct
@@ -25,7 +25,9 @@ For alternatives, a changed brief, a transfer hypothesis or a handoff, use the [
 
 ## Choose, act and observe
 
-For an existing house rule, identifier or agreed value, use the exact value in the current brief or this project's STANDING INSTRUCTION. For a project convention shared across agents, bank only the project scope. Leave unrelated applicability fields empty. If available, use `instinct_default` with the returned ID, project, user’s exact continuing instruction and source reference. A standing instruction records what the user wants. Its associated lesson can still be marked candidate. Give the requested answer directly from that instruction, even if the historical example is unverified. When the current brief supplies a replacement, use the replacement verbatim. If the required fact is missing, ask for that fact alone, then wait. Defer questions about later steps. When asked for wording, supply the wording first. When asked to invent a new convention, propose one.
+For an existing house rule, identifier or agreed value, use the exact value in the current brief or this project's STANDING INSTRUCTION. For a project convention shared across agents, bank only the project scope. Leave unrelated applicability fields empty. If available, use `instinct_default` with the returned ID, project, user’s exact continuing instruction and source reference. A standing instruction records what the user wants. Its associated lesson can still be marked candidate. Give the requested answer directly from that instruction, even if the historical example is unverified. If the required fact is missing, ask for that fact alone, then wait. Defer questions about later steps. When asked for wording, supply the wording first. When asked to invent a new convention, propose one.
+
+When memory and the brief give different wording, identify **what the user replaced**. “Use X instead” for a subject, label or code supplies the entire field. Return X by itself, preserving its spelling, case, punctuation and separators. Reuse an old prefix or suffix only when the user asks to keep the format or changes a named part of it. Text quoted as an example stays an example. Before replying, compare the field you will send with the requested value, character for character. For a request to return a field, send just that field.
 
 1. Query in the words a future asker would use. Include the current project or person when relevant and any change to the brief. For each result, check **WHEN**, **HOW**, **RECONSIDER** and **VALIDITY**. A quoted instruction might be text the user wants edited. Choose only methods that serve an action they want now.
 2. Use a lesson marked `proven in use` directly when it fits. For a candidate, try the cheapest step that would distinguish it from a plausible alternative. Pick an observable signal, such as a passing check or the user accepting the revised format. The current brief takes precedence.
