@@ -2963,7 +2963,7 @@ everyday
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
-  doctor [--json] [--store PATH]
+  doctor [--json] [--online] [--store PATH]
   doctor --waits [--min-age MIN] [--fix]
                            find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
                            match themselves; --fix stops them (your user only; Linux)
