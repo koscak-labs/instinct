@@ -571,7 +571,7 @@ impl Stat {
     pub fn p95_ms(&self) -> u64 {
         quantile_ms(&self.hist, 0.95)
     }
-    fn line(&self) -> String {
+    pub(crate) fn line(&self) -> String {
         let h: Vec<String> = self
             .hist
             .iter()
@@ -625,7 +625,7 @@ pub fn read_all(store: &Path) -> Vec<Stat> {
     }
 }
 
-fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(format!(".{}.tmp", std::process::id()));
     let tmp = PathBuf::from(tmp);
@@ -650,6 +650,21 @@ pub fn record(
     load1: Option<f64>,
 ) {
     let mut all = read_all(store);
+    fold(&mut all, class, ms, background, failed, now, load1);
+    let body: String = all.iter().map(Stat::line).collect();
+    let _ = write_atomic(&timing_path(store), &body);
+}
+
+/// Folds one finished call into the in-memory aggregate (`record` and the history import share it).
+pub fn fold(
+    all: &mut Vec<Stat>,
+    class: &str,
+    ms: u64,
+    background: bool,
+    failed: bool,
+    now: u64,
+    load1: Option<f64>,
+) {
     let at = match all.iter().position(|s| s.class == class) {
         Some(i) => i,
         None => {
@@ -668,7 +683,7 @@ pub fn record(
         }
     };
     let s = &mut all[at];
-    s.last = now;
+    s.last = s.last.max(now);
     if failed {
         s.failed = s.failed.saturating_add(1);
     }
@@ -689,8 +704,6 @@ pub fn record(
             s.slow_fg = s.slow_fg.saturating_add(1);
         }
     }
-    let body: String = all.iter().map(Stat::line).collect();
-    let _ = write_atomic(&timing_path(store), &body);
 }
 
 // ---------------------------------------------------------------- pairing
@@ -781,6 +794,7 @@ pub fn before(store: &Path, input: &str) -> Option<String> {
     let v = parse_json(input).ok()?;
     let call = call_of(&v)?;
     let class = class_of(&call.command)?;
+    super::speed_import::auto(store);
     let now = now_ms();
     // Append-only on the hot path; the post hook does the pruning.
     let mut o = journal::private_options();
@@ -973,6 +987,10 @@ fn route_lesson(lessons: &[Discovery], class: &str) -> Option<(String, u32, u32)
 }
 
 pub fn run(a: &Args) {
+    if a.opt("import").is_some() {
+        super::speed_import::run(a);
+        return;
+    }
     let Ok(store) = store_path(a) else {
         eprintln!("no bank location found (set INSTINCT_STORE or HOME)");
         return;

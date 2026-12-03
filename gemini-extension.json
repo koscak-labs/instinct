@@ -1,6 +1,6 @@
 {
   "name": "instinct",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "description": "Instinct for your AI agent: a local memory of what worked. The skill, the MCP server and five one-word commands. Needs the instinct binary on PATH (cargo install --locked instinct-cli).",
   "mcpServers": {
     "instinct": {

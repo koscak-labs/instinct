@@ -24,6 +24,7 @@ mod corrections;
 mod outcomes;
 mod meter;
 mod speed;
+mod speed_import;
 mod eval;
 mod mine;
 mod scan;
@@ -3001,7 +3002,7 @@ hooks and agents
                            pre-tool hook: warns when a saved lesson fits the command
   timing                   PostToolUse hook: records how long each kind of Bash command takes (the class only,
                            never the command); INSTINCT_TIMING=0 turns it off
-  speed [--json] [--limit N]
+  speed [--json] [--limit N] | speed --import [--days 30]
                            where the time goes: slowest command classes, p50/p95, a faster route for each
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used
