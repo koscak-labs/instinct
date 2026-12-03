@@ -2973,12 +2973,15 @@ everyday
   connect cursor|vscode|gemini|windsurf [--user] [--dry-run]
                            add the instinct MCP server to that harness's config (merges, backs up, idempotent)
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
-  doctor [--json] [--online] [--store PATH]
+  doctor [--json] [--online] [--store PATH] [--fix]
   doctor --waits [--min-age MIN] [--fix]
                            find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
                            match themselves; --fix stops them (your user only; Linux)
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
-                           config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
+                           config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each;
+                           --fix runs the repairs that only touch Instinct's own bank or hooks (starter
+                           tripwires, connect claude/codex), is a no-op when nothing is needed, and only prints
+                           anything that is another program's file (an older instinct earlier on PATH)
                            gap; reads only, never writes, exit 0
   audit [FILE...] [--share] [--json] [--k N]
                            grade memory files by tokens per prompt (A <= 400 ... F above 5000);
