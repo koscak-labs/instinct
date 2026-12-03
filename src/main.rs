@@ -2215,8 +2215,13 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
     (text, ids)
 }
 
-fn render_recall_with_facts(methods: &[Discovery], facts: Option<&Json>) -> Result<(String, Vec<String>), String> {
-    let Some(facts) = facts else { return Ok(render_recall(methods)) };
+fn render_recall_with_facts(
+    methods: &[Discovery],
+    facts: Option<&Json>,
+) -> Result<(String, Vec<String>), String> {
+    let Some(facts) = facts else {
+        return Ok(render_recall(methods));
+    };
     case_learning::validate_facts(facts)?;
     let mut entries = Vec::with_capacity(methods.len());
     for d in methods {
@@ -2227,30 +2232,51 @@ fn render_recall_with_facts(methods: &[Discovery], facts: Option<&Json>) -> Resu
         }
         entries.push(entry);
     }
-    Ok((entries.join("\n\n"), methods.iter().map(|d| d.id.clone()).collect()))
+    Ok((
+        entries.join("\n\n"),
+        methods.iter().map(|d| d.id.clone()).collect(),
+    ))
 }
 
 /// A new task may have different vocabulary and the same observed checks. Only
 /// an unambiguous, eligible casebook in this exact project can fill an empty recall.
-fn case_candidates(path: &PathBuf, q: &str, scope: &eligibility::Scope, facts: Option<&Json>, selected: Vec<Discovery>) -> Result<Vec<Discovery>, String> {
-    let Some(facts) = facts else { return Ok(selected) };
+fn case_candidates(
+    path: &PathBuf,
+    q: &str,
+    scope: &eligibility::Scope,
+    facts: Option<&Json>,
+    selected: Vec<Discovery>,
+) -> Result<Vec<Discovery>, String> {
+    let Some(facts) = facts else {
+        return Ok(selected);
+    };
     case_learning::validate_facts(facts)?;
-    if !selected.is_empty() || q.trim().is_empty() || scope.project.is_empty()
-        || !matches!(facts, Json::Obj(fields) if fields.len() >= 2) {
+    if !selected.is_empty()
+        || q.trim().is_empty()
+        || scope.project.is_empty()
+        || !matches!(facts, Json::Obj(fields) if fields.len() >= 2)
+    {
         return Ok(selected);
     }
     let quiet = quiet_ids(path);
     let mut matched = Vec::new();
     for d in load_user_scoped(path, scope, now_secs())? {
-        if d.meta.project != scope.project || d.meta.source != "banked" || d.standing.is_some()
-            || quiet.contains(&d.id) || eligibility::quiet(d.hits,d.misses) {
+        if d.meta.project != scope.project
+            || d.meta.source != "banked"
+            || d.standing.is_some()
+            || quiet.contains(&d.id)
+            || eligibility::quiet(d.hits, d.misses)
+        {
             continue;
         }
         let Some(book) = &d.casebook else { continue };
         let advice = book.advise(facts)?;
         if matches!(advice.get("ignored_keys"), Some(Json::Arr(v)) if v.is_empty())
-            && matches!(advice.get("supporting_refs"), Some(Json::Arr(v)) if !v.is_empty()) {
-            if !matched.is_empty() { return Ok(Vec::new()) }
+            && matches!(advice.get("supporting_refs"), Some(Json::Arr(v)) if !v.is_empty())
+        {
+            if !matched.is_empty() {
+                return Ok(Vec::new());
+            }
             matched.push(d);
         }
     }
@@ -2880,12 +2906,20 @@ fn receipt_stage(mut meta: Json, stage: &str, text: &str) -> Result<(), String> 
     )
 }
 
-fn bank_payload(path: &PathBuf, payload: &Json, scope: &eligibility::Scope) -> Result<String, String> {
+fn bank_payload(
+    path: &PathBuf,
+    payload: &Json,
+    scope: &eligibility::Scope,
+) -> Result<String, String> {
     let mut derived;
     let payload = if let Some(report) = payload.get("replay") {
         derived = replay_lesson::from_gnosis(report)?;
-        let Json::Obj(fields) = payload else { return Err("bank requires an object".into()) };
-        let Json::Obj(lesson) = &mut derived else { return Err("expected a replay lesson".into()) };
+        let Json::Obj(fields) = payload else {
+            return Err("bank requires an object".into());
+        };
+        let Json::Obj(lesson) = &mut derived else {
+            return Err("expected a replay lesson".into());
+        };
         let mut keys = HashSet::new();
         for (key, value) in fields {
             if !keys.insert(key) {
@@ -2893,7 +2927,13 @@ fn bank_payload(path: &PathBuf, payload: &Json, scope: &eligibility::Scope) -> R
             }
             match key.as_str() {
                 "replay" => {}
-                "project" | "persona" | "applicability_harness" | "applicability_version" | "applicability_machine" if value.as_str().is_some() => {
+                "project"
+                | "persona"
+                | "applicability_harness"
+                | "applicability_version"
+                | "applicability_machine"
+                    if value.as_str().is_some() =>
+                {
                     lesson.push((key.clone(), value.clone()));
                 }
                 _ => return Err(format!("unexpected field alongside replay: {key}")),
@@ -2903,7 +2943,13 @@ fn bank_payload(path: &PathBuf, payload: &Json, scope: &eligibility::Scope) -> R
     } else {
         payload
     };
-    let text = |key| payload.get(key).and_then(Json::as_str).unwrap_or("").to_owned();
+    let text = |key| {
+        payload
+            .get(key)
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_owned()
+    };
     let lesson = BankIn {
         title: text("title"),
         when: text("when"),
@@ -2916,33 +2962,57 @@ fn bank_payload(path: &PathBuf, payload: &Json, scope: &eligibility::Scope) -> R
         persona: text("persona"),
         applicability_harness: text("applicability_harness"),
         applicability_version: text("applicability_version"),
-        applicability_machine: payload.get("applicability_machine").map(|_| text("applicability_machine")),
+        applicability_machine: payload
+            .get("applicability_machine")
+            .map(|_| text("applicability_machine")),
     };
-    let cases = payload.get("cases").map(case_learning::Casebook::parse).transpose()?;
+    let cases = payload
+        .get("cases")
+        .map(case_learning::Casebook::parse)
+        .transpose()?;
     op_bank_cases(path, lesson, cases, scope)
 }
 
 /// Scope belongs to the importing caller. A shared file describes the method and its evidence.
 fn bank_from(path: &PathBuf, args: &Args, source: &str) -> Result<String, String> {
     let mut keys = HashSet::new();
-    if !args.pos.is_empty() || args.kv.iter().any(|(key,_)| !matches!(key.as_str(), "from"|"store"|"project"|"persona") || !keys.insert(key)) {
+    if !args.pos.is_empty()
+        || args.kv.iter().any(|(key, _)| {
+            !matches!(key.as_str(), "from" | "store" | "project" | "persona") || !keys.insert(key)
+        })
+    {
         return Err("use bank --from SOURCE with optional --project, --persona and --store".into());
     }
     let raw = match source {
-        "builtin:verify-handoff" => include_str!("../skills/instinct/references/verify-handoff.json").to_owned(),
-        "-" => args.text("from", &mut false)?,
-        file => fs::read_to_string(file).map_err(|e|format!("read lesson file {file}: {e}"))?,
+        "builtin:verify-handoff" => {
+            include_str!("../skills/instinct/references/verify-handoff.json").to_owned()
+        }
+        "-" => {
+            let mut raw = String::new();
+            std::io::stdin()
+                .read_to_string(&mut raw)
+                .map_err(|e| format!("read lesson from stdin: {e}"))?;
+            raw
+        }
+        file => fs::read_to_string(file).map_err(|e| format!("read lesson file {file}: {e}"))?,
     };
     let payload = parse_json(&raw)?;
     if payload.get("protocol").and_then(Json::as_str) == Some("gnosis-1") {
         let lesson = replay_lesson::from_gnosis(&payload)?;
         return bank_payload(path, &lesson, &eligibility::env_scope());
     }
-    let Json::Obj(fields) = &payload else {return Err("lesson file must be a JSON object".into())};
+    let Json::Obj(fields) = &payload else {
+        return Err("lesson file must be a JSON object".into());
+    };
     let mut seen = HashSet::new();
-    for (key,value) in fields {
-        if !seen.insert(key) || !matches!(key.as_str(),"title"|"when"|"found"|"how"|"evidence"|"reconsider"|"tags"|"cases")
-            || (key!="cases" && value.as_str().is_none()) {
+    for (key, value) in fields {
+        if !seen.insert(key)
+            || !matches!(
+                key.as_str(),
+                "title" | "when" | "found" | "how" | "evidence" | "reconsider" | "tags" | "cases"
+            )
+            || (key != "cases" && value.as_str().is_none())
+        {
             return Err(format!("invalid or repeated lesson field {key}"));
         }
     }

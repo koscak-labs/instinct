@@ -54,12 +54,9 @@ AAA # fn axis(report: &Json, key: &str) -> Result<String, String>
 AAC # let obj = field(report, key)?
 AAC # let name = text(obj, "name")?
 AAC # let unit = text(obj, "unit")?
-TGT # v1 supplies display units only, without calibration or a conversion table. Never infer units from the measured numbers.
-TAC # let known = matches!(unit, "1" | "dimensionless" | "%" | "K" | "\u{b0}C" | "\u{b0}F" | "Pa" | "hPa" | "kPa" | "MPa" | "bar" | "mbar" | "atm"
-TAC # | "nm" | "\u{b5}m" | "\u{3bc}m" | "um" | "mm" | "cm" | "m" | "km" | "in" | "ft" | "mi" | "m\u{b2}" | "m\u{b3}" | "m/s" | "km/s" | "m/s\u{b2}"
-TAC # | "ns" | "\u{b5}s" | "\u{3bc}s" | "us" | "ms" | "s" | "min" | "h" | "d" | "day" | "days" | "Hz" | "kHz" | "MHz" | "GHz"
-TAC # | "mg" | "g" | "kg" | "mL" | "L" | "mol" | "mmol" | "mol/L" | "kg/m\u{b3}" | "V" | "mV" | "A" | "mA" | "W" | "kW" | "J" | "kJ" | "N" | "rad" | "deg" | "count" | "counts");
-TAC # if !known { return Err(format!("unrecognized {key} unit {unit:?}")); }
+TGT # A v1 axis declares its own units. A label records the measurement convention; it does not authorize conversion.
+AAC # let placeholder = matches!(unit.to_ascii_lowercase().as_str(), "unknown" | "unspecified" | "not specified" | "not provided" | "not available" | "n/a" | "na" | "none" | "null" | "tbd" | "-") || unit.chars().all(|c| c == '?')
+TAC # if unit.len() > 256 || placeholder || unit.contains(['\u{2028}', '\u{2029}']) { return Err(format!("{key} requires an explicit single-line unit label of at most 256 bytes")); }
 TAC # Ok(format!("{name} [{unit}]"))
 TTT # end
 
@@ -134,7 +131,10 @@ AAC # let title = text(report,"title")?
 AAC # let source = field(report,"source")?
 AAC # let citation = text(source,"title")?
 AAC # let url = text(source,"url")?
-AAC # let limits = text(report,"limits")?
+TAC # let limits = match report.get("limits") {
+TAC # None => "Only the supplied source, units and held-out split were tested.",
+TAC # Some(_) => text(report,"limits")?,
+TAC # };
 AAC # let x = axis(report,"x")?
 AAC # let y = axis(report,"y")?
 AAC # let selected = text(report,"selected_family")?
@@ -204,12 +204,13 @@ TAC # if text(evaluation,"verdict")? != verdict(selected_errors.log,best.1) { re
 TGT # The producer's controls can include the selected model itself. Use a distinct family for the lesson.
 TAC # let (rival,other) = full.iter().filter(|(name,_)| *name != selected).min_by(|a,b| a.1.total_cmp(&b.1)).ok_or("no distinct fully covered rival")?;
 AAC # let decision = match verdict(selected_errors.log,*other) { "control_wins" => format!("{rival} had lower error"), "lower_error_on_this_split" => format!("{selected} had lower error"), _ => "the difference was within the comparison margin".into() }
+AAC # let observation_word = if n == 1 { "observation" } else { "observations" }
 TAC # let values = [
 TAC # ("title", format!("Compare held-out model errors for {title}")),
 TAC # ("when", format!("Comparing forecasts for {y} from {x} on the {case} case, or planning a paired held-out comparison in a new case.")),
-TAC # ("found", format!("On the {case} split, {decision}. Mean absolute log error was {:.8e} for {selected} and {:.8e} for {rival} across {n} paired observations.", selected_errors.log,other)),
+TAC # ("found", format!("On the {case} split, {decision}. Mean absolute log error was {:.8e} for {selected} and {:.8e} for {rival} across {n} paired {observation_word}.", selected_errors.log,other)),
 TAC # ("how", "Freeze competing forecasts before measuring outcomes. Match each forecast to its held-out observation by unique ID. Use the same positive observations and units for every model. Compute the mean absolute difference of their natural logs. Compare the selected family with the lowest-error, fully covered alternative and apply the declared margin.".into()),
-TAC # ("evidence", format!("GNOSIS check {case}. {citation} ({url}). Split size {} training and {n} held out. Input {x}. Output {y}. Comparison margin {margin} log units.",training.len())),
+TAC # ("evidence", format!("GNOSIS check {case}. {citation} ({url}). Split size {} training and {n} held out. Input {x}. Output {y}. Units recorded as declared, without conversion. Comparison margin {margin} log units.",training.len())),
 TAC # ("reconsider",format!("{limits} Recompute the comparison on fresh observations when the source, units, range or competing models change.")),
 TAC # ("tags","gnosis;held-out prediction;model comparison".into())];
 TAC # Ok(Json::Obj(values.into_iter().map(|(key,value)| (key.into(),Json::Str(value))).collect()))
@@ -245,11 +246,37 @@ AAC # assert!(fields.iter().all(|(_,v)| !v.as_str().unwrap().contains("held-red"
 TTT # end
 
 TAG # #[test]
+AAA # fn absent_study_limits_fall_back_to_the_tested_split()
+AAC # let study = paired_report().replace(r#""limits":"This instrument only.","#, "")
+AAC # let lesson = from_gnosis(&parse_json(&study).unwrap()).unwrap()
+AAC # assert!(text(&lesson,"reconsider").unwrap().contains("Only the supplied source, units and held-out split were tested."))
+TTT # end
+
+TAG # #[test]
+AAA # fn records_declared_compound_and_assay_units_verbatim()
+AAC # let report = paired_report()
+AGA # for unit in ["cm\u{b2}", "ppm", "astronomical units", "A17 calibrated assay units"]
+AAC # let study = report.replace(r#""unit":"m""#, &format!(r#""unit":"{unit}""#))
+AAC # let lesson = from_gnosis(&parse_json(&study).unwrap()).unwrap()
+AAC # let evidence = text(&lesson,"evidence").unwrap()
+AAC # assert!(evidence.contains(&format!("length [{unit}]")))
+AAC # assert!(evidence.contains("without conversion"))
+TTT # end
+AAC # let overlong = report.replace(r#""unit":"m""#, &format!(r#""unit":"{}""#, "u".repeat(257)))
+AAC # assert!(from_gnosis(&parse_json(&overlong).unwrap()).is_err())
+TTT # end
+
+TAG # #[test]
 AAA # fn rejects_unscored_wrongly_paired_or_tampered_reports()
 AAC # let report = paired_report()
 TAC # let mutations = [
 TAC # (r#""mode":"check""#,r#""mode":"predict""#),
 TAC # (r#""unit":"s""#,r#""unit":"unknown""#),
+TAC # (r#""unit":"s""#,r#""unit":"?""#),
+TAC # (r#""unit":"s""#,r#""unit":"""#),
+TAC # (r#","unit":"s""#,""),
+TAC # (r#""unit":"s""#,r#""unit":"a\nb""#),
+TAC # (r#""unit":"s""#,r#""unit":"a\u2028b""#),
 TAC # (r#""id":"held-blue","observed""#,r#""id":"held-red","observed""#),
 TAC # (r#""id":"held-red","observed""#,r#""id":"no-match","observed""#),
 TAC # (r#""id":"held-blue","x""#,r#""id":"train-1","x""#),
@@ -267,6 +294,7 @@ TAC # (r#""covered":1"#,r#""covered":2"#),
 TAC # (r#""mape_percent":100"#,r#""mape_percent":10"#),
 TAC # (r#""recommended":2"#,r#""recommended":4"#),
 TAC # (r#""limits":"This instrument only.""#,r#""limits":"""#),
+TAC # (r#""limits":"This instrument only.""#,r#""limits":null"#),
 TAC # (r#""case_id":"synth""#,r#""case_id":"synth","case_id":"other""#),
 TAC # ];
 AGA # for (old,new) in mutations

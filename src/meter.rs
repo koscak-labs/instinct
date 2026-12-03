@@ -97,7 +97,11 @@ pub fn recall_text(
 ) -> Result<String, String> {
     let t = start(path, kind);
     let methods = recall_methods(path, q, k, scope)?;
-    let methods = if k == 0 { methods } else { case_candidates(path,q,scope,facts,methods)? };
+    let methods = if k == 0 {
+        methods
+    } else {
+        case_candidates(path, q, scope, facts, methods)?
+    };
     let (text, ids) = render_recall_with_facts(&methods, facts)?;
     if let Some(t) = t {
         t.finish(ids.len(), text.len());

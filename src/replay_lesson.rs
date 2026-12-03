@@ -179,188 +179,200 @@ fn axis(report: &Json, key: &str) -> Result<String, String> {
     // hlx:56
     let unit = text(obj, "unit")?;
     // hlx:57
-    // v1 supplies display units only, without calibration or a conversion table. Never infer units from the measured numbers.
+    // A v1 axis declares its own units. A label records the measurement convention; it does not authorize conversion.
     // hlx:58
-    let known = matches!(
-        unit,
-        "1" | "dimensionless" | "%" | "K" | "\u{b0}C" | "\u{b0}F" | "Pa" | "hPa" | "kPa" | "MPa" | "bar" | "mbar" | "atm"
+    let placeholder = matches!(
+        unit.to_ascii_lowercase().as_str(),
+        "unknown"
+            | "unspecified"
+            | "not specified"
+            | "not provided"
+            | "not available"
+            | "n/a"
+            | "na"
+            | "none"
+            | "null"
+            | "tbd"
+            | "-"
+    ) || unit.chars().all(|c| c == '?');
     // hlx:59
-    | "nm" | "\u{b5}m" | "\u{3bc}m" | "um" | "mm" | "cm" | "m" | "km" | "in" | "ft" | "mi" | "m\u{b2}" | "m\u{b3}" | "m/s" | "km/s" | "m/s\u{b2}"
+    if unit.len() > 256 || placeholder || unit.contains(['\u{2028}', '\u{2029}']) {
+        return Err(format!(
+            "{key} requires an explicit single-line unit label of at most 256 bytes"
+        ));
+    }
     // hlx:60
-    | "ns" | "\u{b5}s" | "\u{3bc}s" | "us" | "ms" | "s" | "min" | "h" | "d" | "day" | "days" | "Hz" | "kHz" | "MHz" | "GHz"
-    // hlx:61
-    | "mg" | "g" | "kg" | "mL" | "L" | "mol" | "mmol" | "mol/L" | "kg/m\u{b3}" | "V" | "mV" | "A" | "mA" | "W" | "kW" | "J" | "kJ" | "N" | "rad" | "deg" | "count" | "counts"
-    );
-    // hlx:62
-    if !known {
-        return Err(format!("unrecognized {key} unit {unit:?}"));
-    }
-    // hlx:63
     Ok(format!("{name} [{unit}]"))
-    // hlx:64
+    // hlx:61
 }
-// hlx:66
+// hlx:63
 #[derive(Default)]
-// hlx:67
+// hlx:64
 struct Errors {
-    // hlx:68
+    // hlx:65
     covered: usize,
-    // hlx:69
+    // hlx:66
     log: f64,
-    // hlx:70
+    // hlx:67
     percent: f64,
-    // hlx:71
+    // hlx:68
     worst_percent: f64,
-    // hlx:72
+    // hlx:69
     absolute: f64,
-    // hlx:73
+    // hlx:70
 }
-// hlx:74
+// hlx:71
 impl Errors {
-    // hlx:75
+    // hlx:72
     fn add(&mut self, predicted: f64, observed: f64, n: usize) {
-        // hlx:76
+        // hlx:73
         let total = n as f64;
-        // hlx:77
+        // hlx:74
         let absolute = (predicted - observed).abs();
-        // hlx:78
+        // hlx:75
         let relative = absolute / observed;
-        // hlx:79
+        // hlx:76
         self.covered += 1;
-        // hlx:80
+        // hlx:77
         self.log += (predicted.ln() - observed.ln()).abs() / total;
-        // hlx:81
+        // hlx:78
         self.absolute += absolute / total;
-        // hlx:82
+        // hlx:79
         self.percent += relative * (100.0 / total);
-        // hlx:83
+        // hlx:80
         self.worst_percent = self.worst_percent.max(relative * 100.0);
-        // hlx:84
+        // hlx:81
     }
-    // hlx:85
+    // hlx:82
     fn verify(&self, summary: &Json, n: usize) -> Result<(), String> {
-        // hlx:86
+        // hlx:83
         verify_num(summary, "covered", self.covered as f64)?;
-        // hlx:87
+        // hlx:84
         for (key, val) in [
             ("mean_absolute_log_error", self.log),
             ("mae", self.absolute),
             ("mape_percent", self.percent),
             ("max_absolute_percent_error", self.worst_percent),
         ] {
-            // hlx:88
+            // hlx:85
             if self.covered == n {
-                // hlx:89
+                // hlx:86
                 verify_num(summary, key, val)?;
-                // hlx:90
+                // hlx:87
             } else if !matches!(field(summary, key)?, Json::Null) {
-                // hlx:91
+                // hlx:88
                 return Err(format!("partial forecast must have null {key}"));
-                // hlx:92
+                // hlx:89
             }
-            // hlx:93
+            // hlx:90
         }
-        // hlx:94
+        // hlx:91
         Ok(())
-        // hlx:95
+        // hlx:92
     }
-    // hlx:96
+    // hlx:93
 }
-// hlx:99
+// hlx:96
 fn model_columns<'a>(
     report: &'a Json,
     summaries: &str,
     column: &str,
     paired: &[(&Json, f64)],
 ) -> Result<Vec<(&'a str, Option<f64>)>, String> {
-    // hlx:100
+    // hlx:97
     let summaries = rows(report, summaries)?;
-    // hlx:101
+    // hlx:98
     let mut errors = BTreeMap::new();
-    // hlx:102
+    // hlx:99
     for summary in summaries {
-        // hlx:103
+        // hlx:100
         if errors
             .insert(text(summary, "family")?, Errors::default())
             .is_some()
         {
             return Err("duplicate model summary".into());
         }
-        // hlx:104
+        // hlx:101
     }
-    // hlx:105
+    // hlx:102
     for &(row, observed) in paired {
-        // hlx:106
+        // hlx:103
         let Json::Obj(models) = field(row, column)? else {
             return Err(format!("{column} must be an object"));
         };
-        // hlx:107
+        // hlx:104
         if models.len() != errors.len() {
             return Err(format!("incomplete {column}"));
         }
-        // hlx:108
+        // hlx:105
         for (name, value) in models {
-            // hlx:109
+            // hlx:106
             let model = errors
                 .get_mut(name.as_str())
                 .ok_or_else(|| format!("unreported forecast {name}"))?;
-            // hlx:110
+            // hlx:107
             match value {
-                // hlx:111
+                // hlx:108
                 Json::Null => (),
-                // hlx:112
+                // hlx:109
                 Json::Num(p) if p.is_finite() && *p > 0.0 => model.add(*p, observed, paired.len()),
-                // hlx:113
+                // hlx:110
                 _ => return Err(format!("invalid forecast for {name}")),
-                // hlx:114
+                // hlx:111
             }
-            // hlx:115
+            // hlx:112
         }
-        // hlx:116
+        // hlx:113
     }
-    // hlx:117
+    // hlx:114
     let mut scores = Vec::new();
-    // hlx:118
+    // hlx:115
     for summary in summaries {
-        // hlx:119
+        // hlx:116
         let name = text(summary, "family")?;
-        // hlx:120
+        // hlx:117
         let e = &errors[name];
-        // hlx:121
+        // hlx:118
         e.verify(summary, paired.len())?;
-        // hlx:122
+        // hlx:119
         scores.push((name, (e.covered == paired.len()).then_some(e.log)));
-        // hlx:123
+        // hlx:120
     }
-    // hlx:124
+    // hlx:121
     Ok(scores)
-    // hlx:125
+    // hlx:122
 }
-// hlx:127
+// hlx:124
 pub(super) fn from_gnosis(report: &Json) -> Result<Json, String> {
-    // hlx:128
+    // hlx:125
     unique_fields(report)?;
-    // hlx:129
+    // hlx:126
     if text(report, "protocol")? != "gnosis-1"
         || text(report, "mode")? != "check"
         || text(report, "metric")? != "mean_absolute_log_error"
     {
-        // hlx:130
+        // hlx:127
         return Err("expected a scored gnosis-1 check using mean_absolute_log_error".into());
-        // hlx:131
+        // hlx:128
     }
-    // hlx:132
+    // hlx:129
     let case = text(report, "case_id")?;
-    // hlx:133
+    // hlx:130
     let title = text(report, "title")?;
-    // hlx:134
+    // hlx:131
     let source = field(report, "source")?;
-    // hlx:135
+    // hlx:132
     let citation = text(source, "title")?;
-    // hlx:136
+    // hlx:133
     let url = text(source, "url")?;
-    // hlx:137
-    let limits = text(report, "limits")?;
+    // hlx:134
+    let limits = match report.get("limits") {
+        // hlx:135
+        None => "Only the supplied source, units and held-out split were tested.",
+        // hlx:136
+        Some(_) => text(report, "limits")?,
+        // hlx:137
+    };
     // hlx:138
     let x = axis(report, "x")?;
     // hlx:139
@@ -560,49 +572,55 @@ pub(super) fn from_gnosis(report: &Json) -> Result<Json, String> {
         _ => "the difference was within the comparison margin".into(),
     };
     // hlx:207
-    let values = [
+    let observation_word = if n == 1 {
+        "observation"
+    } else {
+        "observations"
+    };
     // hlx:208
-    ("title", format!("Compare held-out model errors for {title}")),
+    let values = [
     // hlx:209
-    ("when", format!("Comparing forecasts for {y} from {x} on the {case} case, or planning a paired held-out comparison in a new case.")),
+    ("title", format!("Compare held-out model errors for {title}")),
     // hlx:210
-    ("found", format!("On the {case} split, {decision}. Mean absolute log error was {:.8e} for {selected} and {:.8e} for {rival} across {n} paired observations.", selected_errors.log,other)),
+    ("when", format!("Comparing forecasts for {y} from {x} on the {case} case, or planning a paired held-out comparison in a new case.")),
     // hlx:211
-    ("how", "Freeze competing forecasts before measuring outcomes. Match each forecast to its held-out observation by unique ID. Use the same positive observations and units for every model. Compute the mean absolute difference of their natural logs. Compare the selected family with the lowest-error, fully covered alternative and apply the declared margin.".into()),
+    ("found", format!("On the {case} split, {decision}. Mean absolute log error was {:.8e} for {selected} and {:.8e} for {rival} across {n} paired {observation_word}.", selected_errors.log,other)),
     // hlx:212
-    ("evidence", format!("GNOSIS check {case}. {citation} ({url}). Split size {} training and {n} held out. Input {x}. Output {y}. Comparison margin {margin} log units.",training.len())),
+    ("how", "Freeze competing forecasts before measuring outcomes. Match each forecast to its held-out observation by unique ID. Use the same positive observations and units for every model. Compute the mean absolute difference of their natural logs. Compare the selected family with the lowest-error, fully covered alternative and apply the declared margin.".into()),
     // hlx:213
-    ("reconsider",format!("{limits} Recompute the comparison on fresh observations when the source, units, range or competing models change.")),
+    ("evidence", format!("GNOSIS check {case}. {citation} ({url}). Split size {} training and {n} held out. Input {x}. Output {y}. Units recorded as declared, without conversion. Comparison margin {margin} log units.",training.len())),
     // hlx:214
-    ("tags","gnosis;held-out prediction;model comparison".into())];
+    ("reconsider",format!("{limits} Recompute the comparison on fresh observations when the source, units, range or competing models change.")),
     // hlx:215
+    ("tags","gnosis;held-out prediction;model comparison".into())];
+    // hlx:216
     Ok(Json::Obj(
         values
             .into_iter()
             .map(|(key, value)| (key.into(), Json::Str(value)))
             .collect(),
     ))
-    // hlx:216
+    // hlx:217
 }
-// hlx:218
-#[cfg(test)]
 // hlx:219
+#[cfg(test)]
+// hlx:220
 mod tests {
-    // hlx:220
-    use super::*;
     // hlx:221
+    use super::*;
+    // hlx:222
     use crate::parse_json;
-    // hlx:224
+    // hlx:225
     fn paired_report() -> String {
-        // hlx:225
-        let good = r#"{"covered":2,"mean_absolute_log_error":0,"mae":0,"mape_percent":0,"max_absolute_percent_error":0}"#;
         // hlx:226
-        let bad = r#"{"covered":2,"mean_absolute_log_error":0.6931471805599453,"mae":3,"mape_percent":100,"max_absolute_percent_error":100}"#;
+        let good = r#"{"covered":2,"mean_absolute_log_error":0,"mae":0,"mape_percent":0,"max_absolute_percent_error":0}"#;
         // hlx:227
-        let partial = r#"{"covered":1,"mean_absolute_log_error":null,"mae":null,"mape_percent":null,"max_absolute_percent_error":null}"#;
+        let bad = r#"{"covered":2,"mean_absolute_log_error":0.6931471805599453,"mae":3,"mape_percent":100,"max_absolute_percent_error":100}"#;
         // hlx:228
-        let summary = |name: &str, s: &str| format!(r#"{{"family":"{name}",{}"#, &s[1..]);
+        let partial = r#"{"covered":1,"mean_absolute_log_error":null,"mae":null,"mape_percent":null,"max_absolute_percent_error":null}"#;
         // hlx:229
+        let summary = |name: &str, s: &str| format!(r#"{{"family":"{name}",{}"#, &s[1..]);
+        // hlx:230
         let controls = [
             ("median", bad),
             ("linear", partial),
@@ -612,141 +630,198 @@ mod tests {
         ]
         .map(|(name, data)| summary(name, data))
         .join(",");
-        // hlx:230
-        let forecasts = [("held-red",4,2,"null"),("held-blue",8,4,"5")].map(|(id,p,y,linear)|
         // hlx:231
-        format!(r#"{{"id":"{id}","x":1,"predicted":{p},"recommended":{y},"control_predictions":{{"median":{p},"linear":{linear},"local_linear":{y},"local_log_log":{p},"local_reciprocal_log":{p}}},"donor_predictions":{{}}}}"#)).join(",");
+        let forecasts = [("held-red",4,2,"null"),("held-blue",8,4,"5")].map(|(id,p,y,linear)|
         // hlx:232
+        format!(r#"{{"id":"{id}","x":1,"predicted":{p},"recommended":{y},"control_predictions":{{"median":{p},"linear":{linear},"local_linear":{y},"local_log_log":{p},"local_reciprocal_log":{p}}},"donor_predictions":{{}}}}"#)).join(",");
+        // hlx:233
         let training = (0..4)
             .map(|i| format!(r#"{{"id":"train-{i}","x":1,"y":1}}"#))
             .collect::<Vec<_>>()
             .join(",");
-        // hlx:233
+        // hlx:234
         format!(
             r#"{{"protocol":"gnosis-1","mode":"check","metric":"mean_absolute_log_error","title":"Synthetic instrument","case_id":"synth","source":{{"title":"Test records","url":"urn:instrument:S","notes":"Synthetic values"}},"limits":"This instrument only.","x":{{"name":"time","unit":"s"}},"y":{{"name":"length","unit":"m"}},"n_train":4,"n_test":2,"training":[{training}],"predictions":[{forecasts}],"selected_family":"power","recommended_model":"local_linear","controls":[{controls}],"transfer_scores":[],"evaluation":{{"selected":{},"recommended":{},"strongest_observed_control":"local_linear","margin_log_units":0.001,"verdict":"control_wins","observations":[{{"id":"held-blue","observed":4,"absolute_error":4}},{{"id":"held-red","observed":2,"absolute_error":2}}]}}}}"#,
             summary("power", bad),
             summary("local_linear", good)
         )
-        // hlx:234
+        // hlx:235
     }
-    // hlx:236
-    #[test]
     // hlx:237
+    #[test]
+    // hlx:238
     fn learns_only_a_scoped_method_from_identically_paired_rows() {
-        // hlx:238
-        let lesson = from_gnosis(&parse_json(&paired_report()).unwrap()).unwrap();
         // hlx:239
+        let lesson = from_gnosis(&parse_json(&paired_report()).unwrap()).unwrap();
+        // hlx:240
         assert!(text(&lesson, "found")
             .unwrap()
             .contains("local_linear had lower error"));
-        // hlx:240
+        // hlx:241
         assert!(text(&lesson, "evidence")
             .unwrap()
             .contains("urn:instrument:S"));
-        // hlx:241
+        // hlx:242
         assert!(text(&lesson, "reconsider")
             .unwrap()
             .contains("This instrument only."));
-        // hlx:242
+        // hlx:243
         let Json::Obj(fields) = lesson else {
             panic!("expected lesson object");
         };
-        // hlx:243
-        assert_eq!(fields.len(), 7);
         // hlx:244
+        assert_eq!(fields.len(), 7);
+        // hlx:245
         assert!(fields
             .iter()
             .all(|(_, v)| !v.as_str().unwrap().contains("held-red")));
-        // hlx:245
+        // hlx:246
     }
-    // hlx:247
-    #[test]
     // hlx:248
-    fn rejects_unscored_wrongly_paired_or_tampered_reports() {
-        // hlx:249
-        let report = paired_report();
+    #[test]
+    // hlx:249
+    fn absent_study_limits_fall_back_to_the_tested_split() {
         // hlx:250
+        let study = paired_report().replace(r#""limits":"This instrument only.","#, "");
+        // hlx:251
+        let lesson = from_gnosis(&parse_json(&study).unwrap()).unwrap();
+        // hlx:252
+        assert!(text(&lesson, "reconsider")
+            .unwrap()
+            .contains("Only the supplied source, units and held-out split were tested."));
+        // hlx:253
+    }
+    // hlx:255
+    #[test]
+    // hlx:256
+    fn records_declared_compound_and_assay_units_verbatim() {
+        // hlx:257
+        let report = paired_report();
+        // hlx:258
+        for unit in [
+            "cm\u{b2}",
+            "ppm",
+            "astronomical units",
+            "A17 calibrated assay units",
+        ] {
+            // hlx:259
+            let study = report.replace(r#""unit":"m""#, &format!(r#""unit":"{unit}""#));
+            // hlx:260
+            let lesson = from_gnosis(&parse_json(&study).unwrap()).unwrap();
+            // hlx:261
+            let evidence = text(&lesson, "evidence").unwrap();
+            // hlx:262
+            assert!(evidence.contains(&format!("length [{unit}]")));
+            // hlx:263
+            assert!(evidence.contains("without conversion"));
+            // hlx:264
+        }
+        // hlx:265
+        let overlong = report.replace(r#""unit":"m""#, &format!(r#""unit":"{}""#, "u".repeat(257)));
+        // hlx:266
+        assert!(from_gnosis(&parse_json(&overlong).unwrap()).is_err());
+        // hlx:267
+    }
+    // hlx:269
+    #[test]
+    // hlx:270
+    fn rejects_unscored_wrongly_paired_or_tampered_reports() {
+        // hlx:271
+        let report = paired_report();
+        // hlx:272
         let mutations = [
-            // hlx:251
+            // hlx:273
             (r#""mode":"check""#, r#""mode":"predict""#),
-            // hlx:252
+            // hlx:274
             (r#""unit":"s""#, r#""unit":"unknown""#),
-            // hlx:253
+            // hlx:275
+            (r#""unit":"s""#, r#""unit":"?""#),
+            // hlx:276
+            (r#""unit":"s""#, r#""unit":"""#),
+            // hlx:277
+            (r#","unit":"s""#, ""),
+            // hlx:278
+            (r#""unit":"s""#, r#""unit":"a\nb""#),
+            // hlx:279
+            (r#""unit":"s""#, r#""unit":"a\u2028b""#),
+            // hlx:280
             (
                 r#""id":"held-blue","observed""#,
                 r#""id":"held-red","observed""#,
             ),
-            // hlx:254
+            // hlx:281
             (
                 r#""id":"held-red","observed""#,
                 r#""id":"no-match","observed""#,
             ),
-            // hlx:255
+            // hlx:282
             (r#""id":"held-blue","x""#, r#""id":"train-1","x""#),
-            // hlx:256
+            // hlx:283
             (r#""observed":2"#, r#""observed":0"#),
-            // hlx:257
+            // hlx:284
             (r#""observed":2"#, r#""observed":2,"unit":"km""#),
-            // hlx:258
+            // hlx:285
             (r#""n_test":2"#, r#""n_test":3"#),
-            // hlx:259
+            // hlx:286
             (r#""predicted":4"#, r#""predicted":null"#),
-            // hlx:260
+            // hlx:287
             (
                 r#""control_predictions":{"median":4"#,
                 r#""control_predictions":{"median":-4"#,
             ),
-            // hlx:261
+            // hlx:288
             (
                 r#""strongest_observed_control":"local_linear""#,
                 r#""strongest_observed_control":"median""#,
             ),
-            // hlx:262
+            // hlx:289
             (
                 r#""verdict":"control_wins""#,
                 r#""verdict":"within_margin""#,
             ),
-            // hlx:263
+            // hlx:290
             (
                 r#""mean_absolute_log_error":0.6931471805599453"#,
                 r#""mean_absolute_log_error":0.7"#,
             ),
-            // hlx:264
+            // hlx:291
             (
                 r#""mean_absolute_log_error":null"#,
                 r#""mean_absolute_log_error":0"#,
             ),
-            // hlx:265
+            // hlx:292
             (r#""margin_log_units":0.001"#, r#""margin_log_units":1"#),
-            // hlx:266
+            // hlx:293
             (r#""covered":1"#, r#""covered":2"#),
-            // hlx:267
+            // hlx:294
             (r#""mape_percent":100"#, r#""mape_percent":10"#),
-            // hlx:268
+            // hlx:295
             (r#""recommended":2"#, r#""recommended":4"#),
-            // hlx:269
+            // hlx:296
             (r#""limits":"This instrument only.""#, r#""limits":"""#),
-            // hlx:270
+            // hlx:297
+            (r#""limits":"This instrument only.""#, r#""limits":null"#),
+            // hlx:298
             (
                 r#""case_id":"synth""#,
                 r#""case_id":"synth","case_id":"other""#,
             ),
-            // hlx:271
+            // hlx:299
         ];
-        // hlx:272
+        // hlx:300
         for (old, new) in mutations {
-            // hlx:273
+            // hlx:301
             let tampered = report.replacen(old, new, 1);
-            // hlx:274
+            // hlx:302
             assert_ne!(report, tampered, "fixture mutation {old}");
-            // hlx:275
+            // hlx:303
             assert!(
                 from_gnosis(&parse_json(&tampered).unwrap()).is_err(),
                 "accepted {new}"
             );
-            // hlx:276
+            // hlx:304
         }
-        // hlx:277
+        // hlx:305
     }
-    // hlx:278
+    // hlx:306
 }

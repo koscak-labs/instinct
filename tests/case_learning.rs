@@ -486,24 +486,44 @@ fn ordinary_recall_and_prompt_give_the_first_check_only_in_the_right_project() {
         // hlx:194
     }
     // hlx:195
-    let unrelated = sandbox.run(&["decide", "--project", "unrelated", "--q", QUERY], None);
+    let guide = sandbox.run(
+        &["guide", "start", "--project", "handoff", "--q", QUERY],
+        None,
+    );
     // hlx:196
-    assert!(experiences(&json::parse(unrelated.as_bytes()).unwrap()).is_empty());
+    assert!(
+        guide.contains(question) && guide.contains(key),
+        "guide missed the initial check: {guide}"
+    );
     // hlx:197
-}
-// hlx:199
-#[test]
-// hlx:200
-fn lexical_miss_uses_two_observed_facts_only_for_a_unique_scoped_casebook() {
+    let outside = sandbox.run(
+        &["guide", "start", "--project", "unrelated", "--q", QUERY],
+        None,
+    );
+    // hlx:198
+    assert!(
+        !outside.contains(question),
+        "guide leaked the initial check: {outside}"
+    );
+    // hlx:199
+    let unrelated = sandbox.run(&["decide", "--project", "unrelated", "--q", QUERY], None);
+    // hlx:200
+    assert!(experiences(&json::parse(unrelated.as_bytes()).unwrap()).is_empty());
     // hlx:201
+}
+// hlx:203
+#[test]
+// hlx:204
+fn lexical_miss_uses_two_observed_facts_only_for_a_unique_scoped_casebook() {
+    // hlx:205
     let sandbox = Sandbox::new("fact-match");
-    // hlx:202
+    // hlx:206
     let nonsense = "zorpel xyltrium kwezzit";
-    // hlx:203
+    // hlx:207
     let facts = r#"{"recipient_matches":false,"destination_matches":false}"#;
-    // hlx:204
+    // hlx:208
     let resolve = |project: &str, observed: &str| {
-        // hlx:205
+        // hlx:209
         let out = sandbox.run(
             &[
                 "decide",
@@ -516,51 +536,51 @@ fn lexical_miss_uses_two_observed_facts_only_for_a_unique_scoped_casebook() {
             ],
             None,
         );
-        // hlx:206
+        // hlx:210
         json::parse(out.as_bytes()).unwrap()
-        // hlx:207
+        // hlx:211
     };
-    // hlx:208
-    assert!(experiences(&resolve("handoff", "{}")).is_empty());
-    // hlx:209
-    assert!(experiences(&resolve("handoff", r#"{"recipient_matches":false}"#)).is_empty());
-    // hlx:210
-    assert!(experiences(&resolve("other-project", facts)).is_empty());
-    // hlx:211
-    let matched = resolve("handoff", facts);
     // hlx:212
-    let lesson = only_lesson(&matched);
+    assert!(experiences(&resolve("handoff", "{}")).is_empty());
     // hlx:213
+    assert!(experiences(&resolve("handoff", r#"{"recipient_matches":false}"#)).is_empty());
+    // hlx:214
+    assert!(experiences(&resolve("other-project", facts)).is_empty());
+    // hlx:215
+    let matched = resolve("handoff", facts);
+    // hlx:216
+    let lesson = only_lesson(&matched);
+    // hlx:217
     assert_eq!(
         string(field(lesson, "case_advice"), "key"),
         "producer_matches"
     );
-    // hlx:214
+    // hlx:218
     let alternate = include_str!("../skills/instinct/references/verify-handoff.json").replacen(
         "Verify delivery at the recipient",
         "Verify a second delivery method",
         1,
     );
-    // hlx:215
+    // hlx:219
     let result = sandbox.run(
         &["bank", "--from", "-", "--project", "handoff"],
         Some(&alternate),
     );
-    // hlx:216
+    // hlx:220
     assert!(
         result.starts_with("banked ") && !result.contains(string(lesson, "id")),
         "{result}"
     );
-    // hlx:217
+    // hlx:221
     assert!(
         experiences(&resolve("handoff", facts)).is_empty(),
         "ambiguous evidence selected a casebook"
     );
-    // hlx:218
+    // hlx:222
     let empty_store = sandbox.0.join("empty.hxdb");
-    // hlx:219
+    // hlx:223
     for cmd in ["decide", "recall"] {
-        // hlx:220
+        // hlx:224
         let bad = sandbox.output(
             &[
                 cmd,
@@ -575,67 +595,67 @@ fn lexical_miss_uses_two_observed_facts_only_for_a_unique_scoped_casebook() {
             ],
             None,
         );
-        // hlx:221
+        // hlx:225
         assert!(
             !bad.status.success() && String::from_utf8_lossy(&bad.stderr).contains("Boolean"),
             "{cmd}: {bad:?}"
         );
-        // hlx:222
+        // hlx:226
     }
-    // hlx:223
-}
-// hlx:225
-fn mcp_call(seq: usize, tool: &str, args: &str) -> String {
-    // hlx:226
-    format!(
-        r#"{{"jsonrpc":"2.0","id":{seq},"method":"tools/call","params":{{"name":"{tool}","arguments":{args}}}}}"#
-    )
     // hlx:227
 }
 // hlx:229
-fn tool_text(line: &str, seq: usize) -> String {
+fn mcp_call(seq: usize, tool: &str, args: &str) -> String {
     // hlx:230
-    let reply = json::parse(line.as_bytes()).unwrap();
+    format!(
+        r#"{{"jsonrpc":"2.0","id":{seq},"method":"tools/call","params":{{"name":"{tool}","arguments":{args}}}}}"#
+    )
     // hlx:231
-    assert_eq!(field(&reply, "id"), &J::Num(seq.to_string()));
-    // hlx:232
-    let result = field(&reply, "result");
-    // hlx:233
-    assert_eq!(field(result, "isError"), &J::Bool(false), "{line}");
+}
+// hlx:233
+fn tool_text(line: &str, seq: usize) -> String {
     // hlx:234
+    let reply = json::parse(line.as_bytes()).unwrap();
+    // hlx:235
+    assert_eq!(field(&reply, "id"), &J::Num(seq.to_string()));
+    // hlx:236
+    let result = field(&reply, "result");
+    // hlx:237
+    assert_eq!(field(result, "isError"), &J::Bool(false), "{line}");
+    // hlx:238
     let J::Arr(parts) = field(result, "content") else {
         panic!("invalid tool content: {line}")
     };
-    // hlx:235
+    // hlx:239
     string(&parts[0], "text").into()
-    // hlx:236
-}
-// hlx:238
-#[test]
-// hlx:239
-fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome() {
     // hlx:240
-    let sandbox = Sandbox::new("case-feedback");
-    // hlx:241
-    let dir = &sandbox.0;
-    // hlx:242
-    fs::write(dir.join("producer.bin"), REQUESTED).unwrap();
-    // hlx:243
-    fs::write(dir.join("destination.bin"), STALE).unwrap();
+}
+// hlx:242
+#[test]
+// hlx:243
+fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome() {
     // hlx:244
-    fs::write(dir.join("cached.bin"), STALE).unwrap();
+    let sandbox = Sandbox::new("case-feedback");
     // hlx:245
-    fs::write(dir.join("archive.bin"), REQUESTED).unwrap();
+    let dir = &sandbox.0;
     // hlx:246
-    fs::write(dir.join("selected-version"), "cached.bin").unwrap();
+    fs::write(dir.join("producer.bin"), REQUESTED).unwrap();
     // hlx:247
+    fs::write(dir.join("destination.bin"), STALE).unwrap();
+    // hlx:248
+    fs::write(dir.join("cached.bin"), STALE).unwrap();
+    // hlx:249
+    fs::write(dir.join("archive.bin"), REQUESTED).unwrap();
+    // hlx:250
+    fs::write(dir.join("selected-version"), "cached.bin").unwrap();
+    // hlx:251
     let facts = format!(
         r#"{{"producer_matches":{},"destination_matches":{},"recipient_matches":{}}}"#,
         observe(dir, "producer_matches"),
         observe(dir, "destination_matches"),
         observe(dir, "recipient_matches")
     );
-    // hlx:248
+    // hlx:252
     let decide = || {
         json::parse(
             sandbox
@@ -655,38 +675,38 @@ fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome() {
         )
         .unwrap()
     };
-    // hlx:249
+    // hlx:253
     let before = decide();
-    // hlx:250
+    // hlx:254
     let lesson = only_lesson(&before);
-    // hlx:251
+    // hlx:255
     let id = string(lesson, "id");
-    // hlx:252
+    // hlx:256
     assert_eq!(
         string(field(lesson, "case_advice"), "candidate_action"),
         PUBLISH
     );
-    // hlx:255
-    fs::copy(dir.join("producer.bin"), dir.join("destination.bin")).unwrap();
-    // hlx:256
-    assert_eq!(recipient_read(dir), STALE);
-    // hlx:257
-    assert_eq!(fs::read(dir.join("archive.bin")).unwrap(), REQUESTED);
-    // hlx:258
-    fs::copy(dir.join("archive.bin"), dir.join("cached.bin")).unwrap();
     // hlx:259
-    assert_eq!(recipient_read(dir), REQUESTED);
+    fs::copy(dir.join("producer.bin"), dir.join("destination.bin")).unwrap();
     // hlx:260
-    let actual = "Restore the confirmed archived revision into the recipient cache.";
+    assert_eq!(recipient_read(dir), STALE);
     // hlx:261
-    let outcome = "observed-local-archive";
+    assert_eq!(fs::read(dir.join("archive.bin")).unwrap(), REQUESTED);
     // hlx:262
+    fs::copy(dir.join("archive.bin"), dir.join("cached.bin")).unwrap();
+    // hlx:263
+    assert_eq!(recipient_read(dir), REQUESTED);
+    // hlx:264
+    let actual = "Restore the confirmed archived revision into the recipient cache.";
+    // hlx:265
+    let outcome = "observed-local-archive";
+    // hlx:266
     let feedback = format!(
         r#"{{"id":"{id}","project":"handoff","paid_off":false,"outcome_id":"{outcome}","note":"Recipient stayed stale after publish; restoring its cache returned the requested bytes.","case":{{"facts":{facts},"action":"{actual}"}}}}"#
     );
-    // hlx:263
+    // hlx:267
     let recall = format!(r#"{{"project":"handoff","q":"{QUERY}","facts":{facts}}}"#);
-    // hlx:265
+    // hlx:269
     let requests = [
         mcp_call(1, "instinct_recall", &recall),
         mcp_call(2, "instinct_feedback", &feedback),
@@ -696,25 +716,25 @@ fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome() {
     ]
     .join("\n")
         + "\n";
-    // hlx:266
+    // hlx:270
     let output = sandbox.run(&["mcp"], Some(&requests));
-    // hlx:267
+    // hlx:271
     let replies: Vec<_> = output
         .lines()
         .enumerate()
         .map(|(i, line)| tool_text(line, i + 1))
         .collect();
-    // hlx:268
+    // hlx:272
     let [prior, saved, after, retry, again] = replies.as_slice() else {
         panic!("unexpected MCP replies: {output}")
     };
-    // hlx:269
+    // hlx:273
     assert!(prior.contains(PUBLISH), "{prior}");
-    // hlx:270
+    // hlx:274
     assert!(saved.contains("miss and observation recorded"), "{saved}");
-    // hlx:271
+    // hlx:275
     assert!(retry.contains("already recorded"), "{retry}");
-    // hlx:272
+    // hlx:276
     let cli_recall = sandbox.run(
         &[
             "recall",
@@ -727,31 +747,31 @@ fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome() {
         ],
         None,
     );
-    // hlx:273
+    // hlx:277
     for response in [after, again, &cli_recall] {
-        // hlx:274
+        // hlx:278
         assert!(
             response.contains("different actions for identical facts")
                 && response.contains(outcome),
             "{response}"
         );
-        // hlx:275
+        // hlx:279
     }
-    // hlx:276
-    let packet = decide();
-    // hlx:277
-    let lesson = only_lesson(&packet);
-    // hlx:278
-    assert_eq!(field(lesson, "misses"), &J::Num("1".into()));
-    // hlx:279
-    assert_eq!(field(lesson, "hits"), &J::Num("0".into()));
     // hlx:280
-    let advice = field(lesson, "case_advice");
+    let packet = decide();
     // hlx:281
-    assert_eq!(string(advice, "status"), "conflict");
+    let lesson = only_lesson(&packet);
     // hlx:282
-    assert_eq!(field(advice, "distinct_cases"), &J::Num("2".into()));
+    assert_eq!(field(lesson, "misses"), &J::Num("1".into()));
     // hlx:283
+    assert_eq!(field(lesson, "hits"), &J::Num("0".into()));
+    // hlx:284
+    let advice = field(lesson, "case_advice");
+    // hlx:285
+    assert_eq!(string(advice, "status"), "conflict");
+    // hlx:286
+    assert_eq!(field(advice, "distinct_cases"), &J::Num("2".into()));
+    // hlx:287
     assert_eq!(
         field(advice, "conflicting_refs"),
         &J::Arr(vec![
@@ -759,10 +779,10 @@ fn observed_mcp_miss_updates_live_recall_and_retries_once_per_outcome() {
             J::Str(outcome.into())
         ])
     );
-    // hlx:284
+    // hlx:288
     assert_eq!(
         field(advice, "actions"),
         &J::Arr(vec![J::Str(PUBLISH.into()), J::Str(actual.into())])
     );
-    // hlx:285
+    // hlx:289
 }

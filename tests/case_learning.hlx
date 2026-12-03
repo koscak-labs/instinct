@@ -192,6 +192,10 @@ AAC # assert!(text.trim().is_empty(), "unexpected cross-project advice: {text}")
 TTT # end
 TTT # end
 TTT # end
+AAC # let guide = sandbox.run(&["guide","start","--project","handoff","--q",QUERY],None)
+AAC # assert!(guide.contains(question) && guide.contains(key), "guide missed the initial check: {guide}")
+AAC # let outside = sandbox.run(&["guide","start","--project","unrelated","--q",QUERY],None)
+AAC # assert!(!outside.contains(question), "guide leaked the initial check: {outside}")
 AAC # let unrelated = sandbox.run(&["decide","--project","unrelated","--q",QUERY],None)
 AAC # assert!(experiences(&json::parse(unrelated.as_bytes()).unwrap()).is_empty())
 TTT # end

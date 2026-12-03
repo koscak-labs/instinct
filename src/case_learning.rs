@@ -439,7 +439,7 @@ impl Casebook {
             // hlx:176
         }
         // hlx:177
-        let mut signatures = BTreeSet::new();
+        let mut signatures = Vec::new();
         // hlx:178
         for (reference, row) in &self.examples {
             // hlx:179
@@ -449,142 +449,152 @@ impl Casebook {
                 // hlx:181
                 evidence.actions.insert(row.action.as_str());
                 // hlx:182
-                signatures.insert((row.truth, row.action.as_str()));
+                signatures.push((row.truth, row.action.as_str()));
                 // hlx:183
             }
             // hlx:184
         }
         // hlx:185
-        evidence.distinct = signatures.len();
+        signatures.sort_unstable();
         // hlx:186
+        signatures.dedup();
+        // hlx:187
+        evidence.distinct = signatures.len();
+        // hlx:188
         if evidence.actions.len() <= 1 {
-            // hlx:187
+            // hlx:189
             if let Some(&action) = evidence.actions.first() {
-                // hlx:188
+                // hlx:190
                 evidence.outcome = Outcome::Candidate(action);
-                // hlx:189
+                // hlx:191
             }
-            // hlx:190
+            // hlx:192
             return evidence;
-            // hlx:191
+            // hlx:193
         }
-        // hlx:192
-        let signatures: Vec<_> = signatures.into_iter().collect();
-        // hlx:193
-        let mut scores = [0usize; 16];
-        // hlx:194
-        let mut conflicts = BTreeSet::new();
-        // hlx:195
-        for (i, &(left, action)) in signatures.iter().enumerate() {
-            // hlx:196
-            for &(right, other_action) in &signatures[i + 1..] {
-                // hlx:197
-                if action == other_action {
-                    // hlx:198
-                    continue;
-                    // hlx:199
-                }
-                // hlx:200
-                let mut difference = left ^ right;
-                // hlx:201
-                if difference == 0 {
-                    // hlx:202
-                    conflicts.insert(left);
-                    // hlx:203
-                }
-                // hlx:204
-                while difference != 0 {
+        // hlx:196
+        let conflicts: BTreeSet<_> = signatures
+            .windows(2)
+            .filter(|p| p[0].0 == p[1].0)
+            .map(|p| p[0].0)
+            .collect();
+        // hlx:197
+        signatures.sort_unstable_by_key(|&(_, action)| action);
+        // hlx:198
+        let mut total_true = [0usize; 16];
+        // hlx:199
+        let mut same_action_pairs = [0usize; 16];
+        // hlx:200
+        for group in signatures.chunk_by(|a, b| a.1 == b.1) {
+            // hlx:201
+            let mut group_true = [0usize; 16];
+            // hlx:202
+            for &(mut set_bits, _) in group {
+                // hlx:203
+                while set_bits != 0 {
+                    // hlx:204
+                    group_true[set_bits.trailing_zeros() as usize] += 1;
                     // hlx:205
-                    scores[difference.trailing_zeros() as usize] += 1;
+                    set_bits &= set_bits - 1;
                     // hlx:206
-                    difference &= difference - 1;
-                    // hlx:207
                 }
-                // hlx:208
+                // hlx:207
             }
-            // hlx:209
+            // hlx:208
+            for (key, &n) in group_true[..self.checks.len()].iter().enumerate() {
+                // hlx:209
+                total_true[key] += n;
+                // hlx:210
+                same_action_pairs[key] += n * (group.len() - n);
+                // hlx:211
+            }
+            // hlx:212
         }
-        // hlx:210
+        // hlx:214
+        let scores: [usize; 16] = std::array::from_fn(|i| {
+            total_true[i] * (evidence.distinct - total_true[i]) - same_action_pairs[i]
+        });
+        // hlx:215
         evidence.conflicting_refs = self
             .examples
             .iter()
             .filter(|(_, row)| conflicts.contains(&row.truth))
             .map(|(r, _)| r.as_str())
             .collect();
-        // hlx:211
+        // hlx:216
         let best = self
             .checks
             .iter()
             .zip(scores)
             .filter(|(_, count)| *count != 0)
-            // hlx:212
+            // hlx:217
             .max_by(|(a, ac), (b, bc)| {
                 separation_score(*ac, b.cost)
                     .cmp(&separation_score(*bc, a.cost))
-                    // hlx:213
+                    // hlx:218
                     .then_with(|| b.cost.total_cmp(&a.cost))
                     .then_with(|| b.key.cmp(&a.key))
             });
-        // hlx:214
+        // hlx:219
         evidence.outcome = match best {
             Some((check, count)) => Outcome::Ask(check, count),
             None => Outcome::Conflict,
         };
-        // hlx:215
+        // hlx:220
         evidence
-        // hlx:216
+        // hlx:221
     }
-    // hlx:217
+    // hlx:222
 }
-// hlx:222
+// hlx:227
 fn separation_score(pairs: usize, opposite_cost: f64) -> (i32, u128) {
-    // hlx:223
-    let bits = opposite_cost.to_bits();
-    // hlx:224
-    let significand = (bits & ((1u64 << 52) - 1)) | (1u64 << 52);
-    // hlx:225
-    let product = (pairs as u128) * u128::from(significand);
-    // hlx:226
-    let shift = product.leading_zeros();
-    // hlx:227
-    ((bits >> 52) as i32 - shift as i32, product << shift)
     // hlx:228
-}
-// hlx:230
-enum Outcome<'a> {
+    let bits = opposite_cost.to_bits();
+    // hlx:229
+    let significand = (bits & ((1u64 << 52) - 1)) | (1u64 << 52);
+    // hlx:230
+    let product = (pairs as u128) * u128::from(significand);
     // hlx:231
-    Ask(&'a Check, usize),
+    let shift = product.leading_zeros();
     // hlx:232
-    Candidate(&'a str),
+    ((bits >> 52) as i32 - shift as i32, product << shift)
     // hlx:233
-    Unseen,
-    // hlx:234
-    Conflict,
-    // hlx:235
 }
-// hlx:237
-struct Decision<'a> {
+// hlx:235
+enum Outcome<'a> {
+    // hlx:236
+    Ask(&'a Check, usize),
+    // hlx:237
+    Candidate(&'a str),
     // hlx:238
-    outcome: Outcome<'a>,
+    Unseen,
     // hlx:239
-    actions: BTreeSet<&'a str>,
+    Conflict,
     // hlx:240
-    refs: Vec<&'a str>,
-    // hlx:241
-    conflicting_refs: Vec<&'a str>,
-    // hlx:242
-    distinct: usize,
-    // hlx:243
-    ignored: Vec<&'a str>,
-    // hlx:244
 }
-// hlx:246
-impl Decision<'_> {
+// hlx:242
+struct Decision<'a> {
+    // hlx:243
+    outcome: Outcome<'a>,
+    // hlx:244
+    actions: BTreeSet<&'a str>,
+    // hlx:245
+    refs: Vec<&'a str>,
+    // hlx:246
+    conflicting_refs: Vec<&'a str>,
     // hlx:247
+    distinct: usize,
+    // hlx:248
+    ignored: Vec<&'a str>,
+    // hlx:249
+}
+// hlx:251
+impl Decision<'_> {
+    // hlx:252
     fn json(&self) -> Json {
-        // hlx:248
+        // hlx:253
         let (status, mut extra) = match self.outcome {
-            // hlx:249
+            // hlx:254
             Outcome::Ask(c, pairs) => (
                 "ask",
                 vec![
@@ -594,212 +604,212 @@ impl Decision<'_> {
                     ("separated_pairs".into(), Json::Num(pairs as f64)),
                 ],
             ),
-            // hlx:250
+            // hlx:255
             Outcome::Candidate(action) => (
                 "candidate_action",
                 vec![("candidate_action".into(), Json::Str(action.into()))],
             ),
-            // hlx:251
+            // hlx:256
             Outcome::Unseen => ("unseen", vec![]),
-            // hlx:252
+            // hlx:257
             Outcome::Conflict => ("conflict", vec![]),
-            // hlx:253
+            // hlx:258
         };
-        // hlx:254
+        // hlx:259
         let mut fields = vec![
-            // hlx:255
+            // hlx:260
             ("status".into(), Json::Str(status.into())),
             ("supporting_refs".into(), strings(self.refs.iter().copied())),
-            // hlx:256
+            // hlx:261
             ("distinct_cases".into(), Json::Num(self.distinct as f64)),
             ("actions".into(), strings(self.actions.iter().copied())),
-            // hlx:257
+            // hlx:262
             (
                 "conflicting_refs".into(),
                 strings(self.conflicting_refs.iter().copied()),
             ),
-            ("ignored_keys".into(), strings(self.ignored.iter().copied())), // hlx:258
+            ("ignored_keys".into(), strings(self.ignored.iter().copied())), // hlx:263
         ];
-        // hlx:259
-        fields.append(&mut extra);
-        // hlx:260
-        Json::Obj(fields)
-        // hlx:261
-    }
-    // hlx:263
-    fn text(&self) -> String {
         // hlx:264
-        let mut text = match self.outcome {
+        fields.append(&mut extra);
         // hlx:265
-        Outcome::Ask(c, n) => format!("Check {}. {} Its cost is {} and its answer separates {n} {} of cases with different actions.", c.key, c.question, c.cost, if n == 1 { "pair" } else { "pairs" }),
+        Json::Obj(fields)
         // hlx:266
-        Outcome::Candidate(action) => format!("Candidate action from matching examples is \"{action}\". Verify it in the current situation."),
-        // hlx:267
-        Outcome::Unseen => "No recorded example matches the supplied facts. Gather evidence before choosing an action.".into(),
-        // hlx:268
-        Outcome::Conflict => "Matching examples record different actions for identical facts. Review the conflicting examples before choosing an action.".into(),
+    }
+    // hlx:268
+    fn text(&self) -> String {
         // hlx:269
-        };
+        let mut text = match self.outcome {
         // hlx:270
+        Outcome::Ask(c, n) => format!("Check {}. {} Its cost is {} and its answer separates {n} {} of cases with different actions.", c.key, c.question, c.cost, if n == 1 { "pair" } else { "pairs" }),
+        // hlx:271
+        Outcome::Candidate(action) => format!("Candidate action from matching examples is \"{action}\". Verify it in the current situation."),
+        // hlx:272
+        Outcome::Unseen => "No recorded example matches the supplied facts. Gather evidence before choosing an action.".into(),
+        // hlx:273
+        Outcome::Conflict => "Matching examples record different actions for identical facts. Review the conflicting examples before choosing an action.".into(),
+        // hlx:274
+        };
+        // hlx:275
         if !self.refs.is_empty() {
-            // hlx:271
+            // hlx:276
             let label = if self.distinct == 1 {
                 "distinct case"
             } else {
                 "distinct cases"
             };
-            // hlx:272
+            // hlx:277
             text.push_str(&format!(
                 " Evidence from {} {label} ({}).",
                 self.distinct,
                 short_list(&self.refs)
             ));
-            // hlx:273
+            // hlx:278
         }
-        // hlx:274
+        // hlx:279
         if !self.conflicting_refs.is_empty() && matches!(self.outcome, Outcome::Ask(_, _)) {
-            // hlx:275
+            // hlx:280
             text.push_str(&format!(
                 " Conflicting examples include {}.",
                 short_list(&self.conflicting_refs)
             ));
-            // hlx:276
+            // hlx:281
         }
-        // hlx:277
+        // hlx:282
         if !self.ignored.is_empty() {
-            // hlx:278
+            // hlx:283
             text.push_str(&format!(
                 " This casebook ignores {}.",
                 short_list(&self.ignored)
             ));
-            // hlx:279
+            // hlx:284
         }
-        // hlx:280
+        // hlx:285
         text
-        // hlx:281
+        // hlx:286
     }
-    // hlx:282
-}
-// hlx:284
-#[cfg(test)]
-// hlx:285
-mod tests {
-    // hlx:286
-    use super::*;
     // hlx:287
+}
+// hlx:289
+#[cfg(test)]
+// hlx:290
+mod tests {
+    // hlx:291
+    use super::*;
+    // hlx:292
     use crate::parse_json;
-    // hlx:289
+    // hlx:294
     fn check(key: &str, cost: f64) -> Json {
-        // hlx:290
+        // hlx:295
         obj([
             ("key", Json::Str(key.into())),
             ("question", Json::Str(format!("Does {key} hold?"))),
             ("cost", Json::Num(cost)),
         ])
-        // hlx:291
+        // hlx:296
     }
-    // hlx:293
+    // hlx:298
     fn row(reference: &str, a: bool, b: bool, action: &str) -> Json {
-        // hlx:294
+        // hlx:299
         obj([
             ("ref", Json::Str(reference.into())),
             ("facts", obj([("a", Json::Bool(a)), ("b", Json::Bool(b))])),
             ("action", Json::Str(action.into())),
         ])
-        // hlx:295
+        // hlx:300
     }
-    // hlx:297
+    // hlx:302
     fn make_book(cost: f64, examples: Vec<Json>) -> Casebook {
-        // hlx:298
+        // hlx:303
         Casebook::parse(&obj([
             ("checks", Json::Arr(vec![check("b", 1.0), check("a", cost)])),
             ("examples", Json::Arr(examples)),
         ]))
         .unwrap()
-        // hlx:299
+        // hlx:304
     }
-    // hlx:301
-    fn advise(book: &Casebook, facts: &str) -> Json {
-        // hlx:302
-        book.advise(&parse_json(facts).unwrap()).unwrap()
-        // hlx:303
-    }
-    // hlx:305
-    #[test]
     // hlx:306
-    fn chooses_by_conflicting_pairs_per_cost_without_counting_duplicate_observations() {
+    fn advise(book: &Casebook, facts: &str) -> Json {
         // hlx:307
+        book.advise(&parse_json(facts).unwrap()).unwrap()
+        // hlx:308
+    }
+    // hlx:310
+    #[test]
+    // hlx:311
+    fn chooses_by_conflicting_pairs_per_cost_without_counting_duplicate_observations() {
+        // hlx:312
         let rows = vec![
             row("one", false, false, "inspect"),
             row("two", true, false, "replace"),
             row("three", false, true, "replace"),
             row("copy", false, true, "replace"),
         ];
-        // hlx:308
-        let book = make_book(1.0, rows.clone());
-        // hlx:309
-        let ask = advise(&book, "{}");
-        // hlx:310
-        assert_eq!(ask.get("key").and_then(Json::as_str), Some("a"));
-        // hlx:311
-        assert_eq!(ask.get("separated_pairs"), Some(&Json::Num(1.0)));
-        // hlx:312
-        assert_eq!(ask.get("distinct_cases"), Some(&Json::Num(3.0)));
         // hlx:313
-        assert!(book.first_guidance().contains("Does a hold?"));
+        let book = make_book(1.0, rows.clone());
         // hlx:314
-        let costlier = make_book(2.0, rows);
+        let ask = advise(&book, "{}");
         // hlx:315
+        assert_eq!(ask.get("key").and_then(Json::as_str), Some("a"));
+        // hlx:316
+        assert_eq!(ask.get("separated_pairs"), Some(&Json::Num(1.0)));
+        // hlx:317
+        assert_eq!(ask.get("distinct_cases"), Some(&Json::Num(3.0)));
+        // hlx:318
+        assert!(book.first_guidance().contains("Does a hold?"));
+        // hlx:319
+        let costlier = make_book(2.0, rows);
+        // hlx:320
         assert_eq!(
             advise(&costlier, "{}").get("key").and_then(Json::as_str),
             Some("b")
         );
-        // hlx:316
+        // hlx:321
         let supported = advise(&book, r#"{"b":true,"other.domain":true}"#);
-        // hlx:317
+        // hlx:322
         assert_eq!(
             supported.get("candidate_action").and_then(Json::as_str),
             Some("replace")
         );
-        // hlx:318
+        // hlx:323
         assert_eq!(
             supported.get("supporting_refs"),
             Some(&strings(["copy", "three"]))
         );
-        // hlx:319
+        // hlx:324
         assert_eq!(
             supported.get("ignored_keys"),
             Some(&strings(["other.domain"]))
         );
-        // hlx:320
+        // hlx:325
         assert_eq!(supported.get("distinct_cases"), Some(&Json::Num(1.0)));
-        // hlx:321
+        // hlx:326
         assert_eq!(
             advise(&book, r#"{"a":true,"b":true}"#)
                 .get("status")
                 .and_then(Json::as_str),
             Some("unseen")
         );
-        // hlx:322
+        // hlx:327
     }
-    // hlx:324
+    // hlx:329
     #[test]
-    // hlx:325
+    // hlx:330
     fn selects_a_costlier_check_when_it_distinguishes_more_pairs_per_unit() {
-        // hlx:326
+        // hlx:331
         let rows = [
             (false, false, false, "stay"),
             (false, false, true, "stay"),
             (false, true, false, "stay"),
             (true, false, false, "move"),
         ];
-        // hlx:327
+        // hlx:332
         let examples = rows
             .into_iter()
             .enumerate()
             .map(|(i, (a, b, c, action))| {
                 obj([
-                    // hlx:328
+                    // hlx:333
                     ("ref", Json::Str(i.to_string())),
                     (
                         "facts",
@@ -809,11 +819,11 @@ mod tests {
                             ("c", Json::Bool(c)),
                         ]),
                     ),
-                    ("action", Json::Str(action.into())), // hlx:329
+                    ("action", Json::Str(action.into())), // hlx:334
                 ])
             })
             .collect();
-        // hlx:330
+        // hlx:335
         let book = Casebook::parse(&obj([
             (
                 "checks",
@@ -822,46 +832,46 @@ mod tests {
             ("examples", Json::Arr(examples)),
         ]))
         .unwrap();
-        // hlx:331
+        // hlx:336
         let choice = advise(&book, "{}");
-        // hlx:332
+        // hlx:337
         assert_eq!(choice.get("key").and_then(Json::as_str), Some("a"));
-        // hlx:333
-        assert_eq!(choice.get("separated_pairs"), Some(&Json::Num(3.0)));
-        // hlx:334
-    }
-    // hlx:336
-    #[test]
-    // hlx:337
-    fn distinguishes_no_recognized_keys_from_empty_facts_and_returns_single_record_support() {
         // hlx:338
-        let book = make_book(3.0, vec![row("one", false, true, "inspect")]);
+        assert_eq!(choice.get("separated_pairs"), Some(&Json::Num(3.0)));
         // hlx:339
+    }
+    // hlx:341
+    #[test]
+    // hlx:342
+    fn distinguishes_no_recognized_keys_from_empty_facts_and_returns_single_record_support() {
+        // hlx:343
+        let book = make_book(3.0, vec![row("one", false, true, "inspect")]);
+        // hlx:344
         let single = advise(&book, "{}");
-        // hlx:340
+        // hlx:345
         assert_eq!(
             single.get("status").and_then(Json::as_str),
             Some("candidate_action")
         );
-        // hlx:341
-        assert_eq!(single.get("supporting_refs"), Some(&strings(["one"])));
-        // hlx:342
-        assert_eq!(single.get("distinct_cases"), Some(&Json::Num(1.0)));
-        // hlx:343
-        let unknown = advise(&book, r#"{"another":false}"#);
-        // hlx:344
-        assert_eq!(unknown.get("status").and_then(Json::as_str), Some("unseen"));
-        // hlx:345
-        assert_eq!(unknown.get("supporting_refs"), Some(&strings([])));
         // hlx:346
-        assert_eq!(unknown.get("ignored_keys"), Some(&strings(["another"])));
+        assert_eq!(single.get("supporting_refs"), Some(&strings(["one"])));
         // hlx:347
-    }
-    // hlx:349
-    #[test]
-    // hlx:350
-    fn discloses_contradictions_while_a_useful_question_remains_then_abstains() {
+        assert_eq!(single.get("distinct_cases"), Some(&Json::Num(1.0)));
+        // hlx:348
+        let unknown = advise(&book, r#"{"another":false}"#);
+        // hlx:349
+        assert_eq!(unknown.get("status").and_then(Json::as_str), Some("unseen"));
+        // hlx:350
+        assert_eq!(unknown.get("supporting_refs"), Some(&strings([])));
         // hlx:351
+        assert_eq!(unknown.get("ignored_keys"), Some(&strings(["another"])));
+        // hlx:352
+    }
+    // hlx:354
+    #[test]
+    // hlx:355
+    fn discloses_contradictions_while_a_useful_question_remains_then_abstains() {
+        // hlx:356
         let book = make_book(
             1.0,
             vec![
@@ -871,83 +881,83 @@ mod tests {
                 row("third", true, false, "inspect"),
             ],
         );
-        // hlx:352
+        // hlx:357
         let first = advise(&book, "{}");
-        // hlx:353
+        // hlx:358
         assert_eq!(first.get("status").and_then(Json::as_str), Some("ask"));
-        // hlx:354
+        // hlx:359
         assert_eq!(
             first.get("conflicting_refs"),
             Some(&strings(["copy", "one", "two"]))
         );
-        // hlx:355
+        // hlx:360
         let conflict = advise(&book, r#"{"a":false}"#);
-        // hlx:356
+        // hlx:361
         assert_eq!(
             conflict.get("status").and_then(Json::as_str),
             Some("conflict")
         );
-        // hlx:357
+        // hlx:362
         assert_eq!(
             conflict.get("actions"),
             Some(&strings(["repair", "replace"]))
         );
-        // hlx:358
+        // hlx:363
         assert_eq!(conflict.get("candidate_action"), None);
-        // hlx:359
-        assert_eq!(conflict.get("distinct_cases"), Some(&Json::Num(2.0)));
-        // hlx:360
-    }
-    // hlx:362
-    #[test]
-    // hlx:363
-    fn canonical_merge_reuses_unchanged_refs_and_rejects_edits_or_overflow() {
         // hlx:364
+        assert_eq!(conflict.get("distinct_cases"), Some(&Json::Num(2.0)));
+        // hlx:365
+    }
+    // hlx:367
+    #[test]
+    // hlx:368
+    fn canonical_merge_reuses_unchanged_refs_and_rejects_edits_or_overflow() {
+        // hlx:369
         let rows = vec![
             row("z", true, false, "replace"),
             row("a", false, true, "inspect"),
         ];
-        // hlx:365
+        // hlx:370
         let book = make_book(2.0, rows.clone());
-        // hlx:366
+        // hlx:371
         let reordered = obj([
             ("examples", Json::Arr(rows.into_iter().rev().collect())),
             ("checks", Json::Arr(vec![check("a", 2.0), check("b", 1.0)])),
         ]);
-        // hlx:367
-        let canonical = Casebook::parse(&reordered).unwrap();
-        // hlx:368
-        assert_eq!(book.to_json(), canonical.to_json());
-        // hlx:369
-        assert_eq!(book.merge(&canonical).unwrap(), book);
-        // hlx:370
-        let new = make_book(2.0, vec![row("third", false, false, "other")]);
-        // hlx:371
-        assert_eq!(book.merge(&new).unwrap(), new.merge(&book).unwrap());
         // hlx:372
+        let canonical = Casebook::parse(&reordered).unwrap();
+        // hlx:373
+        assert_eq!(book.to_json(), canonical.to_json());
+        // hlx:374
+        assert_eq!(book.merge(&canonical).unwrap(), book);
+        // hlx:375
+        let new = make_book(2.0, vec![row("third", false, false, "other")]);
+        // hlx:376
+        assert_eq!(book.merge(&new).unwrap(), new.merge(&book).unwrap());
+        // hlx:377
         assert!(book
             .merge(&make_book(2.0, vec![row("z", true, false, "other")]))
             .is_err());
-        // hlx:373
+        // hlx:378
         assert!(book
             .merge(&make_book(5.0, vec![row("z", true, false, "replace")]))
             .is_err());
-        // hlx:374
+        // hlx:379
         let full = make_book(
             2.0,
             (0..128)
                 .map(|i| row(&i.to_string(), false, true, "inspect"))
                 .collect(),
         );
-        // hlx:375
-        assert!(full.merge(&new).is_err());
-        // hlx:376
-    }
-    // hlx:378
-    #[test]
-    // hlx:379
-    fn validates_shapes_keys_boolean_values_and_costs() {
         // hlx:380
+        assert!(full.merge(&new).is_err());
+        // hlx:381
+    }
+    // hlx:383
+    #[test]
+    // hlx:384
+    fn validates_shapes_keys_boolean_values_and_costs() {
+        // hlx:385
         for invalid in [
             r#"{"a":true,"a":false}"#,
             r#"{"a":"true"}"#,
@@ -955,89 +965,89 @@ mod tests {
             "[]",
             "false",
         ] {
-            // hlx:381
-            assert!(validate_facts(&parse_json(invalid).unwrap()).is_err());
-            // hlx:382
-        }
-        // hlx:383
-        assert!(validate_facts(&parse_json("{}").unwrap()).is_ok());
-        // hlx:384
-        let examples = Json::Arr(vec![row("ref", true, false, "act")]);
-        // hlx:385
-        for cost in [-1.0, 0.0, 0.5, 1.25, f64::NAN, f64::INFINITY] {
             // hlx:386
+            assert!(validate_facts(&parse_json(invalid).unwrap()).is_err());
+            // hlx:387
+        }
+        // hlx:388
+        assert!(validate_facts(&parse_json("{}").unwrap()).is_ok());
+        // hlx:389
+        let examples = Json::Arr(vec![row("ref", true, false, "act")]);
+        // hlx:390
+        for cost in [-1.0, 0.0, 0.5, 1.25, f64::NAN, f64::INFINITY] {
+            // hlx:391
             assert!(Casebook::parse(&obj([
                 ("checks", Json::Arr(vec![check("a", cost), check("b", 1.0)])),
                 ("examples", examples.clone())
             ]))
             .is_err());
-            // hlx:387
+            // hlx:392
         }
-        // hlx:388
+        // hlx:393
         for checks in [
             vec![],
             vec![check("a", 1.0)],
             vec![check("a", 1.0), check("a", 1.0)],
             vec![check("x", 1.0), check("b", 1.0)],
         ] {
-            // hlx:389
+            // hlx:394
             assert!(Casebook::parse(&obj([
                 ("checks", Json::Arr(checks)),
                 ("examples", examples.clone())
             ]))
             .is_err());
-            // hlx:390
+            // hlx:395
         }
-        // hlx:391
+        // hlx:396
         let checks = Json::Arr(vec![check("a", 1.0), check("b", 1.0)]);
-        // hlx:392
+        // hlx:397
         let duplicated = Json::Arr(vec![
             row("ref", true, false, "act"),
             row("ref", true, false, "act"),
         ]);
-        // hlx:393
+        // hlx:398
         assert!(
             Casebook::parse(&obj([("checks", checks.clone()), ("examples", duplicated)])).is_err()
         );
-        // hlx:394
+        // hlx:399
         assert!(Casebook::parse(&obj([
             ("checks", checks),
             ("examples", Json::Arr(Vec::new()))
         ]))
         .is_err());
-        // hlx:395
-    }
-    // hlx:397
-    #[test]
-    // hlx:398
-    fn ranks_extreme_integer_costs_without_rounding_or_overflow() {
-        // hlx:399
-        let large = f64::MAX;
         // hlx:400
-        let almost = f64::from_bits(large.to_bits() - 1);
-        // hlx:401
-        assert!(separation_score(8128, large) > separation_score(8128, almost));
-        // hlx:402
-        assert_eq!(separation_score(2, 1.0), separation_score(1, 2.0));
-        // hlx:403
-        assert!(separation_score(1, large) > separation_score(8128, 1.0));
+    }
+    // hlx:402
+    #[test]
+    // hlx:403
+    fn ranks_extreme_integer_costs_without_rounding_or_overflow() {
         // hlx:404
+        let large = f64::MAX;
+        // hlx:405
+        let almost = f64::from_bits(large.to_bits() - 1);
+        // hlx:406
+        assert!(separation_score(8128, large) > separation_score(8128, almost));
+        // hlx:407
+        assert_eq!(separation_score(2, 1.0), separation_score(1, 2.0));
+        // hlx:408
+        assert!(separation_score(1, large) > separation_score(8128, 1.0));
+        // hlx:409
     }
-    // hlx:405
-}
-// hlx:407
-fn short_list(entries: &[&str]) -> String {
-    // hlx:408
-    let shown = entries.len().min(3);
-    // hlx:409
-    let mut text = entries[..shown].join(", ");
     // hlx:410
-    if entries.len() > shown {
-        // hlx:411
-        text.push_str(&format!(" (+{} more)", entries.len() - shown));
-        // hlx:412
-    }
+}
+// hlx:412
+fn short_list(entries: &[&str]) -> String {
     // hlx:413
-    text
+    let shown = entries.len().min(3);
     // hlx:414
+    let mut text = entries[..shown].join(", ");
+    // hlx:415
+    if entries.len() > shown {
+        // hlx:416
+        text.push_str(&format!(" (+{} more)", entries.len() - shown));
+        // hlx:417
+    }
+    // hlx:418
+    text
+    // hlx:419
 }

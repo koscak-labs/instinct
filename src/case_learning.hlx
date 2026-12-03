@@ -174,14 +174,16 @@ AAC # let mut evidence = Decision { outcome: Outcome::Unseen, actions: BTreeSet:
 CAA # if observed == 0 && !facts.is_empty()
 AAC # return evidence
 TTT # end
-AAC # let mut signatures = BTreeSet::new()
+AAC # let mut signatures = Vec::new()
 AGA # for (reference, row) in &self.examples
 CAA # if row.truth & observed == truth
 AAC # evidence.refs.push(reference.as_str())
 AAC # evidence.actions.insert(row.action.as_str())
-AAC # signatures.insert((row.truth, row.action.as_str()))
+AAC # signatures.push((row.truth, row.action.as_str()))
 TTT # end
 TTT # end
+AAC # signatures.sort_unstable()
+AAC # signatures.dedup()
 AAC # evidence.distinct = signatures.len()
 CAA # if evidence.actions.len() <= 1
 CAA # if let Some(&action) = evidence.actions.first()
@@ -189,24 +191,27 @@ AAC # evidence.outcome = Outcome::Candidate(action)
 TTT # end
 AAC # return evidence
 TTT # end
-AAC # let signatures: Vec<_> = signatures.into_iter().collect()
-AAC # let mut scores = [0usize; 16]
-AAC # let mut conflicts = BTreeSet::new()
-AGA # for (i, &(left, action)) in signatures.iter().enumerate()
-AGA # for &(right, other_action) in &signatures[i+1..]
-CAA # if action == other_action
-GAG # continue
-TTT # end
-AAC # let mut difference = left ^ right
-CAA # if difference == 0
-AAC # conflicts.insert(left)
-TTT # end
-CAA # while difference != 0
-AAC # scores[difference.trailing_zeros() as usize] += 1
-AAC # difference &= difference - 1
+# Equal truths are adjacent in the deduplicated truth/action order. Any second
+# signature at the same truth must have a different action.
+TAC # let conflicts: BTreeSet<_> = signatures.windows(2).filter(|p| p[0].0 == p[1].0).map(|p| p[0].0).collect();
+AAC # signatures.sort_unstable_by_key(|&(_, action)| action)
+AAC # let mut total_true = [0usize; 16]
+AAC # let mut same_action_pairs = [0usize; 16]
+AGA # for group in signatures.chunk_by(|a, b| a.1 == b.1)
+AAC # let mut group_true = [0usize; 16]
+AGA # for &(mut set_bits, _) in group
+CAA # while set_bits != 0
+AAC # group_true[set_bits.trailing_zeros() as usize] += 1
+AAC # set_bits &= set_bits - 1
 TTT # end
 TTT # end
+AGA # for (key, &n) in group_true[..self.checks.len()].iter().enumerate()
+AAC # total_true[key] += n
+AAC # same_action_pairs[key] += n * (group.len() - n)
 TTT # end
+TTT # end
+# Each check separates all its true/false pairs except those with the same action.
+TAC # let scores: [usize; 16] = std::array::from_fn(|i| total_true[i] * (evidence.distinct - total_true[i]) - same_action_pairs[i]);
 TAC # evidence.conflicting_refs = self.examples.iter().filter(|(_, row)| conflicts.contains(&row.truth)).map(|(r, _)| r.as_str()).collect();
 TAC # let best = self.checks.iter().zip(scores).filter(|(_, count)| *count != 0)
 TAC # .max_by(|(a, ac), (b, bc)| separation_score(*ac, b.cost).cmp(&separation_score(*bc, a.cost))
