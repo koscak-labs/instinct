@@ -28,7 +28,7 @@ fn guard(home: &PathBuf, extra_env: &[(&str, &str)], payload: &str) -> String {
     let mut c = cmd(home, &["guard"]);
     c.envs(extra_env.iter().copied()).stdin(Stdio::piped()).stdout(Stdio::piped());
     let mut child = c.spawn().unwrap();
-    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    child.stdin.take().unwrap().write_all(payload.as_bytes()).ok();
     String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
 }
 

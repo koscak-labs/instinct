@@ -64,7 +64,7 @@ fn call(input: &str) -> (bool, String) {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    c.stdin.take().unwrap().write_all(input.as_bytes()).ok();
     let out = c.wait_with_output().unwrap();
     (out.status.success(), String::from_utf8(out.stdout).unwrap())
 }

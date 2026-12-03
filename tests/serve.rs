@@ -80,7 +80,7 @@ fn start(home: &Path, extra: &[&str]) -> Server {
 fn raw(port: u16, request: &[u8]) -> (u16, String) {
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
     s.set_read_timeout(Some(std::time::Duration::from_secs(20))).unwrap();
-    s.write_all(request).unwrap();
+    s.write_all(request).ok();
     let mut reply = Vec::new();
     let _ = s.read_to_end(&mut reply);
     let text = String::from_utf8_lossy(&reply).into_owned();

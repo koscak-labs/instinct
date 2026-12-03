@@ -41,7 +41,7 @@ fn codex_call(id: &str, cmd: &str, t0: &str, t1: &str) -> String {
 }
 
 fn append(p: &Path, text: &str) {
-    std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap().write_all(text.as_bytes()).unwrap();
+    std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap().write_all(text.as_bytes()).ok();
 }
 
 #[test]

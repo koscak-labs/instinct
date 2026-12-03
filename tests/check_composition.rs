@@ -83,12 +83,7 @@ fn run(op: &str, raw: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(raw.as_bytes())
-        .unwrap();
+    child.stdin.take().unwrap().write_all(raw.as_bytes()).ok();
     let out = child.wait_with_output().unwrap();
     assert_eq!(
         std::fs::read_dir(&home).unwrap().count(),

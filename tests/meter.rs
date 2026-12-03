@@ -37,7 +37,7 @@ fn run(s: &PathBuf, meter_off: bool, args: &[&str], stdin: Option<&str>) -> (Str
     }
     let mut child = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     if let Some(t) = stdin {
-        child.stdin.take().unwrap().write_all(t.as_bytes()).unwrap();
+        child.stdin.take().unwrap().write_all(t.as_bytes()).ok();
     }
     drop(child.stdin.take());
     let o = child.wait_with_output().unwrap();
