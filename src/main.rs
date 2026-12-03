@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod waits;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -34,6 +35,7 @@ mod rehearsal;
 mod trust;
 mod check;
 mod tripwire;
+mod fix;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -2962,6 +2964,9 @@ everyday
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--store PATH]
+  doctor --waits [--min-age MIN] [--fix]
+                           find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
+                           match themselves; --fix stops them (your user only; Linux)
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
                            gap; reads only, never writes, exit 0
@@ -2976,6 +2981,7 @@ everyday
                            what your agent got wrong in the last 30 days and what Instinct would have caught;
                            reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
+  fix --dry-run COMMAND
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
@@ -3077,6 +3083,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             }
             _ => Err("usage: instinct team init".into()),
         };
+    }
+    if cmd == "fix" {
+        return fix::run(&argv[1..]);
     }
     if cmd == "starter" {
         return starter::run(&argv[1..]);

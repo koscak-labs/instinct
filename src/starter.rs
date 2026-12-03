@@ -323,6 +323,50 @@ pub fn guard_pick(
     best.map(|(i, _)| all[i].clone())
 }
 
+
+// ---------------------------------------------------------------- fixes for `instinct guard`
+
+/// The `fix:<rule>` names a tag string carries.
+fn fix_tags(tags: &str) -> Vec<String> {
+    tags.split(';').filter_map(|t| t.trim().strip_prefix("fix:")).map(str::to_owned).collect()
+}
+
+/// Fix rules switched off because their pack lesson is in the bank but no longer deliverable (retracted, quiet,
+/// out of scope). A lesson that is not in the bank at all leaves its rules on: the starter fixes are on by default.
+pub fn fix_rules_off(path: &PathBuf, scope: &eligibility::Scope) -> HashSet<String> {
+    let mut off = HashSet::new();
+    let Ok(lessons) = pack() else { return off };
+    let Ok(plain) = load_plain(path) else { return off };
+    let present: HashSet<String> = plain.into_iter().map(|d| d.id).collect();
+    let now = now_secs();
+    let live = load_scoped_for_cmd(path, scope, now).unwrap_or_default();
+    let quiet = quiet_ids(path);
+    for l in lessons {
+        let rules = fix_tags(&l.tags);
+        let Ok(id) = bank_id(&l) else { continue };
+        if rules.is_empty() || !present.contains(&id) {
+            continue;
+        }
+        let ok = live.iter().find(|d| d.id == id).is_some_and(|d| {
+            eligibility::eligible(&d.meta, scope, now, None, d.hits, quiet.contains(&d.id)).is_ok()
+                && !eligibility::quiet(d.hits, d.misses)
+        });
+        if !ok {
+            off.extend(rules);
+        }
+    }
+    off
+}
+
+/// The pack lesson id that carries a fix rule, for the "Instinct rewrote" line.
+pub fn fix_lesson(rule: &str) -> String {
+    pack()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|l| fix_tags(&l.tags).iter().any(|r| r == rule))
+        .map(|l| l.pack_id)
+        .unwrap_or_default()
+}
 // ---------------------------------------------------------------- for `instinct scan`
 
 /// The pack as (title, tags) pairs, for matching past commands against the tripwires. Empty if the pack is unreadable.

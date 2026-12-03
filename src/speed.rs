@@ -813,6 +813,26 @@ pub fn before(store: &Path, input: &str) -> Option<String> {
     advisory(&stat)
 }
 
+
+/// True when this is a foreground Bash call whose class usually runs over SLOW_SECS here (the same test as the
+/// advisory). Read-only; used by the `bg-slow` fix to run the call in the background instead.
+/// The `bg-slow` rewrite is opt-in: `INSTINCT_FIX_BG=1`. Off by default, the timing advisory is what the agent sees.
+pub fn bg_fix_enabled() -> bool {
+    matches!(std::env::var("INSTINCT_FIX_BG").as_deref(), Ok("1") | Ok("on") | Ok("true") | Ok("yes"))
+}
+
+pub fn slow_foreground(store: &Path, input: &str) -> bool {
+    if !enabled() {
+        return false;
+    }
+    let Ok(v) = parse_json(input) else { return false };
+    let Some(call) = call_of(&v) else { return false };
+    if call.background {
+        return false;
+    }
+    let Some(class) = class_of(&call.command) else { return false };
+    read_all(store).into_iter().find(|s| s.class == class).is_some_and(|s| advisory(&s).is_some())
+}
 /// ", the machine was busy for 3 of 4 of them" when most of a class's runs started under load, so a slow median is
 /// not read as a slow command.
 pub fn busy_note(s: &Stat) -> String {

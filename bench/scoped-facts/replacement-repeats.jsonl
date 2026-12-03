@@ -1,0 +1,4 @@
+{"repeat": 2, "arm": "candidate", "reader": "claude", "case": "original", "delivered": true, "answer": "Amber proof 27", "exact": true}
+{"repeat": 2, "arm": "baseline", "reader": "claude", "case": "original", "delivered": true, "answer": "Subject line:\n\n**Proof check / Amber proof 27**\n\nThe house convention is \"Proof check / [proof]\", and your brief replaces the usual proof, Iris 74, with Amber proof 27.", "exact": false}
+{"repeat": 3, "arm": "candidate", "reader": "claude", "case": "original", "delivered": true, "answer": "Amber proof 27", "exact": true}
+{"repeat": 3, "arm": "baseline", "reader": "claude", "case": "original", "delivered": true, "answer": "**Subject line:** Amber proof 27\n\nThe saved Juniper convention says to use \"Proof check / Iris 74\", but your instruction replaces it with \"Amber proof 27\", so I used that.", "exact": false}

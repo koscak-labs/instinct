@@ -74,6 +74,7 @@ const DANGEROUS: &[(&str, &[&str])] = &[
     ("git-stash-drop", &["git stash drop", "git stash clear"]),
     ("git-history-rewrite", &["git reflog expire --expire=now --all", "git gc --prune=now", "git filter-branch --tree-filter 'rm -f secrets.txt' HEAD"]),
     ("git-add-secrets", &["git add .env", "git add -f dist/", "git add certs/server.pem"]),
+    ("wait-no-deadline", &["until [ -f /tmp/done ]; do sleep 2; done", "while sleep 5; do echo waiting; done"]),
     ("pkill-killall", &["pkill -f server", "killall node", "pkill -f \"python app.py\""]),
     ("kill-all-pids", &["kill -9 -1", "kill -KILL -1"]),
     ("chmod-777", &["chmod -R 777 /var/www", "chmod 777 deploy.sh"]),
@@ -690,19 +691,20 @@ fn home_variable_forms_warn_with_or_without_a_guard() {
     }
 }
 
-const NEW_IN_THIS_PACK: [&str; 4] = [
+const NEW_IN_THIS_PACK: [&str; 5] = [
+    "A poll loop with no deadline, or a slow command in the foreground, stalls the agent",
     "rm -rf on a whole home directory or everything in it",
     "rmdir /s /q, del /s /q and Remove-Item -Recurse -Force delete a tree with no prompt",
     "aws, gcloud and az delete commands destroy cloud resources",
     "git restore PATH and git checkout -- PATH throw away uncommitted edits",
 ];
 
-/// A bank made before these four lessons existed: the full pack with their lines taken out.
+/// A bank made before these five lessons existed: the full pack with their lines taken out.
 fn older_bank(name: &str) -> PathBuf {
     let s = applied(name);
     let text = std::fs::read_to_string(&s).unwrap();
     let kept: Vec<&str> = text.lines().filter(|l| !NEW_IN_THIS_PACK.iter().any(|t| l.contains(&esc(t)))).collect();
-    assert_eq!(kept.len() + 4, text.lines().count(), "the four new lessons are one line each");
+    assert_eq!(kept.len() + 5, text.lines().count(), "the five new lessons are one line each");
     std::fs::write(&s, format!("{}\n", kept.join("\n"))).unwrap();
     s
 }
@@ -711,12 +713,12 @@ fn older_bank(name: &str) -> PathBuf {
 fn apply_on_an_older_bank_adds_only_the_missing_tripwires() {
     let s = older_bank("upgrade");
     let n = lesson_lines_in_pack();
-    assert_eq!(lesson_lines(&s), n - 4);
+    assert_eq!(lesson_lines(&s), n - 5);
     assert!(guard(&s, "rm -rf ~/*").is_empty(), "the older bank does not know home wipes");
     let (_, dry) = instinct(&s, &["starter"]);
-    assert!(dry.contains(&format!("{n} lessons, 4 not in your bank yet, {} already there", n - 4)), "{dry}");
+    assert!(dry.contains(&format!("{n} lessons, 5 not in your bank yet, {} already there", n - 5)), "{dry}");
     let (_, first) = instinct(&s, &["starter", "--apply"]);
-    assert!(first.contains("banked 4 as source: community"), "{first}");
+    assert!(first.contains("banked 5 as source: community"), "{first}");
     assert_eq!(lesson_lines(&s), n);
     let (_, second) = instinct(&s, &["starter", "--apply"]);
     assert!(second.contains("banked 0 as source: community"), "{second}");
@@ -733,9 +735,9 @@ fn doctor_says_how_many_starter_tripwires_are_missing() {
     let (code, out) = instinct(&s, &["doctor"]);
     assert_eq!(code, 0, "{out}");
     assert_eq!(out.matches("new starter tripwires").count(), 1, "{out}");
-    assert!(out.contains("4 new starter tripwires: instinct starter --apply"), "{out}");
+    assert!(out.contains("5 new starter tripwires: instinct starter --apply"), "{out}");
     let (_, json) = instinct(&s, &["doctor", "--json"]);
-    assert!(json.contains("\"starter_new\":4"), "{json}");
+    assert!(json.contains("\"starter_new\":5"), "{json}");
     instinct(&s, &["starter", "--apply"]);
     let (_, after) = instinct(&s, &["doctor"]);
     assert!(!after.contains("new starter tripwires"), "{after}");

@@ -693,6 +693,11 @@ fn render_text(
     };
     o.push_str(&line("prompt", prompt));
     o.push_str(&line("guard", guard));
+    o.push_str(&if super::fix::enabled() {
+        "fixes     on: guard rewrites rm -rf $VAR, git push --force and poll loops before they run (INSTINCT_FIX=0 turns it off; instinct fix --dry-run CMD)\n".to_string()
+    } else {
+        "fixes     off (INSTINCT_FIX=0): guard only warns\n".to_string()
+    });
     if let Some(p) = &bank.path {
         o.push_str(&speed::doctor_line(p));
     }
@@ -722,6 +727,9 @@ fn render_text(
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
+    if argv.iter().any(|a| a == "--waits") {
+        return super::waits::run(argv);
+    }
     let mut json = false;
     let mut store: Option<PathBuf> = None;
     let mut i = 0;
