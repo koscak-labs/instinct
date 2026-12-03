@@ -26,7 +26,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
 ```
 
 crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version. Check `instinct --version` after any install.
@@ -101,3 +101,5 @@ Write `--when` in the words someone would use when the problem comes back. Then 
 ## Working on this repo
 
 Run `cargo test --locked --offline` before you push. `tests/readme_quickstart.rs` runs the README quickstart commands, so keep them working.
+
+For contributors: record your change in `changelog.d/<short-slug>.md` (format in `changelog.d/README.md`), never in `CHANGELOG.md`.
