@@ -2,6 +2,8 @@
 TAA # // Scoped deterministic checks, version one: compile the full definition, validate facts, evaluate within a budget.
 TAA # // Pure: bytes in, JSON text out. No I/O, no environment, no clock, no globals.
 TAA # use super::json::{self, J};
+TAA # #[path="rational.rs"]
+TAA # mod rational;
 TAA # use std::collections::{BTreeMap, BTreeSet};
 TAA # pub const MAX_CLAIM_DEPTH: usize = 32;
 TAA # pub const MAX_CLAIM_NODES: usize = 4096;
@@ -22,6 +24,7 @@ TAA # enum Ty {
 TAA #     Str,
 TAA #     Bool,
 TAA #     Int,
+TAA #     Rational,
 TAA #     Set,
 TAA # }
 TAA # impl Ty {
@@ -30,6 +33,7 @@ TAA #         match self {
 TAA #             Ty::Str => "string",
 TAA #             Ty::Bool => "bool",
 TAA #             Ty::Int => "int",
+TAA #             Ty::Rational => "rational",
 TAA #             Ty::Set => "set<string>",
 TAA #         }
 TAA #     }
@@ -67,6 +71,7 @@ TAA # enum Val {
 TAA #     S(String),
 TAA #     B(bool),
 TAA #     I(i128),
+TAA #     Q(rational::Rational),
 TAA #     Set(Vec<String>),
 TAA # }
 TAA # struct Def {
@@ -159,7 +164,8 @@ TAA #         "string" => Ok(Ty::Str),
 TAA #         "bool" => Ok(Ty::Bool),
 TAA #         "int" => Ok(Ty::Int),
 TAA #         "set<string>" => Ok(Ty::Set),
-TAA #         "rational" | "graph" => Err(format!("unsupported_feature: type \"{s}\" is not supported in this version")),
+TAA #         "rational" => Ok(Ty::Rational),
+TAA #         "graph" => Err(format!("unsupported_feature: type \"{s}\" is not supported in this version")),
 TAA #         _ => Err(format!("invalid_type: unknown type \"{}\"", clip(s))),
 TAA #     }
 TAA # }
@@ -218,7 +224,7 @@ TAA #     let ok = match cmp {
 TAA #         Cmp::Subset | Cmp::Disjoint => lt == Ty::Set && rt == Ty::Set,
 TAA #         Cmp::Contains => lt == Ty::Set && rt == Ty::Str,
 TAA #         Cmp::Eq => lt == rt,
-TAA #         Cmp::Lt | Cmp::Lte => lt == Ty::Int && rt == Ty::Int,
+TAA #         Cmp::Lt | Cmp::Lte => lt == rt && matches!(lt, Ty::Int | Ty::Rational),
 TAA #     };
 TAA #     if !ok {
 TAA #         return Err(format!("type_mismatch: {} cannot compare {} with {}", op, lt.name(), rt.name()));
@@ -299,6 +305,10 @@ TAA #                 (Ty::Bool, J::Bool(b)) => Val::B(*b),
 TAA #                 (Ty::Int, J::Str(s)) => match canonical_int(s) {
 TAA #                     Some(n) => Val::I(n),
 TAA #                     None => return Err(format!("invalid_number: fact \"{}\" is not a canonical decimal i128 string", clip(k))),
+TAA #                 },
+TAA #                 (Ty::Rational, J::Str(s)) => match rational::Rational::parse(s) {
+TAA #                     Some(q) => Val::Q(q),
+TAA #                     None => return Err(format!("invalid_number: fact \"{}\" must be numerator/denominator with canonical i128 components and positive denominator", clip(k))),
 TAA #                 },
 TAA #                 (Ty::Set, J::Arr(items)) => {
 TAA #                     let mut members = Vec::new();
@@ -480,6 +490,12 @@ TAA #                     }
 TAA #                 }
 TAA #                 Ok((Tri::T, None))
 TAA #             }
+TAA #             (Cmp::Eq | Cmp::Lt | Cmp::Lte, Val::Q(a), Val::Q(b)) => {
+TAA #                 let (order, steps) = a.compare(*b);
+TAA #                 self.charge(steps)?;
+TAA #                 let pass = match c { Cmp::Eq => order.is_eq(), Cmp::Lt => order.is_lt(), Cmp::Lte => !order.is_gt(), _ => unreachable!() };
+TAA #                 Ok((tri(pass), None))
+TAA #             },
 TAA #             (Cmp::Eq, Val::S(a), Val::S(b)) => Ok((tri(a == b), None)),
 TAA #             (Cmp::Eq, Val::B(a), Val::B(b)) => Ok((tri(a == b), None)),
 TAA #             (Cmp::Eq, Val::I(a), Val::I(b)) => Ok((tri(a == b), None)),
