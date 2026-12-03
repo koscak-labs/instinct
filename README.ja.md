@@ -136,7 +136,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 これで `pkill -f server` の前に、エージェントは「Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action」と、それに続くレッスンを読みます。`ls -la` や `kill 4242` の前には何も読みません。コマンドのレッスンには、`tool_` にツール名とコマンドを続けたタグ（たとえば `tool_bash pkill`）を付けてください。guard はそれで照合します。ツール名はタグを通じてしか効かないので、bash に触れているだけのレッスンが、すべてのシェルコマンドで発動することはありません。1 回のチェックは約 9 ms です。Claude Code では `instinct-autorecall` プラグインが tripwire を有効にし、Codex も同じ hook を使えます（[設定](docs/connect.md#tripwires)）。
 
-空の bank は何も言えないので、hook は新しい bank を初めて見たときに 40 件のスターター tripwire を入れます（`INSTINCT_STARTER=0` で省略できます）。`instinct starter --apply` で手動でも同じことができます。エージェントの典型的な大事故（空の変数への `rm -rf`、`git push --force`、`git reset --hard`、`DROP TABLE`、`terraform destroy`、`curl | sh`）に対する tripwire で、それぞれ安全な代替手段が付いています。先に一覧を読みたいときは `--apply` を付けずに実行してください。
+空の bank は何も言えないので、hook は新しい bank を初めて見たときに 43 件のスターター tripwire を入れます（`INSTINCT_STARTER=0` で省略できます）。`instinct starter --apply` で手動でも同じことができます。エージェントの典型的な大事故（空の変数への `rm -rf`、`git push --force`、`git reset --hard`、`DROP TABLE`、`terraform destroy`、`curl | sh`）に対する tripwire で、それぞれ安全な代替手段が付いています。先に一覧を読みたいときは `--apply` を付けずに実行してください。
 
 <a id="install"></a>
 

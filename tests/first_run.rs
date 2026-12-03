@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const PACK: usize = 40;
+const PACK: usize = 43;
 const RM_RF: &str = "rm -rf \"$BUILD_DIR\"/*";
 
 fn bin() -> &'static str {

@@ -15,7 +15,9 @@ needs no bank. Prompt and reply text is never printed; commands appear only as r
   1  risky commands   shell commands the starter tripwires would have warned about, by title\n\
   2  corrections      how often you corrected the agent, and how often the next message corrected it again\n\
   3  memory files     what CLAUDE.md and AGENTS.md cost across the prompts in the window\n\
-  4  next steps       runnable lines\n\
+  4  waiting          wait loops that match themselves, guess a PID or have no deadline, and the wall time\n\
+                      they took where the transcript lets it be measured (shown when there are any)\n\
+  5  next steps       runnable lines\n\
   --days N   window in days, by file modification time (default 30)\n\
   --json     the counts and the same snippets as JSON\n\
   --share    print only a short plain-text summary (at most 280 characters); it is never uploaded";
@@ -76,6 +78,32 @@ pub struct Report {
     /// How many projects had memory files (the list above is cut to the top 5).
     pub projects_with_memory: u32,
     pub starter: Option<(usize, usize)>,
+    /// Wait commands by class A, B, C (see `WAIT_IDS`). A command that fits two classes is in both.
+    pub waits: [WaitClass; 3],
+    /// The same commands counted once each, whatever their class.
+    pub wait_all: WaitClass,
+}
+
+/// The three wait tripwires of the starter pack, in the order the report lists them.
+const WAIT_IDS: [&str; 3] = ["wait-pgrep-self-match", "wait-pid-from-pgrep", "wait-unbounded-poll"];
+const WAIT_NAMES: [&str; 3] = [
+    "pgrep -f loop that matches its own shell",
+    "tail --pid or wait on a PID guessed with pgrep",
+    "poll loop with no deadline and no counter",
+];
+
+/// One class of wait command. `count` is every command seen; the time is only for the ones where the
+/// transcript has both ends, so `secs` is a floor.
+#[derive(Default, Clone)]
+pub struct WaitClass {
+    pub count: u32,
+    /// Commands whose start and end are both in the transcript.
+    pub measured: u32,
+    /// Of those, run in the background and ended by a completion notice.
+    pub measured_background: u32,
+    pub secs: u64,
+    pub longest: u64,
+    pub examples: Vec<String>,
 }
 
 impl Report {
@@ -229,12 +257,34 @@ struct Matcher {
     tags: String,
 }
 
+/// The risky-command tripwires. The wait tripwires are reported in their own section, so they are not counted twice.
 fn matchers() -> Vec<Matcher> {
     starter::pack_matchers()
         .into_iter()
-        .filter(|(_, tags)| tripwire::has_cmd(tags))
-        .map(|(title, tags)| Matcher { title, tags })
+        .filter(|(id, _, tags)| tripwire::has_cmd(tags) && !WAIT_IDS.contains(&id.as_str()))
+        .map(|(_, title, tags)| Matcher { title, tags })
         .collect()
+}
+
+/// The tags of the three wait tripwires, in class order.
+fn wait_matchers() -> Vec<String> {
+    let all = starter::pack_matchers();
+    WAIT_IDS.iter().map(|id| all.iter().find(|(i, _, _)| i == id).map(|(_, _, t)| t.clone()).unwrap_or_default()).collect()
+}
+
+/// Which wait tripwires the command fits, as a bit per class (A is 1, B is 2, C is 4); 0 for none.
+/// Read as the guard reads it: text that only a reading command prints is not a command.
+fn wait_classes(ws: &[String], cmd: &str) -> u8 {
+    let w = tripwire::command_words(cmd);
+    ws.iter().enumerate().filter(|(_, tags)| tripwire::best_match(tags, &w).is_some()).fold(0, |m, (i, _)| m | 1 << i)
+}
+
+/// A wait command seen in one transcript, until its end shows up.
+struct Pending {
+    classes: u8,
+    start: u64,
+    background: bool,
+    done: bool,
 }
 
 /// The title of the tripwire that would have fired for this command: the best match, first on a tie.
@@ -264,6 +314,7 @@ fn shell_command(e: &mine::Ev, harness: Harness) -> Option<&str> {
 pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     let mut r = Report { days, ..Default::default() };
     let ms = matchers();
+    let ws = wait_matchers();
     let mut folders: Vec<(PathBuf, u32, u32)> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
     for (root, harness) in roots {
@@ -272,7 +323,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                 r.skipped_old += 1;
                 continue;
             }
-            let Ok(evs) = mine::read_events_with(&path, true) else {
+            let Ok(evs) = mine::read_events_timed(&path) else {
                 r.unreadable += 1;
                 continue;
             };
@@ -284,6 +335,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
             // (was the last user message a correction, has the agent acted since)
             let mut last: Option<(bool, bool)> = None;
             let mut file_prompts = 0u32;
+            let mut pending: HashMap<String, Pending> = HashMap::new();
             for e in &evs {
                 match e.kind {
                     Kind::User => {
@@ -310,6 +362,21 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                         }
                         if let Some(cmd) = shell_command(e, *harness) {
                             r.commands += 1;
+                            let c = wait_classes(&ws, cmd);
+                            if c != 0 {
+                                r.wait_all.count += 1;
+                                for i in (0..3).filter(|i| c >> i & 1 == 1) {
+                                    let w = &mut r.waits[i];
+                                    w.count += 1;
+                                    if w.examples.is_empty() {
+                                        w.examples.push(snippet(cmd));
+                                    }
+                                }
+                                if !e.id.is_empty() && e.ts > 0 {
+                                    pending.insert(e.id.clone(), Pending { classes: c, start: e.ts, background: e.bg == 1, done: false });
+                                }
+                                continue;
+                            }
                             if let Some(title) = tripwire_title(&ms, cmd) {
                                 r.flagged += 1;
                                 let i = groups.iter().position(|g| g.title == title).unwrap_or_else(|| {
@@ -327,7 +394,33 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                             }
                         }
                     }
-                    Kind::ToolResult => {}
+                    Kind::ToolResult => {
+                        let Some(p) = pending.get_mut(&e.id) else { continue };
+                        if p.done {
+                            continue;
+                        }
+                        let end = |p: &mut Pending, r: &mut Report, background: bool| {
+                            p.done = true;
+                            if e.ts >= p.start {
+                                let d = e.ts - p.start;
+                                let (a, b) = (&mut r.wait_all, &mut r.waits);
+                                for w in std::iter::once(a).chain(b.iter_mut().enumerate().filter(|(i, _)| p.classes >> i & 1 == 1).map(|(_, w)| w)) {
+                                    w.measured += 1;
+                                    w.measured_background += background as u32;
+                                    w.secs += d;
+                                    w.longest = w.longest.max(d);
+                                }
+                            }
+                        };
+                        match e.bg {
+                            // "running in background": the call returned at once, the wait is still going
+                            1 => p.background = true,
+                            // the completion notice of a background task
+                            2 if p.background => end(p, &mut r, true),
+                            0 if !p.background => end(p, &mut r, false),
+                            _ => {}
+                        }
+                    }
                 }
             }
             if let Some(cwd) = file_cwd(&path) {
@@ -552,6 +645,56 @@ fn next_steps(r: &Report) -> Vec<String> {
     v
 }
 
+/// "1 h 05 min", "42 min", "30 s".
+fn duration(secs: u64) -> String {
+    match secs {
+        0..=59 => format!("{secs} s"),
+        60..=3599 => format!("{} min", secs / 60),
+        _ => format!("{} h {:02} min", secs / 3600, secs % 3600 / 60),
+    }
+}
+
+/// Section 4, only when the window holds at least one wait command of the three classes.
+fn render_waiting(r: &Report) -> String {
+    let total = r.wait_all.count;
+    if total == 0 {
+        return String::new();
+    }
+    let (measured, secs) = (r.wait_all.measured, r.wait_all.secs);
+    let mut o = format!(
+        "\n4. Waiting: {} that wait badly (a tripwire would have warned before each; one that fits two classes is listed under both)\n",
+        noun(total as u64, "shell command", "shell commands")
+    );
+    for (i, w) in r.waits.iter().enumerate() {
+        if w.count == 0 {
+            continue;
+        }
+        o.push_str(&format!("   {:>4}  {}\n", w.count, WAIT_NAMES[i]));
+        for e in &w.examples {
+            o.push_str(&format!("          {e}\n"));
+        }
+    }
+    if measured == 0 {
+        o.push_str("   Time: none of these had both a start and an end in the transcripts, so no time is reported.\n");
+    } else {
+        o.push_str(&format!(
+            "   Time: at least {} of wall time across {} of the {} (longest {}).\n",
+            duration(secs),
+            measured,
+            total,
+            duration(r.wait_all.longest)
+        ));
+    }
+    for l in [
+        "How: a foreground command is timed from its tool call to its result; a background command from its",
+        "launch to the completion notice in the transcript. Commands with no end on record add nothing, so",
+        "this is a floor. It is how long the command ran, not how much of that was avoidable.",
+    ] {
+        o.push_str(&format!("   {l}\n"));
+    }
+    o
+}
+
 pub fn render_text(r: &Report, secs: f64) -> String {
     let mut o = String::new();
     o.push_str(&format!("instinct scan: the last {} (read-only, nothing leaves this machine)\n", span(r.days)));
@@ -637,7 +780,9 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
             noun(r.memory_tokens_in_window, "token", "tokens")
         ));
     }
-    o.push_str("\n4. Next steps\n");
+    let waiting = render_waiting(r);
+    o.push_str(&waiting);
+    o.push_str(&format!("\n{}. Next steps\n", if waiting.is_empty() { 4 } else { 5 }));
     for l in next_steps(r) {
         o.push_str(&format!("   {l}\n"));
     }
@@ -673,12 +818,29 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         .iter()
         .map(|(p, t, n)| format!("{{\"path\":\"{}\",\"tokens_in_window\":{t},\"prompts\":{n}}}", escape_json(p)))
         .collect();
+    let wait_all = format!(
+        "{{\"count\":{},\"measured\":{},\"measured_background\":{},\"seconds\":{},\"longest_seconds\":{}}}",
+        r.wait_all.count, r.wait_all.measured, r.wait_all.measured_background, r.wait_all.secs, r.wait_all.longest
+    );
+    let waits: Vec<String> = r
+        .waits
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let ex: Vec<String> = w.examples.iter().map(|e| format!("\"{}\"", escape_json(e))).collect();
+            format!(
+                "{{\"id\":\"{}\",\"count\":{},\"measured\":{},\"measured_background\":{},\"seconds\":{},\"longest_seconds\":{},\"examples\":[{}]}}",
+                WAIT_IDS[i], w.count, w.measured, w.measured_background, w.secs, w.longest, ex.join(",")
+            )
+        })
+        .collect();
     let next: Vec<String> = next_steps(r).iter().map(|l| format!("\"{}\"", escape_json(l))).collect();
     format!(
         "{{\"days\":{},\"files\":{{\"scanned\":{},\"claude_code\":{},\"codex\":{},\"skipped_old\":{},\"unreadable\":{}}},\
 \"prompts\":{},\"commands\":{},\
 \"risky\":{{\"flagged\":{},\"groups\":[{}]}},\
 \"corrections\":{{\"count\":{},\"after_correction\":{},\"after_other\":{},\"ratio\":{}}},\
+\"waiting\":{{\"measured_as\":\"floor: foreground call to result, background launch to completion notice\",\"total\":{},\"classes\":[{}]}},\
 \"memory\":{{\"files\":[{}],\"user_tokens_in_window\":{},\"projects_with_memory\":{},\"top_projects\":[{}],\"tokens_in_window\":{}}},\
 \"next\":[{}],\"share\":\"{}\",\"elapsed_ms\":{}}}",
         r.days,
@@ -695,6 +857,8 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         pairs(r.after_correction),
         pairs(r.after_other),
         f(r.ratio()),
+        wait_all,
+        waits.join(","),
         mem.join(","),
         r.memory_user_tokens,
         r.projects_with_memory,

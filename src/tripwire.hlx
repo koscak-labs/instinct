@@ -40,9 +40,12 @@ TTT # end
 TAC # Some(name)
 TTT # end
 
-# A segment that only reads or prints: its words are text, not a command to run.
+# A segment that only reads or prints: its words are text, not a command to run. `tail --pid=...` waits on a process, so it is a command.
 AAA # fn read_only(w: &[String]) -> bool
 AAC # let Some(r) = runner(w) else { return false }
+CAA # if r == "tail" && w.iter().any(|x| x.starts_with("--pid"))
+TAC # return false
+TTT # end
 TAC # matches!(r.as_str(), "grep" | "egrep" | "fgrep" | "zgrep" | "rg" | "ag" | "ack" | "echo" | "printf" | "man" | "cat" | "bat" | "less" | "more" | "head" | "tail" | "wc" | "ls" | "stat" | "file" | "which" | "type" | "whereis" | "whatis" | "apropos" | "git log" | "git grep" | "git show" | "git diff" | "git blame" | "git status")
 TTT # end
 

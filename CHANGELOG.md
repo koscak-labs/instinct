@@ -5,10 +5,13 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 ## Unreleased
 
 ### Added
+- Three starter tripwires for waiting badly, 43 in all: `wait-pgrep-self-match` (`while`/`until pgrep -f` or `pkill -0 -f` without `-A`: on Linux the loop matches its own shell and never ends), `wait-pid-from-pgrep` (`tail --pid=$(pgrep ...)` or `wait $(pgrep ...)` follows an unrelated process) and `wait-unbounded-poll` (a `while true` or `until` loop that sleeps, with no `timeout` and no counter). Each says what to do instead: a saved PID, `pgrep -A -f`, the result file's end marker, a deadline. `tail --pid` is a command to the matcher, not a reading command.
+- `instinct scan` has a Waiting section when it finds such commands: how many of each class, and the wall time where the transcript has both ends (foreground call to result, background launch to the completion notice). It says it is a floor.
 - `instinct probe --expect ID --q QUESTION` checks whether a fresh lookup selects a particular lesson in the receiving project. It reports the rank without recording feedback.
 - [Cross-session handoff benchmark](bench/correction-carryover/README.md) with conflicting project rules, recorded MCP calls and offline release checks.
 
 ### Changed
+- Transcript readers (`instinct scan`, `mine`) decide a file is Codex only when a line has a top-level `payload`. They used to switch on the bare word anywhere in a line, so a Claude Code file with that word in a tool schema or hook event was read with the wrong parser and its commands were missed.
 - Lexical recall normalizes Latin-1 and Latin Extended-A accents, including decomposed Latin marks, so accented and accentless queries can share retrieval keys. Stored text, generated tags and exact scope matching stay unchanged. Non-Latin text retains Unicode word-level lowercasing. Existing Unicode snapshots rebuild; ordinary ASCII snapshots retain their bytes. No language-specific suffix rules are added.
 
 ## 0.3.6 - 2026-12-03

@@ -320,9 +320,9 @@ pub fn guard_pick(
 
 // ---------------------------------------------------------------- for `instinct scan`
 
-/// The pack as (title, tags) pairs, for matching past commands against the tripwires. Empty if the pack is unreadable.
-pub(crate) fn pack_matchers() -> Vec<(String, String)> {
-    pack().map(|p| p.into_iter().map(|l| (l.title, l.tags)).collect()).unwrap_or_default()
+/// The pack as (id, title, tags) triples, for matching past commands against the tripwires. Empty if the pack is unreadable.
+pub(crate) fn pack_matchers() -> Vec<(String, String, String)> {
+    pack().map(|p| p.into_iter().map(|l| (l.pack_id, l.title, l.tags)).collect()).unwrap_or_default()
 }
 
 /// (pack size, how many of its lessons the bank at the default location already holds); `None` when there is no
