@@ -4,7 +4,7 @@ description: Use before acting on a task that may repeat earlier work, such as a
 license: Apache-2.0
 metadata:
   author: Filip Koščák
-  version: "0.3.7"
+  version: "0.3.8"
 ---
 
 # Instinct
@@ -39,6 +39,8 @@ When memory and the brief give different wording, identify **what the user repla
 If `instinct_check` is exposed, use it for an explicit predicate over current evidence—not to turn a guess into a fact. Keep pass, fail, missing evidence and authorization distinct. A supplied-fact pass alone earns no hit. See [check usage](references/checks.md) for a runnable example and the separately authorized staging-observation path. Older installations continue with ordinary recall and feedback.
 
 ## Keep one useful lesson
+
+When two observed cases had similar symptoms but different fixes, teach the distinction. Bank their checkable facts, the action that worked and an evidence reference per case with `instinct_bank.cases`. On a new task, ordinary recall can return the check that best separates past actions for its cost. Observe it, then repeat recall with `facts`. Leave unknown facts out. If matching records conflict, inspect the current task before acting. A verified exception can travel with normal hit or miss feedback using `case` and a stable `outcome_id`. [Teach and reuse a decision](references/case-learning.md)
 
 Save a confirmed method or an explicit preference the user wants remembered. Write the cue in the user's vocabulary, the first move in actionable terms, the observed result, the scope, and what would make you reconsider. An explicit preference is evidence of what the user asked for. Count a successful reuse only after observing it.
 

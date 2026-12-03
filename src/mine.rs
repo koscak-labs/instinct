@@ -133,7 +133,35 @@ pub(crate) struct Ev {
     pub(crate) cmd: String,
     pub(crate) err: bool,
     pub(crate) id: String,
-    line: usize,
+    pub(crate) line: usize,
+}
+
+/// Cheap prefilter for both Stop gates. The event parser checks the actual roles and block types.
+pub(crate) fn possible_user_line(line: &str) -> bool {
+    line.contains("\"user\"") && !line.contains("\"tool_result\"")
+}
+
+/// Claude Code transcript lines as events for the gates: typed user text only (harness blocks stripped, tool
+/// echoes dropped), full assistant text, tool calls, and tool results with their error flag. Nothing is redacted
+/// or printed by the caller.
+pub(crate) fn gate_events(text: &str) -> Vec<Ev> {
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        if line.len() < 20 {
+            continue;
+        }
+        let Ok(top) = parse_json(line.trim()) else { continue };
+        let results = top.get("type").and_then(Json::as_str) == Some("user")
+            && matches!(top.get("message").and_then(|m| m.get("content")),
+                Some(Json::Arr(bs)) if bs.iter().any(|b| b.get("type").and_then(Json::as_str) == Some("tool_result")));
+        claude_events(&top, i + 1, &mut out, !results);
+    }
+    out
+}
+
+#[cfg(test)]
+pub(crate) fn test_ev(kind: Kind, text: &str, cmd: &str) -> Ev {
+    Ev { text: text.into(), cmd: cmd.into(), ..ev(kind, 0) }
 }
 
 fn ev(kind: Kind, line: usize) -> Ev {
@@ -278,7 +306,7 @@ fn claude_events(top: &Json, line: usize, out: &mut Vec<Ev>, typed: bool) {
                         let cmd = if name == "Bash" {
                             get("command")
                         } else {
-                            let target = [get("file_path"), get("pattern"), get("path")]
+                            let target = [get("file_path"), get("pattern"), get("path"), get("url")]
                                 .into_iter()
                                 .find(|s| !s.is_empty())
                                 .unwrap_or_default();

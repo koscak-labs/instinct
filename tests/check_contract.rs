@@ -1940,11 +1940,11 @@ fn revision_is_an_exact_integer_literal_between_1_and_2147483647() {
 // hlx:831
 #[test]
 // hlx:832
-fn input_type_names_are_exactly_the_five_supported_ones() {
+fn input_type_names_are_exactly_the_six_supported_ones() {
     // hlx:833
     let env = Env::new("typenames");
     // hlx:834
-    for t in ["string", "bool", "int", "rational", "set<string>"] {
+    for t in ["string", "bool", "int", "rational", "graph", "set<string>"] {
         // hlx:835
         let doc = d(&format!("{{\"a\":\"{t}\"}}"), &op2("eq", "a", "a")).json();
         // hlx:836
@@ -1979,7 +1979,6 @@ fn input_type_names_are_exactly_the_five_supported_ones() {
         // hlx:841
         "map<string,string>",
         "set<set<string>>",
-        "graph",
         "node",
         "edge",
         "set<node>",

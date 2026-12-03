@@ -269,7 +269,7 @@ fn put_str(o: &mut Vec<u8>, s: &str) {
 // hlx:110
 fn header(key: &Key) -> Vec<u8> {
     // hlx:111
-    let mut o = b"INSTIDX2".to_vec();
+    let mut o = b"INSTIDX3".to_vec();
     // hlx:112
     put_str(&mut o, env!("CARGO_PKG_VERSION"));
     // hlx:113
@@ -351,10 +351,18 @@ fn put_entry(o: &mut Vec<u8>, d: &Discovery) {
         // hlx:143
     }
     // hlx:144
-    let len = (o.len() - at - 4) as u32;
+    put_str(
+        o,
+        &d.casebook
+            .as_ref()
+            .map(|b| super::json_out(&b.to_json()))
+            .unwrap_or_default(),
+    );
     // hlx:145
-    o[at..at + 4].copy_from_slice(&len.to_le_bytes());
+    let len = (o.len() - at - 4) as u32;
     // hlx:146
+    o[at..at + 4].copy_from_slice(&len.to_le_bytes());
+    // hlx:147
 }
 // hlx:149
 fn encode(key: &Key, all: &[Discovery]) -> Vec<u8> {
@@ -734,6 +742,14 @@ fn r_rest(r: &mut Rd, meta: Meta) -> Option<Discovery> {
         None
     };
     // hlx:326
+    let cases = r_str(r)?;
+    // hlx:327
+    let casebook = if cases.is_empty() {
+        None
+    } else {
+        Some(super::case_learning::Casebook::parse(&super::parse_json(&cases).ok()?).ok()?)
+    };
+    // hlx:328
     Some(Discovery {
         id,
         ts,
@@ -749,11 +765,12 @@ fn r_rest(r: &mut Rd, meta: Meta) -> Option<Discovery> {
         misses,
         outcomes: HashMap::new(),
         standing,
+        casebook,
         meta,
     })
-    // hlx:327
+    // hlx:329
 }
-// hlx:330
+// hlx:331
 pub(super) struct Index {
     buf: Vec<u8>,
     lens: usize,
@@ -1150,7 +1167,7 @@ fn legacy_snapshot_with_a_valid_checksum_is_rejected() {
     // hlx:502
     let mut previous = current[..n].to_vec();
     // hlx:503
-    previous[..8].copy_from_slice(b"INSTIDX1");
+    previous[..8].copy_from_slice(b"INSTIDX2");
     // hlx:504
     let (a, b) = mix(&previous);
     // hlx:505

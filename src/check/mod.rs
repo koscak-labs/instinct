@@ -78,76 +78,98 @@ mod receipt;
 // hlx:14
 mod compose;
 // hlx:15
-pub(crate) mod feedback;
+mod pack;
 // hlx:16
-pub(crate) mod mcp;
+mod dependencies;
 // hlx:17
-pub use kernel::{evaluate, Mode};
+mod refine;
 // hlx:18
-use std::io::Read;
+mod export_boundary;
 // hlx:19
-const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
+mod integrity;
 // hlx:20
-fn usage_error(why: &str) -> String {
-    // hlx:21
-    kernel::error_json(&format!("usage: {why}"))
-    // hlx:22
-}
+pub(crate) mod feedback;
+// hlx:21
+pub(crate) mod mcp;
+// hlx:22
+pub use kernel::{evaluate, Mode};
 // hlx:23
-fn read_input(path: &str) -> Result<Vec<u8>, String> {
-    // hlx:24
-    read_input_capped(path, json::MAX_BYTES)
-    // hlx:25
-}
-// hlx:26
-fn read_input_capped(path: &str, max: usize) -> Result<Vec<u8>, String> {
+use std::io::Read;
+// hlx:24
+const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|refine|export-boundary|integrity|dependencies --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import explicitly handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
+// hlx:25
+fn usage_error(why: &str) -> String {
+    // hlx:26
+    kernel::error_json(&format!("usage: {why}"))
     // hlx:27
-    let cap = (max as u64) + 1;
-    // hlx:28
-    let mut buf = Vec::new();
+}
+// hlx:28
+fn read_input(path: &str) -> Result<Vec<u8>, String> {
     // hlx:29
+    read_input_capped(path, json::MAX_BYTES)
+    // hlx:30
+}
+// hlx:31
+fn read_input_capped(path: &str, max: usize) -> Result<Vec<u8>, String> {
+    // hlx:32
+    let cap = (max as u64) + 1;
+    // hlx:33
+    let mut buf = Vec::new();
+    // hlx:34
     let got = if path == "-" {
-        // hlx:30
+        // hlx:35
         std::io::stdin().lock().take(cap).read_to_end(&mut buf)
-    // hlx:31
+    // hlx:36
     } else {
-        // hlx:32
+        // hlx:37
         match std::fs::File::open(path) {
-            // hlx:33
+            // hlx:38
             Ok(f) => f.take(cap).read_to_end(&mut buf),
-            // hlx:34
+            // hlx:39
             Err(e) => return Err(format!("input_io: cannot open input ({})", e.kind())),
-            // hlx:35
+            // hlx:40
         }
-        // hlx:36
-    };
-    // hlx:37
-    if let Err(e) = got {
-        // hlx:38
-        return Err(format!("input_io: cannot read input ({})", e.kind()));
-        // hlx:39
-    }
-    // hlx:40
-    if buf.len() > max {
         // hlx:41
+    };
+    // hlx:42
+    if let Err(e) = got {
+        // hlx:43
+        return Err(format!("input_io: cannot read input ({})", e.kind()));
+        // hlx:44
+    }
+    // hlx:45
+    if buf.len() > max {
+        // hlx:46
         return Err(if max == json::MAX_BYTES {
             "input_too_large: more than 1 MiB".to_string()
         } else {
             "input_too_large: replay envelope exceeds 1 MiB plus 4096 bytes".to_string()
         });
-        // hlx:42
+        // hlx:47
     }
-    // hlx:43
+    // hlx:48
     Ok(buf)
-    // hlx:44
+    // hlx:49
 }
-// hlx:45
+// hlx:50
 /// Runs the subcommand and returns the process exit code. Output goes to stdout only, as one JSON object.
-// hlx:46
+// hlx:51
 pub fn cli(args: &[String]) -> i32 {
-    // hlx:47
+    // hlx:52
+    if args.first().map(String::as_str) == Some("pack") {
+        // hlx:53
+        return match pack::cli(&args[1..]) {
+            Ok(s) => {
+                println!("{s}");
+                0
+            }
+            Err(e) => fail(&kernel::error_json(&e)),
+        };
+        // hlx:54
+    }
+    // hlx:55
     if args.first().map(String::as_str) == Some("attach") {
-        // hlx:48
+        // hlx:56
         return match feedback::attach_cli(&args[1..]) {
             Ok(s) => {
                 println!("{s}");
@@ -155,11 +177,11 @@ pub fn cli(args: &[String]) -> i32 {
             }
             Err(e) => fail(&kernel::error_json(&e)),
         };
-        // hlx:49
+        // hlx:57
     }
-    // hlx:50
+    // hlx:58
     if args.first().map(String::as_str) == Some("detach") {
-        // hlx:51
+        // hlx:59
         return match feedback::detach_cli(&args[1..]) {
             Ok(s) => {
                 println!("{s}");
@@ -167,161 +189,185 @@ pub fn cli(args: &[String]) -> i32 {
             }
             Err(e) => fail(&kernel::error_json(&e)),
         };
-        // hlx:52
+        // hlx:60
     }
-    // hlx:53
+    // hlx:61
     // Observation requires an explicit --root grant.
-    // hlx:54
+    // hlx:62
     if args.first().map(String::as_str) == Some("observe") {
-        // hlx:55
+        // hlx:63
         return observe::cli(&args[1..]);
-        // hlx:56
+        // hlx:64
     }
-    // hlx:57
+    // hlx:65
     let is_help = |a: &String| a == "--help" || a == "-h";
-    // hlx:58
+    // hlx:66
     let sub_ok = |a: &String| {
         matches!(
             a.as_str(),
-            "validate" | "run" | "explain" | "receipt" | "replay" | "compose"
+            "validate"
+                | "run"
+                | "explain"
+                | "receipt"
+                | "replay"
+                | "compose"
+                | "refine"
+                | "export-boundary"
+                | "integrity"
+                | "dependencies"
         )
     };
-    // hlx:59
+    // hlx:67
     if (args.len() == 1 && is_help(&args[0]))
         || (args.len() == 2 && sub_ok(&args[0]) && is_help(&args[1]))
     {
-        // hlx:60
-        println!("{USAGE}");
-        // hlx:61
-        return 0;
-        // hlx:62
-    }
-    // hlx:63
-    let mode = match args.first().map(String::as_str) {
-        // hlx:64
-        Some("validate") => Mode::Validate,
-        // hlx:65
-        Some("run") => Mode::Run,
-        // hlx:66
-        Some("explain") => Mode::Explain,
-        // hlx:67
-        Some("receipt") | Some("replay") | Some("compose") => Mode::Run,
         // hlx:68
+        println!("{USAGE}");
+        // hlx:69
+        return 0;
+        // hlx:70
+    }
+    // hlx:71
+    let mode = match args.first().map(String::as_str) {
+        // hlx:72
+        Some("validate") => Mode::Validate,
+        // hlx:73
+        Some("run") => Mode::Run,
+        // hlx:74
+        Some("explain") => Mode::Explain,
+        // hlx:75
+        Some("receipt")
+        | Some("replay")
+        | Some("compose")
+        | Some("refine")
+        | Some("export-boundary")
+        | Some("integrity")
+        | Some("dependencies") => Mode::Run,
+        // hlx:76
         Some(other) if other.starts_with('-') => {
             return fail(&usage_error("expected validate, run or explain first"))
         }
-        // hlx:69
+        // hlx:77
         Some(_) => {
             return fail(&usage_error(
                 "unknown subcommand; expected validate, run or explain",
             ))
         }
-        // hlx:70
+        // hlx:78
         None => {
             return fail(&usage_error(
                 "missing subcommand; expected validate, run or explain",
             ))
-        } // hlx:71
-    };
-    // hlx:72
-    let mut input: Option<String> = None;
-    // hlx:73
-    let mut i = 1;
-    // hlx:74
-    while i < args.len() {
-        // hlx:75
-        let a = &args[i];
-        // hlx:76
-        let value = if a == "--input" {
-            // hlx:77
-            i += 1;
-            // hlx:78
-            match args.get(i) {
-                // hlx:79
-                Some(v) if v == "-" || !v.starts_with("--") => v.clone(),
-                // hlx:80
-                _ => return fail(&usage_error("--input needs a file path or -")),
-                // hlx:81
-            }
-        // hlx:82
-        } else if let Some(v) = a.strip_prefix("--input=") {
-            // hlx:83
-            v.to_string()
-        // hlx:84
-        } else if a.starts_with('-') && a != "-" {
-            // hlx:85
-            return fail(&usage_error("unknown option (only --input is accepted; --help is only accepted as `check --help` or `check SUBCOMMAND --help`)"));
-        // hlx:86
-        } else {
-            // hlx:87
-            return fail(&usage_error("unexpected positional argument"));
-            // hlx:88
-        };
-        // hlx:89
-        if input.is_some() {
-            // hlx:90
-            return fail(&usage_error("--input given more than once"));
-            // hlx:91
         }
-        // hlx:92
-        input = Some(value);
-        // hlx:93
-        i += 1;
-        // hlx:94
-    }
-    // hlx:95
-    let path = match input {
-        // hlx:96
-        Some(p) if !p.is_empty() => p,
-        // hlx:97
-        _ => return fail(&usage_error("--input FILE|- is required")),
-        // hlx:98
+        // hlx:79
     };
-    // hlx:99
+    // hlx:80
+    let mut input: Option<String> = None;
+    // hlx:81
+    let mut i = 1;
+    // hlx:82
+    while i < args.len() {
+        // hlx:83
+        let a = &args[i];
+        // hlx:84
+        let value = if a == "--input" {
+            // hlx:85
+            i += 1;
+            // hlx:86
+            match args.get(i) {
+                // hlx:87
+                Some(v) if v == "-" || !v.starts_with("--") => v.clone(),
+                // hlx:88
+                _ => return fail(&usage_error("--input needs a file path or -")),
+                // hlx:89
+            }
+        // hlx:90
+        } else if let Some(v) = a.strip_prefix("--input=") {
+            // hlx:91
+            v.to_string()
+        // hlx:92
+        } else if a.starts_with('-') && a != "-" {
+            // hlx:93
+            return fail(&usage_error("unknown option (only --input is accepted; --help is only accepted as `check --help` or `check SUBCOMMAND --help`)"));
+        // hlx:94
+        } else {
+            // hlx:95
+            return fail(&usage_error("unexpected positional argument"));
+            // hlx:96
+        };
+        // hlx:97
+        if input.is_some() {
+            // hlx:98
+            return fail(&usage_error("--input given more than once"));
+            // hlx:99
+        }
+        // hlx:100
+        input = Some(value);
+        // hlx:101
+        i += 1;
+        // hlx:102
+    }
+    // hlx:103
+    let path = match input {
+        // hlx:104
+        Some(p) if !p.is_empty() => p,
+        // hlx:105
+        _ => return fail(&usage_error("--input FILE|- is required")),
+        // hlx:106
+    };
+    // hlx:107
     let max = if args[0] == "replay" {
         json::MAX_BYTES + json::REPLAY_EXTRA_BYTES
     } else {
         json::MAX_BYTES
     };
-    // hlx:100
+    // hlx:108
     let bytes = match read_input_capped(&path, max) {
-        // hlx:101
-        Ok(b) => b,
-        // hlx:102
-        Err(e) => return fail(&kernel::error_json(&e)),
-        // hlx:103
-    };
-    // hlx:104
-    let (out, is_error) = match args[0].as_str() {
-        // hlx:105
-        "receipt" => receipt::create(&bytes),
-        // hlx:106
-        "replay" => receipt::replay(&bytes),
-        // hlx:107
-        "compose" => compose::compose(&bytes),
-        // hlx:108
-        _ => evaluate(mode, &bytes),
         // hlx:109
+        Ok(b) => b,
+        // hlx:110
+        Err(e) => return fail(&kernel::error_json(&e)),
+        // hlx:111
     };
-    // hlx:110
-    println!("{out}");
-    // hlx:111
-    if is_error {
-        // hlx:112
-        2
-    // hlx:113
-    } else {
+    // hlx:112
+    let (out, is_error) = match args[0].as_str() {
+        // hlx:113
+        "receipt" => receipt::create(&bytes),
         // hlx:114
-        0
+        "replay" => receipt::replay(&bytes),
         // hlx:115
+        "compose" => compose::compose(&bytes),
+        // hlx:116
+        "dependencies" => dependencies::evaluate(&bytes),
+        // hlx:117
+        "refine" => refine::evaluate(&bytes),
+        // hlx:118
+        "export-boundary" => export_boundary::evaluate(&bytes),
+        // hlx:119
+        "integrity" => integrity::evaluate(&bytes),
+        // hlx:120
+        _ => evaluate(mode, &bytes),
+        // hlx:121
+    };
+    // hlx:122
+    println!("{out}");
+    // hlx:123
+    if is_error {
+        // hlx:124
+        2
+    // hlx:125
+    } else {
+        // hlx:126
+        0
+        // hlx:127
     }
-    // hlx:116
+    // hlx:128
 }
-// hlx:117
+// hlx:129
 fn fail(json: &str) -> i32 {
-    // hlx:118
+    // hlx:130
     println!("{json}");
-    // hlx:119
+    // hlx:131
     2
-    // hlx:120
+    // hlx:132
 }

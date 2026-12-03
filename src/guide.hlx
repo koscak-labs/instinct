@@ -28,11 +28,13 @@ TTT # end
 
 AAA # fn live(path: &PathBuf, q: &str, scope: &eligibility::Scope) -> Result<Vec<Json>, String>
 AAC # let matches = recall_methods(path,q,3,scope)?
-TAC # Ok(matches.iter().map(|d| obj(vec![
+TAC # Ok(matches.iter().map(|d| { let mut card=vec![
 TAC # ("id",txt(&d.id)),("when",txt(&d.when)),("method",txt(&d.how)),("observed",txt(&d.found)),
 TAC # ("evidence",txt(&d.evidence)),("exception",txt(&d.reconsider)),("proven",Json::Bool(d.proven_in_use())),
 TAC # ("scope",obj(vec![("project",txt(&d.meta.project)),("persona",txt(&d.meta.persona)),("machine",txt(&d.meta.machine)),("harness",txt(&d.meta.harness)),("harness_version",txt(&d.meta.version))])),
-TAC # ("hits",Json::Num(d.hits.into())),("misses",Json::Num(d.misses.into()))])).collect())
+TAC # ("hits",Json::Num(d.hits.into())),("misses",Json::Num(d.misses.into()))];
+TAC # if let Some(book)=d.casebook.as_ref().filter(|_|d.standing.is_none()) {card.push(("case_check",txt(&book.first_guidance())));}
+TAC # obj(card) }).collect())
 TTT # end
 
 AAA # fn sample_cards(case: &Json, changed: bool) -> Vec<Json>
@@ -138,7 +140,7 @@ AAC # status="no_lesson"
 TTT # end
 TAC # match mode {
 TAC # "start" => if let Some(c)=first {
-TAC # lines.push(field(c,"method").into()); facts.push(("choice",c.clone()));
+TAC # lines.push(c.get("case_check").and_then(Json::as_str).unwrap_or(field(c,"method")).into()); facts.push(("choice",c.clone()));
 TAC # if c.get("proven")!=Some(&Json::Bool(true)){lines.push("Try this as a candidate and check the result.".into());}
 TAC # } else {lines.push("Start with the smallest observable result the user needs.".into());},
 TAC # "options" => {
@@ -168,6 +170,7 @@ TAC # } else {
 TAC # status=if first.is_some(){"hypothesis"}else{"no_source_lesson"};
 TAC # if let Some(c)=first {facts.push(("source_lesson",c.clone()));lines.push(format!("Test whether this move transfers: {}",field(c,"method")));}
 TAC # else {lines.push("Find a source case with an observed outcome before proposing a transfer.".into());}
+TAC # if let Some(check)=first.and_then(|c|c.get("case_check")).and_then(Json::as_str){lines.push(check.into());}
 TAC # lines.push(format!("Target task: {changed}")); if input("prediction").is_none(){lines.push("Name a prediction that could turn out wrong.".into());}
 TAC # if let Some(test)=input("test") {facts.push(("test",txt(test)));lines.push(format!("Test: {test}"));}
 TAC # if let Some(prediction)=input("prediction") {facts.push(("prediction",txt(prediction)));lines.push(format!("Prediction: {prediction}"));}

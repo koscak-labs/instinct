@@ -62,6 +62,15 @@ AAC # let mut prev = ' '
 AAC # let mut it = command.chars()
 CAA # while let Some(c) = it.next()
 CAA # if quote == ' ' && matches!(c, ';' | '|' | '&' | '(' | ')' | '\n')
+# A lone `&` (not `&&`, `>&`, `&>` or `|&`) sends the segment to the background: its words end with `__bg__`, and `__subbg__` too when a `)` follows, as in `(cmd &)`.
+CAA # if c == '&' && prev != '&' && prev != '>' && prev != '|' && !matches!(it.as_str().chars().next(), Some('&' | '>'))
+AAC # raw.push_str(" __bg__")
+AAC # bare.push_str(" __bg__")
+CAA # if it.as_str().trim_start().starts_with(')')
+AAC # raw.push_str(" __subbg__")
+AAC # bare.push_str(" __subbg__")
+TTT # end
+TTT # end
 AAC # segs.push((raw.clone(), bare.clone(), c == '|' && prev != '|' && it.as_str().chars().next() != Some('|')))
 AAC # raw.clear()
 AAC # bare.clear()
@@ -99,7 +108,7 @@ AAC # let w = words(&segs[i].0)
 CAA # if w.is_empty()
 GAG # continue
 TTT # end
-CAA # if read_only(&w) && !(segs[i].2 && segs.get(i + 1).is_some_and(|s| runs_input(&words(&s.0))))
+CAA # if read_only(&w) && !w.iter().any(|x| x == "__bg__") && !(segs[i].2 && segs.get(i + 1).is_some_and(|s| runs_input(&words(&s.0))))
 AAC # let b = words(&segs[i].1)
 AGA # for j in 0..b.len()
 CAA # if b[j] == ">" || b[j] == ">>"
