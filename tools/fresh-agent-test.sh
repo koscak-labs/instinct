@@ -55,7 +55,8 @@ for n in $(seq 1 "$runs"); do
 
   # post-checks, in the agent's environment (its HOME, the PATH an interactive shell there would have)
   check_path="$h/.local/bin:$h/.cargo/bin:$base_path"
-  chk() { env -i HOME="$h" PATH="$check_path" LANG=C.UTF-8 "$@"; }
+  # doctor reads project-scope settings from the working folder, so run the checks where the agent worked (its project)
+  chk() { ( cd "$proj" && env -i HOME="$h" PATH="$check_path" LANG=C.UTF-8 "$@" ); }
   found=$(chk sh -c 'command -v instinct' 2>/dev/null || true)
   version="none"; route="none"; hooks=no; mcp=no; fired=no
   if [ -n "$found" ]; then
