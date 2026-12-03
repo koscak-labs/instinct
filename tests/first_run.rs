@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const PACK: usize = 40;
+const PACK: usize = 43;
 const RM_RF: &str = "rm -rf \"$BUILD_DIR\"/*";
 
 fn bin() -> &'static str {
@@ -291,7 +291,7 @@ fn a_missing_store_folder_exits_zero_without_a_panic() {
 fn a_fired_tripwire_says_so_to_the_user_and_keeps_additional_context() {
     let b = Fresh::new("sysmsg");
     assert!(b.guard("ls").status.success()); // seeds; nothing fires
-    let claude = guard_payload(RM_RF);
+    let claude = guard_payload("git reset --hard HEAD~1");
     let codex = claude.replacen(
         '{',
         "{\"session_id\":\"c1\",\"turn_id\":\"t1\",\"model\":\"gpt-5-codex\",\"permission_mode\":\"default\",",

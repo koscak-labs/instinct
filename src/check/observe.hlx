@@ -6,7 +6,7 @@ TAA # // Assumption, not proof: the caller asserts `trusted_quiescent_staging`. 
 TAA # // security boundary; the two-pass compare only catches VISIBLE mutation between passes. A hostile concurrent writer
 TAA # // is outside what this adapter can contain. Symlinks in the root path (every ancestor and the root itself) are rejected, under the same assumption.
 TAA # // Subset and required checks are delegated to the pure kernel (`kernel::evaluate`); there is no second evaluator here.
-TAA # // Not implemented in this increment: grant/root fingerprints, metadata or content digests, receipts, MCP.
+TAA # // Fingerprints bind grant, policy, root and observed metadata only; no file content hashing, authentication or MCP observation.
 TAA # use super::json::{self, J};
 TAA # use super::kernel::{self, Mode};
 TAA # use std::collections::BTreeSet;
@@ -441,7 +441,19 @@ TAA #         limits_json(p.limits),
 TAA #         visited
 TAA #     )
 TAA # }
-TAA # fn observed(p: &Policy, snap: &Snap) -> Result<String, String> {
+TAA # fn identity_hash(domain:&str, pieces:&[&[u8]])->String { let mut bytes=Vec::new();bytes.extend_from_slice(domain.as_bytes());bytes.push(0);for piece in pieces{bytes.extend_from_slice(&(piece.len() as u64).to_le_bytes());bytes.extend_from_slice(piece);}super::digest::hex(&super::digest::sha256(&bytes)) }
+TAA # fn metadata_bytes(meta:&Meta)->Vec<u8>{let mut bytes=Vec::new();bytes.extend_from_slice(&meta.len.to_le_bytes());for x in meta.stamp{bytes.extend_from_slice(&x.to_le_bytes());}bytes.extend_from_slice(&meta.mode.to_le_bytes());bytes}
+TAA # fn evidence_identity(root:&Path,p:&Policy,snap:&Snap)->String {
+TAA # let root_meta=metadata_bytes(&snap.root_before);let root_bytes=root.as_os_str().as_encoded_bytes();
+TAA # let root_hash=identity_hash("instinct.observation-root/v1",&[root_bytes,&root_meta]);
+TAA # let limits=limits_json(p.limits);let mut ordered_scope=p.scope.clone();ordered_scope.sort();let scope=jscope(&ordered_scope);let allowed=jlist(&p.allowed);let required=jlist(&p.required);
+TAA # let grant_hash=identity_hash("instinct.observation-grant/v1",&[root_bytes,limits.as_bytes(),b"reject-symlinks",b"trusted-quiescent-staging"]);
+TAA # let policy_hash=identity_hash("instinct.observation-policy/v1",&[allowed.as_bytes(),required.as_bytes(),scope.as_bytes(),limits.as_bytes()]);
+TAA # let mut inventory=Vec::new();for entry in &snap.ents{inventory.extend_from_slice(&(entry.path.len() as u64).to_le_bytes());inventory.extend_from_slice(entry.path.as_bytes());inventory.push(entry.dir as u8);inventory.extend_from_slice(&metadata_bytes(&entry.meta));}
+TAA # let metadata_hash=identity_hash("instinct.observation-metadata/v1",&[&root_meta,&inventory]);
+TAA # format!("{{\"schema\":\"instinct.observation-identity/v1\",\"root_sha256\":\"{root_hash}\",\"grant_sha256\":\"{grant_hash}\",\"policy_sha256\":\"{policy_hash}\",\"metadata_sha256\":\"{metadata_hash}\",\"content_hashed\":false,\"authentication\":\"none\"}}")
+TAA # }
+TAA # fn observed(root:&Path, p: &Policy, snap: &Snap) -> Result<String, String> {
 TAA #     let actual: Vec<String> = snap.ents.iter().map(|e| e.path.clone()).collect();
 TAA #     let scope = jscope(&p.scope);
 TAA #     let mut checks: Vec<String> = Vec::new();
@@ -465,7 +477,8 @@ TAA #         .iter()
 TAA #         .map(|e| format!("{{\"path\":{},\"kind\":\"{}\"}}", jstr(&e.path), if e.dir { "directory" } else { "file" }))
 TAA #         .collect();
 TAA #     Ok(format!(
-TAA #         "{{\"schema\":\"instinct.artifact-observation/v1\",\"adapter\":\"artifact-inventory/v1\",\"validity\":\"observed_snapshot\",\"evidence_origin\":\"adapter_observed\",\"authorization\":\"not_evaluated\",\"reason\":\"inventory_observed_under_caller_assumption\",\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"scope\":{},\"inventory\":[{}],\"checks\":[{}],\"limits\":{},\"visited_entries\":{}}}",
+TAA #         "{{\"schema\":\"instinct.artifact-observation/v1\",\"adapter\":\"artifact-inventory/v1\",\"validity\":\"observed_snapshot\",\"evidence_origin\":\"adapter_observed\",\"authorization\":\"not_evaluated\",\"reason\":\"inventory_observed_under_caller_assumption\",\"identity\":{},\"assumptions\":{{\"trusted_quiescent_staging\":true}},\"scope\":{},\"inventory\":[{}],\"checks\":[{}],\"limits\":{},\"visited_entries\":{}}}",
+TAA #         evidence_identity(root, p, snap),
 TAA #         scope,
 TAA #         inv.join(","),
 TAA #         checks.join(","),
@@ -512,7 +525,7 @@ TAA #     if first != second {
 TAA #         let w = first_difference(&first, &second);
 TAA #         return (incomplete(&p, "changed_during_observation: inventory or metadata differs between passes", Some(&w), first.ents.len()), false);
 TAA #     }
-TAA #     let out = match observed(&p, &first) {
+TAA #     let out = match observed(&root, &p, &first) {
 TAA #         Ok(o) => o,
 TAA #         Err(e) => return (e, true),
 TAA #     };

@@ -26,7 +26,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.8 instinct-cli
 ```
 
 crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version. Check `instinct --version` after any install.
@@ -40,18 +40,20 @@ Pick the route your harness supports. If the user asked you to set Instinct up, 
 | Harness | Command |
 | --- | --- |
 | Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct --scope local && claude plugin install instinct@koscak-labs --scope local && claude plugin install instinct-autorecall@koscak-labs --scope local`. This only affects the current project (it writes `.claude/settings.local.json`); drop `--scope local` to enable it for every project. Tested: a fresh `claude -p` in that project ran the guard and showed the tripwire. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
+| Claude Code, one command | `instinct connect claude` runs the three plugin commands above at project (`local`) scope and prints each one; `--user` makes it every project. With no `claude` CLI on PATH it writes the hooks to `./.claude/settings.local.json` and prints the MCP add command |
 | Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
-| Codex plugin (tripwires, skill, MCP) | `codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs && codex plugin add instinct-autorecall@koscak-labs`, then `instinct codex-trust`. Codex skips a hook it has not trusted, with no message, so the last step is required: `instinct codex-trust` asks Codex to trust the `instinct guard` and `instinct prompt` hooks and checks that it took. If you cannot run it, approve the hooks once with `/hooks` inside Codex. Tested with Codex 0.172.0: the warning reached the model before a risky shell command |
+| Codex plugin (tripwires, skill, MCP) | `codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs && codex plugin add instinct-autorecall@koscak-labs`, then `instinct codex-trust`. Codex skips a hook it has not trusted, with no message, so the last step is required: `instinct codex-trust` asks Codex to trust the `instinct guard` and `instinct prompt` hooks and checks that it took. If you cannot run it, approve the hooks once with `/hooks` inside Codex. Without the plugin: `instinct connect codex --trust` writes the hooks into `hooks.json` and trusts only those two (use `--trust` when the user asked you to set Instinct up). Tested with Codex 0.172.0: the warning reached the model before a risky shell command |
 | Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires; use the plugin above for those |
-| Gemini CLI extension | `gemini extensions install https://github.com/koscak-labs/instinct` |
-| Cursor, VS Code, any MCP client | register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
-| Windsurf | add the `mcpServers` JSON to `~/.codeium/windsurf/mcp_config.json` or `~/.config/devin/mcp_config.json` (Cascade: Open MCP config file) |
+| Gemini CLI extension | `instinct connect gemini` (runs `gemini extensions install https://github.com/koscak-labs/instinct` when the gemini CLI exists, otherwise merges into `~/.gemini/settings.json`). By hand: `gemini extensions install https://github.com/koscak-labs/instinct` |
+| Cursor | `instinct connect cursor` (project `.cursor/mcp.json`; `--user` for `~/.cursor/mcp.json`). By hand: register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
+| VS Code (Copilot) | `instinct connect vscode` (project `.vscode/mcp.json`, `servers` key). By hand: register a stdio server named `instinct` with command `instinct` and args `["mcp"]`; any other MCP client takes the same entry |
+| Windsurf | `instinct connect windsurf` (`~/.codeium/windsurf/mcp_config.json`). By hand: add the `mcpServers` JSON to that file or `~/.config/devin/mcp_config.json` (Cascade: Open MCP config file) |
 | Warp | add the `mcpServers` JSON to `~/.warp/.mcp.json` |
 | Crush | add `mcp add instinct --command instinct --args mcp` to `~/.config/crush/crushrc` |
 | 70+ other agents, skill only | `npx skills add koscak-labs/instinct --skill instinct` |
 | Any agent with a shell | paste the block from [docs/connect.md](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into AGENTS.md |
 
-The Cursor and VS Code one-click buttons are in the README Install section. Config files for other MCP clients are in [docs/connect.md](docs/connect.md).
+`instinct connect cursor|vscode|gemini|windsurf` merges the entry into the existing config without touching other servers, copies the old file to `<file>.bak-instinct`, changes nothing on a second run, and prints exactly what it changed. `--dry-run` prints the same and writes nothing. A config with comments or trailing commas is left alone with a message. The Cursor and VS Code one-click buttons are in the README Install section. Config files for other MCP clients are in [docs/connect.md](docs/connect.md).
 
 Custom commands for Codex and Gemini CLI are in `integrations/codex/prompts/` and `integrations/gemini/commands/`. Setup is in [docs/spells.md](docs/spells.md).
 

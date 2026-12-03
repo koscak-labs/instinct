@@ -228,305 +228,326 @@ pub fn command_words(command: &str) -> Vec<String> {
     while let Some(c) = it.next() {
         // hlx:64
         if quote == ' ' && matches!(c, ';' | '|' | '&' | '(' | ')' | '\n') {
-            // hlx:65
+            // hlx:66
+            if c == '&'
+                && prev != '&'
+                && prev != '>'
+                && prev != '|'
+                && !matches!(it.as_str().chars().next(), Some('&' | '>'))
+            {
+                // hlx:67
+                raw.push_str(" __bg__");
+                // hlx:68
+                bare.push_str(" __bg__");
+                // hlx:69
+                if it.as_str().trim_start().starts_with(')') {
+                    // hlx:70
+                    raw.push_str(" __subbg__");
+                    // hlx:71
+                    bare.push_str(" __subbg__");
+                    // hlx:72
+                }
+                // hlx:73
+            }
+            // hlx:74
             segs.push((
                 raw.clone(),
                 bare.clone(),
                 c == '|' && prev != '|' && it.as_str().chars().next() != Some('|'),
             ));
-            // hlx:66
-            raw.clear();
-            // hlx:67
-            bare.clear();
-            // hlx:68
-            prev = c;
-            // hlx:69
-            continue;
-            // hlx:70
-        }
-        // hlx:71
-        prev = c;
-        // hlx:72
-        if c == '\\' && quote != '\'' {
-            // hlx:73
-            raw.push(c);
-            // hlx:74
-            bare.push(c);
             // hlx:75
-            if let Some(n) = it.next() {
-                // hlx:76
-                raw.push(n);
-                // hlx:77
-                bare.push(n);
-                // hlx:78
-            }
-            // hlx:79
+            raw.clear();
+            // hlx:76
+            bare.clear();
+            // hlx:77
+            prev = c;
+            // hlx:78
             continue;
-            // hlx:80
+            // hlx:79
         }
+        // hlx:80
+        prev = c;
         // hlx:81
-        if quote != ' ' {
+        if c == '\\' && quote != '\'' {
             // hlx:82
             raw.push(c);
             // hlx:83
-            bare.push(if c == '>' { '_' } else { c });
+            bare.push(c);
             // hlx:84
-            if c == quote {
+            if let Some(n) = it.next() {
                 // hlx:85
-                quote = ' ';
+                raw.push(n);
                 // hlx:86
+                bare.push(n);
+                // hlx:87
             }
-            // hlx:87
-            continue;
             // hlx:88
-        }
-        // hlx:89
-        if c == '"' || c == '\'' || c == '`' {
-            // hlx:90
-            quote = c;
-            // hlx:91
-        }
-        // hlx:92
-        raw.push(c);
-        // hlx:93
-        bare.push(c);
-        // hlx:94
-    }
-    // hlx:95
-    segs.push((raw, bare, false));
-    // hlx:96
-    let mut out: Vec<String> = Vec::new();
-    // hlx:97
-    for i in 0..segs.len() {
-        // hlx:98
-        let w = words(&segs[i].0);
-        // hlx:99
-        if w.is_empty() {
-            // hlx:100
             continue;
-            // hlx:101
+            // hlx:89
         }
+        // hlx:90
+        if quote != ' ' {
+            // hlx:91
+            raw.push(c);
+            // hlx:92
+            bare.push(if c == '>' { '_' } else { c });
+            // hlx:93
+            if c == quote {
+                // hlx:94
+                quote = ' ';
+                // hlx:95
+            }
+            // hlx:96
+            continue;
+            // hlx:97
+        }
+        // hlx:98
+        if c == '"' || c == '\'' || c == '`' {
+            // hlx:99
+            quote = c;
+            // hlx:100
+        }
+        // hlx:101
+        raw.push(c);
         // hlx:102
+        bare.push(c);
+        // hlx:103
+    }
+    // hlx:104
+    segs.push((raw, bare, false));
+    // hlx:105
+    let mut out: Vec<String> = Vec::new();
+    // hlx:106
+    for i in 0..segs.len() {
+        // hlx:107
+        let w = words(&segs[i].0);
+        // hlx:108
+        if w.is_empty() {
+            // hlx:109
+            continue;
+            // hlx:110
+        }
+        // hlx:111
         if read_only(&w)
+            && !w.iter().any(|x| x == "__bg__")
             && !(segs[i].2 && segs.get(i + 1).is_some_and(|s| runs_input(&words(&s.0))))
         {
-            // hlx:103
-            let b = words(&segs[i].1);
-            // hlx:104
-            for j in 0..b.len() {
-                // hlx:105
-                if b[j] == ">" || b[j] == ">>" {
-                    // hlx:106
-                    out.push(b[j].clone());
-                    // hlx:107
-                    if let Some(t) = b.get(j + 1) {
-                        // hlx:108
-                        out.push(t.clone());
-                        // hlx:109
-                    }
-                    // hlx:110
-                }
-                // hlx:111
-            }
             // hlx:112
-            continue;
+            let b = words(&segs[i].1);
             // hlx:113
+            for j in 0..b.len() {
+                // hlx:114
+                if b[j] == ">" || b[j] == ">>" {
+                    // hlx:115
+                    out.push(b[j].clone());
+                    // hlx:116
+                    if let Some(t) = b.get(j + 1) {
+                        // hlx:117
+                        out.push(t.clone());
+                        // hlx:118
+                    }
+                    // hlx:119
+                }
+                // hlx:120
+            }
+            // hlx:121
+            continue;
+            // hlx:122
         }
-        // hlx:114
+        // hlx:123
         out.extend(w);
-        // hlx:115
-    }
-    // hlx:116
-    out
-    // hlx:117
-}
-// hlx:120
-fn alt_hits(pat: &str, word: &str) -> bool {
-    // hlx:121
-    let w = word.trim_end_matches(['/', '\\']).to_lowercase();
-    // hlx:122
-    let p = pat.to_lowercase();
-    // hlx:123
-    if let Some(sub) = p.strip_prefix('*') {
         // hlx:124
-        return !sub.is_empty() && word.to_lowercase().contains(sub);
-        // hlx:125
     }
+    // hlx:125
+    out
     // hlx:126
-    if let Some(head) = p.strip_suffix('+') {
-        // hlx:127
-        if let Some(rest) = w.strip_prefix(head) {
-            // hlx:128
-            let seg = rest.split(['/', '\\']).next().unwrap_or("");
-            // hlx:129
-            return !rest.is_empty() && !seg.contains(['*', '?', '[']) && !rest.contains('$');
-            // hlx:130
-        }
-        // hlx:131
-        return false;
-        // hlx:132
-    }
-    // hlx:133
-    if let Some((head, rest)) = p.split_once('^') {
+}
+// hlx:129
+fn alt_hits(pat: &str, word: &str) -> bool {
+    // hlx:130
+    let w = word.trim_end_matches(['/', '\\']).to_lowercase();
+    // hlx:131
+    let p = pat.to_lowercase();
+    // hlx:132
+    if let Some(sub) = p.strip_prefix('*') {
+        // hlx:133
+        return !sub.is_empty() && word.to_lowercase().contains(sub);
         // hlx:134
-        return w.starts_with(head) && [head, rest].concat().starts_with(w.as_str());
-        // hlx:135
     }
-    // hlx:136
-    if let Some((a, b)) = p.split_once('?') {
-        // hlx:137
-        if w.len() <= a.len() + b.len() || !w.starts_with(a) || !w.ends_with(b) {
+    // hlx:135
+    if let Some(head) = p.strip_suffix('+') {
+        // hlx:136
+        if let Some(rest) = w.strip_prefix(head) {
+            // hlx:137
+            let seg = rest.split(['/', '\\']).next().unwrap_or("");
             // hlx:138
-            return false;
+            return !rest.is_empty() && !seg.contains(['*', '?', '[']) && !rest.contains('$');
             // hlx:139
         }
         // hlx:140
-        let mid = &w[a.len()..w.len() - b.len()];
+        return false;
         // hlx:141
-        return !mid.contains(['/', '\\', '*']);
-        // hlx:142
     }
-    // hlx:143
-    w == p
-    // hlx:144
-}
-// hlx:147
-fn token_hits(tok: &str, word: &str) -> bool {
-    // hlx:148
-    if let Some(p) = tok.strip_prefix('=') {
+    // hlx:142
+    if let Some((head, rest)) = p.split_once('^') {
+        // hlx:143
+        return w.starts_with(head) && [head, rest].concat().starts_with(w.as_str());
+        // hlx:144
+    }
+    // hlx:145
+    if let Some((a, b)) = p.split_once('?') {
+        // hlx:146
+        if w.len() <= a.len() + b.len() || !w.starts_with(a) || !w.ends_with(b) {
+            // hlx:147
+            return false;
+            // hlx:148
+        }
         // hlx:149
+        let mid = &w[a.len()..w.len() - b.len()];
+        // hlx:150
+        return !mid.contains(['/', '\\', '*']);
+        // hlx:151
+    }
+    // hlx:152
+    w == p
+    // hlx:153
+}
+// hlx:156
+fn token_hits(tok: &str, word: &str) -> bool {
+    // hlx:157
+    if let Some(p) = tok.strip_prefix('=') {
+        // hlx:158
         return p.split('|').all(|a| {
             a.strip_prefix('!')
                 .is_none_or(|n| n.is_empty() || !alt_hits(n, word))
         }) && p
             .split('|')
             .any(|a| !a.is_empty() && !a.starts_with('!') && alt_hits(a, word));
-        // hlx:150
+        // hlx:159
     }
-    // hlx:151
+    // hlx:160
     match tok.strip_prefix('*') {
-        // hlx:152
+        // hlx:161
         Some("") => word == "*",
-        // hlx:153
+        // hlx:162
         Some(sub) => {
             word.contains(sub)
                 || (!sub.starts_with('-') && word.to_lowercase().contains(&sub.to_lowercase()))
         }
-        // hlx:154
+        // hlx:163
         None => {
             word == tok
                 || (tok.chars().all(|c| c.is_ascii_alphabetic()) && word.eq_ignore_ascii_case(tok))
-        }
-        // hlx:155
+        } // hlx:164
     }
-    // hlx:156
+    // hlx:165
 }
-// hlx:159
+// hlx:168
 pub fn spec_matches(spec: &str, words: &[String]) -> Option<usize> {
-    // hlx:160
+    // hlx:169
     let mut at = 0;
-    // hlx:161
+    // hlx:170
     let mut positive = 0;
-    // hlx:162
+    // hlx:171
     let mut gap: Vec<&str> = Vec::new();
-    // hlx:163
+    // hlx:172
     for tok in spec.split_whitespace() {
-        // hlx:164
+        // hlx:173
         if let Some(g) = tok.strip_prefix('<') {
-            // hlx:165
+            // hlx:174
             gap.push(g);
-            // hlx:166
+            // hlx:175
             continue;
-            // hlx:167
+            // hlx:176
         }
-        // hlx:168
+        // hlx:177
         if let Some(neg) = tok.strip_prefix('!') {
-            // hlx:169
+            // hlx:178
             if words.iter().any(|w| token_hits(neg, w)) {
-                // hlx:170
+                // hlx:179
                 return None;
-                // hlx:171
+                // hlx:180
             }
-            // hlx:172
+            // hlx:181
             continue;
-            // hlx:173
+            // hlx:182
         }
-        // hlx:174
+        // hlx:183
         let found = words.iter().skip(at).position(|w| token_hits(tok, w))?;
-        // hlx:175
+        // hlx:184
         if words[at..at + found]
             .iter()
             .any(|w| gap.iter().any(|g| token_hits(g, w)))
         {
-            // hlx:176
+            // hlx:185
             return None;
-            // hlx:177
+            // hlx:186
         }
-        // hlx:178
+        // hlx:187
         gap.clear();
-        // hlx:179
+        // hlx:188
         at += found + 1;
-        // hlx:180
+        // hlx:189
         positive += 1;
-        // hlx:181
+        // hlx:190
     }
-    // hlx:182
+    // hlx:191
     (positive > 0).then_some(positive)
-    // hlx:183
+    // hlx:192
 }
-// hlx:186
+// hlx:195
 fn tag_spec(tag: &str) -> Option<&str> {
-    // hlx:187
+    // hlx:196
     tag.get(..4)
         .filter(|p| p.eq_ignore_ascii_case("cmd:"))
         .map(|_| &tag[4..])
-    // hlx:188
+    // hlx:197
 }
-// hlx:191
+// hlx:200
 pub fn has_cmd(tags: &str) -> bool {
-    // hlx:192
+    // hlx:201
     tags.split(';')
         .any(|t| t.trim().to_lowercase().starts_with("cmd:"))
-    // hlx:193
+    // hlx:202
 }
-// hlx:196
+// hlx:205
 pub fn cmd_specs(tags: &str) -> Vec<String> {
-    // hlx:197
+    // hlx:206
     let mut v: Vec<String> = tags
         .split(';')
         .map(str::trim)
         .filter(|t| t.to_lowercase().starts_with("cmd:"))
         .map(str::to_owned)
         .collect();
-    // hlx:198
+    // hlx:207
     v.sort();
-    // hlx:199
+    // hlx:208
     v
-    // hlx:200
+    // hlx:209
 }
-// hlx:203
+// hlx:212
 pub fn best_match(tags: &str, words: &[String]) -> Option<usize> {
-    // hlx:204
+    // hlx:213
     let mut best: Option<usize> = None;
-    // hlx:205
+    // hlx:214
     for t in tags.split(';') {
-        // hlx:206
+        // hlx:215
         let Some(spec) = tag_spec(t.trim()) else {
             continue;
         };
-        // hlx:207
+        // hlx:216
         if let Some(n) = spec_matches(spec, words) {
-            // hlx:208
+            // hlx:217
             if best.is_none_or(|b| n > b) {
-                // hlx:209
+                // hlx:218
                 best = Some(n);
-                // hlx:210
+                // hlx:219
             }
-            // hlx:211
+            // hlx:220
         }
-        // hlx:212
+        // hlx:221
     }
-    // hlx:213
+    // hlx:222
     best
-    // hlx:214
+    // hlx:223
 }

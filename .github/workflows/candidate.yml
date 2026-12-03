@@ -37,6 +37,35 @@ jobs:
         env:
           RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked --offline --target x86_64-unknown-linux-gnu --bin instinct
+      - name: Check signal scorer controls
+        run: |
+          rustc --edition 2021 bench/capability/signal_gate.rs -o "$RUNNER_TEMP/signal-gate"
+          "$RUNNER_TEMP/signal-gate" --self-test
+      - name: Compare retrieval signal and noise against PR base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CARGO_BUILD_JOBS: '1'
+        run: |
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git fetch --no-tags origin "$BASE_SHA"
+          git worktree add --detach "$RUNNER_TEMP/signal-base" "$BASE_SHA"
+          # Once adopted, fixture changes require a separate reviewed baseline update.
+          if [ -f "$RUNNER_TEMP/signal-base/bench/signal-fixtures.json" ]; then
+            cmp "$RUNNER_TEMP/signal-base/bench/signal-fixtures.json" bench/signal-fixtures.json
+          fi
+          cargo build --manifest-path "$RUNNER_TEMP/signal-base/Cargo.toml" --locked --offline --bin instinct --target-dir "$RUNNER_TEMP/signal-base-build"
+          "$RUNNER_TEMP/signal-gate" "$RUNNER_TEMP/signal-base-build/debug/instinct" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct" "$PWD/bench/signal-fixtures.json" "$RUNNER_TEMP/signal-report"
+      - name: Preserve signal gate evidence
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signal-gate-evidence
+          path: |
+            ${{ runner.temp }}/signal-report/report.json
+            ${{ runner.temp }}/signal-report/*-rows.json
+            ${{ runner.temp }}/signal-report/ERROR.json
+          if-no-files-found: warn
       - name: Exercise native Helix DB migration, recovery and resident recall
         run: INSTINCT_TEST_BIN="$PWD/target/x86_64-unknown-linux-gnu/release/instinct" node --test tests/helix-db.test.mjs
       - name: Compile the browser engine from the same source
@@ -52,6 +81,10 @@ jobs:
         run: |
           rustc --edition 2021 bench/capability/rational_oracle.rs -o "$RUNNER_TEMP/rational-oracle"
           "$RUNNER_TEMP/rational-oracle" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
+      - name: Compare directed reachability against independent transitive closure
+        run: |
+          rustc --edition 2021 bench/capability/graph_oracle.rs -o "$RUNNER_TEMP/graph-oracle"
+          "$RUNNER_TEMP/graph-oracle" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
       - name: Check that the release respects changed briefs
         run: |
           cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"

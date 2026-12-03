@@ -19,9 +19,16 @@ pub enum Format {
 
 pub struct Event {
     pub situation: String,
+    /// The whole payload, for rewriting `tool_input`.
+    pub payload: Json,
+    pub tool: String,
+    /// Codex payloads carry `turn_id`; Codex accepts a rewrite only with auto-approval, so it gets a warning.
+    pub codex: bool,
     pub cwd: Option<String>,
     pub format: Format,
     pub session: Option<String>,
+    /// The Bash command itself, for the retry tripwire.
+    pub bash: Option<String>,
 }
 
 fn first_str<'a>(v: &'a Json, keys: &[&str]) -> Option<&'a str> {
@@ -64,22 +71,114 @@ pub fn parse(input: &str) -> Option<Event> {
         Format::Json
     };
     Some(Event {
+        tool: name.to_string(),
+        codex: event.get("turn_id").is_some(),
+        payload: event.clone(),
         // The tool name becomes one `tool_<name>` word: lesson text never contains it by accident, so
         // it only counts toward a match when a lesson is tagged with it (for example `tool_bash pkill`).
         situation: format!("tool_{} {target}", name.to_lowercase()),
         cwd: event.get("cwd").and_then(Json::as_str).map(str::to_owned),
         format,
         session: first_str(&event, &["session_id", "sessionId"]).and_then(session::clean),
+        bash: (name == "Bash").then(|| target.to_string()),
     })
 }
 
 
-/// A lesson and/or one timing advisory, as one hook reply.
-pub fn render_with(lesson: &str, note: Option<&str>, format: &Format) -> String {
+
+
+/// JSON text of a value (numbers that are whole print without a fraction).
+fn to_json(v: &Json) -> String {
+    match v {
+        Json::Null => "null".into(),
+        Json::Bool(b) => b.to_string(),
+        Json::Num(n) if n.fract() == 0.0 && n.abs() < 1e15 => format!("{}", *n as i64),
+        Json::Num(n) => n.to_string(),
+        Json::Str(s) => format!("\"{}\"", escape_json(s)),
+        Json::Arr(a) => format!("[{}]", a.iter().map(to_json).collect::<Vec<_>>().join(",")),
+        Json::Obj(o) => format!(
+            "{{{}}}",
+            o.iter().map(|(k, v)| format!("\"{}\":{}", escape_json(k), to_json(v))).collect::<Vec<_>>().join(",")
+        ),
+    }
+}
+
+/// Sets `key` on an object, replacing the value or appending the field.
+fn set_field(obj: &mut Json, key: &str, val: Json) {
+    if let Json::Obj(fields) = obj {
+        match fields.iter_mut().find(|(k, _)| k == key) {
+            Some(f) => f.1 = val,
+            None => fields.push((key.to_string(), val)),
+        }
+    }
+}
+
+/// A rewrite for this call: the whole replacement `tool_input`, the notes for the model and the payload with the
+/// change applied (for the timing bookkeeping).
+struct Fixed {
+    tool_input: Option<Json>,
+    payload: Json,
+    notes: Vec<String>,
+}
+
+/// The `fix:` step. Claude Code gets `updatedInput`; Codex only accepts a rewrite together with auto-approval, so
+/// there it stays a warning that names the safe form. `None` when nothing applies or fixes are off.
+fn fix_step(path: &PathBuf, scope: &eligibility::Scope, event: &Event, store_input: &str) -> Option<Fixed> {
+    if !fix::enabled() || event.format != Format::Json || event.tool != "Bash" {
+        return None;
+    }
+    let args = event.payload.get("tool_input")?;
+    let cmd = args.get("command").and_then(Json::as_str)?;
+    let rewritten = fix::rewrite(cmd, &|_| true);
+    let slow = speed::bg_fix_enabled() && speed::slow_foreground(path, store_input);
+    if rewritten.is_none() && !slow {
+        return None;
+    }
+    let on = super::starter::fix_rules_on(path, scope);
+    let rewritten = rewritten.and_then(|_| fix::rewrite(cmd, &|r| on.contains(r)));
+    let background = slow && on.contains("bg-slow") && !event.codex;
+    if rewritten.is_none() && !background {
+        return None;
+    }
+    let mut tool_input = args.clone();
+    let mut notes = Vec::new();
+    if let Some((new, fired)) = &rewritten {
+        let lesson = super::starter::fix_lesson(fired[0].rule);
+        if event.codex {
+            notes.push(format!(
+                "Instinct would rewrite: {} -> {} (lesson {lesson}). Codex accepts a rewrite only with auto-approval, so this is a warning: run the safe form.",
+                cmd.split_whitespace().collect::<Vec<_>>().join(" "),
+                new.split_whitespace().collect::<Vec<_>>().join(" ")
+            ));
+        } else {
+            set_field(&mut tool_input, "command", Json::Str(new.clone()));
+            notes.push(fix::note(cmd, new, fired, &lesson));
+        }
+    }
+    if background {
+        set_field(&mut tool_input, "run_in_background", Json::Bool(true));
+        notes.push(format!(
+            "Instinct ran this call in the background: its class usually takes over {} s in the foreground here (lesson {}). You will be told when it finishes.",
+            speed::SLOW_SECS,
+            super::starter::fix_lesson("bg-slow")
+        ));
+    }
+    if tool_input == *args {
+        return Some(Fixed { tool_input: None, payload: event.payload.clone(), notes });
+    }
+    let mut payload = event.payload.clone();
+    set_field(&mut payload, "tool_input", tool_input.clone());
+    Some(Fixed { tool_input: Some(tool_input), payload, notes })
+}
+
+/// `retry` is the retry tripwire line (`INSTINCT_RETRY=1`); it stands alone or leads the lesson. `note` (the fix and
+/// timing notes) follows the lesson.
+fn render_fixed(lesson: &str, retry: Option<&str>, note: Option<&str>, format: &Format, updated: Option<&Json>) -> String {
     let mut text = if lesson.trim().is_empty() {
-        String::new()
+        retry.unwrap_or("").to_string()
     } else {
-        format!("Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}")
+        let head = retry.map(|n| format!("{n}\n")).unwrap_or_default();
+        format!("{head}Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}")
     };
     if let Some(n) = note {
         if !text.is_empty() {
@@ -95,10 +194,13 @@ pub fn render_with(lesson: &str, note: Option<&str>, format: &Format) -> String 
         text.truncate(end);
     }
     match format {
-        Format::Json => format!(
-            "{{\"hookSpecificOutput\":{{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"{}\"}}}}",
-            escape_json(&text)
-        ),
+        Format::Json => {
+            let upd = updated.map(|u| format!("\"updatedInput\":{},", to_json(u))).unwrap_or_default();
+            format!(
+                "{{\"hookSpecificOutput\":{{\"hookEventName\":\"PreToolUse\",{upd}\"additionalContext\":\"{}\"}}}}",
+                escape_json(&text)
+            )
+        }
         Format::Text => text,
         Format::Silent => String::new(),
     }
@@ -141,8 +243,19 @@ pub fn run(a: &Args) {
     }
     super::team::set_cwd(event.cwd.as_deref());
     let scope = eligibility::prompt_scope(a.opt("project"), event.cwd.as_deref());
-    // Timing: note the start of this call and, for a class that usually runs long in the foreground, one advisory line.
-    let note = super::speed::before(&path, &input);
+    // Fix: a safe rewrite of the command, applied before it runs (Claude Code `updatedInput`); see fix.rs.
+    let fixed = fix_step(&path, &scope, &event, &input);
+    let timing_input = fixed.as_ref().map(|f| to_json(&f.payload));
+    let timing_note = super::speed::before(&path, timing_input.as_deref().unwrap_or(&input));
+    let note = match (&fixed, timing_note) {
+        (Some(f), t) => {
+            let mut n = f.notes.clone();
+            n.extend(t);
+            Some(n.join("\n"))
+        }
+        (None, t) => t,
+    };
+    let updated = fixed.as_ref().and_then(|f| f.tool_input.as_ref());
     let timer = meter::start(&path, "guard");
     let sid = event.session.as_deref();
     let seen = sid.map(|s| session::seen(&path, s).lesson_ids()).unwrap_or_default();
@@ -162,10 +275,14 @@ pub fn run(a: &Args) {
             methods.retain(|d| session::claim_lesson(&path, s, &d.id, session::Source::Guard));
         }
         let (lesson, ids) = render_recall(&methods);
-        let out = if lesson.trim().is_empty() && note.is_none() {
+        let retry = match (event.bash.as_deref(), sid) {
+            (Some(c), Some(s)) => super::gates::retry_warning(&path, s, c, event.cwd.as_deref()),
+            _ => None,
+        };
+        let out = if lesson.trim().is_empty() && retry.is_none() && note.is_none() {
             String::new()
         } else {
-            render_with(&lesson, note.as_deref(), &event.format)
+            render_fixed(&lesson, retry, note.as_deref(), &event.format, updated)
         };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());

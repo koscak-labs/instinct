@@ -15,6 +15,8 @@ Desktop apps started from a dock or menu often do not see your shell's PATH. If 
 
 Check your setup: `instinct doctor`
 
+For Cursor, VS Code, Gemini CLI and Windsurf, one command writes the config below for you: `instinct connect cursor` (project `.cursor/mcp.json`, or `--user`), `instinct connect vscode` (`.vscode/mcp.json`), `instinct connect gemini`, `instinct connect windsurf`. It merges into the existing file without losing other servers, copies the old file to `<file>.bak-instinct`, changes nothing on a second run, and `--dry-run` shows the change without writing it.
+
 ## At a glance
 
 | Agent | MCP | Skill folder | Automatic lookup on each prompt | Status |
@@ -110,7 +112,9 @@ instinct codex-trust          # trusts only the `instinct guard` and `instinct p
 instinct codex-trust --check  # lists them and changes nothing
 ```
 
-It asks Codex itself over its app-server protocol (`hooks/list`, then `config/batchWrite`), so it works for the plugin and for a hand-written `hooks.json`, and honours `CODEX_HOME`. If you cannot run it, open Codex and approve the two hooks once with `/hooks`. `instinct doctor` reports `hooks trusted by Codex` as present or absent. We checked this with Codex CLI 0.172.0 and a fresh `CODEX_HOME`: before trust, `codex exec` never ran either hook and the model saw no warning; after it, a risky `rm -rf` on an empty variable surfaced "rm -rf on a shell variable that may be empty or unset" to the model before the command ran, and the prompt hook delivered its lesson. `codex exec --dangerously-bypass-hook-trust` also runs untrusted hooks, but it skips review for every hook on that run, so do not use it as the normal route.
+It asks Codex itself over its app-server protocol (`hooks/list`, then `config/batchWrite`), so it works for the plugin and for a hand-written `hooks.json`, and honours `CODEX_HOME`. No plugin? `instinct connect codex` writes the two hooks into `hooks.json` (`$CODEX_HOME`, else `~/.codex`; the old file is backed up to `hooks.json.bak-instinct`), with the matcher `Bash`, and prints this trust step. Add `--trust` to record trust in the same run: use it when the user asked you to set Instinct up. It trusts only the `instinct guard` and `instinct prompt` hooks in the file it just wrote, matched by Codex's own hash, says so in its output, and never trusts any other hook. Without the flag nothing is trusted.
+
+If you cannot run either, open Codex and approve the two hooks once with `/hooks`. `instinct doctor` reports `hooks trusted by Codex` as present or absent. We checked this with Codex CLI 0.172.0 and a fresh `CODEX_HOME`: before trust, `codex exec` never ran either hook and the model saw no warning; after it, a risky `rm -rf` on an empty variable surfaced "rm -rf on a shell variable that may be empty or unset" to the model before the command ran, and the prompt hook delivered its lesson. `codex exec --dangerously-bypass-hook-trust` also runs untrusted hooks, but it skips review for every hook on that run, so do not use it as the normal route.
 
 Codex reads skills from `.agents/skills/` in your repo and `~/.agents/skills/` for every project, and it reads `AGENTS.md`. Its `~/.codex/hooks.json` takes the same hook shape as Claude Code, including `UserPromptSubmit` (still needs the trust step above).
 

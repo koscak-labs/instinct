@@ -4,6 +4,8 @@ TAA # // Pure: bytes in, JSON text out. No I/O, no environment, no clock, no glo
 TAA # use super::json::{self, J};
 TAA # #[path="rational.rs"]
 TAA # mod rational;
+TAA # #[path="graph.rs"]
+TAA # mod graph;
 TAA # use std::collections::{BTreeMap, BTreeSet};
 TAA # pub const MAX_CLAIM_DEPTH: usize = 32;
 TAA # pub const MAX_CLAIM_NODES: usize = 4096;
@@ -25,6 +27,7 @@ TAA #     Str,
 TAA #     Bool,
 TAA #     Int,
 TAA #     Rational,
+TAA #     Graph,
 TAA #     Set,
 TAA # }
 TAA # impl Ty {
@@ -34,6 +37,7 @@ TAA #             Ty::Str => "string",
 TAA #             Ty::Bool => "bool",
 TAA #             Ty::Int => "int",
 TAA #             Ty::Rational => "rational",
+TAA #             Ty::Graph => "graph",
 TAA #             Ty::Set => "set<string>",
 TAA #         }
 TAA #     }
@@ -62,6 +66,7 @@ TAA # }
 TAA # #[derive(Debug)]
 TAA # enum Node {
 TAA #     Cmp(Cmp, String, String),
+TAA #     Reachable(String, String, String),
 TAA #     All(Vec<Node>),
 TAA #     Any(Vec<Node>),
 TAA #     Not(Box<Node>),
@@ -72,6 +77,7 @@ TAA #     S(String),
 TAA #     B(bool),
 TAA #     I(i128),
 TAA #     Q(rational::Rational),
+TAA #     G(graph::Graph),
 TAA #     Set(Vec<String>),
 TAA # }
 TAA # struct Def {
@@ -165,7 +171,7 @@ TAA #         "bool" => Ok(Ty::Bool),
 TAA #         "int" => Ok(Ty::Int),
 TAA #         "set<string>" => Ok(Ty::Set),
 TAA #         "rational" => Ok(Ty::Rational),
-TAA #         "graph" => Err(format!("unsupported_feature: type \"{s}\" is not supported in this version")),
+TAA #         "graph" => Ok(Ty::Graph),
 TAA #         _ => Err(format!("invalid_type: unknown type \"{}\"", clip(s))),
 TAA #     }
 TAA # }
@@ -192,6 +198,14 @@ TAA #         return Err("limit_exceeded: claim has more than 4096 nodes".to_str
 TAA #     }
 TAA #     let o = obj(j, "claim expression")?;
 TAA #     let op = text(need(o, "op", "claim expression")?, "op")?;
+TAA #     if op == "reachable" {
+TAA #         only_keys(o, &["op", "graph", "from", "to"], op)?;
+TAA #         let (g, gt) = operand(need(o, "graph", op)?, inputs, nodes)?;
+TAA #         let (a, at) = operand(need(o, "from", op)?, inputs, nodes)?;
+TAA #         let (b, bt) = operand(need(o, "to", op)?, inputs, nodes)?;
+TAA #         if gt != Ty::Graph || at != Ty::Str || bt != Ty::Str { return Err("type_mismatch: reachable requires graph, string, string".into()); }
+TAA #         return Ok(Node::Reachable(g, a, b));
+TAA #     }
 TAA #     let cmp = match op {
 TAA #         "subset" => Cmp::Subset,
 TAA #         "disjoint" => Cmp::Disjoint,
@@ -210,6 +224,15 @@ TAA #             for a in args {
 TAA #                 kids.push(compile(a, depth + 1, inputs, nodes)?);
 TAA #             }
 TAA #             return Ok(if op == "all" { Node::All(kids) } else { Node::Any(kids) });
+TAA #         }
+TAA #         "implies" => {
+TAA #             only_keys(o, &["op", "if", "then"], op)?;
+TAA #             // Lower into existing three-valued primitives; count the generated not node.
+TAA #             *nodes += 1;
+TAA #             if *nodes > MAX_CLAIM_NODES { return Err("limit_exceeded: implication expansion exceeds 4096 nodes".into()); }
+TAA #             let premise = compile(need(o, "if", op)?, depth + 2, inputs, nodes)?;
+TAA #             let conclusion = compile(need(o, "then", op)?, depth + 1, inputs, nodes)?;
+TAA #             return Ok(Node::Any(vec![Node::Not(Box::new(premise)), conclusion]));
 TAA #         }
 TAA #         "not" => {
 TAA #             only_keys(o, &["op", "arg"], op)?;
@@ -310,6 +333,11 @@ TAA #                 (Ty::Rational, J::Str(s)) => match rational::Rational::par
 TAA #                     Some(q) => Val::Q(q),
 TAA #                     None => return Err(format!("invalid_number: fact \"{}\" must be numerator/denominator with canonical i128 components and positive denominator", clip(k))),
 TAA #                 },
+TAA #                 (Ty::Graph, value) => {
+TAA #                     let graph = graph::Graph::parse(value)?;
+TAA #                     entries += graph.entries();
+TAA #                     Val::G(graph)
+TAA #                 },
 TAA #                 (Ty::Set, J::Arr(items)) => {
 TAA #                     let mut members = Vec::new();
 TAA #                     for it in items {
@@ -396,6 +424,12 @@ TAA #     fn eval(&mut self, n: &Node) -> Out {
 TAA #         self.charge(1)?;
 TAA #         match n {
 TAA #             Node::Cmp(c, l, r) => self.cmp(*c, l, r),
+TAA #             Node::Reachable(g, a, b) => {
+TAA #                 let facts = self.facts;
+TAA #                 for name in [g, a, b] { if !facts.contains_key(name) { self.missing.insert(name.clone()); } }
+TAA #                 let (Some(Val::G(graph)), Some(Val::S(start)), Some(Val::S(end))) = (facts.get(g), facts.get(a), facts.get(b)) else { return Ok((Tri::U, None)); };
+TAA #                 match graph.reachable(start, end, |n| self.charge(n))? { Some(found) => Ok((tri(found), None)), None => { self.missing.insert(format!("{g}:endpoint")); Ok((Tri::U, None)) } }
+TAA #             }
 TAA #             Node::Not(inner) => {
 TAA #                 let (t, _) = self.eval(inner)?;
 TAA #                 Ok((
@@ -496,6 +530,7 @@ TAA #                 self.charge(steps)?;
 TAA #                 let pass = match c { Cmp::Eq => order.is_eq(), Cmp::Lt => order.is_lt(), Cmp::Lte => !order.is_gt(), _ => unreachable!() };
 TAA #                 Ok((tri(pass), None))
 TAA #             },
+TAA #             (Cmp::Eq, Val::G(a), Val::G(b)) => { self.charge((a.entries()+b.entries()) as u64)?; Ok((tri(a == b), None)) },
 TAA #             (Cmp::Eq, Val::S(a), Val::S(b)) => Ok((tri(a == b), None)),
 TAA #             (Cmp::Eq, Val::B(a), Val::B(b)) => Ok((tri(a == b), None)),
 TAA #             (Cmp::Eq, Val::I(a), Val::I(b)) => Ok((tri(a == b), None)),
@@ -511,6 +546,7 @@ TAA #         return;
 TAA #     }
 TAA #     match n {
 TAA #         Node::Cmp(c, l, r) => out.push_str(&format!("{}({}, {})", c.name(), l, r)),
+TAA #         Node::Reachable(g, a, b) => out.push_str(&format!("reachable({g}, {a}, {b})")),
 TAA #         Node::Not(k) => {
 TAA #             out.push_str("not(");
 TAA #             render_claim(k, out);
