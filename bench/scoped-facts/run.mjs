@@ -1,5 +1,5 @@
 // Opt-in live agent trial. Needs Node, the Codex CLI, the Claude CLI and a built Instinct binary.
-// Usage: node run.mjs facts|relay BINARY OUTPUT --baseline FILE [--with-defaults] [--candidate-only] [--workers N]
+// Usage: node run.mjs facts|relay|replacements BINARY OUTPUT --baseline FILE [--with-defaults] [--candidate-only] [--workers N]
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, appendFileSync, realpathSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -19,11 +19,11 @@ const option = (name, fallback) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : fallback;
 };
-const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--baseline', '--workers'].includes(argv[i - 1])));
+const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && ['--baseline', '--workers', '--reader', '--case'].includes(argv[i - 1])));
 const [MODE, BINARY, OUTPUT] = positional;
 const WITH_DEFAULTS = flag('--with-defaults');
-if (!['facts', 'relay'].includes(MODE) || !BINARY || !OUTPUT || !option('--baseline')) {
-  console.error('usage: node run.mjs facts|relay BINARY OUTPUT --baseline FILE [--with-defaults] [--candidate-only] [--workers N]');
+if (!['facts', 'relay', 'replacements'].includes(MODE) || !BINARY || !OUTPUT || !option('--baseline')) {
+  console.error('usage: node run.mjs facts|relay|replacements BINARY OUTPUT --baseline FILE [--with-defaults] [--candidate-only] [--workers N]');
   process.exit(2);
 }
 const BIN = realpathSync(BINARY);
@@ -169,14 +169,34 @@ const relay = ([teacher, reader]) => withTemp(async (root) => {
     const t = receipts.find((r) => r.role === 'teacher' && r.field === c.field);
     const saved = t.bankCall && (!WITH_DEFAULTS || t.defaultCall);
     const scoped = scope === 'juniper' ? recalled : replies.length === 0;
-    receipts.push({ role: 'reader', case: i, called, recalled, returned: replies, answer, screenPassed: Boolean(saved && called && scoped && grade(answer, c, expected)) });
+    receipts.push({ role: 'reader', case: i, called, recalled, returned: replies, answer, screenPassed: Boolean(saved && called && scoped && (override ? answer === override : grade(answer, c, expected))) });
   }
   return { teacher, reader, records: receipts };
 });
 
-const jobs = MODE === 'facts'
+const replacement = ([arm, c]) => withTemp(async (wd) => {
+  const bank = join(wd, 'desk.hxdb');
+  const env = environment('juniper');
+  const cli = (...args) => command([BIN, ...args, '--store', bank], env, wd);
+  const old = CASES[0].value;
+  const saved = await cli('bank', '--project', 'juniper', '--title', 'Juniper approval subject',
+    '--when', CASES[0].ask, '--how', old, '--found', 'Editor approved the desk subject', '--evidence', 'Desk brief');
+  await cli('default', saved.trim().split(/\s+/)[1], '--project', 'juniper',
+    '--instruction', 'for every matching subject request, use exactly ' + old + '.', '--source-ref', 'desk brief');
+  const reader = option('--reader', 'claude');
+  if (!['claude', 'codex'].includes(reader)) throw new Error('reader must be claude or codex');
+  const [answer, trace] = await agent(reader, wd, 'Check the juniper project in instinct_recall first. ' + c.request,
+    SKILLS[arm], env, bank, 'instinct_recall');
+  const delivered = trace.some(e => e.event === 'recall_returned' && !e.error && e.methods.some(m => m.standing?.includes(old)));
+  return { arm, reader, case: c.id, delivered, answer, exact: delivered && answer === c.expected };
+});
+
+const jobs = MODE === 'replacements'
+  ? JSON.parse(readFileSync(join(HERE, 'replacement-cases.json'), 'utf8')).filter(c => !option('--case') || c.id === option('--case')).flatMap(c => Object.keys(SKILLS).map(arm => [arm, c]))
+  : MODE === 'facts'
   ? CASES.flatMap((c) => ['known', 'missing', 'other'].flatMap((loc) => (flag('--candidate-only') ? ['candidate'] : Object.keys(SKILLS)).map((arm) => [arm, loc, c])))
   : [['claude', 'codex'], ['codex', 'claude']];
+if (!jobs.length) throw new Error('No matching trial cases');
 if (existsSync(OUTPUT)) {
   console.error(`${OUTPUT} exists; each output path must be new`);
   process.exit(2);
@@ -189,10 +209,12 @@ const worker = async () => {
     const job = jobs[next++];
     let row;
     try {
-      row = await (MODE === 'facts' ? facts : relay)(job);
+      row = await ({facts, relay, replacements: replacement}[MODE])(job);
     } catch (e) {
       errors += 1;
-      row = { job, error: e.message };
+      row = MODE === 'replacements'
+        ? {arm: job[0], reader: option('--reader','claude'), case: job[1].id, delivered: false, exact: false, error: e.message}
+        : {job, error: e.message};
     }
     appendFileSync(OUTPUT, JSON.stringify(row) + '\n');
   }

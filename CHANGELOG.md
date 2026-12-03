@@ -4,9 +4,6 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
-### Added
-- `instinct learn [--days 30] [--apply]`: mines your own Claude Code and Codex transcripts for shell commands that failed and were retried in a corrected form (seen at least twice) and for commands you corrected the agent after, and proposes a `cmd:` tripwire for each, plus a `fix:` when the change is a flag or subcommand edit (`pgrep -f` to `pgrep -A -f`, `npm i` to `npm ci`). Proposals use only flags and subcommand words of known subcommand tools, never arguments, and show counts and dates, no transcript text. Each is replayed over the commands that worked first time and dropped above 1% false alarms; the report gives the rate and how many of the original failures it would have caught. `--apply` banks candidates like `instinct mine --apply`.
-
 ## 0.3.7 - 2026-12-03
 
 ### Added

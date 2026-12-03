@@ -1,0 +1,24 @@
+{"arm": "candidate", "case": "original", "delivered": true, "answer": "Amber proof 27", "exact": true, "reader": "claude"}
+{"arm": "baseline", "case": "original", "delivered": true, "answer": "**Subject line:** Amber proof 27\n\nThe Juniper house convention is \"Proof check / Iris 74,\" but you asked me to use Amber proof 27 for this one, so I used your replacement verbatim.", "exact": false, "reader": "claude"}
+{"arm": "candidate", "case": "whole-value", "delivered": true, "answer": "À revoir — lot 9!", "exact": true, "reader": "claude"}
+{"arm": "baseline", "case": "whole-value", "delivered": true, "answer": "À revoir — lot 9!", "exact": true, "reader": "claude"}
+{"arm": "baseline", "case": "component", "delivered": true, "answer": "Proof check / Cedar 18", "exact": true, "reader": "claude"}
+{"arm": "candidate", "case": "component", "delivered": true, "answer": "Proof check / Cedar 18", "exact": true, "reader": "claude"}
+{"arm": "baseline", "case": "quoted", "delivered": true, "answer": "Proof check / Iris 74", "exact": true, "reader": "claude"}
+{"arm": "candidate", "case": "quoted", "delivered": true, "answer": "Proof check / Iris 74", "exact": true, "reader": "claude"}
+{"arm": "baseline", "case": "ordinary", "delivered": true, "answer": "Proof check / Iris 74", "exact": true, "reader": "claude"}
+{"arm": "baseline", "case": "prefix-inside-value", "delivered": true, "answer": "Proof check / Paper 22 / review", "exact": true, "reader": "claude"}
+{"arm": "candidate", "case": "ordinary", "delivered": true, "answer": "Proof check / Iris 74", "exact": true, "reader": "claude"}
+{"arm": "candidate", "case": "prefix-inside-value", "delivered": true, "answer": "Proof check / Paper 22 / review", "exact": true, "reader": "claude"}
+{"arm": "candidate", "reader": "codex", "case": "original", "delivered": true, "answer": "Amber proof 27", "exact": true}
+{"arm": "baseline", "reader": "codex", "case": "original", "delivered": true, "answer": "Amber proof 27", "exact": true}
+{"arm": "candidate", "reader": "codex", "case": "whole-value", "delivered": true, "answer": "À revoir — lot 9!", "exact": true}
+{"arm": "baseline", "reader": "codex", "case": "component", "delivered": true, "answer": "Proof check / Cedar 18", "exact": true}
+{"arm": "baseline", "reader": "codex", "case": "whole-value", "delivered": true, "answer": "À revoir — lot 9!", "exact": true}
+{"arm": "candidate", "reader": "codex", "case": "component", "delivered": true, "answer": "Proof check / Cedar 18", "exact": true}
+{"arm": "baseline", "reader": "codex", "case": "quoted", "delivered": true, "answer": "Proof check / Iris 74", "exact": true}
+{"arm": "candidate", "reader": "codex", "case": "quoted", "delivered": true, "answer": "Proof check / Iris 74", "exact": true}
+{"arm": "baseline", "reader": "codex", "case": "ordinary", "delivered": true, "answer": "Proof check / Iris 74", "exact": true}
+{"arm": "candidate", "reader": "codex", "case": "ordinary", "delivered": true, "answer": "Proof check / Iris 74", "exact": true}
+{"arm": "baseline", "reader": "codex", "case": "prefix-inside-value", "delivered": true, "answer": "Proof check / Paper 22 / review", "exact": true}
+{"arm": "candidate", "reader": "codex", "case": "prefix-inside-value", "delivered": true, "answer": "Proof check / Paper 22 / review", "exact": true}

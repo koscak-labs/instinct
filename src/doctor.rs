@@ -1,6 +1,6 @@
-//! `instinct doctor [--json] [--store PATH]`: a read-only report of whether Instinct is wired up on this machine.
+//! `instinct doctor [--json] [--online] [--store PATH]`: a read-only report of whether Instinct is wired up on this machine.
 //!
-//! It never writes a file, never touches the network and always exits 0 for a report. It opens the bank, the
+//! It never writes a file, never touches the network (except one request with `--online`) and always exits 0 for a report. It opens the bank, the
 //! `<store>.meter` and `<store>.sessions` ledgers, and the config files of the agents whose config folder exists.
 //! Privacy: those config files can hold API keys. They are parsed in memory only to answer "is the Instinct
 //! entry there?"; nothing read from them is ever printed, logged or stored. Only fixed labels, the config
@@ -455,6 +455,98 @@ fn ago(last: Option<u64>, now: u64) -> String {
 struct PathBin {
     found: Option<PathBuf>,
     same: bool,
+    /// Other `instinct` binaries on PATH whose `--version` could be read, with that version.
+    others: Vec<(PathBuf, String)>,
+    /// `--online` only: None = not asked, Some(None) = asked but skipped, Some(Some(v)) = latest release.
+    online: Option<Option<String>>,
+}
+
+/// "instinct 0.3.6", "v0.3.6" or "0.3.6-rc1" -> (0, 3, 6). Anything else is not a version.
+fn parse_version(s: &str) -> Option<(u64, u64, u64)> {
+    let tok = s.split_whitespace().find(|t| t.trim_start_matches('v').starts_with(|c: char| c.is_ascii_digit()))?;
+    let core = tok.trim_start_matches('v').split(['-', '+']).next()?;
+    let mut p = core.split('.');
+    let v = (p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.parse().ok()?);
+    if p.next().is_some() {
+        return None;
+    }
+    Some(v)
+}
+
+/// Run a command with no stdin and at most `secs` seconds, returning its stdout when it exits 0.
+fn capture(mut cmd: std::process::Command, secs: u64) -> Option<String> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(secs);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break s,
+            Ok(None) if std::time::Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    let mut out = String::new();
+    child.stdout.take()?.take(1 << 16).read_to_string(&mut out).ok()?;
+    status.success().then_some(out)
+}
+
+/// The newest release tag, from one HTTPS request through the system curl. None when curl is missing or fails.
+fn latest_release() -> Option<String> {
+    let mut c = std::process::Command::new("curl");
+    c.args(["-fsS", "--max-time", "5", "-H", "Accept: application/vnd.github+json", "https://api.github.com/repos/koscak-labs/instinct/releases/latest"]);
+    let body = capture(c, 8)?;
+    let rest = &body[body.find("\"tag_name\"")? + 10..];
+    let rest = &rest[rest.find('"')? + 1..];
+    let tag = &rest[..rest.find('"')?];
+    parse_version(tag).map(|(a, b, c)| format!("{a}.{b}.{c}"))
+}
+
+/// Every other `instinct` on PATH (not this binary, each real file once) with the version it prints.
+fn other_binaries(me: Option<&Path>) -> Vec<(PathBuf, String)> {
+    let name = if cfg!(windows) { "instinct.exe" } else { "instinct" };
+    let mut seen: Vec<PathBuf> = Vec::new();
+    let mut out = Vec::new();
+    for dir in std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect::<Vec<_>>()).unwrap_or_default() {
+        let c = dir.join(name);
+        if !c.is_file() {
+            continue;
+        }
+        let real = plain(fs::canonicalize(&c).unwrap_or(c));
+        if seen.contains(&real) || Some(real.as_path()) == me {
+            continue;
+        }
+        seen.push(real.clone());
+        let mut cmd = std::process::Command::new(&real);
+        cmd.arg("--version");
+        if let Some(v) = capture(cmd, 2).and_then(|o| parse_version(&o)) {
+            out.push((real, format!("{}.{}.{}", v.0, v.1, v.2)));
+        }
+    }
+    out
+}
+
+/// Plain sentences about version mismatches, for the report. Empty when nothing is out of date.
+fn version_notes(pb: &PathBin) -> Vec<String> {
+    let mine = parse_version(env!("CARGO_PKG_VERSION"));
+    let mut v = Vec::new();
+    for (p, ver) in &pb.others {
+        match parse_version(ver).cmp(&mine) {
+            std::cmp::Ordering::Less => v.push(format!("another instinct on PATH is older ({ver} at {}): remove it or put the new one first", p.display())),
+            std::cmp::Ordering::Greater => v.push(format!("another instinct on PATH is newer ({ver} at {}): this {} is out of date; update it or put the new one first", p.display(), env!("CARGO_PKG_VERSION"))),
+            std::cmp::Ordering::Equal => {}
+        }
+    }
+    if let Some(Some(latest)) = &pb.online {
+        if parse_version(latest) > mine {
+            v.push(format!("the latest release is {latest} and this is {}: see https://github.com/koscak-labs/instinct/releases/latest", env!("CARGO_PKG_VERSION")));
+        }
+    }
+    v
 }
 
 /// Windows `canonicalize` returns verbatim paths (`\\?\C:\...`, `\\?\UNC\host\share\...`).
@@ -477,7 +569,7 @@ fn first_on_path(exe: Option<&Path>) -> PathBin {
     });
     let me = exe.map(|e| plain(fs::canonicalize(e).unwrap_or_else(|_| e.to_path_buf())));
     let same = found.is_some() && found == me;
-    PathBin { found, same }
+    PathBin { found, same, others: other_binaries(me.as_deref()), online: None }
 }
 
 // ------------------------------------------------------------------ next steps
@@ -492,7 +584,7 @@ fn next_steps(
     prompt: &Activity,
     guard: &Activity,
 ) -> Vec<String> {
-    let mut v = Vec::new();
+    let mut v = version_notes(pb);
     match (&pb.found, pb.same) {
         (None, _) => {
             let dir = exe.and_then(Path::parent).map(|d| d.display().to_string()).unwrap_or_else(|| "the folder holding instinct".into());
@@ -609,13 +701,26 @@ fn render_json(
     let team_j = team.as_ref().map_or(String::new(), |(p, n)| {
         format!(",\"team\":{{\"path\":{},\"lessons\":{}}}", jstr(&p.display().to_string()), n.map_or("null".into(), |n| n.to_string()))
     });
+    // Only present when there is something to say, so the schema without it is exactly what it was.
+    let notes = version_notes(pb);
+    let version_j = if notes.is_empty() && pb.online.is_none() {
+        String::new()
+    } else {
+        let others: Vec<String> = pb.others.iter().map(|(p, v)| format!("{{\"path\":{},\"version\":{}}}", jstr(&p.display().to_string()), jstr(v))).collect();
+        let online = match &pb.online {
+            None => String::new(),
+            Some(l) => format!(",\"latest_release\":{}", l.as_deref().map_or("null".into(), jstr)),
+        };
+        format!(",\"version_check\":{{\"other_binaries\":[{}]{}}}", others.join(","), online)
+    };
     format!(
-        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
+        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}}{},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
         jstr(env!("CARGO_PKG_VERSION")),
         exe_s,
         pb.found.is_some(),
         pb.found.as_ref().map_or("null".into(), |p| jstr(&p.display().to_string())),
         if pb.found.is_some() { pb.same.to_string() } else { "null".into() },
+        version_j,
         bank_path,
         bank.exists,
         lessons,
@@ -646,7 +751,11 @@ fn render_text(
     now: u64,
 ) -> String {
     let mut o = String::new();
-    o.push_str("instinct doctor (read-only: nothing is written, nothing leaves this machine)\n\n");
+    o.push_str(if pb.online.is_some() {
+        "instinct doctor (read-only: nothing is written; --online sent one request to api.github.com)\n\n"
+    } else {
+        "instinct doctor (read-only: nothing is written, nothing leaves this machine)\n\n"
+    });
     let exe_s = exe.map_or("unknown path".to_string(), |p| p.display().to_string());
     let tail = match (&pb.found, pb.same) {
         (None, _) => "not found on PATH".to_string(),
@@ -654,6 +763,14 @@ fn render_text(
         (Some(p), false) => format!("your hooks run {} instead (first on PATH)", p.display()),
     };
     o.push_str(&format!("binary    instinct {} at {exe_s}; {tail}\n", env!("CARGO_PKG_VERSION")));
+    for note in version_notes(pb) {
+        o.push_str(&format!("version   {note}\n"));
+    }
+    match &pb.online {
+        Some(None) => o.push_str("version   online check skipped: no curl, or no answer from GitHub\n"),
+        Some(Some(v)) if parse_version(v) <= parse_version(env!("CARGO_PKG_VERSION")) => o.push_str(&format!("version   latest release is {v}: up to date\n")),
+        _ => {}
+    }
     match &bank.path {
         None => o.push_str("bank      no location found (set INSTINCT_STORE or HOME)\n"),
         Some(p) => {
@@ -693,6 +810,11 @@ fn render_text(
     };
     o.push_str(&line("prompt", prompt));
     o.push_str(&line("guard", guard));
+    o.push_str(&if super::fix::enabled() {
+        "fixes     on: guard rewrites rm -rf $VAR, git push --force and poll loops before they run (INSTINCT_FIX=0 turns it off; instinct fix --dry-run CMD)\n".to_string()
+    } else {
+        "fixes     off (INSTINCT_FIX=0): guard only warns\n".to_string()
+    });
     if let Some(p) = &bank.path {
         o.push_str(&speed::doctor_line(p));
     }
@@ -726,16 +848,18 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         return super::waits::run(argv);
     }
     let mut json = false;
+    let mut online = false;
     let mut store: Option<PathBuf> = None;
     let mut i = 0;
     while i < argv.len() {
         match argv[i].as_str() {
             "--json" => json = true,
+            "--online" => online = true,
             "--store" => {
                 i += 1;
-                store = Some(PathBuf::from(argv.get(i).ok_or("usage: instinct doctor [--json] [--store PATH]")?));
+                store = Some(PathBuf::from(argv.get(i).ok_or("usage: instinct doctor [--json] [--online] [--store PATH]")?));
             }
-            _ => return Err("usage: instinct doctor [--json] [--store PATH]".into()),
+            _ => return Err("usage: instinct doctor [--json] [--online] [--store PATH]".into()),
         }
         i += 1;
     }
@@ -745,7 +869,10 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         .or_else(|| std::env::var_os("USERPROFILE").filter(|v| !v.is_empty()))
         .map(PathBuf::from);
     let exe = std::env::current_exe().ok();
-    let pb = first_on_path(exe.as_deref());
+    let mut pb = first_on_path(exe.as_deref());
+    if online {
+        pb.online = Some(latest_release());
+    }
     let explicit_flag = store.is_some();
     let store_path = match store {
         Some(p) => Some(p),
