@@ -73,12 +73,7 @@ fn call(old: &str, new: &str, cases: &str) -> (bool, String) {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(raw.as_bytes())
-        .unwrap();
+    child.stdin.take().unwrap().write_all(raw.as_bytes()).ok();
     let out = child.wait_with_output().unwrap();
     (out.status.success(), String::from_utf8(out.stdout).unwrap())
 }

@@ -21,11 +21,11 @@ GCC # checks: Vec<Check>
 GCC # examples: BTreeMap<String, Example>
 TTT # end
 
-AAA # fn obj<const N: usize>(fields: [(&str, Json); N]) -> Json
+AAA # pub(super) fn obj<const N: usize>(fields: [(&str, Json); N]) -> Json
 TAC # Json::Obj(fields.into_iter().map(|(key, value)| (key.into(), value)).collect())
 TTT # end
 
-AAA # fn strings<'a>(values: impl IntoIterator<Item = &'a str>) -> Json
+AAA # pub(super) fn strings<'a>(values: impl IntoIterator<Item = &'a str>) -> Json
 TAC # Json::Arr(values.into_iter().map(|s| Json::Str(s.into())).collect())
 TTT # end
 
@@ -55,7 +55,7 @@ AAA # fn valid_key(key: &str) -> bool
 TAC # !key.is_empty() && key.len() <= 128 && key.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'.' | b'-'))
 TTT # end
 
-AAA # fn boolean_facts(value: &Json) -> Result<BTreeMap<&str, bool>, String>
+AAA # pub(super) fn boolean_facts(value: &Json) -> Result<BTreeMap<&str, bool>, String>
 TAC # let Json::Obj(fields) = value else { return Err("facts must be a JSON object".into()); };
 CAA # if fields.len() > 128
 AAC # return Err("facts accepts at most 128 keys".into())
@@ -78,6 +78,14 @@ TAC # boolean_facts(value).map(|_| ())
 TTT # end
 
 GCA # impl Casebook
+AAA # pub(super) fn experiment_keys(&self) -> impl ExactSizeIterator<Item = &str>
+TAC # self.checks.iter().map(|check| check.key.as_str())
+TTT # end
+
+AAA # pub(super) fn experiment_refs(&self) -> impl Iterator<Item = (&str, u16, &str)>
+TAC # self.examples.iter().map(|(reference,row)| (reference.as_str(),row.truth,row.action.as_str()))
+TTT # end
+
 AAA # pub(super) fn parse(value: &Json) -> Result<Self, String>
 AAC # shape(value, "casebook", &["checks", "examples"])?
 AAC # let mut checks = Vec::new()

@@ -1,0 +1,1349 @@
+{
+  "controls": {
+    "confounding": {
+      "labels": 6,
+      "passed": true,
+      "prediction": null,
+      "proposed": false,
+      "remaining_models": 4,
+      "status": "learning"
+    },
+    "contradiction": {
+      "labels": 2,
+      "passed": true,
+      "prediction": null,
+      "proposed": false,
+      "remaining_models": 0,
+      "status": "falsified"
+    },
+    "three_bit_parity": {
+      "labels": 8,
+      "passed": true,
+      "prediction": null,
+      "proposed": false,
+      "remaining_models": 0,
+      "status": "falsified"
+    }
+  },
+  "fixtures_sha256": "bc37ee5ca632a9c9fd1274a4a723d276fea90a4c4304215cabc3f1f756ba427f",
+  "paired": {
+    "coverage": {
+      "adaptive_losses": 2,
+      "adaptive_wins": 11,
+      "efficiency_gate": true,
+      "label_ratio": 1.171875,
+      "labels_saved": 22,
+      "ties": 3,
+      "two_sided_sign_p": 0.0224609375
+    },
+    "random": {
+      "adaptive_losses": 2,
+      "adaptive_wins": 11,
+      "efficiency_gate": true,
+      "label_ratio": 1.5078125,
+      "labels_saved": 65,
+      "ties": 3,
+      "two_sided_sign_p": 0.0224609375
+    }
+  },
+  "protocol_sha256": "5f82f8d1c9624c1fc80be442fc00c3fa0fcc91e8b130f602b93f66a9d9d9b0fd",
+  "summary": {
+    "adaptive": {
+      "abstained": 0,
+      "correct": 1024,
+      "identified_and_correct": 16,
+      "labels": 128,
+      "median_labels": 8.0,
+      "wrong": 0
+    },
+    "coverage": {
+      "abstained": 0,
+      "correct": 1024,
+      "identified_and_correct": 16,
+      "labels": 150,
+      "median_labels": 9.5,
+      "wrong": 0
+    },
+    "random": {
+      "abstained": 0,
+      "correct": 1024,
+      "identified_and_correct": 16,
+      "labels": 193,
+      "median_labels": 11.5,
+      "wrong": 0
+    }
+  },
+  "worlds": [
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "33c1f30513b57ae11cd777358aec5224c16cbee9b2745cf88afcda9f8624eb83",
+        "queried": [
+          51,
+          214,
+          8,
+          33,
+          7,
+          4,
+          73,
+          9
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 11,
+        "predictions_sha256": "33c1f30513b57ae11cd777358aec5224c16cbee9b2745cf88afcda9f8624eb83",
+        "queried": [
+          51,
+          214,
+          104,
+          141,
+          144,
+          79,
+          255,
+          36,
+          131,
+          26,
+          89
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 9,
+        "predictions_sha256": "33c1f30513b57ae11cd777358aec5224c16cbee9b2745cf88afcda9f8624eb83",
+        "queried": [
+          51,
+          214,
+          174,
+          13,
+          152,
+          162,
+          76,
+          59,
+          66
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        51,
+        214
+      ],
+      "test_sha256": "5c88cf29987bd44d8b3934e613c568c8884f1e7597c80e9cfa0537d43dbacb5a",
+      "world": 0
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 7,
+        "predictions_sha256": "d09e9c7394f91b5575f3f77f9fa4353bf0c087a167a1252aa499f09b74c7725b",
+        "queried": [
+          111,
+          31,
+          0,
+          51,
+          15,
+          88,
+          16
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 10,
+        "predictions_sha256": "d09e9c7394f91b5575f3f77f9fa4353bf0c087a167a1252aa499f09b74c7725b",
+        "queried": [
+          111,
+          31,
+          240,
+          132,
+          201,
+          34,
+          1,
+          186,
+          194,
+          52
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 7,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 19,
+        "predictions_sha256": "d09e9c7394f91b5575f3f77f9fa4353bf0c087a167a1252aa499f09b74c7725b",
+        "queried": [
+          111,
+          31,
+          154,
+          248,
+          61,
+          150,
+          204,
+          213,
+          78,
+          122,
+          85,
+          220,
+          244,
+          152,
+          108,
+          20,
+          193,
+          225,
+          175
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        111,
+        31
+      ],
+      "test_sha256": "3616a9818057978d78e5e49d568976a5f41ae51bca08949a25b0dd728534b4d4",
+      "world": 1
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "9e5cb817c7d57e2450f868bca35408e7ee4b0bc6984b1f8256c2851eb663c140",
+        "queried": [
+          254,
+          43,
+          16,
+          239,
+          238,
+          26,
+          48,
+          0
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "9e5cb817c7d57e2450f868bca35408e7ee4b0bc6984b1f8256c2851eb663c140",
+        "queried": [
+          254,
+          43,
+          197,
+          16,
+          61,
+          98,
+          155,
+          72
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "9e5cb817c7d57e2450f868bca35408e7ee4b0bc6984b1f8256c2851eb663c140",
+        "queried": [
+          254,
+          43,
+          149,
+          207,
+          220,
+          234,
+          112,
+          103
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        254,
+        43
+      ],
+      "test_sha256": "b28100126d1ac96651e0250847b27b3f9943df353d7c94c15f2a76da3225631b",
+      "world": 2
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "d60aae296ae7c99a6e5b25db0f6888a83b060dbf6c2f5402339085c34ec3106d",
+        "queried": [
+          233,
+          43,
+          4,
+          198,
+          89,
+          129,
+          96,
+          32
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "d60aae296ae7c99a6e5b25db0f6888a83b060dbf6c2f5402339085c34ec3106d",
+        "queried": [
+          233,
+          43,
+          148,
+          94,
+          194,
+          117,
+          89,
+          172
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "d60aae296ae7c99a6e5b25db0f6888a83b060dbf6c2f5402339085c34ec3106d",
+        "queried": [
+          233,
+          43,
+          129,
+          96,
+          32,
+          148,
+          124,
+          204
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        233,
+        43
+      ],
+      "test_sha256": "7a06ffee7efbb52c1af730b3a7a74e674090093202cf6b14a1257f9efdaa4cdd",
+      "world": 3
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "846493f9de9942b8c5280500e2c97e2eb6ab61104e4ec543d2257d45b23fd363",
+        "queried": [
+          242,
+          237,
+          0,
+          50,
+          19,
+          2,
+          20,
+          27
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 13,
+        "predictions_sha256": "846493f9de9942b8c5280500e2c97e2eb6ab61104e4ec543d2257d45b23fd363",
+        "queried": [
+          242,
+          237,
+          10,
+          20,
+          153,
+          71,
+          33,
+          59,
+          73,
+          44,
+          190,
+          143,
+          181
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 17,
+        "predictions_sha256": "846493f9de9942b8c5280500e2c97e2eb6ab61104e4ec543d2257d45b23fd363",
+        "queried": [
+          242,
+          237,
+          241,
+          247,
+          72,
+          109,
+          202,
+          194,
+          68,
+          90,
+          169,
+          195,
+          78,
+          50,
+          129,
+          228,
+          59
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        242,
+        237
+      ],
+      "test_sha256": "f982459ba92c2afea15314a18f6d817b3b6c4dd1447f36da4bede57131d17960",
+      "world": 4
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 9,
+        "predictions_sha256": "66de2f32e888fd46955eb8f331e075d1df2d753a1543058a205da7d82b74cefb",
+        "queried": [
+          19,
+          36,
+          200,
+          55,
+          219,
+          1,
+          3,
+          2,
+          16
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 7,
+        "predictions_sha256": "66de2f32e888fd46955eb8f331e075d1df2d753a1543058a205da7d82b74cefb",
+        "queried": [
+          19,
+          36,
+          205,
+          250,
+          57,
+          70,
+          129
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 9,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 10,
+        "predictions_sha256": "66de2f32e888fd46955eb8f331e075d1df2d753a1543058a205da7d82b74cefb",
+        "queried": [
+          19,
+          36,
+          240,
+          171,
+          198,
+          223,
+          226,
+          132,
+          62,
+          189
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        19,
+        36
+      ],
+      "test_sha256": "d27ebb56a8a03de594dab8e56ebfb99f9c3b22cab6aeb0a6bd8a6e54c4d73a18",
+      "world": 5
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "4fc4aa57d6b0ff4c6e32dad373e5193a308929a48f87cdbee68ea44946684a7b",
+        "queried": [
+          235,
+          134,
+          17,
+          4,
+          22,
+          11,
+          34,
+          32
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 7,
+        "predictions_sha256": "4fc4aa57d6b0ff4c6e32dad373e5193a308929a48f87cdbee68ea44946684a7b",
+        "queried": [
+          235,
+          134,
+          80,
+          29,
+          101,
+          58,
+          252
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 6,
+        "predictions_sha256": "4fc4aa57d6b0ff4c6e32dad373e5193a308929a48f87cdbee68ea44946684a7b",
+        "queried": [
+          235,
+          134,
+          145,
+          51,
+          24,
+          105
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        235,
+        134
+      ],
+      "test_sha256": "8d6d62eed52c290878c90b440eb708296670a67f8ccf299c69968e9d7ec7b916",
+      "world": 6
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "f40969c93d6677794da7224fc08c88bc82f2abf67c5fd9b53d6b027a789afcb4",
+        "queried": [
+          209,
+          197,
+          0,
+          78,
+          36,
+          4,
+          16,
+          64
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 11,
+        "predictions_sha256": "f40969c93d6677794da7224fc08c88bc82f2abf67c5fd9b53d6b027a789afcb4",
+        "queried": [
+          209,
+          197,
+          42,
+          158,
+          53,
+          226,
+          88,
+          123,
+          176,
+          0,
+          173
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 14,
+        "predictions_sha256": "f40969c93d6677794da7224fc08c88bc82f2abf67c5fd9b53d6b027a789afcb4",
+        "queried": [
+          209,
+          197,
+          0,
+          30,
+          68,
+          166,
+          218,
+          178,
+          36,
+          46,
+          13,
+          120,
+          173,
+          225
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        209,
+        197
+      ],
+      "test_sha256": "353b38409ce6c3166aab35326b06fee7d92cda1eafb28d2cd126cf84e927e5bc",
+      "world": 7
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 9,
+        "predictions_sha256": "0d9b99d417d494e9abcb0035ba9ff3ed43699c62d81416295f53100a2314b07d",
+        "queried": [
+          126,
+          21,
+          136,
+          119,
+          118,
+          13,
+          25,
+          10,
+          41
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 10,
+        "predictions_sha256": "0d9b99d417d494e9abcb0035ba9ff3ed43699c62d81416295f53100a2314b07d",
+        "queried": [
+          126,
+          21,
+          224,
+          138,
+          217,
+          35,
+          173,
+          199,
+          80,
+          56
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 9,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "0d9b99d417d494e9abcb0035ba9ff3ed43699c62d81416295f53100a2314b07d",
+        "queried": [
+          126,
+          21,
+          199,
+          86,
+          201,
+          22,
+          14,
+          80
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        126,
+        21
+      ],
+      "test_sha256": "55d0093af6cadc423fe2095e335c67436cd75344a8d84b56e5a1e48b8944d9cc",
+      "world": 8
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "566871e448171335546a92c30b16b680ca2e48b6436bc03c2d32f8ca17759f84",
+        "queried": [
+          73,
+          231,
+          18,
+          237,
+          229,
+          11,
+          2,
+          17
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 9,
+        "predictions_sha256": "566871e448171335546a92c30b16b680ca2e48b6436bc03c2d32f8ca17759f84",
+        "queried": [
+          73,
+          231,
+          146,
+          60,
+          248,
+          5,
+          42,
+          51,
+          143
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 14,
+        "predictions_sha256": "566871e448171335546a92c30b16b680ca2e48b6436bc03c2d32f8ca17759f84",
+        "queried": [
+          73,
+          231,
+          156,
+          145,
+          250,
+          22,
+          79,
+          219,
+          70,
+          87,
+          28,
+          57,
+          72,
+          42
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        73,
+        231
+      ],
+      "test_sha256": "43f7aed09379c2e09af5edc253500bf21e5fc754017bfc819700903a213a68ba",
+      "world": 9
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "433dfd2a8162657d87a2b8c004515ced06cc5c6df0fc0f9722c9bfc2d72cd283",
+        "queried": [
+          107,
+          184,
+          4,
+          40,
+          9,
+          10,
+          39,
+          65
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "433dfd2a8162657d87a2b8c004515ced06cc5c6df0fc0f9722c9bfc2d72cd283",
+        "queried": [
+          107,
+          184,
+          5,
+          214,
+          179,
+          236,
+          26,
+          195
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 12,
+        "predictions_sha256": "433dfd2a8162657d87a2b8c004515ced06cc5c6df0fc0f9722c9bfc2d72cd283",
+        "queried": [
+          107,
+          184,
+          25,
+          11,
+          80,
+          255,
+          159,
+          227,
+          14,
+          194,
+          56,
+          207
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        107,
+        184
+      ],
+      "test_sha256": "e49bdc61b4fdcc08274ec0e26547c2b8feedd7f23d9848903f2b8bc6197eae95",
+      "world": 10
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "91268c8d9bd718d1ceec3a7a65b83d08240e6d6890c83cc712d6a11df78e8659",
+        "queried": [
+          245,
+          57,
+          2,
+          69,
+          70,
+          4,
+          192,
+          14
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 10,
+        "predictions_sha256": "91268c8d9bd718d1ceec3a7a65b83d08240e6d6890c83cc712d6a11df78e8659",
+        "queried": [
+          245,
+          57,
+          142,
+          66,
+          92,
+          163,
+          54,
+          201,
+          111,
+          5
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 14,
+        "predictions_sha256": "91268c8d9bd718d1ceec3a7a65b83d08240e6d6890c83cc712d6a11df78e8659",
+        "queried": [
+          245,
+          57,
+          177,
+          42,
+          66,
+          69,
+          54,
+          146,
+          154,
+          84,
+          208,
+          64,
+          250,
+          126
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        245,
+        57
+      ],
+      "test_sha256": "3092d0bfaab11a949db3fc0a0bbd910e610e5ebd72d8e86b582856af725ca514",
+      "world": 11
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "e51ea360cae34768236d6ccf98afac44d19b4b5322f145933275167ee457c418",
+        "queried": [
+          162,
+          248,
+          5,
+          24,
+          105,
+          114,
+          136,
+          144
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 10,
+        "predictions_sha256": "e51ea360cae34768236d6ccf98afac44d19b4b5322f145933275167ee457c418",
+        "queried": [
+          162,
+          248,
+          21,
+          79,
+          82,
+          173,
+          196,
+          59,
+          243,
+          126
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 11,
+        "predictions_sha256": "e51ea360cae34768236d6ccf98afac44d19b4b5322f145933275167ee457c418",
+        "queried": [
+          162,
+          248,
+          131,
+          214,
+          208,
+          118,
+          239,
+          221,
+          203,
+          185,
+          39
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        162,
+        248
+      ],
+      "test_sha256": "8157ef29f0dd4ab2f75c0f8dfa92cb2392a51c80a9d2ffe964cbecdacb93a702",
+      "world": 12
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "c0acc25b99abdb248753e3e6e9e5a7d1667bb5609b5600a560a3b87d40a89a67",
+        "queried": [
+          246,
+          143,
+          16,
+          39,
+          1,
+          2,
+          83,
+          8
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 9,
+        "predictions_sha256": "c0acc25b99abdb248753e3e6e9e5a7d1667bb5609b5600a560a3b87d40a89a67",
+        "queried": [
+          246,
+          143,
+          16,
+          105,
+          163,
+          76,
+          253,
+          98,
+          219
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 18,
+        "predictions_sha256": "c0acc25b99abdb248753e3e6e9e5a7d1667bb5609b5600a560a3b87d40a89a67",
+        "queried": [
+          246,
+          143,
+          177,
+          93,
+          49,
+          110,
+          13,
+          7,
+          219,
+          89,
+          155,
+          76,
+          248,
+          142,
+          223,
+          106,
+          84,
+          164
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        246,
+        143
+      ],
+      "test_sha256": "972189da2fe8e78695cc3348bc21e75078a619c306c8487cec61289ad209aea2",
+      "world": 13
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "b563ecbfed5ff9a443d560d75f8c73fd7bf8f8f6f6c9547a820cc441a7e1c369",
+        "queried": [
+          14,
+          35,
+          0,
+          125,
+          22,
+          4,
+          37,
+          64
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 11,
+        "predictions_sha256": "b563ecbfed5ff9a443d560d75f8c73fd7bf8f8f6f6c9547a820cc441a7e1c369",
+        "queried": [
+          14,
+          35,
+          208,
+          253,
+          69,
+          186,
+          52,
+          230,
+          151,
+          104,
+          137
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 8,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "b563ecbfed5ff9a443d560d75f8c73fd7bf8f8f6f6c9547a820cc441a7e1c369",
+        "queried": [
+          14,
+          35,
+          33,
+          210,
+          10,
+          149,
+          23,
+          206
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        14,
+        35
+      ],
+      "test_sha256": "d629c200b041e47bbf87d4395baca164ef0bc59b60271b2e210eb065e7a3fd7b",
+      "world": 14
+    },
+    {
+      "adaptive": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 7,
+        "predictions_sha256": "d233d7d5d17d1bc3ebae6e951ede7590bed6911e3cfb25048b7614db90f2327c",
+        "queried": [
+          155,
+          9,
+          38,
+          217,
+          27,
+          22,
+          16
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "coverage": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 8,
+        "predictions_sha256": "d233d7d5d17d1bc3ebae6e951ede7590bed6911e3cfb25048b7614db90f2327c",
+        "queried": [
+          155,
+          9,
+          102,
+          212,
+          113,
+          172,
+          133,
+          90
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "exact": {
+        "abstained": 64,
+        "correct": 0,
+        "labels": 7,
+        "wrong": 0
+      },
+      "random": {
+        "abstained": 0,
+        "correct": 64,
+        "labels": 17,
+        "predictions_sha256": "d233d7d5d17d1bc3ebae6e951ede7590bed6911e3cfb25048b7614db90f2327c",
+        "queried": [
+          155,
+          9,
+          235,
+          188,
+          243,
+          59,
+          192,
+          98,
+          234,
+          94,
+          195,
+          77,
+          239,
+          212,
+          78,
+          217,
+          159
+        ],
+        "remaining_models": 1,
+        "status": "identified",
+        "success": true,
+        "wrong": 0
+      },
+      "seed_rows": [
+        155,
+        9
+      ],
+      "test_sha256": "278f432ebf3620482fb8d0ad30114e17b69f86cedbaee08d622c38654a2d86ab",
+      "world": 15
+    }
+  ]
+}

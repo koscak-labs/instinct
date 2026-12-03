@@ -127,7 +127,10 @@ fn digest_of(v: &J) -> String {
 // hlx:15
 fn payload(value: &J) -> Result<J, String> {
     let fields = object(value)?;
-    only(fields, &["schema", "namespace", "license", "checks"])?;
+    only(
+        fields,
+        &["schema", "namespace", "license", "checks", "fixtures"],
+    )?;
     if string(field(fields, "schema")?)? != SCHEMA {
         return Err("invalid_pack: unsupported schema".into());
     }
@@ -161,6 +164,9 @@ fn payload(value: &J) -> Result<J, String> {
         if !ids.insert(id) {
             return Err("invalid_pack: duplicate check id".into());
         }
+    }
+    if let Some((_, fixtures)) = fields.iter().find(|(k, _)| k == "fixtures") {
+        super::pack_fixtures::requests(checks, fixtures)?;
     }
     Ok(value.clone())
 }
@@ -241,12 +247,15 @@ pub(super) fn quarantine(raw: &[u8]) -> Result<String, String> {
 // hlx:21
 pub(super) fn cli(args: &[String]) -> Result<String, String> {
     if args == ["--help"] {
-        return Ok("usage: instinct check pack preview --input FILE|-\n  export --input FILE|- --confirm DIGEST --output NEW_FILE\n  import --input FILE|- --output NEW_QUARANTINE_FILE\nDefinitions only; all scopes preserved. No bank activation or upload. Output must not exist.".into());
+        return Ok("usage: instinct check pack preview --input FILE|-\n  export --input FILE|- --confirm DIGEST --output NEW_FILE\n  import --input FILE|- --output NEW_QUARANTINE_FILE\n  verify --input EXPORTED_PACK|- (synthetic fixtures only; no promotion)\nDefinitions and explicitly synthetic fixtures only; all scopes preserved. No bank activation or upload. Output must not exist.".into());
     }
     let operation = args
         .first()
         .ok_or("usage: pack needs preview, export or import")?;
-    if !matches!(operation.as_str(), "preview" | "export" | "import") {
+    if !matches!(
+        operation.as_str(),
+        "preview" | "export" | "import" | "verify"
+    ) {
         return Err("usage: unknown pack operation".into());
     }
     let (mut input, mut output, mut confirm) = (None, None, None);
@@ -272,6 +281,23 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
     // hlx:22
     let raw = super::read_input(input.as_deref().ok_or("usage: --input is required")?)?;
     // hlx:23
+    if operation == "verify" {
+        if output.is_some() || confirm.is_some() {
+            return Err("usage: verify accepts only --input".into());
+        }
+        let (p, _) = envelope(&raw)?;
+        let fields = object(&p)?;
+        let J::Arr(checks) = field(fields, "checks")? else {
+            return Err("invalid checks".into());
+        };
+        let requests = super::pack_fixtures::requests(checks, field(fields, "fixtures")?)?;
+        let result = serialized(&super::pack_fixtures::verify(&requests)?);
+        if result.len() > kernel::MAX_OUTPUT_BYTES {
+            return Err("limit_exceeded: fixture result exceeds 64 KiB".into());
+        }
+        return Ok(result);
+    }
+    // hlx:24
     let content = match operation.as_str() {
         "preview" => {
             if output.is_some() || confirm.is_some() {
@@ -292,11 +318,11 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
             quarantine(&raw)?
         }
     };
-    // hlx:24
+    // hlx:25
     if cfg!(not(unix)) {
         return Err("unsupported_platform: private package writes require owner-only permissions; use preview only on this platform".into());
     }
-    // hlx:25
+    // hlx:26
     let path = output.ok_or("usage: --output NEW_FILE is required")?;
     let mut file = super::super::journal::private_options()
         .write(true)
@@ -306,7 +332,7 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
     file.write_all(content.as_bytes())
         .and_then(|_| file.sync_all())
         .map_err(|e| format!("output_io: incomplete output ({})", e.kind()))?;
-    // hlx:26
+    // hlx:27
     Ok(serialized(&J::Obj(vec![
         (
             "schema".into(),
@@ -329,5 +355,5 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
             J::Str(digest::hex(&digest::sha256(content.as_bytes()))),
         ),
     ])))
-    // hlx:27
+    // hlx:28
 }

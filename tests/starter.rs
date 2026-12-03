@@ -54,7 +54,7 @@ fn guard(store: &PathBuf, command: &str) -> String {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    child.stdin.take().unwrap().write_all(payload.as_bytes()).ok();
     let out = child.wait_with_output().unwrap();
     assert!(out.status.success() && out.stderr.is_empty(), "guard failed on {command}");
     String::from_utf8(out.stdout).unwrap()
@@ -593,7 +593,7 @@ fn guard_in_session(store: &PathBuf, command: &str, session: &str) -> String {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+    child.stdin.take().unwrap().write_all(payload.as_bytes()).ok();
     String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
 }
 

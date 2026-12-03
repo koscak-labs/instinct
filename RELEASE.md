@@ -1,5 +1,19 @@
 # Instinct releases
 
+## 0.3.9
+
+**`instinct scan` replays a month of your Claude Code and Codex history in about 20 seconds, `instinct doctor --fix` repairs the setup it finds broken, and the wait tripwires are in.**
+
+- **See what Instinct would have changed.** `instinct scan` now runs the `fix` rules and every tripwire over each distinct shell command your agents ran, in one process: how many commands, which ones `fix` would have rewritten and by which rule, which tripwires would have warned, and a sample of each rewrite showing only the changed part. A real 30 days (about 89,000 commands) takes about 24 seconds on a busy machine, instead of over ten minutes with one process per command. It now also counts the shell commands that Claude Code sub-agents run, and the ones Codex runs inside its code-mode cells, which no reader saw before. `--format json` gives the same numbers for scripts. Codex runs the tripwire hook for those cells too (checked in an isolated `codex exec` run).
+- **`instinct doctor --fix`.** Doctor shows what is off in your setup and `--fix` repairs what only touches Instinct itself (the starter tripwires, the Claude Code and Codex hooks); it only prints a stale `instinct` earlier on PATH, which is another program's file. It also reads Claude Code's plugin registry, so a plugin installed for one project shows as on.
+- **Wait tripwires.** A `pgrep -f` loop that matches its own shell, a wait on a PID guessed with `pgrep`, and a poll loop with no deadline now warn before they run; on a blind set of 30 commands 29 were caught. `instinct doctor --waits` finds wait loops still running after their result is in, and `--leftovers` finds orphaned launches.
+- **Rewrites before dangerous commands run.** `instinct fix` (0.3.8) scored 28 of 30 on a blind set with 0 wrong rewrites and left 30 of 30 safe look-alikes untouched; this release keeps that score and the orphan-launch tripwire at 29 of 30 with no false alarms.
+- **Speed and leftovers.** `instinct speed` learns how long each command takes on your machine; `speed --import` seeds it from your transcripts.
+- **One command to connect each tool.** `instinct connect claude|codex|cursor|vscode|gemini|windsurf`, and `codex-trust` for Codex hooks.
+- **Lessons from corrections.** `instinct learn`, and an opt-in `guide experiment` that picks which example to verify next for a lesson with two observed actions.
+- **More checks.** Exact rational values, directed graphs and `implies`, local packs, and `check refine`, `export-boundary`, `integrity`, `dependencies` and `observe-receipt` / `observe-replay`.
+- **Also.** A signal-gate check in CI, `--help` that lists every flag of every command, and fewer flaky tests: a CLI that refuses before reading its input no longer fails a test with a broken pipe.
+
 ## 0.3.8
 
 **An agent now gets a dangerous command fixed before it runs, and is warned about waits and launches nobody will clean up.**

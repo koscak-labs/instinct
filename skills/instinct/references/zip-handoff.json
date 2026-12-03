@@ -1,0 +1,62 @@
+{
+  "title": "Check the document inside a ZIP handoff",
+  "when": "A recipient opens a ZIP export and needs the requested document revision at the agreed path.",
+  "found": "The fixture compares the bytes received at the agreed path with the requested revision.",
+  "how": "Open a fresh copy of the archive and read the exact requested member. Compare its bytes with the requested document.",
+  "evidence": "Two local fixture receipts from a real ZIP reader. The executable fixture independently opens each archive and checks its member bytes.",
+  "reconsider": "Only ordinary readable ZIP archives are covered by these examples. An encrypted, damaged or unreadable archive needs a fresh test.",
+  "tags": "zip export;document delivery;archive handoff",
+  "cases": {
+    "checks": [
+      {
+        "key": "path_matches",
+        "question": "Does the exported document use the requested member path?",
+        "cost": 1
+      },
+      {
+        "key": "revision_matches",
+        "question": "Does the exported document contain the requested revision?",
+        "cost": 1
+      },
+      {
+        "key": "compressed",
+        "question": "Is the document entry deflated?",
+        "cost": 1
+      },
+      {
+        "key": "commented",
+        "question": "Does the archive contain a comment?",
+        "cost": 1
+      },
+      {
+        "key": "notes_included",
+        "question": "Does the archive contain an extra notes file?",
+        "cost": 1
+      }
+    ],
+    "examples": [
+      {
+        "ref": "zip-00",
+        "facts": {
+          "path_matches": false,
+          "revision_matches": false,
+          "compressed": false,
+          "commented": false,
+          "notes_included": false
+        },
+        "action": "repair before delivery"
+      },
+      {
+        "ref": "zip-03",
+        "facts": {
+          "path_matches": true,
+          "revision_matches": true,
+          "compressed": false,
+          "commented": false,
+          "notes_included": false
+        },
+        "action": "recipient received requested revision"
+      }
+    ]
+  }
+}

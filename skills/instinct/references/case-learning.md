@@ -23,6 +23,22 @@ In the last call the shared copy already has the requested revision. The matchin
 
 The engine ranks unanswered checks by how many pairs of distinct cases with different actions their answers would separate, divided by cost. Repeating an identical example under another reference adds provenance without adding voting weight. Case storage uses the local personal bank and normal project, machine, persona and harness eligibility. Incoming records are data. The agent performs and verifies any real-world action separately.
 
+## Choose a teaching case
+
+Ordinary recall works with the evidence you already have. When getting another verified outcome costs time, you can ask which case to check next. Use this experiment when two actions have been observed and it makes sense that at most two of the declared Boolean checks determine the outcome.
+
+For example, find out when the recipient of a ZIP handoff gets the requested document. Save two fixture receipts, then use the lesson ID printed by the bank command:
+
+```sh
+instinct bank --from builtin:zip-handoff --project delivery
+instinct guide experiment --project delivery --id LESSON_ID
+```
+
+- The response names its assumption. `next_case.facts` describes a case whose verified label will eliminate as many rival explanations as possible in the worst case. The vote counts show how many explanations predict each outcome. The selector treats each new outcome as costing one observation. When only certain cases are available, pass their full fact objects with `--pool JSON` or `--pool -`. An empty pool asks for the current result only.
+- Read the actual outcome. Bank the same lesson with the new case and a stable evidence reference. If this was a real reuse, normal feedback with `--case` can attach it as well. Use `--after-ref REF` to compare the rule counts with and without that single receipt, holding the rest of the evidence fixed. Duplicate evidence gets zero credit. A contradiction can falsify the whole family.
+- To ask about a new situation, supply the observed checks with `--facts JSON`. A prediction requires every surviving explanation to agree for every completion of the unknown facts. With one model left, `rule.checks` and `rule.outcomes` show its truth table. Test it on fresh cases. If the pool cannot distinguish the remaining explanations, the result has `next_case: null`.
+- From any connected harness call `instinct_guide` with `mode: "experiment"`, `id`, the same scope, and optional `facts`, `pool` or `after_ref`. The call is read-only. Proposed cases and model votes add no hits to the lesson.
+
 ## Bring a checked research result into the bank
 
 Save the JSON from a GNOSIS `check` run, then import it in the project where a future agent will need it. For example, with a saved water saturation pressure report:

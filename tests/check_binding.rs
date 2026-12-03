@@ -101,12 +101,7 @@ mod binding {
                 .stderr(Stdio::piped())
                 .spawn()
                 .unwrap();
-            child
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(input.as_bytes())
-                .unwrap();
+            child.stdin.take().unwrap().write_all(input.as_bytes()).ok();
             child.wait_with_output().unwrap()
         }
         // hlx:10
