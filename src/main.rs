@@ -8,6 +8,8 @@ use std::process;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod guide;
+mod case_learning;
+mod replay_lesson;
 mod audit;
 mod doctor;
 mod codex_trust;
@@ -545,6 +547,7 @@ struct Discovery {
     misses: u32,
     outcomes: HashMap<String, Option<bool>>,
     standing: Option<StandingInstruction>,
+    casebook: Option<case_learning::Casebook>,
     meta: eligibility::Meta,
 }
 
@@ -770,9 +773,15 @@ fn fold_bank_verified(path: &PathBuf, observe: impl FnMut(&str, u64, bool, u8)) 
 
 /// The fold itself, over journal text. `label` names the source in a row error.
 fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) -> Result<Vec<Discovery>, String> {
+    fold_text_for_bank(text, label, observe, None)
+}
+
+fn fold_text_for_bank(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8), case_target: Option<&str>) -> Result<Vec<Discovery>, String> {
     let mut out: Vec<Discovery> = Vec::new();
     let mut superseded = HashMap::new();
     let mut retired = HashSet::new();
+    let mut directly_banked = Vec::new();
+    let personal = !is_team_bank(Path::new(label));
     let mut history: HashMap<usize, Vec<consolidation::Mark>> = HashMap::new();
     // id -> position in `out`: every event row resolves its discovery in O(1) instead of a linear scan
     // (0.2.2: the scans cost ~6M string compares per load at 5.4k rows; dedupe added another ~2M).
@@ -811,6 +820,7 @@ fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) 
                     misses: 0,
                     outcomes: HashMap::new(),
                     standing: None,
+                    casebook: None,
                     meta: meta_from(&v),
                 };
                 if let Some(&i) = idx.get(&d.id) {
@@ -818,8 +828,29 @@ fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) 
                         out[i].embedding = d.embedding;
                     }
                 } else {
+                    directly_banked.push(d.meta.source == "banked");
                     idx.insert(d.id.clone(), out.len());
                     out.push(d);
+                }
+            }
+            Some("casebook") if personal => {
+                let id = s("id");
+                if let Some(&i) = idx.get(&id) {
+                    let d = &mut out[i];
+                    // A peer may have observed this case before our quarantine or retirement.
+                    // Keep the bound history, then gate the folded view on its final eligibility.
+                    if directly_banked[i] && d.meta.source == "banked"
+                        && v.get("binding").and_then(Json::as_str) == Some(&check::feedback::fingerprint(d))
+                    {
+                        let added = v.get("casebook").ok_or_else(|| "missing casebook".to_owned())
+                            .and_then(case_learning::Casebook::parse)
+                            .and_then(|add| match &d.casebook {
+                                Some(current) => current.merge(&add),
+                                None => Ok(add),
+                            })
+                            .map_err(|e| format!("{label}:{}: {e}", n + 1))?;
+                        d.casebook = Some(added);
+                    }
                 }
             }
             Some(k @ ("hit" | "miss")) => {
@@ -854,7 +885,12 @@ fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) 
                         || d.meta.source != "banked"
                         || scope_identity(&d.meta) != scope_identity(&previous)
                     {
-                        out[i].standing = None;
+                        d.standing = None;
+                    }
+                    if d.meta.source != previous.source || d.meta.valid_until != previous.valid_until
+                        || scope_identity(&d.meta) != scope_identity(&previous)
+                    {
+                        d.casebook = None;
                     }
                 }
             }
@@ -931,7 +967,15 @@ fn fold_text(text: &str, label: &str, observe: impl FnMut(&str, u64, bool, u8)) 
             _ => {}
         }
     }
+    if case_target.is_some_and(|id| retired.contains(id) || superseded.contains_key(id) || idx.get(id).is_some_and(|&i| !directly_banked[i])) {
+        return Err("cases require an active directly banked personal lesson".into());
+    }
     consolidation::finish(&mut out, &idx, &superseded, &retired, history, observe);
+    for d in &mut out {
+        if d.casebook.is_some() && !accepts_casebook(&d.meta, now_secs()) {
+            d.casebook = None;
+        }
+    }
     Ok(out)
 }
 
@@ -1024,6 +1068,15 @@ impl Args {
     }
     fn num(&self, k: &str, default: usize) -> usize {
         self.opt(k).and_then(|v| v.parse().ok()).unwrap_or(default)
+    }
+    fn optional_json(&self, key: &str, stdin_used: &mut bool) -> Result<Option<Json>, String> {
+        let Some(value) = self.opt(key) else { return Ok(None) };
+        if self.kv.iter().filter(|(k, _)| k == key).count() != 1
+            || (value == "-" && (*stdin_used || self.kv.iter().filter(|(_,v)|v=="-").count()!=1)) {
+            return Err(format!("supply --{key} once, using stdin for at most one field"));
+        }
+        let raw = self.text(key, stdin_used)?;
+        parse_json(&raw).map(Some).map_err(|e| format!("invalid --{key} JSON: {e}"))
     }
     /// A bare switch (`--apply`): present at all, whatever value the parser paired with it.
     fn flag(&self, k: &str) -> bool {
@@ -1158,6 +1211,7 @@ fn bank_discovery(b: BankIn, context: &eligibility::Scope) -> Result<Discovery, 
         misses: 0,
         outcomes: HashMap::new(),
         standing: None,
+        casebook: None,
         meta,
     })
 }
@@ -1209,20 +1263,70 @@ fn op_bank_as(path: &PathBuf, b: BankIn, source: &str) -> Result<String, String>
 /// `instinct starter --apply` banks as "community" with an empty scope context, so the pack is portable.
 /// A community lesson is not a candidate: it ships reviewed with public evidence, so it can be delivered at once.
 fn op_bank_in(path: &PathBuf, b: BankIn, source: &str, context: &eligibility::Scope) -> Result<String, String> {
+    bank_with_cases(path, b, source, None, context)
+}
+
+fn op_bank_cases(path: &PathBuf, b: BankIn, cases: Option<case_learning::Casebook>, context: &eligibility::Scope) -> Result<String, String> {
+    bank_with_cases(path, b, "banked", cases, context)
+}
+
+fn is_team_bank(path: &Path) -> bool {
+    path.file_name().is_some_and(|file| file == team::FILE)
+        && path.parent().and_then(Path::file_name).is_some_and(|dir| dir == team::DIR)
+}
+
+fn accepts_casebook(meta: &eligibility::Meta, at: u64) -> bool {
+    meta.source == "banked" && meta.state != "quarantined" && meta.evidence_status != "contradicted"
+        && (meta.valid_until == 0 || at <= meta.valid_until)
+}
+
+fn case_event(d: &Discovery, cases: &case_learning::Casebook, ts: u64) -> String {
+    json_out(&Json::Obj(vec![
+        ("kind".into(), Json::Str("casebook".into())),
+        ("id".into(), Json::Str(d.id.clone())),
+        ("binding".into(), Json::Str(check::feedback::fingerprint(d))),
+        ("ts".into(), Json::Num(ts as f64)),
+        ("casebook".into(), cases.to_json()),
+    ]))
+}
+
+fn bank_with_cases(path: &PathBuf, b: BankIn, source: &str, cases: Option<case_learning::Casebook>, context: &eligibility::Scope) -> Result<String, String> {
     let mut d0 = bank_discovery(b, context)?;
     d0.meta.source = source.into();
     if source == "community" {
         d0.meta.state = "community".into();
     }
     let id = d0.id.clone();
-    let _lock = journal::identity_lock(path)?;
     let team_write = team::WRITING_TEAM.load(std::sync::atomic::Ordering::Relaxed);
-    let on_file = if team_write { team::load(path)? } else { load_plain(path)? };
+    if cases.is_some() && (team_write || is_team_bank(path)) {
+        return Err("casebooks require a personal bank; --team is unsupported".into());
+    }
+    let _lock = journal::identity_lock(path)?;
+    let on_file = if cases.is_some() {
+        fold_text_for_bank(&journal::read(path)?, &path.display().to_string(), |_, _, _, _| {}, Some(&id))?
+    } else if team_write { team::load(path)? } else { load_plain(path)? };
     if let Some(existing) = on_file.iter().find(|d| d.id == id) {
         if scope_identity(&existing.meta) != scope_identity(&d0.meta) {
             return Err(
                 "bank identity collision across applicability scopes; nothing written".into(),
             );
+        }
+        if let Some(add) = &cases {
+            let ts = now_secs();
+            if !accepts_casebook(&existing.meta, ts) {
+                return Err("cases require an active directly banked personal lesson".into());
+            }
+            d0.meta.valid_until = existing.meta.valid_until;
+            if check::feedback::fingerprint(existing) != check::feedback::fingerprint(&d0) {
+                return Err("casebook lesson fields differ from the stored lesson; nothing written".into());
+            }
+            if let Some(held) = &existing.casebook {
+                if held.merge(add)? == *held {
+                    return Ok(format!("already banked: {id}; casebook already recorded"));
+                }
+            }
+            append(path, &case_event(existing, add, ts))?;
+            return Ok(format!("banked cases for {id}; lesson and feedback preserved"));
         }
         return Ok(format!(
             "already banked: {id}; existing source/status preserved; requested {}",
@@ -1237,7 +1341,13 @@ fn op_bank_in(path: &PathBuf, b: BankIn, source: &str, context: &eligibility::Sc
     } else {
         ""
     };
-    append(path, &Discovery { embedding, ..d0 }.to_line())?;
+    d0.embedding = embedding;
+    let discovery = d0.to_line();
+    if let Some(add) = &cases {
+        journal::append_many(path, &[&discovery, &case_event(&d0, add, d0.ts)])?;
+    } else {
+        append(path, &discovery)?;
+    }
     Ok(format!("banked {id} ({scope_note}){note}"))
 }
 
@@ -2108,6 +2218,74 @@ fn render_recall(methods: &[Discovery]) -> (String, Vec<String>) {
     (text, ids)
 }
 
+fn render_recall_with_facts(
+    methods: &[Discovery],
+    facts: Option<&Json>,
+) -> Result<(String, Vec<String>), String> {
+    let Some(facts) = facts else {
+        return Ok(render_recall(methods));
+    };
+    case_learning::validate_facts(facts)?;
+    let mut entries = Vec::with_capacity(methods.len());
+    for d in methods {
+        let mut entry = render_plain_entry(d);
+        if let Some(book) = d.casebook.as_ref().filter(|_| d.standing.is_none()) {
+            entry.push_str("\n  ");
+            entry.push_str(&book.guidance(facts)?);
+        }
+        entries.push(entry);
+    }
+    Ok((
+        entries.join("\n\n"),
+        methods.iter().map(|d| d.id.clone()).collect(),
+    ))
+}
+
+/// A new task may have different vocabulary and the same observed checks. Only
+/// an unambiguous, eligible casebook in this exact project can fill an empty recall.
+fn case_candidates(
+    path: &PathBuf,
+    q: &str,
+    scope: &eligibility::Scope,
+    facts: Option<&Json>,
+    selected: Vec<Discovery>,
+) -> Result<Vec<Discovery>, String> {
+    let Some(facts) = facts else {
+        return Ok(selected);
+    };
+    case_learning::validate_facts(facts)?;
+    if !selected.is_empty()
+        || q.trim().is_empty()
+        || scope.project.is_empty()
+        || !matches!(facts, Json::Obj(fields) if fields.len() >= 2)
+    {
+        return Ok(selected);
+    }
+    let quiet = quiet_ids(path);
+    let mut matched = Vec::new();
+    for d in load_user_scoped(path, scope, now_secs())? {
+        if d.meta.project != scope.project
+            || d.meta.source != "banked"
+            || d.standing.is_some()
+            || quiet.contains(&d.id)
+            || eligibility::quiet(d.hits, d.misses)
+        {
+            continue;
+        }
+        let Some(book) = &d.casebook else { continue };
+        let advice = book.advise(facts)?;
+        if matches!(advice.get("ignored_keys"), Some(Json::Arr(v)) if v.is_empty())
+            && matches!(advice.get("supporting_refs"), Some(Json::Arr(v)) if !v.is_empty())
+        {
+            if !matched.is_empty() {
+                return Ok(Vec::new());
+            }
+            matched.push(d);
+        }
+    }
+    Ok(matched)
+}
+
 /// Byte length of `render_entry(d)` without building it (the meter needs it for every eligible lesson on every
 /// lookup). A test pins it to `render_entry(d).len()`.
 fn render_len(d: &Discovery) -> usize {
@@ -2139,6 +2317,8 @@ fn render_len(d: &Discovery) -> usize {
     }
     if let Some(i) = &d.standing {
         n += "\n  STANDING INSTRUCTION (".len() + i.reference.len() + "): ".len() + i.text.len();
+    } else if let Some(book) = &d.casebook {
+        n += "\n  ".len() + book.first_guidance().len();
     }
     n
 }
@@ -2150,6 +2330,15 @@ const VALID_PROVEN_HEAD: &str = "proven in use (";
 const VALID_PROVEN_TAIL: &str = " misses); act on it unless the reconsider condition applies";
 
 fn render_entry(d: &Discovery) -> String {
+    let mut entry = render_plain_entry(d);
+    if let Some(book) = d.casebook.as_ref().filter(|_| d.standing.is_none()) {
+        entry.push_str("\n  ");
+        entry.push_str(&book.first_guidance());
+    }
+    entry
+}
+
+fn render_plain_entry(d: &Discovery) -> String {
     let standing = d
         .standing
         .as_ref()
@@ -2182,13 +2371,14 @@ fn decision_context(
     path: &PathBuf,
     situation: &str,
     scope: &eligibility::Scope,
+    facts: Option<&Json>,
 ) -> Result<String, String> {
     if situation.trim().is_empty() {
         return Err("decide requires a situation via --q".into());
     }
     let timer = meter::start(path, "decide");
-    let methods = recall_methods(path, situation, 2, scope)?;
-    let out = json_out(&decision_packet(&methods));
+    let methods = case_candidates(path, situation, scope, facts, recall_methods(path, situation, 2, scope)?)?;
+    let out = json_out(&decision_packet_with_facts(&methods, facts)?);
     if let Some(t) = timer {
         t.finish(methods.len(), out.len());
     }
@@ -2263,10 +2453,15 @@ fn premortem(path: &PathBuf, situation: &str, previous_task: Option<&str>, scope
 
 const SELECT_FOR_TASK: &str = "Select only the methods applicable to the current request. Use none if none apply.";
 fn decision_packet(methods: &[Discovery]) -> Json {
+    decision_packet_with_facts(methods, None).expect("empty facts are valid")
+}
+
+fn decision_packet_with_facts(methods: &[Discovery], facts: Option<&Json>) -> Result<Json,String> {
+    let empty = Json::Obj(vec![]);
     let experiences = methods
         .iter()
         .map(|d| {
-            Json::Obj(vec![
+            let mut fields = vec![
                 ("id".into(), Json::Str(d.id.clone())),
                 ("when".into(), Json::Str(d.when.clone())),
                 ("method".into(), Json::Str(d.how.clone())),
@@ -2312,14 +2507,18 @@ fn decision_packet(methods: &[Discovery]) -> Json {
                         .into(),
                     ),
                 ),
-            ])
+            ];
+            if let Some(book) = d.casebook.as_ref().filter(|_| d.standing.is_none()) {
+                fields.push(("case_advice".into(), book.advise(facts.unwrap_or(&empty))?));
+            }
+            Ok(Json::Obj(fields))
         })
-        .collect();
-    Json::Obj(vec![
+        .collect::<Result<Vec<_>,String>>()?;
+    Ok(Json::Obj(vec![
         ("version".into(), Json::Num(1.0)),
         ("selection_instruction".into(), Json::Str(SELECT_FOR_TASK.into())),
         ("experiences".into(), Json::Arr(experiences)),
-    ])
+    ]))
 }
 
 /// A checked hit is user-bank only: a team lesson keeps its evidence in the project bank, which has no check attachments.
@@ -2359,17 +2558,64 @@ fn op_mark(
         }
         return Ok(format!("outcome already recorded for {id}"));
     }
+    append(path, &feedback_event(kind, id, note, key, now_secs()))?;
+    Ok(format!("{kind} recorded for {id}"))
+}
+
+fn feedback_event(kind: &str, id: &str, note: &str, key: &str, ts: u64) -> String {
     let mut fields = vec![
         ("kind".into(), Json::Str(kind.into())),
         ("id".into(), Json::Str(id.into())),
-        ("ts".into(), Json::Num(now_secs() as f64)),
+        ("ts".into(), Json::Num(ts as f64)),
         ("note".into(), Json::Str(note.into())),
     ];
     if !key.is_empty() {
         fields.push(("outcome_id".into(), Json::Str(key.into())));
     }
-    append(path, &json_out(&Json::Obj(fields)))?;
-    Ok(format!("{kind} recorded for {id}"))
+    json_out(&Json::Obj(fields))
+}
+
+fn op_mark_case(
+    path: &PathBuf, kind: &str, id: &str, note: &str, outcome_id: &str,
+    observation: &Json, scope: &eligibility::Scope,
+) -> Result<String, String> {
+    if !matches!(kind, "hit" | "miss") || outcome_id.is_empty() || outcome_id.trim() != outcome_id {
+        return Err("observed feedback requires hit or miss and a nonempty stable outcome id".into());
+    }
+    if is_team_bank(path) {
+        return Err("observed feedback requires an active directly banked personal lesson".into());
+    }
+    let Json::Obj(fields) = observation else { return Err("observation must contain facts and action".into()) };
+    if fields.len() != 2 {
+        return Err("observation must contain exactly facts and action".into());
+    }
+    let facts = observation.get("facts").ok_or("observation requires facts")?;
+    let action = observation.get("action").ok_or("observation requires the action that worked")?;
+    let _lock = journal::identity_lock(path)?;
+    let ts = now_secs();
+    let all = fold_text_for_bank(&journal::read(path)?, &path.display().to_string(), |_, _, _, _| {}, Some(id))?;
+    let d = all.iter().find(|d| d.id == id).ok_or("no active directly banked personal lesson with this id")?;
+    eligibility::scope_check(&d.meta, scope, ts).map_err(|why| format!("lesson is outside the active scope: {why}"))?;
+    let book = d.casebook.as_ref().ok_or("lesson has no active casebook")?;
+    let vocabulary = book.to_json();
+    let example = Json::Obj(vec![
+        ("ref".into(), Json::Str(outcome_id.into())), ("facts".into(), facts.clone()), ("action".into(), action.clone()),
+    ]);
+    let add = case_learning::Casebook::parse(&Json::Obj(vec![
+        ("checks".into(), vocabulary.get("checks").ok_or("casebook is missing checks")?.clone()),
+        ("examples".into(), Json::Arr(vec![example])),
+    ]))?;
+    let changed = book.merge(&add)? != *book;
+    let previous = d.outcomes.get(outcome_id);
+    if previous.is_some_and(|verdict| *verdict != Some(kind == "hit")) {
+        return Err("conflicting verdict for this outcome; nothing recorded".into());
+    }
+    let mut rows = Vec::new();
+    if changed { rows.push(case_event(d, &add, ts)); }
+    if previous.is_none() { rows.push(feedback_event(kind, id, note, outcome_id, ts)); }
+    if rows.is_empty() { return Ok(format!("outcome and observation already recorded for {id}")); }
+    journal::append_many(path, &rows.iter().map(String::as_str).collect::<Vec<_>>())?;
+    Ok(format!("{kind} and observation recorded for {id}"))
 }
 
 fn op_review(
@@ -2528,11 +2774,11 @@ fn json_out(v: &Json) -> String {
 // ---------------------------------------------------------------- MCP (JSON-RPC 2.0 over newline-delimited stdio)
 
 fn tool_schema() -> &'static str {
-    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Set project for a project rule. Omit applicability_harness, applicability_version, applicability_machine and persona unless the rule actually depends on that exact dimension. Values like any or all are literal scope names, not wildcards.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Set project for a project rule. Omit applicability_harness, applicability_version, applicability_machine and persona unless the rule actually depends on that exact dimension. Values like any or all are literal scope names, not wildcards.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."},"cases":{"type":"object","description":"Optional observed examples of one decision. Rebank the same lesson with new evidence references to extend it.","properties":{"checks":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"object","properties":{"key":{"type":"string"},"question":{"type":"string"},"cost":{"type":"integer","minimum":1}},"required":["key","question","cost"],"additionalProperties":false}},"examples":{"type":"array","minItems":1,"maxItems":128,"items":{"type":"object","properties":{"ref":{"type":"string"},"facts":{"type":"object","additionalProperties":{"type":"boolean"}},"action":{"type":"string"}},"required":["ref","facts","action"],"additionalProperties":false}}},"required":["checks","examples"],"additionalProperties":false},"replay":{"type":"object","description":"A completed gnosis-1 check report. Bank its recomputed held-out result with optional scope fields."}},"oneOf":[{"required":["title","when","found","how","evidence"]},{"required":["replay"]}]}},
 {"name":"instinct_default","description":"After banking a lesson, record the user's explicit continuing instruction for its project. Supply their exact instruction and its source reference. Use clear=true to withdraw it. One-time approvals are not continuing instructions.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"instruction":{"type":"string"},"source_ref":{"type":"string"},"clear":{"type":"boolean"}},"required":["id","project"]}},
-{"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
+{"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"},"facts":{"type":"object","additionalProperties":{"type":"boolean"},"description":"Checks already observed on this task, keyed as given by a casebook on the initial recall. Omit unknown checks."}},"required":["q"]}},
 {"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},
-{"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."}},"required":["id","paid_off"]}},
+{"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."},"case":{"type":"object","description":"Append a measured example to this lesson’s existing casebook. Supply the actual successful action, all its observed Boolean facts, matching scope and a stable outcome_id. On a miss use the verified correction.","properties":{"facts":{"type":"object","additionalProperties":{"type":"boolean"}},"action":{"type":"string"}},"required":["facts","action"],"additionalProperties":false},"project":{"type":"string","description":"Current task scope when teaching case feedback."},"persona":{"type":"string","description":"Current task scope when teaching case feedback."},"harness":{"type":"string","description":"Current task scope when teaching case feedback."},"harness_version":{"type":"string","description":"Current task scope when teaching case feedback."},"machine":{"type":"string","description":"Current task scope when teaching case feedback."}},"required":["id","paid_off"]}},
 {"name":"instinct_list","description":"Call before a broad task, or to review what is proven: lists the lessons that repeatedly paid off, as WHEN -> DO reflex lines.","inputSchema":{"type":"object","properties":{}}}]"#
 }
 
@@ -2663,6 +2909,119 @@ fn receipt_stage(mut meta: Json, stage: &str, text: &str) -> Result<(), String> 
     )
 }
 
+fn bank_payload(
+    path: &PathBuf,
+    payload: &Json,
+    scope: &eligibility::Scope,
+) -> Result<String, String> {
+    let mut derived;
+    let payload = if let Some(report) = payload.get("replay") {
+        derived = replay_lesson::from_gnosis(report)?;
+        let Json::Obj(fields) = payload else {
+            return Err("bank requires an object".into());
+        };
+        let Json::Obj(lesson) = &mut derived else {
+            return Err("expected a replay lesson".into());
+        };
+        let mut keys = HashSet::new();
+        for (key, value) in fields {
+            if !keys.insert(key) {
+                return Err(format!("duplicate bank field {key}"));
+            }
+            match key.as_str() {
+                "replay" => {}
+                "project"
+                | "persona"
+                | "applicability_harness"
+                | "applicability_version"
+                | "applicability_machine"
+                    if value.as_str().is_some() =>
+                {
+                    lesson.push((key.clone(), value.clone()));
+                }
+                _ => return Err(format!("unexpected field alongside replay: {key}")),
+            }
+        }
+        &derived
+    } else {
+        payload
+    };
+    let text = |key| {
+        payload
+            .get(key)
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_owned()
+    };
+    let lesson = BankIn {
+        title: text("title"),
+        when: text("when"),
+        found: text("found"),
+        how: text("how"),
+        evidence: text("evidence"),
+        reconsider: text("reconsider"),
+        tags: text("tags"),
+        project: text("project"),
+        persona: text("persona"),
+        applicability_harness: text("applicability_harness"),
+        applicability_version: text("applicability_version"),
+        applicability_machine: payload
+            .get("applicability_machine")
+            .map(|_| text("applicability_machine")),
+    };
+    let cases = payload
+        .get("cases")
+        .map(case_learning::Casebook::parse)
+        .transpose()?;
+    op_bank_cases(path, lesson, cases, scope)
+}
+
+/// Scope belongs to the importing caller. A shared file describes the method and its evidence.
+fn bank_from(path: &PathBuf, args: &Args, source: &str) -> Result<String, String> {
+    let mut keys = HashSet::new();
+    if !args.pos.is_empty()
+        || args.kv.iter().any(|(key, _)| {
+            !matches!(key.as_str(), "from" | "store" | "project" | "persona") || !keys.insert(key)
+        })
+    {
+        return Err("use bank --from SOURCE with optional --project, --persona and --store".into());
+    }
+    let raw = match source {
+        "builtin:verify-handoff" => {
+            include_str!("../skills/instinct/references/verify-handoff.json").to_owned()
+        }
+        "-" => {
+            let mut raw = String::new();
+            std::io::stdin()
+                .read_to_string(&mut raw)
+                .map_err(|e| format!("read lesson from stdin: {e}"))?;
+            raw
+        }
+        file => fs::read_to_string(file).map_err(|e| format!("read lesson file {file}: {e}"))?,
+    };
+    let payload = parse_json(&raw)?;
+    if payload.get("protocol").and_then(Json::as_str) == Some("gnosis-1") {
+        let lesson = replay_lesson::from_gnosis(&payload)?;
+        return bank_payload(path, &lesson, &eligibility::env_scope());
+    }
+    let Json::Obj(fields) = &payload else {
+        return Err("lesson file must be a JSON object".into());
+    };
+    let mut seen = HashSet::new();
+    for (key, value) in fields {
+        if !seen.insert(key)
+            || !matches!(
+                key.as_str(),
+                "title" | "when" | "found" | "how" | "evidence" | "reconsider" | "tags" | "cases"
+            )
+            || (key != "cases" && value.as_str().is_none())
+        {
+            return Err(format!("invalid or repeated lesson field {key}"));
+        }
+    }
+    bank_payload(path, &payload, &eligibility::env_scope())
+}
+
 fn mcp_call(
     cache: &mut Option<recall_index::Index>,
     path: &PathBuf,
@@ -2692,25 +3051,7 @@ fn mcp_call(
             scope
         };
     let out = match name {
-        "instinct_bank" => op_bank(
-            path,
-            BankIn {
-                title: s("title"),
-                when: s("when"),
-                found: s("found"),
-                how: s("how"),
-                evidence: s("evidence"),
-                reconsider: s("reconsider"),
-                tags: s("tags"),
-                project: s("project"),
-                persona: s("persona"),
-                applicability_harness: s("applicability_harness"),
-                applicability_version: s("applicability_version"),
-                applicability_machine: args
-                    .and_then(|a| a.get("applicability_machine"))
-                    .map(|v| v.as_str().unwrap_or("").to_owned()),
-            },
-        ),
+        "instinct_bank" => bank_payload(path, args.ok_or("bank needs lesson fields")?, &request_scope()),
         "instinct_default" => {
             let mut kv = vec![("project".into(), s("project"))];
             for (key, option) in [("instruction", "instruction"), ("source_ref", "source-ref")] {
@@ -2736,20 +3077,22 @@ fn mcp_call(
                 .unwrap_or(5.0) as usize;
             let scope = request_scope();
             let timer = meter::start(path, "mcp");
-            return recall_index::recall(cache, path, &s("q"), k.clamp(1, 20), &scope).map(
+            return recall_index::recall(cache, path, &s("q"), k.clamp(1, 20), &scope).and_then(
                 |methods| {
-                    let (r, ids) = render_recall(&methods);
+                    let facts = args.and_then(|a| a.get("facts"));
+                    let methods = case_candidates(path, &s("q"), &scope, facts, methods)?;
+                    let (r, ids) = render_recall_with_facts(&methods, facts)?;
                     if let Some(t) = timer {
                         t.finish(ids.len(), r.len());
                     }
-                    (
+                    Ok((
                         if r.is_empty() {
                             "(nothing banked matches)".into()
                         } else {
                             r
                         },
                         ids,
-                    )
+                    ))
                 },
             );
         }
@@ -2763,6 +3106,13 @@ fn mcp_call(
                 Some(Json::Bool(b)) => *b,
                 _ => return Err("instinct_feedback needs paid_off: true (helped) or false (misled); nothing recorded".into()),
             };
+            if let Some(observation) = args.and_then(|a| a.get("case")) {
+                if args.is_some_and(|a| ["check","trusted_staging","root"].iter().any(|k| a.get(k).is_some())) {
+                    return Err("case feedback uses the observed example and cannot be combined with checked-feedback options".into());
+                }
+                return op_mark_case(path, if paid {"hit"} else {"miss"}, &s("id"), &s("note"),
+                    &s("outcome_id"), observation, &request_scope()).map(|r| (r, vec![]));
+            }
             if let Some(flag) = args.and_then(|a| a.get("check")) {
                 if !matches!(flag, Json::Bool(_)) { return Err("check must be boolean".into()); }
                 if flag == &Json::Bool(true) {
@@ -2951,16 +3301,17 @@ deterministic checks
                            record a hit only after the attached observed check passes
 
 everyday
-  bank --title T --when W --found F --how H --evidence E [--tags a,b]
+  bank --title T --when W --found F --how H --evidence E [--tags a,b] [--cases JSON|-]
+  bank --from FILE|-|builtin:verify-handoff [--project NAME]
                            save a lesson; write WHEN in the words a future question will use
-  recall --q QUESTION [--k 5]
+  recall --q QUESTION [--k 5] [--facts JSON|-]
                            the lessons that fit (a lesson marked proven has paid off in use)
   probe --expect ID --q QUESTION [--k 5]
                            check the receiving scope; exit 0 only if the expected lesson is selected
   show ID [ID...]          the full lesson(s), as recall prints them
-  hit ID [--note N] [--outcome-id KEY]
+  hit ID [--note N] [--outcome-id KEY] [--case JSON|-]
                            a recalled lesson paid off; reuse KEY on a retry so one outcome counts once
-  miss ID [--note N] [--outcome-id KEY]
+  miss ID [--note N] [--outcome-id KEY] [--case JSON|-]
                            it did not
   instincts [--min-hits 2] the lessons that proved themselves
   stats [--since 7d|30d|all] [--json|--share]
@@ -3034,7 +3385,7 @@ maintenance
   default ID --project P (--instruction TEXT --source-ref REF | --clear)
   guidebook                print the self-contained HTML field guide
   guide [MODE]             explore ten decision workflows. Try guide list or guide challenge --example website
-  dream --q USUAL --changed EXCEPTION | decide --q SITUATION
+  dream --q USUAL --changed EXCEPTION | decide --q SITUATION [--facts JSON|-]
   bank scope options: --project P --persona P --applicability-harness H --applicability-version V
                       --applicability-machine M --reconsider R
 
@@ -3214,9 +3565,14 @@ fn run(argv: &[String]) -> Result<(), String> {
             print!("{snapshot}");
             return Ok(());
         }
-        "bank" => op_bank(
-            &if a.flag("team") { team_bank_path(&path)? } else { path.clone() },
-            BankIn {
+        "bank" if a.opt("from").is_some() => bank_from(&path, &a, a.opt("from").unwrap())?,
+        "bank" => {
+            if a.flag("cases") && a.flag("team") {
+                return Err("bank case evidence in a personal bank with the project's scope".into());
+            }
+            let cases = a.optional_json("cases", &mut stdin_used)?.as_ref().map(case_learning::Casebook::parse).transpose()?;
+            let bank = if a.flag("team") { team_bank_path(&path)? } else { path.clone() };
+            let lesson = BankIn {
                 title: a.text("title", &mut stdin_used)?,
                 when: a.text("when", &mut stdin_used)?,
                 found: a.text("found", &mut stdin_used)?,
@@ -3229,8 +3585,9 @@ fn run(argv: &[String]) -> Result<(), String> {
                 applicability_harness: a.text("applicability-harness", &mut stdin_used)?,
                 applicability_version: a.text("applicability-version", &mut stdin_used)?,
                 applicability_machine: a.opt("applicability-machine").map(str::to_owned),
-            },
-        )?,
+            };
+            op_bank_cases(&bank, lesson, cases, &eligibility::env_scope())?
+        }
         "default" => rehearsal::set_default(&path, &a, &eligibility::env_scope())?,
         "dream" => rehearsal::dream(
             &path,
@@ -3242,6 +3599,7 @@ fn run(argv: &[String]) -> Result<(), String> {
             &path,
             &a.text("q", &mut stdin_used)?,
             &eligibility::env_scope(),
+            a.optional_json("facts", &mut stdin_used)?.as_ref(),
         )?,
         "prompt" => {
             let mut input = String::new();
@@ -3322,7 +3680,7 @@ fn run(argv: &[String]) -> Result<(), String> {
         "sync" => op_sync(&path, &a)?,
         "show" => op_show(&path, &a.pos)?,
         "probe" => probe_recall(&path, &a, &a.text("q", &mut stdin_used)?)?,
-        "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope())?,
+        "recall" => meter::recall_text(&path, "recall", &a.text("q", &mut stdin_used)?, a.num("k", 5), &eligibility::env_scope(), a.optional_json("facts", &mut stdin_used)?.as_ref())?,
         "review" => op_review(
             &path,
             a.pos.first().ok_or("review ID required")?,
@@ -3330,6 +3688,14 @@ fn run(argv: &[String]) -> Result<(), String> {
             a.opt("reason").unwrap_or(""),
             a.opt("source-ref").unwrap_or(""),
         )?,
+        "hit" | "miss" if a.flag("case") => {
+            if a.pos.len()!=1 || ["check","trusted-staging","root","team"].iter().any(|k| a.flag(k)) {
+                return Err("case feedback needs one personal lesson ID and a directly observed outcome".into());
+            }
+            let observation = a.optional_json("case", &mut stdin_used)?.ok_or("missing --case JSON")?;
+            op_mark_case(&path,cmd,&a.pos[0],a.opt("note").unwrap_or(""),a.opt("outcome-id").unwrap_or(""),
+                &observation,&eligibility::env_scope())?
+        },
         "hit" | "miss" if a.flag("check") => {
             if cmd != "hit" { return Err("miss --check is not supported; nothing recorded".into()); }
             let mut seen = HashSet::new();
@@ -3655,6 +4021,140 @@ mod reliable_tests {
         fs::create_dir_all(&p).unwrap();
         p.join("bank.jsonl")
     }
+
+    fn observed_case(reference: &str, value: bool, action: &str) -> case_learning::Casebook {
+        let text = format!(r#"{{"checks":[{{"key":"ready","question":"Is it ready?","cost":1}}],"examples":[{{"ref":"{reference}","facts":{{"ready":{value}}},"action":"{action}"}}]}}"#);
+        case_learning::Casebook::parse(&parse_json(&text).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn casebook_sync_keeps_counterexamples_and_rejects_conflicts_before_writing() {
+        let root = fixture();
+        let scope = eligibility::Scope::default();
+        let left = root.with_extension("hxdb");
+        let right = root.with_file_name("other.jsonl");
+        let conflict = root.with_file_name("conflict.jsonl");
+        let a = observed_case("positive", true, "use");
+        let b = observed_case("counter", false, "wait");
+        let changed = observed_case("positive", true, "wait");
+        for (path, cases) in [(&left, &a), (&right, &b), (&conflict, &changed)] {
+            op_bank_cases(path, bank_input(), Some(cases.clone()), &scope).unwrap();
+        }
+        sync::pull(&left, &right).unwrap();
+        sync::pull(&right, &left).unwrap();
+        let merged = a.merge(&b).unwrap();
+        for path in [&left, &right] {
+            let d = load(path).unwrap().pop().unwrap();
+            assert_eq!(d.casebook.as_ref(), Some(&merged));
+            assert_eq!((d.hits, d.misses), (0, 0));
+            assert_eq!(d.meta.source, "banked");
+            assert_eq!(d.meta.evidence_status, "unverified");
+            let key = snapshot::key(path).unwrap();
+            let (cached, _, _) = snapshot::open(path, &key, &scope, now_secs()).unwrap();
+            assert_eq!(cached[0].casebook.as_ref(), Some(&merged));
+            let held = fs::read(path).unwrap();
+            op_bank_cases(path, bank_input(), Some(a.clone()), &scope).unwrap();
+            assert!(op_bank_cases(path, bank_input(), Some(changed.clone()), &scope).is_err());
+            assert!(sync::pull(path, &conflict).is_err());
+            assert_eq!(fs::read(path).unwrap(), held);
+        }
+        assert_eq!(sync::status(&left, &right).unwrap(), (0, 0, 0));
+        fs::remove_dir_all(root.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn casebook_feedback_validates_both_rows_and_retries_partial_outcomes() {
+        let path = fixture();
+        let scope = eligibility::Scope { project: "handoff".into(), ..Default::default() };
+        let seed = observed_case("starter", true, "use");
+        op_bank_cases(&path, bank_input(), Some(seed), &scope).unwrap();
+        let id = load_plain(&path).unwrap().pop().unwrap().id;
+        let observation = parse_json(r#"{"facts":{"ready":false},"action":"inspect"}"#).unwrap();
+        let mark = |kind, key, obs: &Json| op_mark_case(&path, kind, &id, "", key, obs, &scope);
+        assert!(op_mark_case(&path, "miss", &id, "", "wrong-scope", &observation, &Default::default()).is_err());
+        mark("miss", "actual", &observation).unwrap();
+        let held = fs::read(&path).unwrap();
+        mark("miss", "actual", &observation).unwrap();
+        assert!(mark("hit", "actual", &observation).is_err());
+        assert!(mark("miss", "actual", &parse_json(r#"{"facts":{"ready":true},"action":"inspect"}"#).unwrap()).is_err());
+        assert!(mark("hit", "missing-fact", &parse_json(r#"{"facts":{},"action":"inspect"}"#).unwrap()).is_err());
+        assert_eq!(fs::read(&path).unwrap(), held);
+
+        op_mark(&path, "hit", &id, "", "mark-only").unwrap();
+        mark("hit", "mark-only", &observation).unwrap();
+        op_bank_cases(&path, bank_input(), Some(observed_case("case-only", false, "inspect")), &scope).unwrap();
+        mark("hit", "case-only", &observation).unwrap();
+        let d = load_plain(&path).unwrap().pop().unwrap();
+        assert_eq!((d.hits, d.misses), (2, 1));
+        let book = d.casebook.as_ref().unwrap();
+        for key in ["case-only", "mark-only", "actual"] {
+            assert_eq!(book.merge(&observed_case(key, false, "inspect")).unwrap(), *book);
+        }
+        let peer = path.with_extension("hxdb");
+        sync::pull(&peer, &path).unwrap();
+        let held = fs::read(&peer).unwrap();
+        op_mark_case(&peer, "miss", &id, "", "actual", &observation, &scope).unwrap();
+        assert_eq!(fs::read(&peer).unwrap(), held);
+        let imported = load_plain(&peer).unwrap().pop().unwrap();
+        assert_eq!((imported.hits, imported.misses, imported.casebook), (2, 1, d.casebook));
+        let opposite = path.with_file_name("opposite.jsonl");
+        op_bank_in(&opposite, bank_input(), "banked", &scope).unwrap();
+        op_mark(&opposite, "hit", &id, "", "actual").unwrap();
+        let held = fs::read(&opposite).unwrap();
+        assert!(sync::pull(&opposite, &path).is_err());
+        assert_eq!(fs::read(&opposite).unwrap(), held);
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn casebook_concurrent_writers_preserve_scope_fields_and_inactive_history() {
+        let path = fixture();
+        let scope = eligibility::Scope::default();
+        let a = observed_case("one", true, "use");
+        let b = observed_case("two", false, "wait");
+        let barrier = std::sync::Barrier::new(2);
+        std::thread::scope(|s| {
+            for add in [&a, &b] {
+                s.spawn(|| {
+                    barrier.wait();
+                    op_bank_cases(&path, bank_input(), Some(add.clone()), &scope).unwrap();
+                });
+            }
+        });
+        let d = load_plain(&path).unwrap().pop().unwrap();
+        assert_eq!(d.casebook.as_ref(), Some(&a.merge(&b).unwrap()));
+        assert_eq!(journal::read(&path).unwrap().lines().count(), 3);
+        let other_scope = eligibility::Scope { persona: "second".into(), ..scope.clone() };
+        op_bank_cases(&path, bank_input(), Some(b.clone()), &other_scope).unwrap();
+        let mut other = load_plain(&path).unwrap();
+        assert_eq!(other.len(), 2);
+        assert_eq!(other.pop().unwrap().casebook, Some(b.clone()));
+        let mut altered = bank_input();
+        altered.how = "unrelated method".into();
+        assert!(op_bank_cases(&path, altered, Some(a.clone()), &scope).is_err());
+        for (kind, undo) in [("retire", "unretire"), ("supersede", "unsupersede")] {
+            append(&path, &format!(r#"{{"kind":"{kind}","id":"{}"}}"#, d.id)).unwrap();
+            assert!(op_bank_cases(&path, bank_input(), Some(a.clone()), &scope).is_err());
+            append(&path, &format!(r#"{{"kind":"{undo}","id":"{}"}}"#, d.id)).unwrap();
+        }
+        op_review(&path, &d.id, "quarantined", "under review", "ref").unwrap();
+        assert!(op_bank_cases(&path, bank_input(), Some(a.clone()), &scope).is_err());
+        let peer = path.with_file_name("peer.jsonl");
+        let c = observed_case("from-peer", false, "inspect");
+        op_bank_cases(&peer, bank_input(), Some(c.clone()), &scope).unwrap();
+        sync::pull(&path, &peer).unwrap();
+        assert!(load_plain(&path).unwrap()[0].casebook.is_none());
+        op_review(&path, &d.id, "candidate", "review ended", "ref").unwrap();
+        assert_eq!(load_plain(&path).unwrap()[0].casebook, Some(d.casebook.unwrap().merge(&c).unwrap()));
+        let mined = path.with_file_name("mined.jsonl");
+        op_bank_in(&mined, bank_input(), "mined", &scope).unwrap();
+        assert!(op_bank_cases(&mined, bank_input(), Some(a.clone()), &scope).is_err());
+        let shared = path.parent().unwrap().join(team::DIR).join(team::FILE);
+        assert!(op_bank_cases(&shared, bank_input(), Some(a), &scope).is_err());
+        assert!(sync::pull(&shared, &path).is_err());
+        assert!(!shared.exists());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
     #[test]
     fn consolidated_counts_match_reverse_reachability_on_every_four_lesson_graph() {
         // Four possible targets or no edge for each member: 5^4 graphs, including cycles.
@@ -3771,7 +4271,7 @@ mod reliable_tests {
         let scope = eligibility::Scope::default();
         let query = "New controller has an acknowledgement delay";
         for hits in 0..=1 {
-            let data = parse_json(&decision_context(&path, query, &scope).unwrap()).unwrap();
+            let data = parse_json(&decision_context(&path, query, &scope, None).unwrap()).unwrap();
             let Some(Json::Arr(methods)) = data.get("experiences") else {
                 panic!("missing experiences")
             };
@@ -3799,7 +4299,7 @@ mod reliable_tests {
                 .unwrap();
             }
         }
-        let empty = decision_context(&path, "colour palette", &scope).unwrap();
+        let empty = decision_context(&path, "colour palette", &scope, None).unwrap();
         assert!(
             matches!(parse_json(&empty).unwrap().get("experiences"),Some(Json::Arr(a)) if a.is_empty())
         );
