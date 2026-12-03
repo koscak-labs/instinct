@@ -58,485 +58,498 @@ fn _nw_net(c: std::process::Command) -> std::process::Command {
 // hlx:4
 use super::json::{self, J};
 // hlx:5
-use std::collections::{BTreeMap, BTreeSet};
+#[path = "rational.rs"]
 // hlx:6
-pub const MAX_CLAIM_DEPTH: usize = 32;
+mod rational;
 // hlx:7
-pub const MAX_CLAIM_NODES: usize = 4096;
+use std::collections::{BTreeMap, BTreeSet};
 // hlx:8
-pub const MAX_FACT_ENTRIES: usize = 10000;
+pub const MAX_CLAIM_DEPTH: usize = 32;
 // hlx:9
-pub const MAX_STEPS: u64 = 100000;
+pub const MAX_CLAIM_NODES: usize = 4096;
 // hlx:10
-pub const MAX_OUTPUT_BYTES: usize = 65536;
+pub const MAX_FACT_ENTRIES: usize = 10000;
 // hlx:11
-const MAX_LISTED: usize = 128;
+pub const MAX_STEPS: u64 = 100000;
 // hlx:12
-const MAX_CLAIM_TEXT: usize = 16384;
+pub const MAX_OUTPUT_BYTES: usize = 65536;
 // hlx:13
-const DIMS: [&str; 5] = ["project", "persona", "harness", "version", "machine"];
+const MAX_LISTED: usize = 128;
 // hlx:14
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+const MAX_CLAIM_TEXT: usize = 16384;
 // hlx:15
+const DIMS: [&str; 5] = ["project", "persona", "harness", "version", "machine"];
+// hlx:16
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+// hlx:17
 pub enum Mode {
-    // hlx:16
-    Validate,
-    // hlx:17
-    Run,
     // hlx:18
-    Explain,
+    Validate,
     // hlx:19
+    Run,
+    // hlx:20
+    Explain,
+    // hlx:21
 }
-// hlx:20
+// hlx:22
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-// hlx:21
+// hlx:23
 enum Ty {
-    // hlx:22
-    Str,
-    // hlx:23
-    Bool,
     // hlx:24
-    Int,
+    Str,
     // hlx:25
-    Set,
+    Bool,
     // hlx:26
-}
-// hlx:27
-impl Ty {
+    Int,
+    // hlx:27
+    Rational,
     // hlx:28
+    Set,
+    // hlx:29
+}
+// hlx:30
+impl Ty {
+    // hlx:31
     fn name(self) -> &'static str {
-        // hlx:29
+        // hlx:32
         match self {
-            // hlx:30
-            Ty::Str => "string",
-            // hlx:31
-            Ty::Bool => "bool",
-            // hlx:32
-            Ty::Int => "int",
             // hlx:33
-            Ty::Set => "set<string>",
+            Ty::Str => "string",
             // hlx:34
+            Ty::Bool => "bool",
+            // hlx:35
+            Ty::Int => "int",
+            // hlx:36
+            Ty::Rational => "rational",
+            // hlx:37
+            Ty::Set => "set<string>",
+            // hlx:38
         }
-        // hlx:35
+        // hlx:39
     }
-    // hlx:36
-}
-// hlx:37
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-// hlx:38
-enum Cmp {
-    // hlx:39
-    Subset,
     // hlx:40
-    Disjoint,
-    // hlx:41
-    Contains,
-    // hlx:42
-    Eq,
+}
+// hlx:41
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+// hlx:42
+enum Cmp {
     // hlx:43
-    Lt,
+    Subset,
     // hlx:44
-    Lte,
+    Disjoint,
     // hlx:45
-}
-// hlx:46
-impl Cmp {
+    Contains,
+    // hlx:46
+    Eq,
     // hlx:47
+    Lt,
+    // hlx:48
+    Lte,
+    // hlx:49
+}
+// hlx:50
+impl Cmp {
+    // hlx:51
     fn name(self) -> &'static str {
-        // hlx:48
+        // hlx:52
         match self {
-            // hlx:49
-            Cmp::Subset => "subset",
-            // hlx:50
-            Cmp::Disjoint => "disjoint",
-            // hlx:51
-            Cmp::Contains => "contains",
-            // hlx:52
-            Cmp::Eq => "eq",
             // hlx:53
-            Cmp::Lt => "lt",
+            Cmp::Subset => "subset",
             // hlx:54
-            Cmp::Lte => "lte",
+            Cmp::Disjoint => "disjoint",
             // hlx:55
+            Cmp::Contains => "contains",
+            // hlx:56
+            Cmp::Eq => "eq",
+            // hlx:57
+            Cmp::Lt => "lt",
+            // hlx:58
+            Cmp::Lte => "lte",
+            // hlx:59
         }
-        // hlx:56
+        // hlx:60
     }
-    // hlx:57
-}
-// hlx:58
-#[derive(Debug)]
-// hlx:59
-enum Node {
-    // hlx:60
-    Cmp(Cmp, String, String),
     // hlx:61
-    All(Vec<Node>),
-    // hlx:62
-    Any(Vec<Node>),
-    // hlx:63
-    Not(Box<Node>),
-    // hlx:64
 }
-// hlx:65
+// hlx:62
 #[derive(Debug)]
-// hlx:66
-enum Val {
+// hlx:63
+enum Node {
+    // hlx:64
+    Cmp(Cmp, String, String),
+    // hlx:65
+    All(Vec<Node>),
+    // hlx:66
+    Any(Vec<Node>),
     // hlx:67
-    S(String),
+    Not(Box<Node>),
     // hlx:68
-    B(bool),
-    // hlx:69
-    I(i128),
-    // hlx:70
-    Set(Vec<String>),
+}
+// hlx:69
+#[derive(Debug)]
+// hlx:70
+enum Val {
     // hlx:71
-}
-// hlx:72
-struct Def {
+    S(String),
+    // hlx:72
+    B(bool),
     // hlx:73
-    id: String,
+    I(i128),
     // hlx:74
-    revision: u32,
+    Q(rational::Rational),
     // hlx:75
-    inputs: BTreeMap<String, Ty>,
+    Set(Vec<String>),
     // hlx:76
-    claim: Node,
-    // hlx:77
-    conditions: Vec<String>,
-    // hlx:78
-    scope: Vec<(&'static str, String)>,
-    // hlx:79
 }
-// hlx:80
-type R<T> = Result<T, String>;
-// hlx:81
-fn clip(s: &str) -> String {
+// hlx:77
+struct Def {
+    // hlx:78
+    id: String,
+    // hlx:79
+    revision: u32,
+    // hlx:80
+    inputs: BTreeMap<String, Ty>,
+    // hlx:81
+    claim: Node,
     // hlx:82
-    let mut out = String::new();
+    conditions: Vec<String>,
     // hlx:83
+    scope: Vec<(&'static str, String)>,
+    // hlx:84
+}
+// hlx:85
+type R<T> = Result<T, String>;
+// hlx:86
+fn clip(s: &str) -> String {
+    // hlx:87
+    let mut out = String::new();
+    // hlx:88
     for ch in s.chars().take(48) {
-        // hlx:84
+        // hlx:89
         if ch.is_control()
             || matches!(ch as u32, 0x00ad | 0x061c | 0x180e | 0x200b..=0x200f | 0x2028..=0x202e | 0x2060..=0x206f | 0xfeff | 0xfff9..=0xfffb | 0x1bca0..=0x1bca3 | 0x1d173..=0x1d17a | 0xe0001 | 0xe0020..=0xe007f)
         {
-            // hlx:85
+            // hlx:90
             out.push('?');
-        // hlx:86
-        } else {
-            // hlx:87
-            out.push(ch);
-            // hlx:88
-        }
-        // hlx:89
-    }
-    // hlx:90
-    if s.chars().count() > 48 {
         // hlx:91
+        } else {
+            // hlx:92
+            out.push(ch);
+            // hlx:93
+        }
+        // hlx:94
+    }
+    // hlx:95
+    if s.chars().count() > 48 {
+        // hlx:96
         out.push_str("...");
-        // hlx:92
+        // hlx:97
     }
-    // hlx:93
+    // hlx:98
     out
-    // hlx:94
+    // hlx:99
 }
-// hlx:95
-fn is_ident(s: &str) -> bool {
-    // hlx:96
-    let b = s.as_bytes();
-    // hlx:97
-    !b.is_empty()
-// hlx:98
-&& b.len() <= 128
-// hlx:99
-&& b[0].is_ascii_alphabetic()
 // hlx:100
-&& b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+fn is_ident(s: &str) -> bool {
     // hlx:101
+    let b = s.as_bytes();
+    // hlx:102
+    !b.is_empty()
+// hlx:103
+&& b.len() <= 128
+// hlx:104
+&& b[0].is_ascii_alphabetic()
+// hlx:105
+&& b.iter().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+    // hlx:106
 }
-// hlx:102
+// hlx:107
 fn obj<'a>(j: &'a J, what: &str) -> R<&'a [(String, J)]> {
-    // hlx:103
+    // hlx:108
     match j {
-        // hlx:104
+        // hlx:109
         J::Obj(o) => Ok(o),
-        // hlx:105
+        // hlx:110
         _ => Err(format!("malformed_definition: {what} must be an object")),
-        // hlx:106
+        // hlx:111
     }
-    // hlx:107
-}
-// hlx:108
-fn field<'a>(o: &'a [(String, J)], k: &str) -> Option<&'a J> {
-    // hlx:109
-    o.iter().find(|(key, _)| key == k).map(|(_, v)| v)
-    // hlx:110
-}
-// hlx:111
-fn only_keys(o: &[(String, J)], allowed: &[&str], what: &str) -> R<()> {
     // hlx:112
+}
+// hlx:113
+fn field<'a>(o: &'a [(String, J)], k: &str) -> Option<&'a J> {
+    // hlx:114
+    o.iter().find(|(key, _)| key == k).map(|(_, v)| v)
+    // hlx:115
+}
+// hlx:116
+fn only_keys(o: &[(String, J)], allowed: &[&str], what: &str) -> R<()> {
+    // hlx:117
     for (k, _) in o {
-        // hlx:113
+        // hlx:118
         if !allowed.contains(&k.as_str()) {
-            // hlx:114
+            // hlx:119
             return Err(format!(
                 "unknown_field: {what} has unknown key \"{}\"",
                 clip(k)
             ));
-            // hlx:115
+            // hlx:120
         }
-        // hlx:116
+        // hlx:121
     }
-    // hlx:117
+    // hlx:122
     Ok(())
-    // hlx:118
-}
-// hlx:119
-fn need<'a>(o: &'a [(String, J)], k: &str, what: &str) -> R<&'a J> {
-    // hlx:120
-    field(o, k).ok_or_else(|| format!("malformed_definition: {what} requires \"{k}\""))
-    // hlx:121
-}
-// hlx:122
-fn text<'a>(j: &'a J, what: &str) -> R<&'a str> {
     // hlx:123
-    match j {
-        // hlx:124
-        J::Str(s) => Ok(s),
-        // hlx:125
-        _ => Err(format!("malformed_definition: {what} must be a string")),
-        // hlx:126
-    }
-    // hlx:127
 }
-// hlx:128
-fn parse_scope(j: &J, what: &str) -> R<Vec<(&'static str, String)>> {
-    // hlx:129
-    let o = obj(j, what)?;
-    // hlx:130
-    only_keys(o, &DIMS, what)?;
-    // hlx:131
-    let mut out = Vec::new();
+// hlx:124
+fn need<'a>(o: &'a [(String, J)], k: &str, what: &str) -> R<&'a J> {
+    // hlx:125
+    field(o, k).ok_or_else(|| format!("malformed_definition: {what} requires \"{k}\""))
+    // hlx:126
+}
+// hlx:127
+fn text<'a>(j: &'a J, what: &str) -> R<&'a str> {
+    // hlx:128
+    match j {
+        // hlx:129
+        J::Str(s) => Ok(s),
+        // hlx:130
+        _ => Err(format!("malformed_definition: {what} must be a string")),
+        // hlx:131
+    }
     // hlx:132
+}
+// hlx:133
+fn parse_scope(j: &J, what: &str) -> R<Vec<(&'static str, String)>> {
+    // hlx:134
+    let o = obj(j, what)?;
+    // hlx:135
+    only_keys(o, &DIMS, what)?;
+    // hlx:136
+    let mut out = Vec::new();
+    // hlx:137
     for dim in DIMS {
-        // hlx:133
+        // hlx:138
         if let Some(v) = field(o, dim) {
-            // hlx:134
+            // hlx:139
             let s = text(v, what)?;
-            // hlx:135
+            // hlx:140
             if s.is_empty() || s == "*" {
-                // hlx:136
+                // hlx:141
                 return Err(format!(
                     "invalid_scope: {what}.{dim} must be a nonempty literal, not \"*\""
                 ));
-                // hlx:137
+                // hlx:142
             }
-            // hlx:138
+            // hlx:143
             out.push((dim, s.to_string()));
-            // hlx:139
+            // hlx:144
         }
-        // hlx:140
+        // hlx:145
     }
-    // hlx:141
+    // hlx:146
     Ok(out)
-    // hlx:142
+    // hlx:147
 }
-// hlx:143
+// hlx:148
 fn canonical_int(s: &str) -> Option<i128> {
-    // hlx:144
+    // hlx:149
     let digits = s.strip_prefix('-').unwrap_or(s);
-    // hlx:145
+    // hlx:150
     if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
-        // hlx:146
+        // hlx:151
         return None;
-        // hlx:147
-    }
-    // hlx:148
-    if digits.len() > 1 && digits.starts_with('0') {
-        // hlx:149
-        return None;
-        // hlx:150
-    }
-    // hlx:151
-    if s.starts_with('-') && digits == "0" {
         // hlx:152
-        return None;
-        // hlx:153
     }
-    // hlx:154
-    s.parse::<i128>().ok()
-    // hlx:155
-}
-// hlx:156
-fn parse_ty(s: &str) -> R<Ty> {
-    // hlx:157
-    match s {
+    // hlx:153
+    if digits.len() > 1 && digits.starts_with('0') {
+        // hlx:154
+        return None;
+        // hlx:155
+    }
+    // hlx:156
+    if s.starts_with('-') && digits == "0" {
+        // hlx:157
+        return None;
         // hlx:158
+    }
+    // hlx:159
+    s.parse::<i128>().ok()
+    // hlx:160
+}
+// hlx:161
+fn parse_ty(s: &str) -> R<Ty> {
+    // hlx:162
+    match s {
+        // hlx:163
         "string" => Ok(Ty::Str),
-        // hlx:159
+        // hlx:164
         "bool" => Ok(Ty::Bool),
-        // hlx:160
+        // hlx:165
         "int" => Ok(Ty::Int),
-        // hlx:161
+        // hlx:166
         "set<string>" => Ok(Ty::Set),
-        // hlx:162
-        "rational" | "graph" => Err(format!(
+        // hlx:167
+        "rational" => Ok(Ty::Rational),
+        // hlx:168
+        "graph" => Err(format!(
             "unsupported_feature: type \"{s}\" is not supported in this version"
         )),
-        // hlx:163
-        _ => Err(format!("invalid_type: unknown type \"{}\"", clip(s))),
-        // hlx:164
-    }
-    // hlx:165
-}
-// hlx:166
-fn operand(j: &J, inputs: &BTreeMap<String, Ty>, nodes: &mut usize) -> R<(String, Ty)> {
-    // hlx:167
-    *nodes += 1;
-    // hlx:168
-    if *nodes > MAX_CLAIM_NODES {
         // hlx:169
-        return Err("limit_exceeded: claim has more than 4096 nodes".to_string());
+        _ => Err(format!("invalid_type: unknown type \"{}\"", clip(s))),
         // hlx:170
     }
     // hlx:171
-    let o = obj(j, "operand")?;
-    // hlx:172
-    only_keys(o, &["fact"], "operand")?;
+}
+// hlx:172
+fn operand(j: &J, inputs: &BTreeMap<String, Ty>, nodes: &mut usize) -> R<(String, Ty)> {
     // hlx:173
-    let name = text(need(o, "fact", "operand")?, "operand fact")?;
+    *nodes += 1;
     // hlx:174
-    match inputs.get(name) {
+    if *nodes > MAX_CLAIM_NODES {
         // hlx:175
-        Some(t) => Ok((name.to_string(), *t)),
+        return Err("limit_exceeded: claim has more than 4096 nodes".to_string());
         // hlx:176
+    }
+    // hlx:177
+    let o = obj(j, "operand")?;
+    // hlx:178
+    only_keys(o, &["fact"], "operand")?;
+    // hlx:179
+    let name = text(need(o, "fact", "operand")?, "operand fact")?;
+    // hlx:180
+    match inputs.get(name) {
+        // hlx:181
+        Some(t) => Ok((name.to_string(), *t)),
+        // hlx:182
         None => Err(format!(
             "unknown_reference: fact \"{}\" is not declared in inputs",
             clip(name)
         )),
-        // hlx:177
+        // hlx:183
     }
-    // hlx:178
-}
-// hlx:179
-fn compile(j: &J, depth: usize, inputs: &BTreeMap<String, Ty>, nodes: &mut usize) -> R<Node> {
-    // hlx:180
-    if depth > MAX_CLAIM_DEPTH {
-        // hlx:181
-        return Err("limit_exceeded: claim is nested deeper than 32".to_string());
-        // hlx:182
-    }
-    // hlx:183
-    *nodes += 1;
     // hlx:184
-    if *nodes > MAX_CLAIM_NODES {
-        // hlx:185
-        return Err("limit_exceeded: claim has more than 4096 nodes".to_string());
-        // hlx:186
+}
+// hlx:185
+fn compile(j: &J, depth: usize, inputs: &BTreeMap<String, Ty>, nodes: &mut usize) -> R<Node> {
+    // hlx:186
+    if depth > MAX_CLAIM_DEPTH {
+        // hlx:187
+        return Err("limit_exceeded: claim is nested deeper than 32".to_string());
+        // hlx:188
     }
-    // hlx:187
-    let o = obj(j, "claim expression")?;
-    // hlx:188
-    let op = text(need(o, "op", "claim expression")?, "op")?;
     // hlx:189
-    let cmp = match op {
-        // hlx:190
-        "subset" => Cmp::Subset,
+    *nodes += 1;
+    // hlx:190
+    if *nodes > MAX_CLAIM_NODES {
         // hlx:191
-        "disjoint" => Cmp::Disjoint,
+        return Err("limit_exceeded: claim has more than 4096 nodes".to_string());
         // hlx:192
-        "contains" => Cmp::Contains,
-        // hlx:193
-        "eq" => Cmp::Eq,
-        // hlx:194
-        "lt" => Cmp::Lt,
-        // hlx:195
-        "lte" => Cmp::Lte,
+    }
+    // hlx:193
+    let o = obj(j, "claim expression")?;
+    // hlx:194
+    let op = text(need(o, "op", "claim expression")?, "op")?;
+    // hlx:195
+    let cmp = match op {
         // hlx:196
+        "subset" => Cmp::Subset,
+        // hlx:197
+        "disjoint" => Cmp::Disjoint,
+        // hlx:198
+        "contains" => Cmp::Contains,
+        // hlx:199
+        "eq" => Cmp::Eq,
+        // hlx:200
+        "lt" => Cmp::Lt,
+        // hlx:201
+        "lte" => Cmp::Lte,
+        // hlx:202
         "all" | "any" => {
-            // hlx:197
+            // hlx:203
             only_keys(o, &["op", "args"], op)?;
-            // hlx:198
+            // hlx:204
             let args = match need(o, "args", op)? {
-                // hlx:199
+                // hlx:205
                 J::Arr(a) if !a.is_empty() => a,
-                // hlx:200
+                // hlx:206
                 _ => {
                     return Err(format!(
                         "malformed_definition: {op} args must be a nonempty array"
                     ))
-                } // hlx:201
+                }
+                // hlx:207
             };
-            // hlx:202
+            // hlx:208
             let mut kids = Vec::new();
-            // hlx:203
+            // hlx:209
             for a in args {
-                // hlx:204
+                // hlx:210
                 kids.push(compile(a, depth + 1, inputs, nodes)?);
-                // hlx:205
+                // hlx:211
             }
-            // hlx:206
+            // hlx:212
             return Ok(if op == "all" {
                 Node::All(kids)
             } else {
                 Node::Any(kids)
             });
-            // hlx:207
+            // hlx:213
         }
-        // hlx:208
+        // hlx:214
         "not" => {
-            // hlx:209
+            // hlx:215
             only_keys(o, &["op", "arg"], op)?;
-            // hlx:210
+            // hlx:216
             return Ok(Node::Not(Box::new(compile(
                 need(o, "arg", op)?,
                 depth + 1,
                 inputs,
                 nodes,
             )?)));
-            // hlx:211
+            // hlx:217
         }
-        // hlx:212
-        _ => return Err(format!("unknown_operator: \"{}\"", clip(op))),
-        // hlx:213
-    };
-    // hlx:214
-    only_keys(o, &["op", "left", "right"], op)?;
-    // hlx:215
-    let (l, lt) = operand(need(o, "left", op)?, inputs, nodes)?;
-    // hlx:216
-    let (r, rt) = operand(need(o, "right", op)?, inputs, nodes)?;
-    // hlx:217
-    let ok = match cmp {
         // hlx:218
-        Cmp::Subset | Cmp::Disjoint => lt == Ty::Set && rt == Ty::Set,
+        _ => return Err(format!("unknown_operator: \"{}\"", clip(op))),
         // hlx:219
-        Cmp::Contains => lt == Ty::Set && rt == Ty::Str,
-        // hlx:220
-        Cmp::Eq => lt == rt,
-        // hlx:221
-        Cmp::Lt | Cmp::Lte => lt == Ty::Int && rt == Ty::Int,
-        // hlx:222
     };
+    // hlx:220
+    only_keys(o, &["op", "left", "right"], op)?;
+    // hlx:221
+    let (l, lt) = operand(need(o, "left", op)?, inputs, nodes)?;
+    // hlx:222
+    let (r, rt) = operand(need(o, "right", op)?, inputs, nodes)?;
     // hlx:223
-    if !ok {
+    let ok = match cmp {
         // hlx:224
+        Cmp::Subset | Cmp::Disjoint => lt == Ty::Set && rt == Ty::Set,
+        // hlx:225
+        Cmp::Contains => lt == Ty::Set && rt == Ty::Str,
+        // hlx:226
+        Cmp::Eq => lt == rt,
+        // hlx:227
+        Cmp::Lt | Cmp::Lte => lt == rt && matches!(lt, Ty::Int | Ty::Rational),
+        // hlx:228
+    };
+    // hlx:229
+    if !ok {
+        // hlx:230
         return Err(format!(
             "type_mismatch: {} cannot compare {} with {}",
             op,
             lt.name(),
             rt.name()
         ));
-        // hlx:225
+        // hlx:231
     }
-    // hlx:226
+    // hlx:232
     Ok(Node::Cmp(cmp, l, r))
-    // hlx:227
+    // hlx:233
 }
-// hlx:228
+// hlx:234
 fn compile_def(j: &J) -> R<Def> {
-    // hlx:229
+    // hlx:235
     let o = obj(j, "check")?;
-    // hlx:230
+    // hlx:236
     only_keys(
         o,
         &[
@@ -550,27 +563,27 @@ fn compile_def(j: &J) -> R<Def> {
         ],
         "check",
     )?;
-    // hlx:231
+    // hlx:237
     let schema = text(need(o, "schema", "check")?, "schema")?;
-    // hlx:232
+    // hlx:238
     if schema != "instinct.check/v1" {
-        // hlx:233
+        // hlx:239
         return Err(format!("unsupported_schema: \"{}\"", clip(schema)));
-        // hlx:234
-    }
-    // hlx:235
-    let id = text(need(o, "id", "check")?, "id")?;
-    // hlx:236
-    if !is_ident(id) {
-        // hlx:237
-        return Err("malformed_definition: id must be 1-128 ASCII letters, digits or ._- starting with a letter".to_string());
-        // hlx:238
-    }
-    // hlx:239
-    let revision = match need(o, "revision", "check")? {
         // hlx:240
+    }
+    // hlx:241
+    let id = text(need(o, "id", "check")?, "id")?;
+    // hlx:242
+    if !is_ident(id) {
+        // hlx:243
+        return Err("malformed_definition: id must be 1-128 ASCII letters, digits or ._- starting with a letter".to_string());
+        // hlx:244
+    }
+    // hlx:245
+    let revision = match need(o, "revision", "check")? {
+        // hlx:246
         J::Num(n) => match n.parse::<u32>() {
-            // hlx:241
+            // hlx:247
             Ok(v)
                 if (1..=2147483647).contains(&v)
                     && n.bytes().all(|c| c.is_ascii_digit())
@@ -578,94 +591,97 @@ fn compile_def(j: &J) -> R<Def> {
             {
                 v
             }
-            // hlx:242
+            // hlx:248
             _ => {
                 return Err(
                     "invalid_number: revision must be an integer literal from 1 to 2147483647"
                         .to_string(),
                 )
-            } // hlx:243
+            }
+            // hlx:249
         },
-        // hlx:244
+        // hlx:250
         _ => {
             return Err(
                 "invalid_number: revision must be an integer literal, not a string".to_string(),
             )
-        } // hlx:245
+        }
+        // hlx:251
     };
-    // hlx:246
+    // hlx:252
     let mut inputs = BTreeMap::new();
-    // hlx:247
+    // hlx:253
     for (k, v) in obj(need(o, "inputs", "check")?, "inputs")? {
-        // hlx:248
+        // hlx:254
         if !is_ident(k) {
-            // hlx:249
+            // hlx:255
             return Err(format!(
                 "malformed_definition: input name \"{}\" is not a valid name",
                 clip(k)
             ));
-            // hlx:250
-        }
-        // hlx:251
-        inputs.insert(k.clone(), parse_ty(text(v, "input type")?)?);
-        // hlx:252
-    }
-    // hlx:253
-    let mut conditions = Vec::new();
-    // hlx:254
-    if let Some(rc) = field(o, "required_conditions") {
-        // hlx:255
-        match rc {
             // hlx:256
+        }
+        // hlx:257
+        inputs.insert(k.clone(), parse_ty(text(v, "input type")?)?);
+        // hlx:258
+    }
+    // hlx:259
+    let mut conditions = Vec::new();
+    // hlx:260
+    if let Some(rc) = field(o, "required_conditions") {
+        // hlx:261
+        match rc {
+            // hlx:262
             J::Arr(a) => {
-                // hlx:257
+                // hlx:263
                 for c in a {
-                    // hlx:258
+                    // hlx:264
                     let name = text(c, "required condition")?;
-                    // hlx:259
+                    // hlx:265
                     if !is_ident(name) {
-                        // hlx:260
+                        // hlx:266
                         return Err(format!(
                             "malformed_definition: condition name \"{}\" is not a valid name",
                             clip(name)
                         ));
-                        // hlx:261
+                        // hlx:267
                     }
-                    // hlx:262
+                    // hlx:268
                     if conditions.iter().any(|x: &String| x == name) {
-                        // hlx:263
+                        // hlx:269
                         return Err(format!(
                             "malformed_definition: duplicate required condition \"{}\"",
                             clip(name)
                         ));
-                        // hlx:264
+                        // hlx:270
                     }
-                    // hlx:265
+                    // hlx:271
                     conditions.push(name.to_string());
-                    // hlx:266
+                    // hlx:272
                 }
-                // hlx:267
+                // hlx:273
             }
-            // hlx:268
+            // hlx:274
             _ => {
                 return Err("malformed_definition: required_conditions must be an array".to_string())
-            } // hlx:269
+            }
+            // hlx:275
         }
-        // hlx:270
+        // hlx:276
     }
-    // hlx:271
-    let scope = match field(o, "scope") {
-        // hlx:272
-        Some(s) => parse_scope(s, "check scope")?,
-        // hlx:273
-        None => Vec::new(),
-        // hlx:274
-    };
-    // hlx:275
-    let mut nodes = 0usize;
-    // hlx:276
-    let claim = compile(need(o, "claim", "check")?, 1, &inputs, &mut nodes)?;
     // hlx:277
+    let scope = match field(o, "scope") {
+        // hlx:278
+        Some(s) => parse_scope(s, "check scope")?,
+        // hlx:279
+        None => Vec::new(),
+        // hlx:280
+    };
+    // hlx:281
+    let mut nodes = 0usize;
+    // hlx:282
+    let claim = compile(need(o, "claim", "check")?, 1, &inputs, &mut nodes)?;
+    // hlx:283
     Ok(Def {
         id: id.to_string(),
         revision,
@@ -674,891 +690,902 @@ fn compile_def(j: &J) -> R<Def> {
         conditions,
         scope,
     })
-    // hlx:278
-}
-// hlx:279
-/// Everything the caller supplied, validated against the definition.
-// hlx:280
-struct Request {
-    // hlx:281
-    facts: BTreeMap<String, Val>,
-    // hlx:282
-    entries: usize,
-    // hlx:283
-    conditions: BTreeMap<String, bool>,
     // hlx:284
-    scope: Vec<(&'static str, String)>,
-    // hlx:285
 }
+// hlx:285
+/// Everything the caller supplied, validated against the definition.
 // hlx:286
-fn read_request(top: &[(String, J)], def: &Def) -> R<Request> {
+struct Request {
     // hlx:287
-    let mut facts = BTreeMap::new();
+    facts: BTreeMap<String, Val>,
     // hlx:288
-    let mut entries = 0usize;
+    entries: usize,
     // hlx:289
+    conditions: BTreeMap<String, bool>,
+    // hlx:290
+    scope: Vec<(&'static str, String)>,
+    // hlx:291
+}
+// hlx:292
+fn read_request(top: &[(String, J)], def: &Def) -> R<Request> {
+    // hlx:293
+    let mut facts = BTreeMap::new();
+    // hlx:294
+    let mut entries = 0usize;
+    // hlx:295
     if let Some(f) = field(top, "facts") {
-        // hlx:290
+        // hlx:296
         for (k, v) in obj(f, "facts")? {
-            // hlx:291
+            // hlx:297
             let ty = match def.inputs.get(k) {
-                // hlx:292
+                // hlx:298
                 Some(t) => *t,
-                // hlx:293
+                // hlx:299
                 None => {
                     return Err(format!(
                         "unknown_fact: \"{}\" is not declared in inputs",
                         clip(k)
                     ))
-                } // hlx:294
-            };
-            // hlx:295
-            entries += 1;
-            // hlx:296
-            let val = match (ty, v) {
-                // hlx:297
-                (Ty::Str, J::Str(s)) => Val::S(s.clone()),
-                // hlx:298
-                (Ty::Bool, J::Bool(b)) => Val::B(*b),
-                // hlx:299
-                (Ty::Int, J::Str(s)) => match canonical_int(s) {
-                    // hlx:300
-                    Some(n) => Val::I(n),
-                    // hlx:301
-                    None => {
-                        return Err(format!(
-                            "invalid_number: fact \"{}\" is not a canonical decimal i128 string",
-                            clip(k)
-                        ))
-                    } // hlx:302
-                },
-                // hlx:303
-                (Ty::Set, J::Arr(items)) => {
-                    // hlx:304
-                    let mut members = Vec::new();
-                    // hlx:305
-                    for it in items {
-                        // hlx:306
-                        match it {
-                            // hlx:307
-                            J::Str(s) => members.push(s.clone()),
-                            // hlx:308
-                            _ => {
-                                return Err(format!(
-                                    "type_mismatch: fact \"{}\" must be an array of strings",
-                                    clip(k)
-                                ))
-                            } // hlx:309
-                        }
-                        // hlx:310
-                    }
-                    // hlx:311
-                    entries += members.len();
-                    // hlx:312
-                    members.sort();
-                    // hlx:313
-                    if members.windows(2).any(|w| w[0] == w[1]) {
-                        // hlx:314
-                        return Err(format!(
-                            "duplicate_member: fact \"{}\" has a duplicate set member",
-                            clip(k)
-                        ));
-                        // hlx:315
-                    }
-                    // hlx:316
-                    Val::Set(members)
-                    // hlx:317
                 }
-                // hlx:318
-                _ => {
-                    return Err(format!(
-                        "type_mismatch: fact \"{}\" is not of declared type {}",
-                        clip(k),
-                        ty.name()
-                    ))
-                } // hlx:319
+                // hlx:300
             };
-            // hlx:320
+            // hlx:301
+            entries += 1;
+            // hlx:302
+            let val = match (ty, v) {
+// hlx:303
+(Ty::Str, J::Str(s)) => Val::S(s.clone()),
+// hlx:304
+(Ty::Bool, J::Bool(b)) => Val::B(*b),
+// hlx:305
+(Ty::Int, J::Str(s)) => match canonical_int(s) {
+// hlx:306
+Some(n) => Val::I(n),
+// hlx:307
+None => return Err(format!("invalid_number: fact \"{}\" is not a canonical decimal i128 string", clip(k))),
+// hlx:308
+},
+// hlx:309
+(Ty::Rational, J::Str(s)) => match rational::Rational::parse(s) {
+// hlx:310
+Some(q) => Val::Q(q),
+// hlx:311
+None => return Err(format!("invalid_number: fact \"{}\" must be numerator/denominator with canonical i128 components and positive denominator", clip(k))),
+// hlx:312
+},
+// hlx:313
+(Ty::Set, J::Arr(items)) => {
+// hlx:314
+let mut members = Vec::new();
+// hlx:315
+for it in items {
+// hlx:316
+match it {
+// hlx:317
+J::Str(s) => members.push(s.clone()),
+// hlx:318
+_ => return Err(format!("type_mismatch: fact \"{}\" must be an array of strings", clip(k))),
+// hlx:319
+}
+// hlx:320
+}
+// hlx:321
+entries += members.len();
+// hlx:322
+members.sort();
+// hlx:323
+if members.windows(2).any(|w| w[0] == w[1]) {
+// hlx:324
+return Err(format!("duplicate_member: fact \"{}\" has a duplicate set member", clip(k)));
+// hlx:325
+}
+// hlx:326
+Val::Set(members)
+// hlx:327
+}
+// hlx:328
+_ => return Err(format!("type_mismatch: fact \"{}\" is not of declared type {}", clip(k), ty.name())),
+// hlx:329
+};
+            // hlx:330
             facts.insert(k.clone(), val);
-            // hlx:321
+            // hlx:331
         }
-        // hlx:322
+        // hlx:332
     }
-    // hlx:323
+    // hlx:333
     let mut conditions = BTreeMap::new();
-    // hlx:324
+    // hlx:334
     if let Some(c) = field(top, "conditions") {
-        // hlx:325
+        // hlx:335
         for (k, v) in obj(c, "conditions")? {
-            // hlx:326
+            // hlx:336
             if !def.conditions.iter().any(|x| x == k) {
-                // hlx:327
+                // hlx:337
                 return Err(format!(
                     "unknown_condition: \"{}\" is not a required condition",
                     clip(k)
                 ));
-                // hlx:328
+                // hlx:338
             }
-            // hlx:329
+            // hlx:339
             match v {
-                // hlx:330
+                // hlx:340
                 J::Bool(b) => {
-                    // hlx:331
+                    // hlx:341
                     conditions.insert(k.clone(), *b);
-                    // hlx:332
+                    // hlx:342
                 }
-                // hlx:333
+                // hlx:343
                 _ => {
                     return Err(format!(
                         "type_mismatch: condition \"{}\" must be a boolean",
                         clip(k)
                     ))
-                } // hlx:334
+                }
+                // hlx:344
             }
-            // hlx:335
+            // hlx:345
         }
-        // hlx:336
+        // hlx:346
     }
-    // hlx:337
+    // hlx:347
     let scope = match field(top, "scope") {
-        // hlx:338
+        // hlx:348
         Some(s) => parse_scope(s, "request scope")?,
-        // hlx:339
+        // hlx:349
         None => Vec::new(),
-        // hlx:340
+        // hlx:350
     };
-    // hlx:341
+    // hlx:351
     Ok(Request {
         facts,
         entries,
         conditions,
         scope,
     })
-    // hlx:342
-}
-// hlx:343
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-// hlx:344
-enum Tri {
-    // hlx:345
-    T,
-    // hlx:346
-    F,
-    // hlx:347
-    U,
-    // hlx:348
-}
-// hlx:349
-struct Exhausted;
-// hlx:350
-struct Ev<'a> {
-    // hlx:351
-    facts: &'a BTreeMap<String, Val>,
     // hlx:352
-    steps: u64,
-    // hlx:353
-    missing: BTreeSet<String>,
-    // hlx:354
 }
-// hlx:355
-type Out = Result<(Tri, Option<String>), Exhausted>;
-// hlx:356
-fn tri(b: bool) -> Tri {
+// hlx:353
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+// hlx:354
+enum Tri {
+    // hlx:355
+    T,
+    // hlx:356
+    F,
     // hlx:357
-    if b {
-        // hlx:358
-        Tri::T
-    // hlx:359
-    } else {
-        // hlx:360
-        Tri::F
-        // hlx:361
-    }
-    // hlx:362
+    U,
+    // hlx:358
 }
-// hlx:363
-impl<'a> Ev<'a> {
+// hlx:359
+struct Exhausted;
+// hlx:360
+struct Ev<'a> {
+    // hlx:361
+    facts: &'a BTreeMap<String, Val>,
+    // hlx:362
+    steps: u64,
+    // hlx:363
+    missing: BTreeSet<String>,
     // hlx:364
-    fn charge(&mut self, n: u64) -> Result<(), Exhausted> {
-        // hlx:365
-        self.steps = self.steps.saturating_add(n);
-        // hlx:366
-        if self.steps > MAX_STEPS {
-            // hlx:367
-            self.steps = MAX_STEPS;
-            // hlx:368
-            return Err(Exhausted);
-            // hlx:369
-        }
+}
+// hlx:365
+type Out = Result<(Tri, Option<String>), Exhausted>;
+// hlx:366
+fn tri(b: bool) -> Tri {
+    // hlx:367
+    if b {
+        // hlx:368
+        Tri::T
+    // hlx:369
+    } else {
         // hlx:370
-        Ok(())
+        Tri::F
         // hlx:371
     }
     // hlx:372
-    fn contains(&mut self, set: &[String], x: &str) -> Result<bool, Exhausted> {
-        // hlx:373
-        let (mut lo, mut hi) = (0usize, set.len());
-        // hlx:374
-        while lo < hi {
-            // hlx:375
-            self.charge(1)?;
-            // hlx:376
-            let mid = lo + (hi - lo) / 2;
+}
+// hlx:373
+impl<'a> Ev<'a> {
+    // hlx:374
+    fn charge(&mut self, n: u64) -> Result<(), Exhausted> {
+        // hlx:375
+        self.steps = self.steps.saturating_add(n);
+        // hlx:376
+        if self.steps > MAX_STEPS {
             // hlx:377
-            match set[mid].as_str().cmp(x) {
-                // hlx:378
-                std::cmp::Ordering::Equal => return Ok(true),
-                // hlx:379
-                std::cmp::Ordering::Less => lo = mid + 1,
-                // hlx:380
-                std::cmp::Ordering::Greater => hi = mid,
-                // hlx:381
-            }
-            // hlx:382
+            self.steps = MAX_STEPS;
+            // hlx:378
+            return Err(Exhausted);
+            // hlx:379
         }
+        // hlx:380
+        Ok(())
+        // hlx:381
+    }
+    // hlx:382
+    fn contains(&mut self, set: &[String], x: &str) -> Result<bool, Exhausted> {
         // hlx:383
-        Ok(false)
+        let (mut lo, mut hi) = (0usize, set.len());
         // hlx:384
-    }
-    // hlx:385
-    fn eval(&mut self, n: &Node) -> Out {
-        // hlx:386
-        self.charge(1)?;
-        // hlx:387
-        match n {
-            // hlx:388
-            Node::Cmp(c, l, r) => self.cmp(*c, l, r),
-            // hlx:389
-            Node::Not(inner) => {
+        while lo < hi {
+            // hlx:385
+            self.charge(1)?;
+            // hlx:386
+            let mid = lo + (hi - lo) / 2;
+            // hlx:387
+            match set[mid].as_str().cmp(x) {
+                // hlx:388
+                std::cmp::Ordering::Equal => return Ok(true),
+                // hlx:389
+                std::cmp::Ordering::Less => lo = mid + 1,
                 // hlx:390
-                let (t, _) = self.eval(inner)?;
+                std::cmp::Ordering::Greater => hi = mid,
                 // hlx:391
-                Ok((
-                    // hlx:392
-                    match t {
-                        // hlx:393
-                        Tri::T => Tri::F,
-                        // hlx:394
-                        Tri::F => Tri::T,
-                        // hlx:395
-                        Tri::U => Tri::U,
-                        // hlx:396
-                    },
-                    // hlx:397
-                    None,
-                    // hlx:398
-                ))
-                // hlx:399
             }
-            // hlx:400
-            Node::All(kids) => {
-                // hlx:401
-                let mut unknown = false;
-                // hlx:402
-                for k in kids {
-                    // hlx:403
-                    let (t, w) = self.eval(k)?;
-                    // hlx:404
-                    match t {
-                        // hlx:405
-                        Tri::F => return Ok((Tri::F, w)),
-                        // hlx:406
-                        Tri::U => unknown = true,
-                        // hlx:407
-                        Tri::T => {} // hlx:408
-                    }
-                    // hlx:409
-                }
-                // hlx:410
-                Ok((if unknown { Tri::U } else { Tri::T }, None))
-                // hlx:411
-            }
-            // hlx:412
-            Node::Any(kids) => {
-                // hlx:413
-                let mut unknown = false;
-                // hlx:414
-                for k in kids {
-                    // hlx:415
-                    let (t, _) = self.eval(k)?;
-                    // hlx:416
-                    match t {
-                        // hlx:417
-                        Tri::T => return Ok((Tri::T, None)),
-                        // hlx:418
-                        Tri::U => unknown = true,
-                        // hlx:419
-                        Tri::F => {} // hlx:420
-                    }
-                    // hlx:421
-                }
-                // hlx:422
-                Ok((if unknown { Tri::U } else { Tri::F }, None))
-                // hlx:423
-            } // hlx:424
+            // hlx:392
         }
-        // hlx:425
+        // hlx:393
+        Ok(false)
+        // hlx:394
     }
-    // hlx:426
-    fn cmp(&mut self, c: Cmp, l: &str, r: &str) -> Out {
-        // hlx:427
-        let facts = self.facts;
-        // hlx:428
-        let (lv, rv) = (facts.get(l), facts.get(r));
-        // hlx:429
-        if lv.is_none() {
-            // hlx:430
-            self.missing.insert(l.to_string());
-            // hlx:431
-        }
-        // hlx:432
-        if rv.is_none() {
-            // hlx:433
-            self.missing.insert(r.to_string());
-            // hlx:434
+    // hlx:395
+    fn eval(&mut self, n: &Node) -> Out {
+        // hlx:396
+        self.charge(1)?;
+        // hlx:397
+        match n {
+            // hlx:398
+            Node::Cmp(c, l, r) => self.cmp(*c, l, r),
+            // hlx:399
+            Node::Not(inner) => {
+                // hlx:400
+                let (t, _) = self.eval(inner)?;
+                // hlx:401
+                Ok((
+                    // hlx:402
+                    match t {
+                        // hlx:403
+                        Tri::T => Tri::F,
+                        // hlx:404
+                        Tri::F => Tri::T,
+                        // hlx:405
+                        Tri::U => Tri::U,
+                        // hlx:406
+                    },
+                    // hlx:407
+                    None,
+                    // hlx:408
+                ))
+                // hlx:409
+            }
+            // hlx:410
+            Node::All(kids) => {
+                // hlx:411
+                let mut unknown = false;
+                // hlx:412
+                for k in kids {
+                    // hlx:413
+                    let (t, w) = self.eval(k)?;
+                    // hlx:414
+                    match t {
+                        // hlx:415
+                        Tri::F => return Ok((Tri::F, w)),
+                        // hlx:416
+                        Tri::U => unknown = true,
+                        // hlx:417
+                        Tri::T => {} // hlx:418
+                    }
+                    // hlx:419
+                }
+                // hlx:420
+                Ok((if unknown { Tri::U } else { Tri::T }, None))
+                // hlx:421
+            }
+            // hlx:422
+            Node::Any(kids) => {
+                // hlx:423
+                let mut unknown = false;
+                // hlx:424
+                for k in kids {
+                    // hlx:425
+                    let (t, _) = self.eval(k)?;
+                    // hlx:426
+                    match t {
+                        // hlx:427
+                        Tri::T => return Ok((Tri::T, None)),
+                        // hlx:428
+                        Tri::U => unknown = true,
+                        // hlx:429
+                        Tri::F => {} // hlx:430
+                    }
+                    // hlx:431
+                }
+                // hlx:432
+                Ok((if unknown { Tri::U } else { Tri::F }, None))
+                // hlx:433
+            } // hlx:434
         }
         // hlx:435
-        let (lv, rv) = match (lv, rv) {
-            // hlx:436
-            (Some(a), Some(b)) => (a, b),
-            // hlx:437
-            _ => return Ok((Tri::U, None)),
-            // hlx:438
-        };
+    }
+    // hlx:436
+    fn cmp(&mut self, c: Cmp, l: &str, r: &str) -> Out {
+        // hlx:437
+        let facts = self.facts;
+        // hlx:438
+        let (lv, rv) = (facts.get(l), facts.get(r));
         // hlx:439
-        match (c, lv, rv) {
+        if lv.is_none() {
             // hlx:440
+            self.missing.insert(l.to_string());
+            // hlx:441
+        }
+        // hlx:442
+        if rv.is_none() {
+            // hlx:443
+            self.missing.insert(r.to_string());
+            // hlx:444
+        }
+        // hlx:445
+        let (lv, rv) = match (lv, rv) {
+            // hlx:446
+            (Some(a), Some(b)) => (a, b),
+            // hlx:447
+            _ => return Ok((Tri::U, None)),
+            // hlx:448
+        };
+        // hlx:449
+        match (c, lv, rv) {
+            // hlx:450
             (Cmp::Subset, Val::Set(a), Val::Set(b)) => {
-                // hlx:441
+                // hlx:451
                 let (mut i, mut j) = (0usize, 0usize);
-                // hlx:442
-                while i < a.len() {
-                    // hlx:443
-                    self.charge(1)?;
-                    // hlx:444
-                    if j >= b.len() || a[i] < b[j] {
-                        // hlx:445
-                        return Ok((Tri::F, Some(a[i].clone())));
-                        // hlx:446
-                    }
-                    // hlx:447
-                    if a[i] == b[j] {
-                        // hlx:448
-                        i += 1;
-                        // hlx:449
-                    }
-                    // hlx:450
-                    j += 1;
-                    // hlx:451
-                }
                 // hlx:452
-                Ok((Tri::T, None))
-                // hlx:453
-            }
-            // hlx:454
-            (Cmp::Disjoint, Val::Set(a), Val::Set(b)) => {
-                // hlx:455
-                let (mut i, mut j) = (0usize, 0usize);
-                // hlx:456
-                while i < a.len() && j < b.len() {
+                while i < a.len() {
+                    // hlx:453
+                    self.charge(1)?;
+                    // hlx:454
+                    if j >= b.len() || a[i] < b[j] {
+                        // hlx:455
+                        return Ok((Tri::F, Some(a[i].clone())));
+                        // hlx:456
+                    }
                     // hlx:457
-                    self.charge(1)?;
-                    // hlx:458
-                    match a[i].cmp(&b[j]) {
+                    if a[i] == b[j] {
+                        // hlx:458
+                        i += 1;
                         // hlx:459
-                        std::cmp::Ordering::Equal => return Ok((Tri::F, Some(a[i].clone()))),
-                        // hlx:460
-                        std::cmp::Ordering::Less => i += 1,
-                        // hlx:461
-                        std::cmp::Ordering::Greater => j += 1,
-                        // hlx:462
                     }
-                    // hlx:463
+                    // hlx:460
+                    j += 1;
+                    // hlx:461
                 }
-                // hlx:464
+                // hlx:462
                 Ok((Tri::T, None))
+                // hlx:463
+            }
+            // hlx:464
+            (Cmp::Disjoint, Val::Set(a), Val::Set(b)) => {
                 // hlx:465
-            }
-            // hlx:466
-            (Cmp::Contains, Val::Set(a), Val::S(x)) => {
-                // hlx:467
-                let found = self.contains(a, x)?;
-                // hlx:468
-                Ok((tri(found), None))
-                // hlx:469
-            }
-            // hlx:470
-            (Cmp::Eq, Val::Set(a), Val::Set(b)) => {
-                // hlx:471
-                self.charge(1)?;
-                // hlx:472
-                if a.len() != b.len() {
-                    // hlx:473
-                    return Ok((Tri::F, None));
-                    // hlx:474
-                }
-                // hlx:475
-                for k in 0..a.len() {
-                    // hlx:476
+                let (mut i, mut j) = (0usize, 0usize);
+                // hlx:466
+                while i < a.len() && j < b.len() {
+                    // hlx:467
                     self.charge(1)?;
-                    // hlx:477
-                    if a[k] != b[k] {
-                        // hlx:478
-                        return Ok((Tri::F, None));
-                        // hlx:479
+                    // hlx:468
+                    match a[i].cmp(&b[j]) {
+                        // hlx:469
+                        std::cmp::Ordering::Equal => return Ok((Tri::F, Some(a[i].clone()))),
+                        // hlx:470
+                        std::cmp::Ordering::Less => i += 1,
+                        // hlx:471
+                        std::cmp::Ordering::Greater => j += 1,
+                        // hlx:472
                     }
-                    // hlx:480
+                    // hlx:473
                 }
-                // hlx:481
+                // hlx:474
                 Ok((Tri::T, None))
-                // hlx:482
+                // hlx:475
             }
-            // hlx:483
-            (Cmp::Eq, Val::S(a), Val::S(b)) => Ok((tri(a == b), None)),
-            // hlx:484
-            (Cmp::Eq, Val::B(a), Val::B(b)) => Ok((tri(a == b), None)),
-            // hlx:485
-            (Cmp::Eq, Val::I(a), Val::I(b)) => Ok((tri(a == b), None)),
-            // hlx:486
-            (Cmp::Lt, Val::I(a), Val::I(b)) => Ok((tri(a < b), None)),
-            // hlx:487
-            (Cmp::Lte, Val::I(a), Val::I(b)) => Ok((tri(a <= b), None)),
-            // hlx:488
-            _ => Ok((Tri::U, None)),
-            // hlx:489
-        }
-        // hlx:490
-    }
-    // hlx:491
-}
-// hlx:492
-fn render_claim(n: &Node, out: &mut String) {
-    // hlx:493
-    if out.len() > MAX_CLAIM_TEXT {
-        // hlx:494
-        return;
-        // hlx:495
-    }
-    // hlx:496
-    match n {
-        // hlx:497
-        Node::Cmp(c, l, r) => out.push_str(&format!("{}({}, {})", c.name(), l, r)),
-        // hlx:498
-        Node::Not(k) => {
+            // hlx:476
+            (Cmp::Contains, Val::Set(a), Val::S(x)) => {
+                // hlx:477
+                let found = self.contains(a, x)?;
+                // hlx:478
+                Ok((tri(found), None))
+                // hlx:479
+            }
+            // hlx:480
+            (Cmp::Eq, Val::Set(a), Val::Set(b)) => {
+                // hlx:481
+                self.charge(1)?;
+                // hlx:482
+                if a.len() != b.len() {
+                    // hlx:483
+                    return Ok((Tri::F, None));
+                    // hlx:484
+                }
+                // hlx:485
+                for k in 0..a.len() {
+                    // hlx:486
+                    self.charge(1)?;
+                    // hlx:487
+                    if a[k] != b[k] {
+                        // hlx:488
+                        return Ok((Tri::F, None));
+                        // hlx:489
+                    }
+                    // hlx:490
+                }
+                // hlx:491
+                Ok((Tri::T, None))
+                // hlx:492
+            }
+            // hlx:493
+            (Cmp::Eq | Cmp::Lt | Cmp::Lte, Val::Q(a), Val::Q(b)) => {
+                // hlx:494
+                let (order, steps) = a.compare(*b);
+                // hlx:495
+                self.charge(steps)?;
+                // hlx:496
+                let pass = match c {
+                    Cmp::Eq => order.is_eq(),
+                    Cmp::Lt => order.is_lt(),
+                    Cmp::Lte => !order.is_gt(),
+                    _ => unreachable!(),
+                };
+                // hlx:497
+                Ok((tri(pass), None))
+                // hlx:498
+            }
             // hlx:499
-            out.push_str("not(");
+            (Cmp::Eq, Val::S(a), Val::S(b)) => Ok((tri(a == b), None)),
             // hlx:500
-            render_claim(k, out);
+            (Cmp::Eq, Val::B(a), Val::B(b)) => Ok((tri(a == b), None)),
             // hlx:501
-            out.push(')');
+            (Cmp::Eq, Val::I(a), Val::I(b)) => Ok((tri(a == b), None)),
             // hlx:502
-        }
-        // hlx:503
-        Node::All(kids) | Node::Any(kids) => {
+            (Cmp::Lt, Val::I(a), Val::I(b)) => Ok((tri(a < b), None)),
+            // hlx:503
+            (Cmp::Lte, Val::I(a), Val::I(b)) => Ok((tri(a <= b), None)),
             // hlx:504
+            _ => Ok((Tri::U, None)),
+            // hlx:505
+        }
+        // hlx:506
+    }
+    // hlx:507
+}
+// hlx:508
+fn render_claim(n: &Node, out: &mut String) {
+    // hlx:509
+    if out.len() > MAX_CLAIM_TEXT {
+        // hlx:510
+        return;
+        // hlx:511
+    }
+    // hlx:512
+    match n {
+        // hlx:513
+        Node::Cmp(c, l, r) => out.push_str(&format!("{}({}, {})", c.name(), l, r)),
+        // hlx:514
+        Node::Not(k) => {
+            // hlx:515
+            out.push_str("not(");
+            // hlx:516
+            render_claim(k, out);
+            // hlx:517
+            out.push(')');
+            // hlx:518
+        }
+        // hlx:519
+        Node::All(kids) | Node::Any(kids) => {
+            // hlx:520
             out.push_str(if matches!(n, Node::All(_)) {
                 "all("
             } else {
                 "any("
             });
-            // hlx:505
-            for (i, k) in kids.iter().enumerate() {
-                // hlx:506
-                if i > 0 {
-                    // hlx:507
-                    out.push_str(", ");
-                    // hlx:508
-                }
-                // hlx:509
-                render_claim(k, out);
-                // hlx:510
-            }
-            // hlx:511
-            out.push(')');
-            // hlx:512
-        } // hlx:513
-    }
-    // hlx:514
-}
-// hlx:515
-fn jstr(s: &str) -> String {
-    // hlx:516
-    let mut o = String::with_capacity(s.len() + 2);
-    // hlx:517
-    o.push('"');
-    // hlx:518
-    for ch in s.chars() {
-        // hlx:519
-        match ch {
-            // hlx:520
-            '"' => o.push_str("\\\""),
             // hlx:521
-            '\\' => o.push_str("\\\\"),
-            // hlx:522
-            '\n' => o.push_str("\\n"),
-            // hlx:523
-            '\r' => o.push_str("\\r"),
-            // hlx:524
-            '\t' => o.push_str("\\t"),
-            // hlx:525
-            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
-            // hlx:526
-            c => o.push(c),
+            for (i, k) in kids.iter().enumerate() {
+                // hlx:522
+                if i > 0 {
+                    // hlx:523
+                    out.push_str(", ");
+                    // hlx:524
+                }
+                // hlx:525
+                render_claim(k, out);
+                // hlx:526
+            }
             // hlx:527
-        }
-        // hlx:528
+            out.push(')');
+            // hlx:528
+        } // hlx:529
     }
-    // hlx:529
-    o.push('"');
     // hlx:530
-    o
-    // hlx:531
 }
-// hlx:532
-fn jlist(items: &[String]) -> String {
+// hlx:531
+fn jstr(s: &str) -> String {
+    // hlx:532
+    let mut o = String::with_capacity(s.len() + 2);
     // hlx:533
-    let parts: Vec<String> = items.iter().map(|s| jstr(s)).collect();
+    o.push('"');
     // hlx:534
-    format!("[{}]", parts.join(","))
-    // hlx:535
+    for ch in s.chars() {
+        // hlx:535
+        match ch {
+            // hlx:536
+            '"' => o.push_str("\\\""),
+            // hlx:537
+            '\\' => o.push_str("\\\\"),
+            // hlx:538
+            '\n' => o.push_str("\\n"),
+            // hlx:539
+            '\r' => o.push_str("\\r"),
+            // hlx:540
+            '\t' => o.push_str("\\t"),
+            // hlx:541
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            // hlx:542
+            c => o.push(c),
+            // hlx:543
+        }
+        // hlx:544
+    }
+    // hlx:545
+    o.push('"');
+    // hlx:546
+    o
+    // hlx:547
 }
-// hlx:536
+// hlx:548
+fn jlist(items: &[String]) -> String {
+    // hlx:549
+    let parts: Vec<String> = items.iter().map(|s| jstr(s)).collect();
+    // hlx:550
+    format!("[{}]", parts.join(","))
+    // hlx:551
+}
+// hlx:552
 fn jscope(scope: &[(&'static str, String)]) -> String {
-    // hlx:537
+    // hlx:553
     let parts: Vec<String> = scope
         .iter()
         .map(|(k, v)| format!("{}:{}", jstr(k), jstr(v)))
         .collect();
-    // hlx:538
+    // hlx:554
     format!("{{{}}}", parts.join(","))
-    // hlx:539
+    // hlx:555
 }
-// hlx:540
+// hlx:556
 pub fn error_json(reason: &str) -> String {
-    // hlx:541
-    format!("{{\"schema\":\"instinct.check-error/v1\",\"verdict\":\"error\",\"reason\":{},\"authorization\":\"not_evaluated\"}}", jstr(reason))
-    // hlx:542
-}
-// hlx:543
-/// One pure entry point for CLI, MCP and WASM. Returns the JSON text and whether it is an error shape.
-// hlx:544
-pub fn evaluate(mode: Mode, input: &[u8]) -> (String, bool) {
-    // hlx:545
-    match evaluate_inner(mode, input) {
-        // hlx:546
-        Ok(s) => (s, false),
-        // hlx:547
-        Err(e) => (error_json(&e), true),
-        // hlx:548
-    }
-    // hlx:549
-}
-// hlx:550
-fn evaluate_inner(mode: Mode, input: &[u8]) -> R<String> {
-    // hlx:551
-    let tree = json::parse(input)?;
-    // hlx:552
-    let top = match &tree {
-        // hlx:553
-        J::Obj(o) => o,
-        // hlx:554
-        _ => return Err("malformed_definition: the request must be a JSON object".to_string()),
-        // hlx:555
-    };
-    // hlx:556
-    only_keys(top, &["check", "facts", "conditions", "scope"], "request")?;
     // hlx:557
-    let def = compile_def(need(top, "check", "request")?)?;
+    format!("{{\"schema\":\"instinct.check-error/v1\",\"verdict\":\"error\",\"reason\":{},\"authorization\":\"not_evaluated\"}}", jstr(reason))
     // hlx:558
+}
+// hlx:559
+/// One pure entry point for CLI, MCP and WASM. Returns the JSON text and whether it is an error shape.
+// hlx:560
+pub fn evaluate(mode: Mode, input: &[u8]) -> (String, bool) {
+    // hlx:561
+    match evaluate_inner(mode, input) {
+        // hlx:562
+        Ok(s) => (s, false),
+        // hlx:563
+        Err(e) => (error_json(&e), true),
+        // hlx:564
+    }
+    // hlx:565
+}
+// hlx:566
+fn evaluate_inner(mode: Mode, input: &[u8]) -> R<String> {
+    // hlx:567
+    let tree = json::parse(input)?;
+    // hlx:568
+    let top = match &tree {
+        // hlx:569
+        J::Obj(o) => o,
+        // hlx:570
+        _ => return Err("malformed_definition: the request must be a JSON object".to_string()),
+        // hlx:571
+    };
+    // hlx:572
+    only_keys(top, &["check", "facts", "conditions", "scope"], "request")?;
+    // hlx:573
+    let def = compile_def(need(top, "check", "request")?)?;
+    // hlx:574
     let req = read_request(top, &def)?;
-    // hlx:559
+    // hlx:575
     if mode == Mode::Validate {
-        // hlx:560
+        // hlx:576
         if req.entries > MAX_FACT_ENTRIES {
-            // hlx:561
+            // hlx:577
             return Err(
                 "limit_exceeded: facts have more than 10000 entries and set members".to_string(),
             );
-            // hlx:562
+            // hlx:578
         }
-        // hlx:563
+        // hlx:579
         return Ok(format!(
-// hlx:564
+// hlx:580
 "{{\"schema\":\"instinct.check-validation/v1\",\"check_id\":{},\"revision\":{},\"valid\":true,\"authorization\":\"not_evaluated\"}}",
-// hlx:565
+// hlx:581
 jstr(&def.id),
-// hlx:566
+// hlx:582
 def.revision
-// hlx:567
+// hlx:583
 ));
-        // hlx:568
+        // hlx:584
     }
-    // hlx:569
+    // hlx:585
     let mut missing: BTreeSet<String> = BTreeSet::new();
-    // hlx:570
+    // hlx:586
     let mut steps = 0u64;
-    // hlx:571
+    // hlx:587
     let mut witness: Option<String> = None;
-    // hlx:572
+    // hlx:588
     let (verdict, reason) = 'decide: {
-        // hlx:573
+        // hlx:589
         if req.entries > MAX_FACT_ENTRIES {
-            // hlx:574
+            // hlx:590
             break 'decide (
                 "abstain",
                 "resource_limit: facts exceed 10000 entries".to_string(),
             );
-            // hlx:575
+            // hlx:591
         }
-        // hlx:576
+        // hlx:592
         for (dim, want) in &def.scope {
-            // hlx:577
+            // hlx:593
             match req.scope.iter().find(|(d, _)| d == dim) {
-                // hlx:578
+                // hlx:594
                 None => break 'decide ("abstain", format!("scope_missing: {dim}")),
-                // hlx:579
+                // hlx:595
                 Some((_, have)) if have != want => {
                     break 'decide ("abstain", format!("scope_mismatch: {dim}"))
                 }
-                // hlx:580
-                Some(_) => {} // hlx:581
+                // hlx:596
+                Some(_) => {} // hlx:597
             }
-            // hlx:582
+            // hlx:598
         }
-        // hlx:583
+        // hlx:599
         for c in &def.conditions {
-            // hlx:584
+            // hlx:600
             if req.conditions.get(c) != Some(&true) {
-                // hlx:585
+                // hlx:601
                 missing.insert(c.clone());
-                // hlx:586
+                // hlx:602
             }
-            // hlx:587
+            // hlx:603
         }
-        // hlx:588
+        // hlx:604
         if !missing.is_empty() {
-            // hlx:589
+            // hlx:605
             break 'decide ("abstain", "required_condition_not_met".to_string());
-            // hlx:590
+            // hlx:606
         }
-        // hlx:591
+        // hlx:607
         let mut ev = Ev {
             facts: &req.facts,
             steps: 0,
             missing: BTreeSet::new(),
         };
-        // hlx:592
+        // hlx:608
         let res = ev.eval(&def.claim);
-        // hlx:593
+        // hlx:609
         steps = ev.steps;
-        // hlx:594
+        // hlx:610
         missing.extend(ev.missing);
-        // hlx:595
+        // hlx:611
         match res {
-            // hlx:596
+            // hlx:612
             Err(Exhausted) => (
                 "abstain",
                 "resource_limit: evaluation budget exhausted".to_string(),
             ),
-            // hlx:597
+            // hlx:613
             Ok((Tri::T, _)) => ("pass", "claim_holds".to_string()),
-            // hlx:598
+            // hlx:614
             Ok((Tri::F, w)) => {
-                // hlx:599
+                // hlx:615
                 witness = w;
-                // hlx:600
+                // hlx:616
                 ("fail", "claim_false".to_string())
-                // hlx:601
+                // hlx:617
             }
-            // hlx:602
+            // hlx:618
             Ok((Tri::U, _)) => ("abstain", "fact_missing".to_string()),
-            // hlx:603
+            // hlx:619
         }
-        // hlx:604
+        // hlx:620
     };
-    // hlx:605
+    // hlx:621
     let missing: Vec<String> = missing.into_iter().collect();
-    // hlx:606
+    // hlx:622
     let mut out = format!(
-// hlx:607
+// hlx:623
 "{{\"schema\":\"instinct.check-result/v1\",\"check_id\":{},\"revision\":{},\"verdict\":\"{}\",\"reason\":{},\"witness\":{},\"missing\":{},\"scope\":{},\"steps\":{}",
-// hlx:608
+// hlx:624
 jstr(&def.id),
-// hlx:609
+// hlx:625
 def.revision,
-// hlx:610
+// hlx:626
 verdict,
-// hlx:611
+// hlx:627
 jstr(&reason),
-// hlx:612
+// hlx:628
 match &witness {
-// hlx:613
+// hlx:629
 Some(w) => jstr(w),
-// hlx:614
+// hlx:630
 None => "null".to_string(),
-// hlx:615
+// hlx:631
 },
-// hlx:616
+// hlx:632
 jlist(&missing),
-// hlx:617
+// hlx:633
 jscope(&req.scope),
-// hlx:618
+// hlx:634
 steps
-// hlx:619
+// hlx:635
 );
-    // hlx:620
+    // hlx:636
     if mode == Mode::Explain {
-        // hlx:621
+        // hlx:637
         let mut claim = String::new();
-        // hlx:622
+        // hlx:638
         render_claim(&def.claim, &mut claim);
-        // hlx:623
+        // hlx:639
         let claim_truncated = claim.len() > MAX_CLAIM_TEXT;
-        // hlx:624
+        // hlx:640
         if claim_truncated {
-            // hlx:625
+            // hlx:641
             let mut end = MAX_CLAIM_TEXT;
-            // hlx:626
+            // hlx:642
             while !claim.is_char_boundary(end) {
-                // hlx:627
+                // hlx:643
                 end -= 1;
-                // hlx:628
+                // hlx:644
             }
-            // hlx:629
+            // hlx:645
             claim.truncate(end);
-            // hlx:630
+            // hlx:646
             claim.push_str("...");
-            // hlx:631
+            // hlx:647
         }
-        // hlx:632
+        // hlx:648
         let inputs: Vec<String> = def
             .inputs
             .iter()
             .take(MAX_LISTED)
             .map(|(k, t)| format!("{}:{}", jstr(k), jstr(t.name())))
             .collect();
-        // hlx:633
+        // hlx:649
         let conds: Vec<String> = def.conditions.iter().take(MAX_LISTED).cloned().collect();
-        // hlx:634
+        // hlx:650
         out.push_str(&format!(
-// hlx:635
+// hlx:651
 ",\"explanation\":{{\"claim\":{},\"claim_truncated\":{},\"inputs\":{{{}}},\"inputs_truncated\":{},\"required_conditions\":{},\"required_conditions_truncated\":{},\"required_scope\":{}}}",
-// hlx:636
+// hlx:652
 jstr(&claim),
-// hlx:637
+// hlx:653
 claim_truncated,
-// hlx:638
+// hlx:654
 inputs.join(","),
-// hlx:639
+// hlx:655
 def.inputs.len() > MAX_LISTED,
-// hlx:640
+// hlx:656
 jlist(&conds),
-// hlx:641
+// hlx:657
 def.conditions.len() > MAX_LISTED,
-// hlx:642
+// hlx:658
 jscope(&def.scope)
-// hlx:643
+// hlx:659
 ));
-        // hlx:644
+        // hlx:660
     }
-    // hlx:645
+    // hlx:661
     out.push_str(",\"authorization\":\"not_evaluated\",\"evidence_origin\":\"caller_reported\"}");
-    // hlx:646
+    // hlx:662
     if out.len() > MAX_OUTPUT_BYTES {
-        // hlx:647
+        // hlx:663
         // Never echo an oversized request back and never truncate scope, missing or explanation: refuse instead.
-        // hlx:648
+        // hlx:664
         return Err(
             "limit_exceeded: result would exceed 64 KiB (scope, missing or explanation too large)"
                 .to_string(),
         );
-        // hlx:649
-    }
-    // hlx:650
-    Ok(out)
-    // hlx:651
-}
-// hlx:652
-#[cfg(test)]
-// hlx:653
-mod tests {
-    // hlx:654
-    use super::*;
-    // hlx:655
-    fn subset_doc(member: &str) -> String {
-        // hlx:656
-        format!(
-// hlx:657
-"{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"a\",\"revision\":1,\"inputs\":{{\"x\":\"set<string>\",\"y\":\"set<string>\"}},\"claim\":{{\"op\":\"subset\",\"left\":{{\"fact\":\"x\"}},\"right\":{{\"fact\":\"y\"}}}}}},\"facts\":{{\"x\":[\"{member}\"],\"y\":[]}}}}"
-// hlx:658
-)
-        // hlx:659
-    }
-    // hlx:660
-    #[test]
-    // hlx:661
-    fn diagnostic_clip_removes_display_controls_without_changing_fact_strings() {
-        // hlx:662
-        assert_eq!(clip("bad\u{202e}name\u{2066}x\u{200d}"), "bad?name?x?");
-        // hlx:663
-        assert_eq!(clip("café日本語"), "café日本語");
-        // hlx:664
-        assert!(jstr("\u{202e}fact").contains('\u{202e}'));
         // hlx:665
     }
     // hlx:666
-    #[test]
+    Ok(out)
     // hlx:667
-    fn explanation_declares_when_display_claim_is_incomplete() {
-        // hlx:668
-        let leaf =
-            r#"{"op":"eq","left":{"fact":"long_fact_name"},"right":{"fact":"long_fact_name"}}"#;
-        // hlx:669
-        let claim = format!(
-            "{{\"op\":\"all\",\"args\":[{}]}}",
-            vec![leaf; 1000].join(",")
-        );
-        // hlx:670
-        let input = format!("{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"explain-limit\",\"revision\":1,\"inputs\":{{\"long_fact_name\":\"bool\"}},\"claim\":{claim}}},\"facts\":{{\"long_fact_name\":true}}}}");
-        // hlx:671
-        let (out, error) = evaluate(Mode::Explain, input.as_bytes());
+}
+// hlx:668
+#[cfg(test)]
+// hlx:669
+mod tests {
+    // hlx:670
+    use super::*;
+    // hlx:671
+    fn subset_doc(member: &str) -> String {
         // hlx:672
-        assert!(!error, "{out}");
-        // hlx:673
-        assert!(out.contains("\"claim_truncated\":true"), "{out}");
-        // hlx:674
-        assert!(out.len() <= MAX_OUTPUT_BYTES);
+        format!(
+// hlx:673
+"{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"a\",\"revision\":1,\"inputs\":{{\"x\":\"set<string>\",\"y\":\"set<string>\"}},\"claim\":{{\"op\":\"subset\",\"left\":{{\"fact\":\"x\"}},\"right\":{{\"fact\":\"y\"}}}}}},\"facts\":{{\"x\":[\"{member}\"],\"y\":[]}}}}"
+// hlx:674
+)
         // hlx:675
     }
     // hlx:676
     #[test]
     // hlx:677
-    fn long_witness_is_the_exact_member_when_the_result_fits() {
+    fn diagnostic_clip_removes_display_controls_without_changing_fact_strings() {
         // hlx:678
-        let member = "z".repeat(5000);
+        assert_eq!(clip("bad\u{202e}name\u{2066}x\u{200d}"), "bad?name?x?");
         // hlx:679
-        let (out, is_err) = evaluate(Mode::Run, subset_doc(&member).as_bytes());
+        assert_eq!(clip("café日本語"), "café日本語");
         // hlx:680
-        assert!(!is_err);
+        assert!(jstr("\u{202e}fact").contains('\u{202e}'));
         // hlx:681
-        assert!(out.contains(&format!("\"witness\":\"{member}\"")));
-        // hlx:682
-        assert!(!out.contains("truncated"));
-        // hlx:683
     }
-    // hlx:684
+    // hlx:682
     #[test]
-    // hlx:685
-    fn a_witness_that_cannot_fit_is_an_error_never_a_fabricated_member() {
+    // hlx:683
+    fn explanation_declares_when_display_claim_is_incomplete() {
+        // hlx:684
+        let leaf =
+            r#"{"op":"eq","left":{"fact":"long_fact_name"},"right":{"fact":"long_fact_name"}}"#;
+        // hlx:685
+        let claim = format!(
+            "{{\"op\":\"all\",\"args\":[{}]}}",
+            vec![leaf; 1000].join(",")
+        );
         // hlx:686
-        let member = "z".repeat(70000);
+        let input = format!("{{\"check\":{{\"schema\":\"instinct.check/v1\",\"id\":\"explain-limit\",\"revision\":1,\"inputs\":{{\"long_fact_name\":\"bool\"}},\"claim\":{claim}}},\"facts\":{{\"long_fact_name\":true}}}}");
         // hlx:687
-        let (out, is_err) = evaluate(Mode::Run, subset_doc(&member).as_bytes());
+        let (out, error) = evaluate(Mode::Explain, input.as_bytes());
         // hlx:688
-        assert!(is_err);
+        assert!(!error, "{out}");
         // hlx:689
-        assert!(out.contains("limit_exceeded") && out.len() < 300);
+        assert!(out.contains("\"claim_truncated\":true"), "{out}");
         // hlx:690
+        assert!(out.len() <= MAX_OUTPUT_BYTES);
+        // hlx:691
     }
-    // hlx:691
+    // hlx:692
+    #[test]
+    // hlx:693
+    fn long_witness_is_the_exact_member_when_the_result_fits() {
+        // hlx:694
+        let member = "z".repeat(5000);
+        // hlx:695
+        let (out, is_err) = evaluate(Mode::Run, subset_doc(&member).as_bytes());
+        // hlx:696
+        assert!(!is_err);
+        // hlx:697
+        assert!(out.contains(&format!("\"witness\":\"{member}\"")));
+        // hlx:698
+        assert!(!out.contains("truncated"));
+        // hlx:699
+    }
+    // hlx:700
+    #[test]
+    // hlx:701
+    fn a_witness_that_cannot_fit_is_an_error_never_a_fabricated_member() {
+        // hlx:702
+        let member = "z".repeat(70000);
+        // hlx:703
+        let (out, is_err) = evaluate(Mode::Run, subset_doc(&member).as_bytes());
+        // hlx:704
+        assert!(is_err);
+        // hlx:705
+        assert!(out.contains("limit_exceeded") && out.len() < 300);
+        // hlx:706
+    }
+    // hlx:707
 }

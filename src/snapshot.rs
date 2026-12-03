@@ -217,7 +217,7 @@ pub(super) fn key(path: &Path) -> Option<Key> {
     // hlx:86
     if encoding.unicode {
         // hlx:87
-        a ^= 0x554E49434F444532;
+        a ^= 0x554E49434F444533;
         // hlx:88
     }
     // hlx:89

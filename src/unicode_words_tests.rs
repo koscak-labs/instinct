@@ -173,3 +173,47 @@ fn bank_encoding_detects_unicode_and_split_escapes() {
     s.feed("č".as_bytes());
     assert!(s.unicode);
 }
+// hlx:12
+#[test]
+fn precomposed_vietnamese_folds_like_its_decomposed_spelling() {
+    for (pre, dec, plain) in [
+        ("Việt Nam", "Vie\u{323}\u{302}t Nam", "viet nam"),
+        (
+            "tiếng Việt",
+            "tiê\u{301}ng Vie\u{323}\u{302}t",
+            "tieng viet",
+        ),
+        ("người", "ngươ\u{300}i", "nguoi"),
+        ("Hà Nội", "Ha\u{300} Nô\u{323}i", "ha noi"),
+        ("ước mơ", "ươ\u{301}c mơ", "uoc mo"),
+        ("Trương Thị", "Trươ\u{300}ng Thi\u{323}", "truong thi"),
+        (
+            "sắp xếp ảnh",
+            "sa\u{301}p xê\u{301}p a\u{309}nh",
+            "sap xep anh",
+        ),
+    ] {
+        assert_eq!(normalize(pre), plain, "{pre}");
+        assert_eq!(normalize(dec), plain, "{dec}");
+        assert_eq!(tokens(pre), tokens(dec), "{pre}");
+    }
+}
+// hlx:13
+#[test]
+fn every_precomposed_latin_extended_letter_matches_its_decomposition_where_the_base_is_ascii() {
+    let mut checked = 0;
+    for code in (0x180..=0x24f).chain(0x1e00..=0x1eff) {
+        let Some(ch) = char::from_u32(code) else {
+            continue;
+        };
+        let one = ch.to_string();
+        let folded = normalize(&one);
+        if folded.len() == 1 && folded.is_ascii() {
+            checked += 1;
+            let mut decomposed = folded.clone();
+            decomposed.push('\u{301}');
+            assert_eq!(normalize(&decomposed), folded, "U+{code:04X}");
+        }
+    }
+    assert!(checked > 200, "{checked}");
+}
