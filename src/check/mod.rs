@@ -80,6 +80,7 @@ mod compose;
 // hlx:15
 mod pack;
 // hlx:16
+mod refine;
 mod export_boundary;
 // hlx:17
 pub(crate) mod feedback;
@@ -90,7 +91,7 @@ pub use kernel::{evaluate, Mode};
 // hlx:20
 use std::io::Read;
 // hlx:21
-const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|export-boundary --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import explicitly handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
+const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|refine|export-boundary --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import explicitly handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
 // hlx:22
 fn usage_error(why: &str) -> String {
     // hlx:23
@@ -199,7 +200,7 @@ pub fn cli(args: &[String]) -> i32 {
     let sub_ok = |a: &String| {
         matches!(
             a.as_str(),
-            "validate" | "run" | "explain" | "receipt" | "replay" | "compose" | "export-boundary"
+            "validate" | "run" | "explain" | "receipt" | "replay" | "compose" | "refine" | "export-boundary"
         )
     };
     // hlx:64
@@ -221,7 +222,7 @@ pub fn cli(args: &[String]) -> i32 {
         // hlx:71
         Some("explain") => Mode::Explain,
         // hlx:72
-        Some("receipt") | Some("replay") | Some("compose") | Some("export-boundary") => Mode::Run,
+        Some("receipt") | Some("replay") | Some("compose") | Some("refine") | Some("export-boundary") => Mode::Run,
         // hlx:73
         Some(other) if other.starts_with('-') => {
             return fail(&usage_error("expected validate, run or explain first"))
@@ -317,6 +318,7 @@ pub fn cli(args: &[String]) -> i32 {
         // hlx:112
         "compose" => compose::compose(&bytes),
         // hlx:113
+        "refine" => refine::evaluate(&bytes),
         "export-boundary" => export_boundary::evaluate(&bytes),
         // hlx:114
         _ => evaluate(mode, &bytes),

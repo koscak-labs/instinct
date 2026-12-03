@@ -13,12 +13,13 @@ TAA # #[allow(dead_code)]
 TAA # mod receipt;
 TAA # mod compose;
 TAA # mod pack;
+TAA # mod refine;
 TAA # mod export_boundary;
 TAA # pub(crate) mod feedback;
 TAA # pub(crate) mod mcp;
 TAA # pub use kernel::{evaluate, Mode};
 TAA # use std::io::Read;
-TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|export-boundary --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import explicitly handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
+TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|refine|export-boundary --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import explicitly handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
 TAA # fn usage_error(why: &str) -> String {
 TAA #     kernel::error_json(&format!("usage: {why}"))
 TAA # }
@@ -60,7 +61,7 @@ TAA #     if args.first().map(String::as_str) == Some("observe") {
 TAA #         return observe::cli(&args[1..]);
 TAA #     }
 TAA #     let is_help = |a: &String| a == "--help" || a == "-h";
-TAA #     let sub_ok = |a: &String| matches!(a.as_str(), "validate" | "run" | "explain" | "receipt" | "replay" | "compose" | "export-boundary");
+TAA #     let sub_ok = |a: &String| matches!(a.as_str(), "validate" | "run" | "explain" | "receipt" | "replay" | "compose" | "refine" | "export-boundary");
 TAA #     if (args.len() == 1 && is_help(&args[0])) || (args.len() == 2 && sub_ok(&args[0]) && is_help(&args[1])) {
 TAA #         println!("{USAGE}");
 TAA #         return 0;
@@ -69,7 +70,7 @@ TAA #     let mode = match args.first().map(String::as_str) {
 TAA #         Some("validate") => Mode::Validate,
 TAA #         Some("run") => Mode::Run,
 TAA #         Some("explain") => Mode::Explain,
-TAA #         Some("receipt") | Some("replay") | Some("compose") | Some("export-boundary") => Mode::Run,
+TAA #         Some("receipt") | Some("replay") | Some("compose") | Some("refine") | Some("export-boundary") => Mode::Run,
 TAA #         Some(other) if other.starts_with('-') => return fail(&usage_error("expected validate, run or explain first")),
 TAA #         Some(_) => return fail(&usage_error("unknown subcommand; expected validate, run or explain")),
 TAA #         None => return fail(&usage_error("missing subcommand; expected validate, run or explain")),
@@ -110,6 +111,7 @@ TAA #     let (out, is_error) = match args[0].as_str() {
 TAA #         "receipt" => receipt::create(&bytes),
 TAA #         "replay" => receipt::replay(&bytes),
 TAA #         "compose" => compose::compose(&bytes),
+TAA #         "refine" => refine::evaluate(&bytes),
 TAA #         "export-boundary" => export_boundary::evaluate(&bytes),
 TAA #         _ => evaluate(mode, &bytes),
 TAA #     };
