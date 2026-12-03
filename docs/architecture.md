@@ -117,7 +117,7 @@ flowchart LR
 - **Private by default.** The file is created with mode 0600 in a 0700 directory (`~/.local/share/instinct/` or `%LOCALAPPDATA%\instinct\`). One writer at a time holds an identity lock.
 - **Written in Helix.** The journal, eligibility policy, recall index and storage adapter are authored in Helix, Koščák Labs' own language, and exported to plain Rust that is checked into this repo. CI checks that every Helix source and exported file still matches its own `<file>.sha256` pin (`tools/check-pins.sh`). [How Helix fits in](helix-showcase.md). In the code this storage layer is called Helix DB; it is not related to the HelixDB graph database.
 
-Two side files hold counts only, never lesson text: `<store>.meter` (one line per lookup: bytes delivered, bytes in the whole bank, microseconds) and `<store>.sessions` (which lesson ids were delivered in which session, pruned after 35 days). Deleting either loses only the measurements.
+Three side files hold counts only, never lesson text: `<store>.timing` (per command class: run counts, a duration histogram, last seen; no command, path or argument; [docs/speed.md](speed.md)), `<store>.meter` (one line per lookup: bytes delivered, bytes in the whole bank, microseconds) and `<store>.sessions` (which lesson ids were delivered in which session, pruned after 35 days). Deleting either loses only the measurements.
 
 ## It measures itself
 
