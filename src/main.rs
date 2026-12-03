@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod learn;
 mod waits;
 mod brief;
 mod brief_action;
@@ -2976,6 +2977,9 @@ everyday
   mine [PATHS...] [--since 7d] [--project P] [--limit 10] [--apply] [--json]
                            find lesson candidates in past Claude Code and Codex sessions;
                            a dry run unless --apply. Mining finds candidates; you decide what to bank
+  learn [PATHS...] [--days 30] [--project P] [--limit 10] [--apply] [--json]
+                           propose tripwires (and fixes) from commands that failed and were retried
+                           in a corrected form in your own transcripts; replay-scored; a dry run unless --apply
   scan [--days 30] [--json] [--share]
                            what your agent got wrong in the last 30 days and what Instinct would have caught;
                            reads your Claude Code and Codex transcripts, read-only, no bank needed
@@ -3059,6 +3063,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             return Err("usage: instinct demo [quoted situation]".into());
         }
         return demo::run(argv.get(1).map(String::as_str));
+    }
+    if cmd == "learn" {
+        return learn::run(&argv[1..]);
     }
     if cmd == "codex-trust" {
         return codex_trust::run(&argv[1..]);

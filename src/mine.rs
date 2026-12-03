@@ -131,8 +131,8 @@ pub(crate) struct Ev {
     pub(crate) kind: Kind,
     pub(crate) text: String,
     pub(crate) cmd: String,
-    err: bool,
-    id: String,
+    pub(crate) err: bool,
+    pub(crate) id: String,
     line: usize,
 }
 
@@ -729,7 +729,7 @@ fn transient(text: &str) -> bool {
 }
 
 /// Commands or paths that change credentials or access. Such windows are never mined, whatever happened next.
-fn touches_credentials(s: &str) -> bool {
+pub(crate) fn touches_credentials(s: &str) -> bool {
     let t = s.to_lowercase();
     const MARKERS: [&str; 18] = [
         "authorized_keys", ".ssh/", ".ssh ", "~/.ssh", ".netrc", "sshpass", "passwd", "keychain", ".gnupg",
@@ -1022,7 +1022,7 @@ pub(crate) fn collect(path: &Path, out: &mut Vec<PathBuf>, depth: usize) {
     }
 }
 
-fn default_files() -> Vec<PathBuf> {
+pub(crate) fn default_files() -> Vec<PathBuf> {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     let mut out = Vec::new();
     // Claude Code: one folder per project, one .jsonl per session (sub-agent logs sit deeper and are skipped)
@@ -1041,7 +1041,7 @@ fn default_files() -> Vec<PathBuf> {
     out
 }
 
-fn recent(p: &Path, since: u64) -> bool {
+pub(crate) fn recent(p: &Path, since: u64) -> bool {
     let m = fs::metadata(p).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok());
     m.is_some_and(|m| m.as_secs() + since >= now_secs())
 }
