@@ -107,6 +107,9 @@ When you are done, run `unset INSTINCT_STORE` so the next commands use your real
 
 Run `instinct guide review --example spreadsheet` to see an agent catch a postal code that lost its leading zeros, draft a lesson and hand the check to the next agent. For your own task, try `instinct guide prepare --q "Check the shared document for a guest"`. To take the interactive guide onto a phone or laptop, run `instinct guidebook > instinct-guidebook.html` and open the file in a browser. The same workflows are available from MCP or as a skill in ordinary chat. [Explore the ten workflows and ten examples](skills/instinct/references/workflows.md)
 
+If the same symptom has led to different fixes, teach the agent which check distinguished them. For example, when a file arrives out of date, the right first move depends on what the recipient actually opened. Try `instinct bank --from builtin:verify-handoff --project handoff`, then `instinct recall --project handoff --q "verify an artifact handoff"`. [Teach an agent from observed cases](skills/instinct/references/case-learning.md)
+
+
 ## What it saves your agents
 
 | | What we measured | Details |
@@ -114,6 +117,7 @@ Run `instinct guide review --example spreadsheet` to see an agent catch a postal
 | Tokens | At 80 lessons, a lookup adds about 280 bytes to the prompt. Pasting the same lessons as one memory file adds 22,957, about 82 times more. | [Memory-file bench](bench/flat-file/README.md) |
 | Lookup time | A warm lookup through the MCP server takes 0.22 ms at 10,000 lessons. A cold CLI call takes about 5 ms at 100 lessons. | [Storage measurements](docs/helix-showcase.md) |
 | Asking you again | With the lesson available, a fresh Codex printed all four badges. With an empty bank, it stopped and asked for the desk note. | [Handoff test](bench/relay/README.md) |
+| Choosing the next check | Three fresh agents faced six routing decisions. Instinct and a written note containing the same examples each scored 6/6 in ten checks. The agent without examples abstained on all six. | [Decisions, checks and answer key](bench/case-learning/receiver-trial.json) |
 | Context per task | Across six first-use tasks, the lessons handed over came to 4,365 bytes, against 13,776 for always including the whole bank. | [First-use replies](bench/first-use/README.md) |
 
 These are small, scripted tests on one machine, and they measure what reaches the agent more than what it does with it. In one run, framing the lesson for the agent made replies slower end to end (9.7 to 13.9 s against 3.0 to 5.2 s unaided), so measure it on your own work. [Transfer experiment](bench/README.md)
@@ -150,7 +154,7 @@ instinct bank --title 'pkill -f can kill your own shell' \
 
 Now, before `pkill -f server`, the agent reads "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action", followed by the lesson. Before `ls -la` or `kill 4242`, it reads nothing. Tag command lessons with `tool_` plus the tool name and the command, like `tool_bash pkill`, so the guard can match them. The tool name only counts through a tag, so a lesson that merely mentions bash will not fire on every shell command. A check takes about 9 ms. In Claude Code the `instinct-autorecall` plugin turns tripwires on, and Codex takes the same hook ([setup](docs/connect.md#tripwires)).
 
-An empty bank has nothing to say, so the hooks add the 40 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
+An empty bank has nothing to say, so the hooks add the 45 starter tripwires the first time they meet a new bank (set `INSTINCT_STARTER=0` to skip it). `instinct starter --apply` does the same by hand: tripwires for classic agent disasters (`rm -rf` on an empty variable, `git push --force`, `git reset --hard`, `DROP TABLE`, `terraform destroy`, `curl | sh`), each with the safe alternative; run it without `--apply` to read the list first.
 
 ## Team memory
 
@@ -329,7 +333,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct eval` | What your bank is doing for you: lessons that paid off, misled, were never judged or never fired, near-duplicates, savings, and the next three actions as runnable commands. `--since 7d\|30d\|all`, `--json`. Reads only; `--apply-quarantine` quarantines the misleading lessons and prints what it did. |
 | `instinct outcomes [TRANSCRIPTS...]` | Judge delivered lessons from the session transcripts: helped, misled, unused or unclear, each with its evidence. `--since 7d`, `--json`. A dry run; `--apply` records hits and misses once per delivery. With `INSTINCT_EXPLORE` set it also compares delivered against withheld lessons. |
 | `instinct mine [PATHS...]` | Find lesson candidates in past Claude Code and Codex sessions: a correction followed by a passing step or your confirmation, or a failed command followed by a changed one that worked. `--since 7d`, `--project P`, `--limit 10`, `--json`. A dry run; `--apply` banks the shown candidates as `source: mined`. Mining finds candidates; you decide what to bank. |
-| `instinct scan [--days 30]` | A read-only report over your past Claude Code and Codex sessions: risky commands the starter tripwires would have caught, how often you corrected the agent, and what your memory files cost. `--json`, `--share`. No bank, no network, writes nothing. |
+| `instinct scan [--days 30]` | A read-only report over your past Claude Code and Codex sessions: risky commands the starter tripwires would have caught, how often you corrected the agent, what your memory files cost, and how much wall time wait loops that match themselves, guess a PID or have no deadline took (a floor, shown when there are any). `--json`, `--share`. No bank, no network, writes nothing. |
 | `instinct export --store BANK` | Print every event in a bank as JSON lines. |
 
 If a value starts with two dashes, attach it with an equals sign: `--found='--line: color-mix(...)'`.

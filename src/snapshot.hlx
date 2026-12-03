@@ -108,7 +108,7 @@ TAC # o.extend_from_slice(s.as_bytes())
 TTT # end
 
 AAA # fn header(key: &Key) -> Vec<u8>
-AAC # let mut o = b"INSTIDX2".to_vec()
+AAC # let mut o = b"INSTIDX3".to_vec()
 AAC # put_str(&mut o, env!("CARGO_PKG_VERSION"))
 AAC # put_u64(&mut o, key.len)
 AAC # put_u64(&mut o, key.a)
@@ -141,10 +141,10 @@ AAC # put_str(o, &s.reference)
 CAC # else
 AAC # o.push(0)
 TTT # end
+AAC # put_str(o, &d.casebook.as_ref().map(|b| super::json_out(&b.to_json())).unwrap_or_default())
 AAC # let len = (o.len() - at - 4) as u32
 AAC # o[at..at + 4].copy_from_slice(&len.to_le_bytes())
 TTT # end
-
 # Entries as load() returned them, then per-lesson token counts, then the sorted vocabulary with its postings (lesson, term frequency).
 AAA # fn encode(key: &Key, all: &[Discovery]) -> Vec<u8>
 AAC # let mut o = header(key)
@@ -323,12 +323,12 @@ AAC # let dims = r_u32(r)? as usize
 AAC # let raw = take(r, dims.checked_mul(4)?)?
 AAC # let embedding: Vec<f32> = raw.chunks_exact(4).map(|c| f32::from_bits(u32::from_le_bytes([c[0], c[1], c[2], c[3]]))).collect()
 AAC # let standing = if take(r, 1)?[0] == 1 { Some(StandingInstruction { text: r_str(r)?, reference: r_str(r)? }) } else { None }
-TAC # Some(Discovery { id, ts, title, when, found, how, evidence, reconsider, tags, embedding, hits, misses, outcomes: HashMap::new(), standing, meta })
+AAC # let cases = r_str(r)?
+AAC # let casebook = if cases.is_empty() { None } else { Some(super::case_learning::Casebook::parse(&super::parse_json(&cases).ok()?).ok()?) }
+TAC # Some(Discovery { id, ts, title, when, found, how, evidence, reconsider, tags, embedding, hits, misses, outcomes: HashMap::new(), standing, casebook, meta })
 TTT # end
-
 # The read side keeps the snapshot bytes and reads lengths, vocabulary and postings in place; only lessons are decoded.
 TAC # pub(super) struct Index { buf: Vec<u8>, lens: usize, vn: usize, voff: usize, vblob: usize, poff: usize, pdoc: usize, ptf: usize, avn: usize, aoff: usize, ablob: usize, aloff: usize, aids: usize }
-
 AAA # fn word(buf: &[u8], at: usize) -> usize
 TAC # u32::from_le_bytes([buf[at], buf[at + 1], buf[at + 2], buf[at + 3]]) as usize
 TTT # end
@@ -493,14 +493,14 @@ TTT # end
 TAC # out
 TTT # end
 
-# Previously consolidated entries can differ even when the file, weights and crate version all match.
+# Previous formats lack the casebook field even when the file, weights and crate version all match.
 TAC # #[test]
 AAA # fn legacy_snapshot_with_a_valid_checksum_is_rejected()
 AAC # let key = Key { len: 0, a: 10, b: 20, weights: [1, 2, 1, 1] }
 AAC # let current = encode(&key, &[])
 AAC # let n = check(&current, &key).expect("current snapshot is valid")
 AAC # let mut previous = current[..n].to_vec()
-AAC # previous[..8].copy_from_slice(b"INSTIDX1")
+AAC # previous[..8].copy_from_slice(b"INSTIDX2")
 AAC # let (a, b) = mix(&previous)
 AAC # put_u64(&mut previous, a)
 AAC # put_u64(&mut previous, b)
