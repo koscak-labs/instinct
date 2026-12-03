@@ -112,10 +112,45 @@ fn assert_same(store: &Path, env: &[(&str, &str)]) -> usize {
 
 fn header_len(path: &Path) -> u64 {
     let b = std::fs::read(path).unwrap();
-    assert_eq!(&b[..8], b"INSTIDX2");
+    assert_eq!(&b[..8], b"INSTIDX3");
     let version = u32::from_le_bytes(b[8..12].try_into().unwrap()) as usize;
     assert_eq!(&b[12..12 + version], env!("CARGO_PKG_VERSION").as_bytes(), "the snapshot names the engine that wrote it");
     u64::from_le_bytes(b[12 + version..20 + version].try_into().unwrap())
+}
+
+#[test]
+fn v2_snapshot_rebuild_recovers_the_case_decision() {
+    // At 3d4e501, running 'recall --q "seal parcel"' on these journal bytes
+    // produced this valid v2 cache. That engine skipped the casebook event.
+    const JOURNAL: &str = r#"{"kind":"discovery","id":"in-zpyy1v6","ts":1,"title":"Seal parcel","when":"Seal parcel","found":"Seal parcel","how":"Seal parcel","evidence":"Seal parcel","tags":"seal parcel","source":"banked","state":"candidate","evidence_status":"unverified"}
+{"kind":"casebook","id":"in-zpyy1v6","binding":"bc833cca5469da48ef578dc0bfa8bb23c878a1db88b8b88c7c8719272707a060","ts":1,"casebook":{"checks":[{"key":"sealed","question":"Sealed?","cost":1}],"examples":[{"ref":"slip-1","facts":{"sealed":true},"action":"send parcel"}]}}
+"#;
+    const V2_HEX: &str = concat!(
+        "494e53544944583205000000302e332e37040200000000000089afcce76bb714f4406b4d2e77d8adfb030101",
+        "0101000000c20000000600000062616e6b65640900000063616e6469646174650a000000756e766572696669",
+        "6564000000000000000000000000000000000000000000000000000000000a000000696e2d7a707979317636",
+        "0b0000005365616c2070617263656c0b0000005365616c2070617263656c0b0000005365616c207061726365",
+        "6c0b0000005365616c2070617263656c0b0000005365616c2070617263656c000000000b0000007365616c20",
+        "70617263656c0100000000000000000000000000000000000000000e0000000200000000000000060000000a",
+        "00000070617263656c7365616c00000000010000000200000000000000000000000700000007000000020000",
+        "0000000000060000000a00000070617263656c7365616c000000000200000000000000010000001b3512d81b",
+        "6efdd9ce95b25e456b3201",
+    );
+    let store = temp("v2-case-decision", "bank.jsonl");
+    let previous: Vec<u8> = (0..V2_HEX.len()).step_by(2)
+        .map(|i| u8::from_str_radix(&V2_HEX[i..i + 2], 16).unwrap()).collect();
+    assert_eq!(&previous[..8], b"INSTIDX2");
+    assert_eq!(u64::from_le_bytes(previous[17..25].try_into().unwrap()), JOURNAL.len() as u64);
+    std::fs::write(&store, JOURNAL).unwrap();
+    std::fs::write(idx(&store), previous).unwrap();
+    let args = ["decide", "--q", "seal parcel", "--facts", r#"{"sealed":true}"#];
+    let env = [("INSTINCT_TEAM", "0"), ("INSTINCT_CONCEPTS", "1")];
+    let rebuilt = run(&store, &args, "", &env);
+    assert_eq!(rebuilt.0, 0, "{}", rebuilt.1);
+    assert!(rebuilt.1.contains(r#""candidate_action":"send parcel""#) && rebuilt.1.contains("slip-1"), "{}", rebuilt.1);
+    assert_eq!(header_len(&idx(&store)), JOURNAL.len() as u64);
+    assert_eq!(run(&store, &args, "", &env), rebuilt);
+    assert_eq!(std::fs::read_to_string(&store).unwrap(), JOURNAL);
 }
 
 #[test]
