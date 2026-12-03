@@ -8,16 +8,16 @@
 use super::*;
 use mine::Kind;
 
-pub const SCAN_HELP: &str = "usage: instinct scan [--days N] [--json] [--share]\n\
+pub const SCAN_HELP: &str = "usage: instinct scan [--days N] [--json | --format json] [--share]\n\
 What did your coding agent get wrong in the last N days (default 30), and what would Instinct have caught?\n\
 Reads ~/.claude/projects/*/*.jsonl and ~/.codex/sessions/**/*.jsonl. Read-only: no network, writes nothing,\n\
 needs no bank. Prompt and reply text is never printed; commands appear only as redacted 60-character snippets.\n\
-  1  risky commands   shell commands the starter tripwires would have warned about, by title\n\
+  1  risky commands   shell commands the starter tripwires would have warned about, by title, and what `instinct fix` would have rewritten, by rule\n\
   2  corrections      how often you corrected the agent, how often the next message corrected it again, failing commands retried the same way 3+ times, and done-claims with nothing run since the last change\n\
   3  memory files     what CLAUDE.md and AGENTS.md cost across the prompts in the window\n\
   4  next steps       runnable lines\n\
   --days N   window in days, by file modification time (default 30)\n\
-  --json     the counts and the same snippets as JSON\n\
+  --json     the counts and the same snippets as JSON (also --format json)\n\
   --share    print only a short plain-text summary (at most 280 characters); it is never uploaded";
 
 const REPO: &str = "https://github.com/koscak-labs/instinct";
@@ -33,6 +33,24 @@ pub struct Group {
     pub examples: Vec<String>,
 }
 
+
+/// What the fix rules and the tripwire matcher do to every distinct shell command, run in this process (the same
+/// logic as `instinct fix --dry-run` and `instinct guard` with the starter pack applied, without one process each).
+#[derive(Default, Clone)]
+pub struct Replay {
+    /// Distinct shell commands in the window.
+    pub unique: u32,
+    pub rewritten_unique: u32,
+    pub rewritten_runs: u32,
+    /// Rewrites by rule, in runs.
+    pub rules: Vec<(String, u32)>,
+    pub warned_unique: u32,
+    pub warned_runs: u32,
+    /// Tripwire warnings by title, in runs.
+    pub titles: Vec<(String, u32)>,
+    /// (rules, changed window before, changed window after), most-run first, redacted.
+    pub samples: Vec<(String, String, String)>,
+}
 #[derive(Default, Clone, Copy)]
 pub struct Pairs {
     /// Agent replies that were followed by another user message.
@@ -80,6 +98,8 @@ pub struct Report {
     pub retried: u32,
     /// Final messages that claimed completion right after a correction with nothing run since the last change.
     pub claimed_done: u32,
+    /// Fix rewrites and tripwire warnings over every distinct command, run in this process.
+    pub replay: Replay,
 }
 
 impl Report {
@@ -243,7 +263,7 @@ fn matchers() -> Vec<Matcher> {
 
 /// The title of the tripwire that would have fired for this command: the best match, first on a tie.
 fn tripwire_title<'a>(ms: &'a [Matcher], cmd: &str) -> Option<&'a str> {
-    let w = tripwire::words(cmd);
+    let w = tripwire::command_words(cmd);
     let mut best: Option<(usize, &str)> = None;
     for m in ms {
         if let Some(n) = tripwire::best_match(&m.tags, &w) {
@@ -253,6 +273,73 @@ fn tripwire_title<'a>(ms: &'a [Matcher], cmd: &str) -> Option<&'a str> {
         }
     }
     best.map(|(_, t)| t)
+}
+
+/// Commands longer than this are not replayed (the `instinct scan` replay referee skips them too), in UTF-16 units.
+const REPLAY_MAX_LEN: usize = 4000;
+const REPLAY_SAMPLES: usize = 8;
+
+/// The part of `old` and `new` that differs, with a little context, whitespace collapsed.
+fn changed_window(old: &str, new: &str) -> (String, String) {
+    let (a, b): (Vec<char>, Vec<char>) = (old.chars().collect(), new.chars().collect());
+    let mut s = 0;
+    while s < a.len() && s < b.len() && a[s] == b[s] {
+        s += 1;
+    }
+    let mut e = 0;
+    while e < a.len() - s && e < b.len() - s && a[a.len() - 1 - e] == b[b.len() - 1 - e] {
+        e += 1;
+    }
+    let cut = |x: &[char], end: usize| -> String {
+        let from = s.saturating_sub(30);
+        let to = (end + 20).min(x.len());
+        x[from.min(to)..to].iter().collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    (cut(&a, a.len() - e), cut(&b, b.len() - e))
+}
+
+/// Runs the fix rules and the tripwire matcher over each distinct command once, weighting by how often it ran.
+fn replay(seen: &std::collections::BTreeMap<String, u32>, ms: &[Matcher]) -> Replay {
+    let mut rp = Replay { unique: seen.len() as u32, ..Default::default() };
+    let mut rules: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut titles: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut rewrites: Vec<(u32, &str, String, String)> = Vec::new();
+    for (cmd, n) in seen {
+        if cmd.encode_utf16().count() > REPLAY_MAX_LEN {
+            continue;
+        }
+        if let Some((new, fired)) = fix::rewrite(cmd, &|_| true) {
+            if new != *cmd {
+                rp.rewritten_unique += 1;
+                rp.rewritten_runs += n;
+                let names: Vec<&str> = fired.iter().map(|a| a.rule).collect();
+                for r in &names {
+                    *rules.entry((*r).to_string()).or_default() += n;
+                }
+                rewrites.push((*n, cmd, new, names.join(",")));
+            }
+        }
+        if let Some(t) = tripwire_title(ms, cmd) {
+            rp.warned_unique += 1;
+            rp.warned_runs += n;
+            *titles.entry(t.chars().take(70).collect()).or_default() += n;
+        }
+    }
+    let by_runs = |m: std::collections::BTreeMap<String, u32>| {
+        let mut v: Vec<(String, u32)> = m.into_iter().collect();
+        v.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        v
+    };
+    rp.rules = by_runs(rules);
+    rp.titles = by_runs(titles);
+    rewrites.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(b.1)));
+    // Redact the whole command first and cut the window after: a window that starts inside a secret would defeat the
+    // redaction. A command too long for the redactor's 2,000-character head is counted but never shown.
+    for (_, old, new, names) in rewrites.into_iter().filter(|r| r.1.chars().count() <= 2000 && r.2.chars().count() <= 2000).take(REPLAY_SAMPLES) {
+        let (a, b) = changed_window(&redact_snippet(old), &redact_snippet(&new));
+        rp.samples.push((names, a, b));
+    }
+    rp
 }
 
 fn shell_command(e: &mine::Ev, harness: Harness) -> Option<&str> {
@@ -268,6 +355,7 @@ fn shell_command(e: &mine::Ev, harness: Harness) -> Option<&str> {
 pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     let mut r = Report { days, ..Default::default() };
     let ms = matchers();
+    let mut seen: std::collections::BTreeMap<String, u32> = Default::default();
     let mut folders: Vec<(PathBuf, u32, u32)> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
     for (root, harness) in roots {
@@ -321,6 +409,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                         }
                         if let Some(cmd) = shell_command(e, *harness) {
                             r.commands += 1;
+                            *seen.entry(cmd.to_string()).or_default() += 1;
                             if let Some(title) = tripwire_title(&ms, cmd) {
                                 r.flagged += 1;
                                 let i = groups.iter().position(|g| g.title == title).unwrap_or_else(|| {
@@ -358,6 +447,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     }
     groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
     r.groups = groups;
+    r.replay = replay(&seen, &ms);
     r
 }
 
@@ -563,6 +653,28 @@ fn next_steps(r: &Report) -> Vec<String> {
     v
 }
 
+fn render_replay(r: &Report) -> String {
+    let p = &r.replay;
+    let mut o = String::new();
+    if r.commands == 0 {
+        return o;
+    }
+    let share = 100.0 * p.rewritten_runs as f64 / r.commands as f64;
+    o.push_str(&format!(
+        "   Safe rewrites: instinct fix would have changed {} of {} distinct commands ({}, {share:.2}% of all runs)\n",
+        commas(p.rewritten_unique as u64),
+        commas(p.unique as u64),
+        noun(p.rewritten_runs as u64, "run", "runs")
+    ));
+    for (rule, n) in &p.rules {
+        o.push_str(&format!("   {n:>4}  rule {rule}\n"));
+    }
+    for (rules, a, b) in &p.samples {
+        o.push_str(&format!("          [{rules}] - {a}\n          {}   + {b}\n", " ".repeat(rules.len())));
+    }
+    o
+}
+
 pub fn render_text(r: &Report, secs: f64) -> String {
     let mut o = String::new();
     o.push_str(&format!("instinct scan: the last {} (read-only, nothing leaves this machine)\n", span(r.days)));
@@ -597,6 +709,7 @@ Nothing to report. Run it again after a few sessions, or widen the window with -
             o.push_str(&format!("          {e}\n"));
         }
     }
+    o.push_str(&render_replay(r));
     o.push_str(&format!(
         "\n2. Corrections: {} of {} told the agent it went wrong ({})\n",
         r.corrections,
@@ -689,11 +802,31 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         .iter()
         .map(|(p, t, n)| format!("{{\"path\":\"{}\",\"tokens_in_window\":{t},\"prompts\":{n}}}", escape_json(p)))
         .collect();
+    let named = |v: &[(String, u32)], key: &str| -> String {
+        v.iter().map(|(n, c)| format!("{{\"{key}\":\"{}\",\"runs\":{c}}}", escape_json(n))).collect::<Vec<_>>().join(",")
+    };
+    let samples: Vec<String> = r
+        .replay
+        .samples
+        .iter()
+        .map(|(rules, a, b)| format!("{{\"rules\":\"{}\",\"before\":\"{}\",\"after\":\"{}\"}}", escape_json(rules), escape_json(a), escape_json(b)))
+        .collect();
+    let replay = format!(
+        "{{\"unique\":{},\"rewritten\":{{\"unique\":{},\"runs\":{},\"by_rule\":[{}]}},\"warned\":{{\"unique\":{},\"runs\":{},\"by_title\":[{}]}},\"samples\":[{}]}}",
+        r.replay.unique,
+        r.replay.rewritten_unique,
+        r.replay.rewritten_runs,
+        named(&r.replay.rules, "rule"),
+        r.replay.warned_unique,
+        r.replay.warned_runs,
+        named(&r.replay.titles, "title"),
+        samples.join(",")
+    );
     let next: Vec<String> = next_steps(r).iter().map(|l| format!("\"{}\"", escape_json(l))).collect();
     format!(
         "{{\"days\":{},\"files\":{{\"scanned\":{},\"claude_code\":{},\"codex\":{},\"skipped_old\":{},\"unreadable\":{}}},\
 \"prompts\":{},\"commands\":{},\
-\"risky\":{{\"flagged\":{},\"groups\":[{}]}},\
+\"risky\":{{\"flagged\":{},\"groups\":[{}]}},\"replay\":{},\
 \"corrections\":{{\"count\":{},\"after_correction\":{},\"after_other\":{},\"ratio\":{},\"retried_same_command_3plus\":{},\"claimed_done_unverified\":{}}},\
 \"memory\":{{\"files\":[{}],\"user_tokens_in_window\":{},\"projects_with_memory\":{},\"top_projects\":[{}],\"tokens_in_window\":{}}},\
 \"next\":[{}],\"share\":\"{}\",\"elapsed_ms\":{}}}",
@@ -707,6 +840,7 @@ pub fn render_json(r: &Report, secs: f64) -> String {
         r.commands,
         r.flagged,
         groups.join(","),
+        replay,
         r.corrections,
         pairs(r.after_correction),
         pairs(r.after_other),
@@ -731,6 +865,11 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         match a.as_str() {
             "--json" => json = true,
             "--share" => share = true,
+            "--format" => match it.next().map(String::as_str) {
+                Some("json") => json = true,
+                Some("text") => json = false,
+                _ => return Err("scan: --format needs json or text".into()),
+            },
             "--days" => {
                 days = it
                     .next()
