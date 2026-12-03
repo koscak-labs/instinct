@@ -10,6 +10,7 @@ mod demo;
 mod guide;
 mod case_learning;
 mod codex_cell;
+mod narrow;
 mod replay_lesson;
 mod audit;
 mod doctor;

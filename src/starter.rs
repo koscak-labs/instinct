@@ -294,12 +294,22 @@ fn current_tags(d: &Discovery) -> &str {
     tags.get(&d.id).map_or(d.tags.as_str(), |t| t.as_str())
 }
 
-/// The best deliverable `cmd:` lesson for a `tool_bash <command>` situation, or None.
+/// Two community tripwires stay quiet where the risk is not real: `sed -i` on files git can restore, and
+/// `git branch -D` on a branch whose commits live on elsewhere. No other lesson is narrowed.
+fn narrowed_quiet(d: &Discovery, command: &str, cwd: Option<&str>) -> bool {
+    d.meta.source == "community"
+        && (d.title.starts_with("sed -i edits files in place") && narrow::quiet_sed_in_place(command, cwd)
+            || d.title.starts_with("git branch -D deletes a branch") && narrow::quiet_branch_delete(command, cwd))
+}
+
+/// The best deliverable `cmd:` lesson for a `tool_bash <command>` situation, or None. `cwd` is where the command will
+/// run: a lesson whose risk depends on it can stay quiet there (see `narrow`), and the next best lesson is picked.
 pub fn guard_pick(
     path: &PathBuf,
     situation: &str,
     scope: &eligibility::Scope,
     seen: &[String],
+    cwd: Option<&str>,
 ) -> Option<Discovery> {
     let command = situation.strip_prefix("tool_bash ")?;
     let w = tripwire::command_words(command);
@@ -315,7 +325,7 @@ pub fn guard_pick(
             continue;
         }
         if let Some(n) = tripwire::best_match(current_tags(d), &w) {
-            if best.is_none_or(|(_, b)| n > b) {
+            if best.is_none_or(|(_, b)| n > b) && !narrowed_quiet(d, command, cwd) {
                 best = Some((i, n));
             }
         }
