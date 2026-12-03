@@ -39,3 +39,7 @@ A class is the program, its subcommand for known multi-command tools, and the na
 `<store>.timing-open` holds calls that have started and not finished: a one-way hash of the call id, the start time, and a background flag. Entries older than an hour are dropped. Deleting either file loses only the measurements. A write that races another hook can lose one sample; nothing else.
 
 `INSTINCT_TIMING=0` stops every write and the advisory. `instinct speed` still reads what is on file.
+
+## Day-one history
+
+`instinct speed --import [--days 30]` reads the Claude Code and Codex transcripts already on this machine, pairs each shell call with its result, and folds the durations into the same file, so the advisory works before three live runs. It keeps only the class and the duration, and it is safe to repeat: `<store>.timing-import` records how far each transcript was read. The first guard call runs it once automatically (at most 2 s per call, carrying on at the next call).
