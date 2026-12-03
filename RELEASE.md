@@ -1,5 +1,18 @@
 # Instinct releases
 
+## 0.3.8
+
+**An agent now gets a dangerous command fixed before it runs, and is warned about waits and launches nobody will clean up.**
+
+- **`instinct fix` rewrites dangerous commands before they run.** `rm -rf $X/y` becomes `rm -rf "${X:?}"/y`, `git push --force` becomes `--force-with-lease`, `pgrep -f` or `pkill -f` inside a loop gets `-A`, and a bare `until`/`while ... sleep` loop gets a `timeout 600`. Claude Code receives the rewritten command and one line saying what changed and why. On by default; `INSTINCT_FIX=0` turns it off. On a blind set of 30 risky commands it rewrote 28 with 0 wrong rewrites, and left all 30 safe commands untouched.
+- **Wait and launch tripwires.** The wait tripwires scored 29 of 30 on a blind set. The new orphan-launch tripwires (`nohup cmd &`, `setsid`, `disown`, `ssh -f`, a headless browser left in the background) scored 29 of 30 with 0 of 30 false alarms, and stay silent when the launch has a `timeout`, a `trap`, a `wait`/`kill` on its PID or `systemd-run`.
+- **Speed and leftovers.** `instinct speed` learns how long each kind of command takes on your machine and `speed --import` seeds it from existing transcripts. `instinct doctor --leftovers` and `--waits` find what a session left behind, `doctor --fix` stops only the stale wait loops, and `doctor` flags another `instinct` on PATH that is older or newer.
+- **One command to connect each tool.** `instinct connect claude|codex|cursor|vscode|gemini|windsurf` adds Instinct to that tool. It keeps your other servers and keys, backs up the old file as `<file>.bak-instinct`, changes nothing on a second run, and leaves a config with comments untouched. `instinct codex-trust` trusts only the Instinct hooks in Codex.
+- **Lessons from corrections.** `instinct learn` turns a correction into a lesson.
+- **More checks.** `instinct check` gains exact rational values, directed graphs with `reachable`, `implies`, local declarative packs (`check pack preview|export|import`), and three new commands: `refine`, `export-boundary` and `integrity`. All of them take caller-supplied facts, never write a bank and never authorize an action.
+- **Advisory gates.** Off by default: a retry tripwire (`INSTINCT_RETRY=1`) and verify-before-done (`INSTINCT_DONE_GATE=1`). The first replay of the stricter version missed its thresholds, and `bench/premortem-gates/RESULTS.md` says so.
+- **Also.** A signal-gate check in CI, `--help` text for every command, an opt-in `instinct continue-tasks` Stop-hook adapter, and a Glama listing link in the README.
+
 ## 0.3.7
 
 **An agent can set Instinct up on its own, Codex now sees the tripwires, and lessons are found in more languages.**

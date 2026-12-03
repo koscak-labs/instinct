@@ -1,2 +1,0 @@
-### Added
-- `instinct connect cursor|vscode|gemini|windsurf [--user] [--dry-run]`: one command per harness that adds the `instinct` MCP server to the harness config. It merges into the existing JSON without losing other servers or keys, copies the old file to `<file>.bak-instinct`, changes nothing on a second run, prints what changed, and leaves a config with comments untouched. `gemini` runs `gemini extensions install` when the CLI exists, else edits `~/.gemini/settings.json`.
