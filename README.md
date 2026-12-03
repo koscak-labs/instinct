@@ -164,6 +164,12 @@ Set `INSTINCT_TEAM=0` to read your own bank only. Details in [docs/connect.md](d
 
 ## Install
 
+Paste this one line to your agent. It installs Instinct and connects its hooks, because your line says to:
+
+```text
+Set up Instinct from github.com/koscak-labs/instinct, including its hooks.
+```
+
 ### 1. Install the `instinct` command
 
 Every route below calls this command, so install it first. On Linux or macOS, download the script, read it, then run it:

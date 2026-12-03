@@ -8,6 +8,7 @@ Measured at 80 lessons and 60 questions: about 301 bytes added per question agai
 
 ## Install
 
+- Paste to your agent: `Set up Instinct from github.com/koscak-labs/instinct, including its hooks.` (it installs Instinct and connects the hooks).
 - [AGENTS.md](https://github.com/koscak-labs/instinct/blob/main/AGENTS.md): for an AI agent asked to install or use Instinct: install commands, per-harness setup, verify with `instinct doctor`, what the hooks do, what never to do
 - Binary: `install.sh` / `install.ps1` from the repo root (checksum-verified prebuilt binaries). With Rust: `cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.9 instinct-cli`; crates.io lags the GitHub releases
 - Claude Code: `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs`)

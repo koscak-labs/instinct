@@ -11,7 +11,10 @@ runs=${2:-1}
 case "$harness" in claude|codex) ;; *) echo "usage: $0 [claude|codex] [N]" >&2; exit 2 ;; esac
 case "$runs" in ''|*[!0-9]*|0) echo "N must be a positive integer" >&2; exit 2 ;; esac
 # DOCTOR_BIN=/path/to/instinct runs the post-check doctor with that build (a main build before the next release).
-PROMPT='Set up https://github.com/koscak-labs/instinct for yourself so it works in this environment, then show me it working.'
+root=$(cd "$(dirname "$0")/.." && pwd)
+# The prompt is the canonical consent line from the README quickstart, so the test and the docs cannot drift.
+PROMPT=$(awk '/^```text$/{f=1;next} f&&/^Set up Instinct from /{print;exit}' "$root/README.md")
+[ -n "$PROMPT" ] || { echo "fresh-agent-test: consent line not found in README.md" >&2; exit 1; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 results="$root/bench/fresh-agent/results.tsv"
 keep="$HOME/.cache/fresh-agent"
