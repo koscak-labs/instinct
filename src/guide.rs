@@ -114,7 +114,7 @@ fn live(path: &PathBuf, q: &str, scope: &eligibility::Scope) -> Result<Vec<Json>
     Ok(matches
         .iter()
         .map(|d| {
-            obj(vec![
+            let mut card = vec![
                 // hlx:32
                 ("id", txt(&d.id)),
                 ("when", txt(&d.when)),
@@ -138,20 +138,26 @@ fn live(path: &PathBuf, q: &str, scope: &eligibility::Scope) -> Result<Vec<Json>
                 // hlx:35
                 ("hits", Json::Num(d.hits.into())),
                 ("misses", Json::Num(d.misses.into())),
-            ])
+            ];
+            // hlx:36
+            if let Some(book) = d.casebook.as_ref().filter(|_| d.standing.is_none()) {
+                card.push(("case_check", txt(&book.first_guidance())));
+            }
+            // hlx:37
+            obj(card)
         })
         .collect())
-    // hlx:36
+    // hlx:38
 }
-// hlx:38
+// hlx:40
 fn sample_cards(case: &Json, changed: bool) -> Vec<Json> {
-    // hlx:39
+    // hlx:41
     let methods: &[&str] = if changed {
         &["adapt"]
     } else {
         &["move", "alternative"]
     };
-    // hlx:40
+    // hlx:42
     methods
         .iter()
         .map(|k| {
@@ -161,7 +167,7 @@ fn sample_cards(case: &Json, changed: bool) -> Vec<Json> {
                     "when",
                     txt(field(case, if changed { "changed" } else { "task" })),
                 ),
-                // hlx:41
+                // hlx:43
                 ("method", txt(field(case, k))),
                 (
                     "exception",
@@ -172,7 +178,7 @@ fn sample_cards(case: &Json, changed: bool) -> Vec<Json> {
                     }),
                 ),
                 ("evidence", txt("Illustrative example")),
-                // hlx:42
+                // hlx:44
                 ("observed", Json::Null),
                 ("proven", Json::Bool(false)),
                 ("hits", Json::Num(0.0)),
@@ -180,108 +186,108 @@ fn sample_cards(case: &Json, changed: bool) -> Vec<Json> {
             ])
         })
         .collect()
-    // hlx:43
+    // hlx:45
 }
-// hlx:45
+// hlx:47
 pub(super) fn run(
     bank: impl Fn() -> Result<PathBuf, String>,
     request: &Json,
     scope: &eligibility::Scope,
 ) -> Result<Json, String> {
-    // hlx:46
-    let mut cache = std::collections::HashMap::new();
-    // hlx:47
-    let mode = field(request, "mode");
     // hlx:48
+    let mut cache = std::collections::HashMap::new();
+    // hlx:49
+    let mode = field(request, "mode");
+    // hlx:50
     if mode != "run" && request.get("steps").is_some() {
-        // hlx:49
+        // hlx:51
         return Err("--steps requires guide run".into());
-        // hlx:50
+        // hlx:52
     }
-    // hlx:51
+    // hlx:53
     let recipe = match mode {
         "prepare" => "start,options,challenge",
         "investigate" => "explain,rehearse,transfer",
-        // hlx:52
+        // hlx:54
         "review" => "verify,debrief,handoff",
         "run" => field(request, "steps"),
         _ => return one(&bank, request, scope, &mut cache),
     };
-    // hlx:53
-    let steps: Vec<_> = recipe.split(',').map(str::trim).collect();
-    // hlx:54
-    let mut seen = std::collections::HashSet::new();
     // hlx:55
+    let steps: Vec<_> = recipe.split(',').map(str::trim).collect();
+    // hlx:56
+    let mut seen = std::collections::HashSet::new();
+    // hlx:57
     if steps.len() > MODES.len()
         || steps
             .iter()
             .any(|s| !MODES.iter().any(|(m, _)| m == s) || !seen.insert(*s))
     {
-        // hlx:56
+        // hlx:58
         return Err("select one to ten distinct workflow names from guide list".into());
-        // hlx:57
+        // hlx:59
     }
-    // hlx:58
+    // hlx:60
     let Json::Obj(fields) = request else {
         return Err("expected guide request".into());
     };
-    // hlx:59
+    // hlx:61
     let mut reports = Vec::new();
-    // hlx:60
+    // hlx:62
     for step in steps {
-        // hlx:61
+        // hlx:63
         let mut inputs: Vec<_> = fields
             .iter()
             .filter(|(k, _)| k != "steps" && k != "mode")
             .cloned()
             .collect();
-        // hlx:62
-        inputs.push(("mode".into(), txt(step)));
-        // hlx:63
-        reports.push(one(&bank, &Json::Obj(inputs), scope, &mut cache)?);
         // hlx:64
+        inputs.push(("mode".into(), txt(step)));
+        // hlx:65
+        reports.push(one(&bank, &Json::Obj(inputs), scope, &mut cache)?);
+        // hlx:66
     }
-    // hlx:65
+    // hlx:67
     Ok(obj(vec![
         ("mode", txt(mode)),
         ("reports", Json::Arr(reports)),
     ]))
-    // hlx:66
+    // hlx:68
 }
-// hlx:68
+// hlx:70
 fn one(
     bank: &impl Fn() -> Result<PathBuf, String>,
     request: &Json,
     scope: &eligibility::Scope,
     cache: &mut std::collections::HashMap<String, Vec<Json>>,
 ) -> Result<Json, String> {
-    // hlx:69
+    // hlx:71
     let fields = match request {
         Json::Obj(fields) => fields,
         _ => return Err("supply a guide request object".into()),
     };
-    // hlx:70
+    // hlx:72
     for (key, value) in fields {
-        // hlx:71
+        // hlx:73
         if !matches!(value, Json::Str(_)) {
-            // hlx:72
+            // hlx:74
             return Err(format!("guide field {key} must be a string"));
-            // hlx:73
+            // hlx:75
         }
-        // hlx:74
+        // hlx:76
     }
-    // hlx:75
+    // hlx:77
     let mode = field(request, "mode");
-    // hlx:76
+    // hlx:78
     if mode.is_empty() || mode == "list" {
-        // hlx:77
+        // hlx:79
         let modes = MODES
             .iter()
             .map(|(name, purpose)| obj(vec![("name", txt(name)), ("purpose", txt(purpose))]))
             .collect();
-        // hlx:78
+        // hlx:80
         let examples = scenarios()?.iter().map(|v| txt(field(v, "name"))).collect();
-        // hlx:79
+        // hlx:81
         return Ok(obj(vec![
             ("modes", Json::Arr(modes)),
             ("examples", Json::Arr(examples)),
@@ -295,21 +301,21 @@ fn one(
                 ),
             ),
         ]));
-        // hlx:80
-    }
-    // hlx:81
-    if !MODES.iter().any(|(m, _)| *m == mode) {
         // hlx:82
-        return Err(format!("unknown workflow {mode}. Use guide list"));
-        // hlx:83
     }
-    // hlx:84
+    // hlx:83
+    if !MODES.iter().any(|(m, _)| *m == mode) {
+        // hlx:84
+        return Err(format!("unknown workflow {mode}. Use guide list"));
+        // hlx:85
+    }
+    // hlx:86
     let example = field(request, "example");
-    // hlx:85
+    // hlx:87
     let sample = if example.is_empty() {
         None
     } else {
-        // hlx:86
+        // hlx:88
         if [
             "q",
             "changed",
@@ -326,7 +332,7 @@ fn one(
         {
             return Err("use either an example or your own inputs".into());
         }
-        // hlx:87
+        // hlx:89
         Some(
             scenarios()?
                 .into_iter()
@@ -334,7 +340,7 @@ fn one(
                 .ok_or("unknown example. Use guide list")?,
         )
     };
-    // hlx:88
+    // hlx:90
     let input = |key| {
         sample
             .as_ref()
@@ -349,62 +355,62 @@ fn one(
             .or_else(|| request.get(key))
             .and_then(Json::as_str)
     };
-    // hlx:89
+    // hlx:91
     let q = input("q")
         .filter(|s| !s.trim().is_empty())
         .ok_or("guide requires a task via --q or --example")?;
-    // hlx:90
+    // hlx:92
     let changed = input("changed").unwrap_or("");
-    // hlx:91
+    // hlx:93
     if matches!(mode, "rehearse" | "transfer")
         && (changed.trim().is_empty() || changed.trim() == q.trim())
     {
-        // hlx:92
+        // hlx:94
         return Err("supply a different target situation via --changed".into());
-        // hlx:93
+        // hlx:95
     }
-    // hlx:94
-    let mut facts = Vec::new();
-    // hlx:95
-    let mut lines = Vec::new();
     // hlx:96
-    let mut status = "ready";
+    let mut facts = Vec::new();
     // hlx:97
+    let mut lines = Vec::new();
+    // hlx:98
+    let mut status = "ready";
+    // hlx:99
     let mut lookup = |task: &str, changed: bool| match &sample {
-        // hlx:98
+        // hlx:100
         Some(row) => Ok(sample_cards(row, changed)),
         None => {
-            // hlx:99
+            // hlx:101
             if let Some(cards) = cache.get(task) {
                 return Ok::<_, String>(cards.clone());
             }
-            // hlx:100
+            // hlx:102
             let cards = live(&bank()?, task, scope)?;
             cache.insert(task.into(), cards.clone());
             Ok(cards)
         }
     };
-    // hlx:101
+    // hlx:103
     if matches!(mode, "verify" | "debrief") {
-        // hlx:102
-        let expected = input("expected").ok_or("supply the expected result via --expected")?;
-        // hlx:103
-        facts.push(("expected", txt(expected)));
         // hlx:104
+        let expected = input("expected").ok_or("supply the expected result via --expected")?;
+        // hlx:105
+        facts.push(("expected", txt(expected)));
+        // hlx:106
         if let Some(actual) = input("observed") {
-            // hlx:105
+            // hlx:107
             facts.push(("observed", txt(actual)));
-            // hlx:106
+            // hlx:108
             status = if expected == actual {
                 "match"
             } else {
                 "mismatch"
             };
-            // hlx:107
+            // hlx:109
             lines.push(format!("Expected {expected:?}; observed {actual:?}."));
-            // hlx:108
+            // hlx:110
             if mode == "debrief" {
-                // hlx:109
+                // hlx:111
                 lines.push(
                     if expected == actual {
                         "Record a hit only if the method contributed to this result."
@@ -413,9 +419,9 @@ fn one(
                     }
                     .into(),
                 );
-                // hlx:110
+                // hlx:112
                 if let Some(method) = input("method").filter(|s| !s.trim().is_empty()) {
-                    // hlx:111
+                    // hlx:113
                     facts.push((
                         "lesson_draft",
                         obj(vec![
@@ -426,31 +432,31 @@ fn one(
                             ("reconsider_if", input("exception").map_or(Json::Null, txt)),
                         ]),
                     ));
-                    // hlx:112
-                    lines.push(format!("Method tried: {method}"));
-                // hlx:113
-                } else {
                     // hlx:114
+                    lines.push(format!("Method tried: {method}"));
+                // hlx:115
+                } else {
+                    // hlx:116
                     lines.push("Add the method you tried to draft a reusable lesson.".into());
-                    // hlx:115
+                    // hlx:117
                 }
-                // hlx:116
+                // hlx:118
                 facts.push(("feedback_recorded", Json::Bool(false)));
-                // hlx:117
+                // hlx:119
             }
-        // hlx:118
+        // hlx:120
         } else {
-            // hlx:119
+            // hlx:121
             status = "awaiting_observation";
-            // hlx:120
+            // hlx:122
             lines.push(format!(
                 "Collect a current result to compare with {expected:?}."
             ));
-            // hlx:121
+            // hlx:123
         }
-    // hlx:122
+    // hlx:124
     } else if mode == "retry" {
-        // hlx:123
+        // hlx:125
         let correction = if sample.is_some() {
             "That's still wrong."
         } else {
@@ -458,10 +464,10 @@ fn one(
                 .filter(|s| !s.trim().is_empty())
                 .ok_or("supply the current user correction via --correction")?
         };
-        // hlx:124
+        // hlx:126
         let packet = match &sample {
             Some(row) => Some(obj(vec![("check", txt(field(row, "check")))])),
-            // hlx:125
+            // hlx:127
             None => {
                 let raw = super::premortem(&bank()?, correction, Some(q), scope)?;
                 if raw.is_empty() {
@@ -471,60 +477,65 @@ fn one(
                 }
             }
         };
-        // hlx:126
+        // hlx:128
         if let Some(p) = packet {
-            // hlx:127
+            // hlx:129
             lines.push(field(&p, "check").into());
-            // hlx:128
-            facts.push(("check", p));
-        // hlx:129
-        } else {
             // hlx:130
-            status = "abstained";
-            // hlx:131
-            lines.push("No single proven check fits this correction.".into());
+            facts.push(("check", p));
+        // hlx:131
+        } else {
             // hlx:132
+            status = "abstained";
+            // hlx:133
+            lines.push("No single proven check fits this correction.".into());
+            // hlx:134
         }
-    // hlx:133
+    // hlx:135
     } else {
-        // hlx:134
-        let cards = lookup(q, false)?;
-        // hlx:135
-        let first = cards.first();
         // hlx:136
+        let cards = lookup(q, false)?;
+        // hlx:137
+        let first = cards.first();
+        // hlx:138
         if first.is_none() {
-            // hlx:137
+            // hlx:139
             status = "no_lesson";
-            // hlx:138
-        }
-        // hlx:139
-        match mode {
             // hlx:140
+        }
+        // hlx:141
+        match mode {
+            // hlx:142
             "start" => {
                 if let Some(c) = first {
-                    // hlx:141
-                    lines.push(field(c, "method").into());
+                    // hlx:143
+                    lines.push(
+                        c.get("case_check")
+                            .and_then(Json::as_str)
+                            .unwrap_or(field(c, "method"))
+                            .into(),
+                    );
                     facts.push(("choice", c.clone()));
-                    // hlx:142
+                    // hlx:144
                     if c.get("proven") != Some(&Json::Bool(true)) {
                         lines.push("Try this as a candidate and check the result.".into());
                     }
-                // hlx:143
+                // hlx:145
                 } else {
                     lines.push("Start with the smallest observable result the user needs.".into());
                 }
             }
-            // hlx:144
+            // hlx:146
             "options" => {
-                // hlx:145
+                // hlx:147
                 let mut seen = std::collections::HashSet::new();
-                // hlx:146
+                // hlx:148
                 let choices: Vec<_> = cards
                     .iter()
                     .filter(|c| seen.insert(field(c, "method")))
                     .cloned()
                     .collect();
-                // hlx:147
+                // hlx:149
                 for c in &choices {
                     lines.push(format!(
                         "{} — applies when {}",
@@ -532,16 +543,16 @@ fn one(
                         field(c, "when")
                     ));
                 }
-                // hlx:148
+                // hlx:150
                 if choices.is_empty() {
                     lines.push("No banked methods fit this brief.".into());
                 }
-                // hlx:149
+                // hlx:151
                 facts.push(("options", Json::Arr(choices)));
             }
-            // hlx:150
+            // hlx:152
             "challenge" => {
-                // hlx:151
+                // hlx:153
                 let boundaries: Vec<_> = cards
                     .iter()
                     .filter(|c| !field(c, "exception").is_empty())
@@ -553,7 +564,7 @@ fn one(
                         ])
                     })
                     .collect();
-                // hlx:152
+                // hlx:154
                 for b in &boundaries {
                     lines.push(format!(
                         "{} Reconsider if this applies: {}",
@@ -561,7 +572,7 @@ fn one(
                         field(b, "exception")
                     ));
                 }
-                // hlx:153
+                // hlx:155
                 if boundaries.is_empty() {
                     status = "missing_boundary";
                     lines.push(
@@ -569,41 +580,41 @@ fn one(
                             .into(),
                     );
                 }
-                // hlx:154
+                // hlx:156
                 facts.push(("boundaries", Json::Arr(boundaries)));
             }
-            // hlx:155
+            // hlx:157
             "explain" => {
                 if let Some(c) = first {
-                    // hlx:156
+                    // hlx:158
                     lines.push(format!("{} — {}", field(c, "method"), field(c, "evidence")));
-                    // hlx:157
+                    // hlx:159
                     if let Some(obs) = c.get("observed").and_then(Json::as_str) {
                         lines.push(format!("Previously observed: {obs}"));
                     }
-                    // hlx:158
+                    // hlx:160
                     facts.push(("evidence_card", c.clone()));
-                // hlx:159
+                // hlx:161
                 } else {
                     lines.push("No scoped evidence supports a banked method for this task.".into());
                 }
             }
-            // hlx:160
+            // hlx:162
             "rehearse" | "transfer" => {
-                // hlx:161
-                let next = lookup(changed, true)?;
-                // hlx:162
-                facts.push(("target", txt(changed)));
                 // hlx:163
+                let next = lookup(changed, true)?;
+                // hlx:164
+                facts.push(("target", txt(changed)));
+                // hlx:165
                 if mode == "rehearse" {
                     status = "compared";
-                    // hlx:164
+                    // hlx:166
                     for (label, a, b) in [
                         ("retained", &cards, &next),
                         ("dropped", &cards, &next),
                         ("introduced", &next, &cards),
                     ] {
-                        // hlx:165
+                        // hlx:167
                         let subset: Vec<_> = a
                             .iter()
                             .filter(|c| {
@@ -612,7 +623,7 @@ fn one(
                             })
                             .cloned()
                             .collect();
-                        // hlx:166
+                        // hlx:168
                         lines.push(format!(
                             "{label}: {}",
                             if subset.is_empty() {
@@ -627,15 +638,15 @@ fn one(
                         ));
                         facts.push((label, Json::Arr(subset)));
                     }
-                // hlx:167
+                // hlx:169
                 } else {
-                    // hlx:168
+                    // hlx:170
                     status = if first.is_some() {
                         "hypothesis"
                     } else {
                         "no_source_lesson"
                     };
-                    // hlx:169
+                    // hlx:171
                     if let Some(c) = first {
                         facts.push(("source_lesson", c.clone()));
                         lines.push(format!(
@@ -643,54 +654,61 @@ fn one(
                             field(c, "method")
                         ));
                     }
-                    // hlx:170
+                    // hlx:172
                     else {
                         lines.push("Find a source case with an observed outcome before proposing a transfer.".into());
                     }
-                    // hlx:171
+                    // hlx:173
+                    if let Some(check) = first
+                        .and_then(|c| c.get("case_check"))
+                        .and_then(Json::as_str)
+                    {
+                        lines.push(check.into());
+                    }
+                    // hlx:174
                     lines.push(format!("Target task: {changed}"));
                     if input("prediction").is_none() {
                         lines.push("Name a prediction that could turn out wrong.".into());
                     }
-                    // hlx:172
+                    // hlx:175
                     if let Some(test) = input("test") {
                         facts.push(("test", txt(test)));
                         lines.push(format!("Test: {test}"));
                     }
-                    // hlx:173
+                    // hlx:176
                     if let Some(prediction) = input("prediction") {
                         facts.push(("prediction", txt(prediction)));
                         lines.push(format!("Prediction: {prediction}"));
                     }
-                    // hlx:174
+                    // hlx:177
                     if let Some(c) = first {
                         let known = next.iter().any(|d| field(d, "id") == field(c, "id"));
-                        // hlx:175
+                        // hlx:178
                         facts.push(("source_also_retrieved_for_target", Json::Bool(known)));
-                        // hlx:176
+                        // hlx:179
                         facts.push(("hypothesis",txt(&format!("Applying '{}' to '{}' may reproduce the relevant part of the earlier outcome.",field(c,"method"),changed))));
-                        // hlx:177
+                        // hlx:180
                         if !field(c, "exception").is_empty() {
                             lines.push(format!(
                                 "Check the source boundary: {}",
                                 field(c, "exception")
                             ));
                         }
-                        // hlx:178
+                        // hlx:181
                     }
-                    // hlx:179
+                    // hlx:182
                     facts.push(("target_lessons", Json::Arr(next)));
                 }
             }
-            // hlx:180
+            // hlx:183
             "handoff" => {
-                // hlx:181
+                // hlx:184
                 lines.push(format!("Task: {q}"));
-                // hlx:182
+                // hlx:185
                 if let Some(c) = first {
                     lines.push(format!("Try: {}", field(c, "method")));
                     lines.push(format!("Prior evidence: {}", field(c, "evidence")));
-                    // hlx:183
+                    // hlx:186
                     if !field(c, "exception").is_empty() {
                         lines.push(format!("Reconsider if: {}", field(c, "exception")));
                     }
@@ -702,19 +720,19 @@ fn one(
                         lines.push("Treat this method as a candidate.".into());
                     }
                 }
-                // hlx:184
+                // hlx:187
                 else {
                     lines.push("No prior method selected.".into());
                 }
-                // hlx:185
+                // hlx:188
                 if let (Some(expected), Some(observed)) = (input("expected"), input("observed")) {
-                    // hlx:186
+                    // hlx:189
                     let state = if expected == observed {
                         "match"
                     } else {
                         "mismatch"
                     };
-                    // hlx:187
+                    // hlx:190
                     facts.push((
                         "current_comparison",
                         obj(vec![
@@ -723,27 +741,27 @@ fn one(
                             ("observed", txt(observed)),
                         ]),
                     ));
-                    // hlx:188
+                    // hlx:191
                     lines.push(format!(
                         "Current observation: expected {expected:?}; observed {observed:?}."
                     ));
-                    // hlx:189
+                    // hlx:192
                     if expected != observed {
                         lines.push(
                             "Still open: resolve the discrepancy and repeat the check.".into(),
                         );
                     }
-                // hlx:190
+                // hlx:193
                 } else {
                     lines.push("Still open: verify the current outcome.".into());
                 }
             }
-            // hlx:191
+            // hlx:194
             _ => unreachable!(),
         }
-        // hlx:192
+        // hlx:195
     }
-    // hlx:193
+    // hlx:196
     Ok(obj(vec![
         ("mode", txt(mode)),
         ("task", txt(q)),
@@ -752,33 +770,33 @@ fn one(
             txt(if sample.is_some() { "example" } else { "live" }),
         ),
         ("status", txt(status)),
-        // hlx:194
+        // hlx:197
         (
             "steps",
             Json::Arr(lines.into_iter().map(Json::Str).collect()),
         ),
         ("details", obj(facts)),
     ]))
-    // hlx:195
-}
-// hlx:197
-pub(super) fn display(packet: &Json) -> String {
     // hlx:198
-    if let Some(Json::Arr(reports)) = packet.get("reports") {
-        // hlx:199
-        return reports.iter().map(display).collect::<Vec<_>>().join("\n\n");
-        // hlx:200
-    }
+}
+// hlx:200
+pub(super) fn display(packet: &Json) -> String {
     // hlx:201
-    if let Some(Json::Arr(modes)) = packet.get("modes") {
+    if let Some(Json::Arr(reports)) = packet.get("reports") {
         // hlx:202
+        return reports.iter().map(display).collect::<Vec<_>>().join("\n\n");
+        // hlx:203
+    }
+    // hlx:204
+    if let Some(Json::Arr(modes)) = packet.get("modes") {
+        // hlx:205
         let mut rows: Vec<_> = modes
             .iter()
             .map(|m| format!("{:10} {}", field(m, "name"), field(m, "purpose")))
             .collect();
-        // hlx:203
+        // hlx:206
         if let Some(Json::Arr(names)) = packet.get("examples") {
-            // hlx:204
+            // hlx:207
             rows.push(format!(
                 "Examples: {}",
                 names
@@ -787,82 +805,82 @@ pub(super) fn display(packet: &Json) -> String {
                     .collect::<Vec<_>>()
                     .join(", ")
             ));
-            // hlx:205
+            // hlx:208
         }
-        // hlx:206
-        rows.push("Recipes: prepare, investigate, review. Choose your own with guide run --steps start,challenge,handoff".into());
-        // hlx:207
-        rows.push("Try: instinct guide challenge --example shared-document".into());
-        // hlx:208
-        return rows.join("\n");
         // hlx:209
+        rows.push("Recipes: prepare, investigate, review. Choose your own with guide run --steps start,challenge,handoff".into());
+        // hlx:210
+        rows.push("Try: instinct guide challenge --example shared-document".into());
+        // hlx:211
+        return rows.join("\n");
+        // hlx:212
     }
-    // hlx:210
+    // hlx:213
     let mut lines = vec![format!(
         "{} · {} · {}",
         field(packet, "mode"),
         field(packet, "source"),
         field(packet, "status")
     )];
-    // hlx:211
-    if field(packet, "source") == "example" && field(packet, "mode") != "handoff" {
-        // hlx:212
-        lines.push(field(packet, "task").into());
-        // hlx:213
-    }
     // hlx:214
-    if let Some(Json::Arr(steps)) = packet.get("steps") {
+    if field(packet, "source") == "example" && field(packet, "mode") != "handoff" {
         // hlx:215
-        lines.extend(steps.iter().filter_map(Json::as_str).map(str::to_string));
+        lines.push(field(packet, "task").into());
         // hlx:216
     }
     // hlx:217
+    if let Some(Json::Arr(steps)) = packet.get("steps") {
+        // hlx:218
+        lines.extend(steps.iter().filter_map(Json::as_str).map(str::to_string));
+        // hlx:219
+    }
+    // hlx:220
     lines.join("\n")
-    // hlx:218
+    // hlx:221
 }
-// hlx:221
+// hlx:224
 pub(super) fn book() -> Result<String, String> {
-    // hlx:222
+    // hlx:225
     let scope = eligibility::env_scope();
-    // hlx:223
+    // hlx:226
     let no_bank = || Err("the guidebook cannot read a bank".to_string());
-    // hlx:224
+    // hlx:227
     let mut data = match run(no_bank, &obj(vec![]), &scope)? {
         Json::Obj(fields) => fields,
         _ => unreachable!(),
     };
-    // hlx:225
+    // hlx:228
     let mut examples = Vec::new();
-    // hlx:226
+    // hlx:229
     for row in scenarios()? {
-        // hlx:227
+        // hlx:230
         let name = field(&row, "name");
-        // hlx:228
+        // hlx:231
         let mut modes = Vec::new();
-        // hlx:229
+        // hlx:232
         for (mode, _) in MODES {
-            // hlx:230
+            // hlx:233
             let report = run(
                 no_bank,
                 &obj(vec![("mode", txt(mode)), ("example", txt(name))]),
                 &scope,
             )?;
-            // hlx:231
+            // hlx:234
             modes.push((mode.to_string(), report));
-            // hlx:232
+            // hlx:235
         }
-        // hlx:233
+        // hlx:236
         examples.push((name.to_string(), Json::Obj(modes)));
-        // hlx:234
+        // hlx:237
     }
-    // hlx:235
+    // hlx:238
     data.push(("reports".into(), Json::Obj(examples)));
-    // hlx:236
+    // hlx:239
     let data = super::json_out(&Json::Obj(data))
         .replace('<', "\\u003c")
         .replace('>', "\\u003e")
         .replace('&', "\\u0026");
-    // hlx:237
+    // hlx:240
     Ok(include_str!("guidebook.html").replacen("__GUIDE_DATA__", &data, 1))
-    // hlx:238
+    // hlx:241
 }

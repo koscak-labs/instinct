@@ -1,0 +1,136 @@
+# Compare the advice returned by two case-learning exports [GAMMA-Codon/S].
+TAG # #[allow(dead_code)]
+TAC # mod baseline { include!(env!("INSTINCT_BENCH_BASELINE")); }
+TAG # #[allow(dead_code)]
+TAC # mod candidate { include!(env!("INSTINCT_BENCH_CANDIDATE")); }
+AAC # use std::hint::black_box
+AAC # use std::time::Instant
+
+# These are the JSON shapes the two modules exchange with their caller.
+TAG # #[derive(Debug, Clone, PartialEq)]
+GCA # enum Json
+GCC # Bool(bool)
+GCC # Num(f64)
+GCC # Str(String)
+GCC # Arr(Vec<Json>)
+GCC # Obj(Vec<(String, Json)>)
+TTT # end
+
+GCA # impl Json
+AAA # fn get(&self, key: &str) -> Option<&Json>
+TAC # let Self::Obj(fields) = self else { return None };
+TAC # fields.iter().find(|(name, _)| name == key).map(|(_, value)| value)
+TTT # end
+AAA # fn as_str(&self) -> Option<&str>
+TAC # match self { Self::Str(s) => Some(s), _ => None }
+TTT # end
+AAA # fn as_f64(&self) -> Option<f64>
+TAC # match self { Self::Num(n) => Some(*n), _ => None }
+TTT # end
+TTT # end
+
+AAA # fn object<const N: usize>(entries: [(&str, Json); N]) -> Json
+TAC # Json::Obj(entries.into_iter().map(|(key, value)| (key.into(), value)).collect())
+TTT # end
+
+# A fixed xorshift64 sequence makes the same corpus on each run.
+TAC # struct Random(u64);
+GCA # impl Random
+AAA # fn next(&mut self) -> u64
+AAC # self.0 ^= self.0 << 13
+AAC # self.0 ^= self.0 >> 7
+AAC # self.0 ^= self.0 << 17
+TAC # self.0
+TTT # end
+AAA # fn index(&mut self, limit: usize) -> usize
+TAC # (self.next() % limit as u64) as usize
+TTT # end
+TTT # end
+
+AAA # fn facts(width: usize, known: u16, truth: u16) -> Json
+TAC # Json::Obj((0..width).filter(|bit| known & (1 << bit) != 0)
+TAC # .map(|bit| (format!("feature{bit:02}"), Json::Bool(truth & (1 << bit) != 0))).collect())
+TTT # end
+
+AAA # fn casebook(rng: &mut Random, size: usize, width: usize, handoff: bool) -> Json
+TAC # let checks = (0..width).map(|bit| object([
+TAC # ("key", Json::Str(format!("feature{bit:02}"))),
+TAC # ("question", Json::Str(format!("What did check {bit} observe?"))),
+TAC # ("cost", Json::Num(if handoff { 1.0 } else { (1 + rng.index(5)) as f64 })),
+TAC # ])).collect();
+AAC # let mut history: Vec<(u16, usize)> = Vec::new()
+AAC # let mut examples = Vec::new()
+AGA # for i in 0..size
+TAC # let (truth, action) = if handoff {
+TAC # (i as u16, if i & 1 != 0 { 0 } else if i & 2 != 0 { 1 } else if i & 4 != 0 { 2 } else { 3 })
+TAC # } else if i % 5 == 1 {
+TAC # let (truth, prior_action) = history[rng.index(i)];
+TAC # (truth, prior_action + usize::from(i % 3 == 0))
+TAC # } else {
+TAC # (rng.next() as u16, rng.index(12))
+TAC # };
+AAC # history.push((truth, action))
+TAC # examples.push(object([("ref", Json::Str(format!("row{i:03}"))),
+TAC # ("facts", facts(width, u16::MAX, truth)), ("action", Json::Str(format!("repair{action}")))]));
+TTT # end
+TAC # object([("checks", Json::Arr(checks)), ("examples", Json::Arr(examples))])
+TTT # end
+
+AAA # fn compare_advice() -> usize
+AAC # let mut rng = Random(0x34210abc645a2f75)
+AAC # let mut compared = 0
+AGA # for book in 0..192
+AAC # let width = 1 + rng.index(16)
+AAC # let size = 1 + rng.index(128)
+AAC # let input = casebook(&mut rng, size, width, false)
+AAC # let old = baseline::Casebook::parse(&input).unwrap()
+AAC # let new = candidate::Casebook::parse(&input).unwrap()
+AGA # for query in 0..64
+TAC # let known = match query % 4 { 0 => 0, 1 => rng.next() as u16, 2 => u16::MAX, _ => 1 << rng.index(width) };
+AAC # let observed = facts(width, known, rng.next() as u16)
+AAC # assert_eq!(old.advise(&observed).unwrap(), new.advise(&observed).unwrap(), "book {book}, {size} rows, {width} checks, {observed:?}")
+AAC # compared += 1
+TTT # end
+TTT # end
+TAC # compared
+TTT # end
+
+AAA # fn measure(iterations: usize, mut advise: impl FnMut() -> Json) -> f64
+AAC # let start = Instant::now()
+AGA # for _ in 0..iterations
+AAC # black_box(advise())
+TTT # end
+TAC # start.elapsed().as_nanos() as f64 / iterations as f64
+TTT # end
+
+AAA # fn median(mut values: [f64; 12]) -> f64
+AAC # values.sort_by(f64::total_cmp)
+TAC # (values[5] + values[6]) / 2.0
+TTT # end
+
+AAA # fn benchmark(width: usize, size: usize, handoff: bool, known: u16, iterations: usize)
+AAC # let input = casebook(&mut Random(0x5ca1a2c091821443), size, width, handoff)
+AAC # let old = baseline::Casebook::parse(&input).unwrap()
+AAC # let new = candidate::Casebook::parse(&input).unwrap()
+AAC # let observed = facts(width, known, 0)
+AAC # let run_old = || measure(iterations, || old.advise(black_box(&observed)).unwrap())
+AAC # let run_new = || measure(iterations, || new.advise(black_box(&observed)).unwrap())
+AAC # let mut times = [(0.0, 0.0); 12]
+# Discard one warm-up pair. Alternate the order throughout the twelve timed pairs.
+AAC # black_box((run_old(), run_new()))
+AGA # for (round, slot) in times.iter_mut().enumerate()
+TAC # *slot = if round % 2 == 0 { let new_time = run_new(); (run_old(), new_time) } else { (run_old(), run_new()) };
+TTT # end
+AAC # let old_ns = median(times.map(|(o, _)| o))
+AAC # let new_ns = median(times.map(|(_, n)| n))
+AAC # let ratio = median(times.map(|(o, n)| o / n))
+AAC # println!("{size} rows / {width} checks, mask {known:#x}: baseline {old_ns:.0} ns, candidate {new_ns:.0} ns, paired speedup {ratio:.3}x")
+TTT # end
+
+AAA # fn main()
+AAC # println!("Full advice matched on {} seeded decisions.", compare_advice())
+AAC # benchmark(3, 8, true, 0, 18_000)
+AAC # benchmark(3, 8, true, 1, 18_000)
+AAC # benchmark(16, 128, false, 0, 700)
+AAC # benchmark(16, 128, false, 1, 1_200)
+TTT # end
