@@ -1,0 +1,22 @@
+{
+  "schema": "instinct.signal-fixtures/v1",
+  "k": 5,
+  "lessons": {
+    "path": "flat-file/lessons.tsv",
+    "sha256": "e109b4a83d7f45dea92561520751532cb17b6747323a73de036b9443f82e2803"
+  },
+  "queries": [
+    {
+      "path": "flat-file/queries.tsv",
+      "sha256": "672207d2ccfc93c94007897eb887d58098f40f13561f9133745e41ee80e1562f"
+    },
+    {
+      "path": "flat-file/holdout.tsv",
+      "sha256": "49d9c1384de3f68151e2a260a5c5fd162cf7b94717f7847460cf520ab976b963"
+    },
+    {
+      "path": "flat-file/holdout2.tsv",
+      "sha256": "96097866a63703abfca687c298055bc91f29ffae3551e690a9012f297eaba83b"
+    }
+  ]
+}

@@ -283,7 +283,10 @@ fn the_json_schema_is_stable() {
     m.put(".codex/config.toml", "");
     m.put(".gemini/settings.json", "{}");
     m.put(".cursor/mcp.json", "{}");
-    let (code, json, _) = m.doctor(&["--json"]);
+    // The host PATH may hold another instinct; the version_check key is only present then, so pin PATH to nothing.
+    let empty = m.root.join("emptybin-schema");
+    std::fs::create_dir_all(&empty).unwrap();
+    let (code, json) = doctor_with_path(&m, &[&empty], &["--json"]);
     assert_eq!(code, 0);
     assert_eq!(json.trim_end().lines().count(), 1, "one JSON document on one line");
     let items = |n: usize| (0..n).flat_map(|_| ["id", "state", "via"]).map(String::from).collect::<Vec<_>>();
@@ -559,4 +562,104 @@ done
     let written = std::fs::read_to_string(&log).unwrap();
     assert!(written.contains("\"trusted_hash\":\"sha256:aaa\""), "{written}");
     assert!(!written.contains("bbb") && !written.contains("ccc") && !written.contains("other:"), "{written}");
+}
+
+/// A fake executable `name` in `m.root/<dir>` running `body` (a sh script). Unix only: Windows cannot run a script as .exe.
+#[cfg(unix)]
+fn fake_exe(m: &Machine, dir: &str, name: &str, body: &str) -> PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let d = m.root.join(dir);
+    std::fs::create_dir_all(&d).unwrap();
+    let f = d.join(name);
+    std::fs::write(&f, format!("#!/bin/sh\n{body}\n")).unwrap();
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+    d
+}
+
+#[cfg(unix)]
+#[test]
+fn an_older_instinct_on_path_is_named_with_its_version_and_place() {
+    let m = Machine::new("older");
+    let d = fake_exe(&m, "oldbin", "instinct", "echo instinct 0.2.1");
+    let at = std::fs::canonicalize(d.join("instinct")).unwrap().display().to_string();
+    let note = format!("another instinct on PATH is older (0.2.1 at {at}): remove it or put the new one first");
+    let (code, out) = doctor_with_path(&m, &[&d], &[]);
+    assert_eq!(code, 0);
+    assert!(line_with(&out, "version ").contains(&note), "{out}");
+    assert!(out.contains(&format!(". {note}")), "also a next step: {out}");
+    let (_, json) = doctor_with_path(&m, &[&d], &["--json"]);
+    assert!(json.contains(&format!("\"version_check\":{{\"other_binaries\":[{{\"path\":\"{at}\",\"version\":\"0.2.1\"}}]}}")), "{json}");
+    assert!(json.contains(&note), "the note is also a next step: {json}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_newer_instinct_on_path_says_this_one_is_out_of_date() {
+    let m = Machine::new("newer");
+    let d = fake_exe(&m, "newbin", "instinct", "echo instinct 99.0.0");
+    let (_, out) = doctor_with_path(&m, &[&d], &[]);
+    assert!(line_with(&out, "version ").contains("another instinct on PATH is newer (99.0.0 at"), "{out}");
+    assert!(out.contains("is out of date; update it or put the new one first"), "{out}");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_equal_unreadable_or_hanging_instinct_adds_no_note_and_keeps_the_json_schema() {
+    let m = Machine::new("quiet");
+    let same = fake_exe(&m, "samebin", "instinct", &format!("echo instinct {}", env!("CARGO_PKG_VERSION")));
+    let junk = fake_exe(&m, "junkbin", "instinct", "echo not a version at all");
+    let hang = fake_exe(&m, "hangbin", "instinct", "exec sleep 30");
+    let started = std::time::Instant::now();
+    let (code, out) = doctor_with_path(&m, &[&same, &junk, &hang], &[]);
+    assert_eq!(code, 0);
+    assert!(started.elapsed().as_secs() < 20, "a hanging binary must not hang doctor");
+    assert!(!out.contains("version   "), "{out}");
+    let (_, json) = doctor_with_path(&m, &[&same, &junk, &hang], &["--json"]);
+    assert!(!json.contains("version_check"), "{json}");
+}
+
+#[cfg(unix)]
+#[test]
+fn online_asks_the_system_curl_once_and_default_never_does() {
+    let m = Machine::new("online");
+    let marker = m.root.join("curl-ran");
+    let body = format!(": > {}\necho '{{\"tag_name\":\"v99.1.2\",\"name\":\"x\"}}'", marker.display());
+    let d = fake_exe(&m, "curlbin", "curl", &body);
+    let (_, out) = doctor_with_path(&m, &[&d], &[]);
+    assert!(!marker.exists(), "no request without --online: {out}");
+    assert!(out.contains("nothing leaves this machine"), "{out}");
+    let (_, out) = doctor_with_path(&m, &[&d], &["--online"]);
+    assert!(marker.exists());
+    assert!(out.contains("the latest release is 99.1.2 and this is"), "{out}");
+    assert!(out.contains("sent one request to api.github.com"), "{out}");
+    let (_, json) = doctor_with_path(&m, &[&d], &["--online", "--json"]);
+    assert!(json.contains("\"version_check\":{\"other_binaries\":[],\"latest_release\":\"99.1.2\"}"), "{json}");
+}
+
+#[cfg(unix)]
+#[test]
+fn online_without_curl_or_with_a_bad_answer_is_skipped_not_an_error() {
+    let m = Machine::new("onlineskip");
+    let empty = m.root.join("emptybin2");
+    std::fs::create_dir_all(&empty).unwrap();
+    let (code, out) = doctor_with_path(&m, &[&empty], &["--online"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("online check skipped"), "{out}");
+    let bad = fake_exe(&m, "badcurl", "curl", "echo 'rate limited'; exit 22");
+    let (code, out) = doctor_with_path(&m, &[&bad], &["--online"]);
+    assert_eq!(code, 0);
+    assert!(out.contains("online check skipped"), "{out}");
+    let (_, json) = doctor_with_path(&m, &[&bad], &["--online", "--json"]);
+    assert!(json.contains("\"latest_release\":null"), "{json}");
+}
+
+#[cfg(unix)]
+#[test]
+fn online_when_current_says_up_to_date() {
+    let m = Machine::new("uptodate");
+    let body = format!("echo '{{\"tag_name\":\"v{}\"}}'", env!("CARGO_PKG_VERSION"));
+    let d = fake_exe(&m, "curlbin2", "curl", &body);
+    let (_, out) = doctor_with_path(&m, &[&d], &["--online"]);
+    assert!(out.contains(&format!("latest release is {}: up to date", env!("CARGO_PKG_VERSION"))), "{out}");
+    assert!(!out.contains("the latest release is"), "{out}");
 }

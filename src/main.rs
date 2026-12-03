@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod waits;
 mod brief;
 mod brief_action;
 mod concepts;
@@ -24,6 +25,8 @@ mod session;
 mod corrections;
 mod outcomes;
 mod meter;
+mod speed;
+mod speed_import;
 mod eval;
 mod mine;
 mod scan;
@@ -34,6 +37,7 @@ mod rehearsal;
 mod trust;
 mod check;
 mod tripwire;
+mod fix;
 use rehearsal::StandingInstruction;
 #[allow(dead_code)]
 mod eligibility;
@@ -2521,7 +2525,8 @@ fn json_out(v: &Json) -> String {
 // ---------------------------------------------------------------- MCP (JSON-RPC 2.0 over newline-delimited stdio)
 
 fn tool_schema() -> &'static str {
-    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Set project for a project rule. Omit applicability_harness, applicability_version, applicability_machine and persona unless the rule actually depends on that exact dimension. Values like any or all are literal scope names, not wildcards.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+{"name":"instinct_default","description":"After banking a lesson, record the user's explicit continuing instruction for its project. Supply their exact instruction and its source reference. Use clear=true to withdraw it. One-time approvals are not continuing instructions.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"instruction":{"type":"string"},"source_ref":{"type":"string"},"clear":{"type":"boolean"}},"required":["id","project"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."}},"required":["id","paid_off"]}},
@@ -2703,6 +2708,20 @@ fn mcp_call(
                     .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
+        "instinct_default" => {
+            let mut kv = vec![("project".into(), s("project"))];
+            for (key, option) in [("instruction", "instruction"), ("source_ref", "source-ref")] {
+                if let Some(value) = args.and_then(|a| a.get(key)) {
+                    kv.push((option.into(), value.as_str().ok_or("expected text in default instruction and source_ref")?.into()));
+                }
+            }
+            match args.and_then(|a| a.get("clear")) {
+                Some(Json::Bool(true)) => kv.push(("clear".into(), String::new())),
+                None | Some(Json::Bool(false)) => {}
+                _ => return Err("clear requires a boolean".into()),
+            }
+            rehearsal::set_default(path, &Args { pos: vec![s("id")], kv }, &request_scope())
+        }
         "instinct_guide" => {
             let empty = Json::Obj(vec![]);
             guide::run(|| Ok(path.clone()), args.unwrap_or(&empty), &request_scope()).map(|v| json_out(&v))
@@ -2773,7 +2792,7 @@ fn mcp_call(
 }
 
 /// Tools that change the bank. `instinct serve` refuses them (and hides them) unless started with --allow-write.
-const WRITE_TOOLS: [&str; 2] = ["instinct_bank", "instinct_feedback"];
+const WRITE_TOOLS: [&str; 3] = ["instinct_bank", "instinct_feedback", "instinct_default"];
 
 /// One JSON-RPC line in, at most one reply line out. The stdio loop and `instinct serve` both call this, so the
 /// tools are identical on both transports. `allow_write` is always true on stdio. The second value is the recall
@@ -2946,7 +2965,10 @@ everyday
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
-  doctor [--json] [--store PATH]
+  doctor [--json] [--online] [--store PATH]
+  doctor --waits [--min-age MIN] [--fix]
+                           find wait loops (until/while + sleep, tail --pid, pgrep) whose result is in or that
+                           match themselves; --fix stops them (your user only; Linux)
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's
                            config (Claude Code, Codex, Gemini CLI, Cursor), with the next command for each
                            gap; reads only, never writes, exit 0
@@ -2961,6 +2983,7 @@ everyday
                            what your agent got wrong in the last 30 days and what Instinct would have caught;
                            reads your Claude Code and Codex transcripts, read-only, no bank needed
   starter [--apply] [--json] [--store PATH]
+  fix --dry-run COMMAND
                            the community tripwire pack: lessons for classic agent disasters (rm -rf on
                            an unset variable, force pushes, DROP TABLE ...); a dry run unless --apply
   team init                share lessons through this repo: creates .instinct/ with a union-merge rule;
@@ -2981,6 +3004,10 @@ hooks and agents
                            UserPromptSubmit hook: one fitting lesson per prompt
   guard [--project P] [--format text|json]
                            pre-tool hook: warns when a saved lesson fits the command
+  timing                   PostToolUse hook: records how long each kind of Bash command takes (the class only,
+                           never the command); INSTINCT_TIMING=0 turns it off
+  speed [--json] [--limit N] | speed --import [--days 30]
+                           where the time goes: slowest command classes, p50/p95, a faster route for each
   settle [--format claude|codex|text]
                            Stop hook: asks once per session for a hit or miss on a lesson it used
   track                    PostToolUse and PostToolUseFailure hook: records failed Bash commands (INSTINCT_RETRY=1)
@@ -3062,6 +3089,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             _ => Err("usage: instinct team init".into()),
         };
     }
+    if cmd == "fix" {
+        return fix::run(&argv[1..]);
+    }
     if cmd == "starter" {
         return starter::run(&argv[1..]);
     }
@@ -3077,13 +3107,13 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
-        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "track", "stop", "outcomes", "sync",
+        "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "track", "stop", "outcomes", "timing", "speed", "sync",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
     }
     // These run once and exit: the lessons read for the lookup are not worth freeing one by one.
-    if matches!(cmd, "prompt" | "guard" | "recall" | "show") {
+    if matches!(cmd, "prompt" | "guard" | "recall" | "show" | "timing") {
         ONE_SHOT.store(true, std::sync::atomic::Ordering::Relaxed);
     }
     if cmd != "guard" && matches!(argv.get(1).map(String::as_str), Some("--help" | "-h")) {
@@ -3101,6 +3131,14 @@ fn run(argv: &[String]) -> Result<(), String> {
     }
     if cmd == "stop" {
         gates::stop(&a);
+        return Ok(());
+    }
+    if cmd == "timing" {
+        speed::run_post(&a);
+        return Ok(());
+    }
+    if cmd == "speed" {
+        speed::run(&a);
         return Ok(());
     }
     if cmd == "settle" {
@@ -3179,7 +3217,7 @@ fn run(argv: &[String]) -> Result<(), String> {
                 applicability_machine: a.opt("applicability-machine").map(str::to_owned),
             },
         )?,
-        "default" => rehearsal::set_default(&path, &a)?,
+        "default" => rehearsal::set_default(&path, &a, &eligibility::env_scope())?,
         "dream" => rehearsal::dream(
             &path,
             &a.text("q", &mut stdin_used)?,

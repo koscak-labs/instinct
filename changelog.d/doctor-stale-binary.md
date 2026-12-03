@@ -1,0 +1,2 @@
+### Added
+- `instinct doctor` flags another `instinct` on PATH that is older or newer than the running one ("another instinct on PATH is older (0.2.1 at PATH): remove it or put the new one first"), reading each binary's `--version` with a 2 s limit and no network. `doctor --online` adds one request to the GitHub latest release through the system curl and is skipped when curl is missing or fails. The JSON report gains a `version_check` key only when there is something to report.

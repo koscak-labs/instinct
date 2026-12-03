@@ -26,7 +26,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
 ```
 
 crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version. Check `instinct --version` after any install.
@@ -55,7 +55,7 @@ The Cursor and VS Code one-click buttons are in the README Install section. Conf
 
 Custom commands for Codex and Gemini CLI are in `integrations/codex/prompts/` and `integrations/gemini/commands/`. Setup is in [docs/spells.md](docs/spells.md).
 
-Start a fresh session after you connect. The MCP server gives you six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
+Start a fresh session after you connect. The MCP server gives you tools to record project defaults, save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
 
 ## 3. Verify
 
@@ -100,3 +100,5 @@ Write `--when` in the words someone would use when the problem comes back. Then 
 ## Working on this repo
 
 Run `cargo test --locked --offline` before you push. `tests/readme_quickstart.rs` runs the README quickstart commands, so keep them working.
+
+For contributors: record your change in `changelog.d/<short-slug>.md` (format in `changelog.d/README.md`), never in `CHANGELOG.md`.

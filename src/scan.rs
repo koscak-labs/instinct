@@ -195,7 +195,7 @@ pub fn snippet(cmd: &str) -> String {
 // ---------------------------------------------------------------- scanning
 
 /// Where transcripts live: (folder, harness). The Claude Code folder holds one folder per project.
-fn roots() -> Vec<(PathBuf, Harness)> {
+pub(crate) fn roots() -> Vec<(PathBuf, Harness)> {
     outcomes::default_roots()
         .into_iter()
         .filter_map(|r| match r.file_name().and_then(|n| n.to_str()) {
@@ -206,11 +206,11 @@ fn roots() -> Vec<(PathBuf, Harness)> {
         .collect()
 }
 
-fn modified_secs(p: &Path) -> Option<u64> {
+pub(crate) fn modified_secs(p: &Path) -> Option<u64> {
     fs::metadata(p).and_then(|m| m.modified()).ok()?.duration_since(UNIX_EPOCH).ok().map(|d| d.as_secs())
 }
 
-fn files_in(root: &Path, harness: Harness) -> Vec<PathBuf> {
+pub(crate) fn files_in(root: &Path, harness: Harness) -> Vec<PathBuf> {
     let mut out = Vec::new();
     match harness {
         Harness::Claude => {

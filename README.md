@@ -132,6 +132,8 @@ Savings, all recorded time:
 
 `instinct stats --share` turns that into one line you can post. Set `INSTINCT_METER=0` to turn the meter off.
 
+Instinct also times your agent's shell commands by kind (`cargo test`, `gh run watch`, ...), warns before one that usually takes over 30 s in the foreground, and `instinct speed` shows where the time goes: [docs/speed.md](docs/speed.md).
+
 ## Tripwires before risky commands
 
 Instinct can also speak up right before your agent acts. `instinct guard` runs as a pre-tool hook. When the agent is about to run a command that a saved lesson is about, the lesson reaches the agent as a warning. It never blocks the command, and it stays silent when nothing fits.
@@ -179,7 +181,7 @@ The script downloads the binary for your system from the latest release, checks 
 Rust 1.89 or later builds it from the GitHub release tag. crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.7 instinct-cli
 instinct demo
 ```
 
@@ -234,7 +236,7 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add ...`, then `/plugin install ...`) |
 
-The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
+The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent tools to record project defaults, save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct -- instinct mcp
@@ -318,7 +320,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
 | `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
 | `instinct mcp` | Run the MCP server over stdio. |
-| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. `--json`, `--store PATH`. |
+| `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. It also flags another `instinct` on PATH that is older or newer than the one running (it reads their `--version`); `--online` adds one request to GitHub for the latest release. `--json`, `--online`, `--store PATH`. |
 | `instinct audit CLAUDE.md` | Grade a memory file: tokens it adds to every prompt, and what Instinct would add instead. `--share`, `--json`, `--k N`. |
 | `instinct import CLAUDE.md --apply` | Turn each rule in a memory file into a lesson. Without `--apply` it only shows what it would save. Running it twice adds nothing new. |
 | `instinct migrate --store old.jsonl --to new.hxdb` | Move an older JSONL bank to the current format. Pause its writers first. |
