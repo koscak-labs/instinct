@@ -260,7 +260,7 @@ pub fn run(a: &Args) {
     let sid = event.session.as_deref();
     let seen = sid.map(|s| session::seen(&path, s).lesson_ids()).unwrap_or_default();
     // A lesson with a `cmd:` tag is matched on the command itself (whole words, in order) and never by prose.
-    let recalled = match super::starter::guard_pick(&path, &event.situation, &scope, &seen) {
+    let recalled = match super::starter::guard_pick(&path, &event.situation, &scope, &seen, event.cwd.as_deref()) {
         Some(d) => Ok(vec![d]),
         None => recall_methods(&path, &event.situation, 41 + seen.len().min(10), &scope).map(|mut m| {
             m.retain(|d| !super::starter::has_cmd(d));
