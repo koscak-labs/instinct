@@ -100,15 +100,47 @@ fn base(c: char) -> Option<&'static str> {
         // hlx:18
         'ý' | 'ÿ' | 'ŷ' => "y",
         'ź' | 'ż' | 'ž' => "z",
+        // hlx:19
+        'ơ' | 'ǒ' | 'ǫ' | 'ǭ' | 'ȍ' | 'ȏ' | 'ȫ' | 'ȭ' | 'ȯ' | 'ȱ' | 'ṍ' | 'ṏ' | 'ṑ' | 'ṓ' | 'ọ'
+        | 'ỏ' | 'ố' | 'ồ' | 'ổ' | 'ỗ' | 'ộ' | 'ớ' | 'ờ' | 'ở' | 'ỡ' | 'ợ' => {
+            "o"
+        }
+        'ư' | 'ǔ' | 'ǖ' | 'ǘ' | 'ǚ' | 'ǜ' | 'ȕ' | 'ȗ' | 'ṳ' | 'ṵ' | 'ṷ' | 'ṹ' | 'ṻ' | 'ụ' | 'ủ'
+        | 'ứ' | 'ừ' | 'ử' | 'ữ' | 'ự' => "u",
+        'ǎ' | 'ǟ' | 'ǡ' | 'ǻ' | 'ȁ' | 'ȃ' | 'ȧ' | 'ḁ' | 'ạ' | 'ả' | 'ấ' | 'ầ' | 'ẩ' | 'ẫ' | 'ậ'
+        | 'ắ' | 'ằ' | 'ẳ' | 'ẵ' | 'ặ' => "a",
+        'ǐ' | 'ȉ' | 'ȋ' | 'ḭ' | 'ḯ' | 'ỉ' | 'ị' => "i",
+        'ǧ' | 'ǵ' | 'ḡ' => "g",
+        'ǩ' | 'ḱ' | 'ḳ' | 'ḵ' => "k",
+        'ǰ' => "j",
+        'ǹ' | 'ṅ' | 'ṇ' | 'ṉ' | 'ṋ' => "n",
+        'ȅ' | 'ȇ' | 'ȩ' | 'ḕ' | 'ḗ' | 'ḙ' | 'ḛ' | 'ḝ' | 'ẹ' | 'ẻ' | 'ẽ' | 'ế' | 'ề' | 'ể' | 'ễ'
+        | 'ệ' => "e",
+        'ȑ' | 'ȓ' | 'ṙ' | 'ṛ' | 'ṝ' | 'ṟ' => "r",
+        'ș' | 'ṡ' | 'ṣ' | 'ṥ' | 'ṧ' | 'ṩ' => "s",
+        'ț' | 'ṫ' | 'ṭ' | 'ṯ' | 'ṱ' | 'ẗ' => "t",
+        'ȟ' | 'ḣ' | 'ḥ' | 'ḧ' | 'ḩ' | 'ḫ' | 'ẖ' => "h",
+        'ȳ' | 'ẏ' | 'ẙ' | 'ỳ' | 'ỵ' | 'ỷ' | 'ỹ' => "y",
+        'ḃ' | 'ḅ' | 'ḇ' => "b",
+        'ḉ' => "c",
+        'ḋ' | 'ḍ' | 'ḏ' | 'ḑ' | 'ḓ' => "d",
+        'ḟ' => "f",
+        'ḷ' | 'ḹ' | 'ḻ' | 'ḽ' => "l",
+        'ḿ' | 'ṁ' | 'ṃ' => "m",
+        'ṕ' | 'ṗ' => "p",
+        'ṽ' | 'ṿ' => "v",
+        'ẁ' | 'ẃ' | 'ẅ' | 'ẇ' | 'ẉ' | 'ẘ' => "w",
+        'ẋ' | 'ẍ' => "x",
+        'ẑ' | 'ẓ' | 'ẕ' => "z",
         _ => return None,
     })
 }
-// hlx:19
+// hlx:20
 fn fold_accents(s: &str) -> String {
-    // hlx:20
+    // hlx:21
     let mut out = String::with_capacity(s.len());
     let mut after_latin = false;
-    // hlx:21
+    // hlx:22
     for ch in s.chars() {
         if matches!(ch, '\u{0300}'..='\u{036f}') && after_latin {
             continue;
@@ -130,17 +162,17 @@ fn fold_accents(s: &str) -> String {
         }
         after_latin = is_latin;
     }
-    // hlx:22
-    out
     // hlx:23
+    out
+    // hlx:24
 }
-// hlx:24
-#[cfg(test)]
 // hlx:25
+#[cfg(test)]
+// hlx:26
 fn normalize(s: &str) -> String {
     fold_accents(s).to_lowercase()
 }
-// hlx:26
+// hlx:27
 pub(super) fn normalized(s: &str) -> Cow<'_, str> {
     if s.is_ascii() {
         Cow::Borrowed(s)
@@ -148,7 +180,7 @@ pub(super) fn normalized(s: &str) -> Cow<'_, str> {
         Cow::Owned(fold_accents(s))
     }
 }
-// hlx:27
+// hlx:28
 pub(super) fn tokens(s: &str) -> Vec<String> {
     let text = normalized(s);
     text.split(|c: char| !(c.is_alphanumeric() || c == '_'))
@@ -156,20 +188,20 @@ pub(super) fn tokens(s: &str) -> Vec<String> {
         .map(str::to_lowercase)
         .collect()
 }
-// hlx:28
-// Streaming bank-byte detector, including JSON Unicode escapes across read boundaries.
 // hlx:29
-// Conservative false invalidation of literal escaped Unicode is safe; never reuse old Unicode postings.
+// Streaming bank-byte detector, including JSON Unicode escapes across read boundaries.
 // hlx:30
-#[derive(Default)]
+// Conservative false invalidation of literal escaped Unicode is safe; never reuse old Unicode postings.
 // hlx:31
+#[derive(Default)]
+// hlx:32
 pub(super) struct BankEncoding {
     pub unicode: bool,
     slash: bool,
     digits: u8,
     value: u16,
 }
-// hlx:32
+// hlx:33
 impl BankEncoding {
     pub fn feed(&mut self, bytes: &[u8]) {
         if self.unicode {
