@@ -1,5 +1,5 @@
 {
-  "description": "Instinct tripwires: before a shell command runs, warn when a saved lesson fits it. Advisory only; it never blocks or rewrites the command.",
+  "description": "Instinct tripwires: before a shell command runs, warn when a saved lesson fits it, and when its kind of command usually runs long in the foreground. After it runs, record how long that kind of command took (the class only, never the command). Advisory only; it never blocks or rewrites the command.",
   "hooks": {
     "PreToolUse": [
       {
@@ -8,6 +8,30 @@
           {
             "type": "command",
             "command": "instinct guard",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash|shell|run_shell_command|exec_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "instinct timing",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|shell|run_shell_command|exec_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "instinct timing",
             "timeout": 5
           }
         ]

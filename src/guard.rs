@@ -73,10 +73,20 @@ pub fn parse(input: &str) -> Option<Event> {
     })
 }
 
-pub fn render(lesson: &str, format: &Format) -> String {
-    let mut text = format!(
-        "Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}"
-    );
+
+/// A lesson and/or one timing advisory, as one hook reply.
+pub fn render_with(lesson: &str, note: Option<&str>, format: &Format) -> String {
+    let mut text = if lesson.trim().is_empty() {
+        String::new()
+    } else {
+        format!("Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\n{lesson}")
+    };
+    if let Some(n) = note {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(n);
+    }
     if text.len() > MAX_CONTEXT {
         let mut end = MAX_CONTEXT;
         while !text.is_char_boundary(end) {
@@ -131,6 +141,8 @@ pub fn run(a: &Args) {
     }
     super::team::set_cwd(event.cwd.as_deref());
     let scope = eligibility::prompt_scope(a.opt("project"), event.cwd.as_deref());
+    // Timing: note the start of this call and, for a class that usually runs long in the foreground, one advisory line.
+    let note = super::speed::before(&path, &input);
     let timer = meter::start(&path, "guard");
     let sid = event.session.as_deref();
     let seen = sid.map(|s| session::seen(&path, s).lesson_ids()).unwrap_or_default();
@@ -142,14 +154,19 @@ pub fn run(a: &Args) {
             m
         }),
     };
-    if let Ok(mut methods) = recalled {
+    {
+        let mut methods = recalled.unwrap_or_default();
         methods.retain(|d| !seen.contains(&d.id));
         methods.truncate(1);
         if let Some(s) = sid {
             methods.retain(|d| session::claim_lesson(&path, s, &d.id, session::Source::Guard));
         }
         let (lesson, ids) = render_recall(&methods);
-        let out = if lesson.trim().is_empty() { String::new() } else { render(&lesson, &event.format) };
+        let out = if lesson.trim().is_empty() && note.is_none() {
+            String::new()
+        } else {
+            render_with(&lesson, note.as_deref(), &event.format)
+        };
         if let Some(t) = timer {
             t.finish(if out.is_empty() { 0 } else { ids.len() }, out.len());
         }
@@ -160,6 +177,9 @@ pub fn run(a: &Args) {
         if let (Format::Json, false, Some(d)) = (&event.format, out.is_empty(), methods.first()) {
             let title = d.title.split_whitespace().collect::<Vec<_>>().join(" ");
             said.push(format!("Instinct tripwire: {title} (advisory, nothing was blocked)"));
+        }
+        if let (Format::Json, Some(n)) = (&event.format, &note) {
+            said.push(n.clone());
         }
         if let Some(n) = seeded {
             said.push(super::starter::first_run_notice(n));
