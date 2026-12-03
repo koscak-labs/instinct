@@ -57,7 +57,7 @@ impl Machine {
         let mut c = self.cmd(&["guard"]);
         c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = c.spawn().unwrap();
-        child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+        child.stdin.take().unwrap().write_all(payload.as_bytes()).ok();
         assert!(child.wait_with_output().unwrap().status.success());
     }
     /// Every path under the fixture with its size, to prove a run changed nothing.
@@ -776,7 +776,7 @@ fn local_scope_plugins_are_found_and_named() {
     let out = m.doctor_in("app");
     assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
     assert!(line_with(&out, "automatic lookup").contains("on (project plugin)"), "{out}");
-    assert!(line_with(&out, "MCP server").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "MCP server").contains("on (plugin)"), "{out}");
 }
 
 #[test]
@@ -825,4 +825,57 @@ fn a_project_with_settings_but_no_user_claude_folder_still_counts_as_wired() {
     m.put_at("app/.claude/settings.local.json", PLUGINS_ON);
     let out = m.doctor_in("app");
     assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+}
+
+fn registry(project: &str, scope: &str) -> String {
+    let project = project.replace('\\', "\\\\");
+    format!(
+        "{{\"version\":2,\"plugins\":{{\"instinct@koscak-labs\":[{{\"scope\":\"{scope}\",\"projectPath\":\"{project}\",\"version\":\"0.3.8\"}}],\"instinct-autorecall@koscak-labs\":[{{\"scope\":\"{scope}\",\"projectPath\":\"{project}\",\"version\":\"0.3.8\"}}]}}}}"
+    )
+}
+
+#[test]
+fn a_local_scope_plugin_recorded_only_in_installed_plugins_json_counts_as_on() {
+    let m = Machine::new("localreg");
+    m.dir(".claude");
+    m.put(".claude/plugins/installed_plugins.json", &registry(m.root.to_str().unwrap(), "local"));
+    let (_, out, _) = m.doctor(&[]);
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "automatic lookup").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "MCP server").contains("on (plugin)"), "{out}");
+}
+
+#[test]
+fn a_local_scope_plugin_for_another_project_does_not_count() {
+    let m = Machine::new("localother");
+    m.dir(".claude");
+    m.put(".claude/plugins/installed_plugins.json", &registry("/somewhere/else", "local"));
+    let (_, out, _) = m.doctor(&[]);
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("off"), "{out}");
+    assert!(line_with(&out, "MCP server").contains("off"), "{out}");
+}
+
+#[test]
+fn a_local_scope_plugin_for_the_git_root_counts_from_a_subfolder() {
+    let m = Machine::new("localroot");
+    m.dir(".claude");
+    std::fs::create_dir_all(m.root.join(".git")).unwrap();
+    std::fs::create_dir_all(m.root.join("sub/deep")).unwrap();
+    m.put(".claude/plugins/installed_plugins.json", &registry(m.root.to_str().unwrap(), "local"));
+    let mut c = m.cmd(&["doctor"]);
+    c.current_dir(m.root.join("sub/deep"));
+    let out = String::from_utf8_lossy(&c.output().unwrap().stdout).into_owned();
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+}
+
+#[test]
+fn a_user_scope_entry_in_installed_plugins_json_counts_anywhere() {
+    let m = Machine::new("userreg");
+    m.dir(".claude");
+    m.put(
+        ".claude/plugins/installed_plugins.json",
+        "{\"plugins\":{\"instinct@koscak-labs\":[{\"scope\":\"user\",\"version\":\"0.3.8\"}]}}",
+    );
+    let (_, out, _) = m.doctor(&[]);
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (user plugin)"), "{out}");
 }

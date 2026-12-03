@@ -261,6 +261,40 @@ fn scoped(scope: &'static str, kind: &'static str) -> &'static str {
     }
 }
 
+/// The working folder and its git root (nearest ancestor with `.git`), the paths a local-scope plugin can name.
+fn project_roots(cwd: Option<&Path>) -> Vec<PathBuf> {
+    let Some(c) = cwd else { return Vec::new() };
+    let norm = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+    let mut v = vec![norm(c)];
+    if let Some(g) = c.ancestors().find(|a| a.join(".git").exists()) {
+        v.push(norm(g));
+    }
+    v
+}
+
+/// `~/.claude/plugins/installed_plugins.json`: Some(true) when `key` is installed at user scope, Some(false) when
+/// at local/project scope for one of `roots`, None otherwise.
+fn installed_plugin_scope(reg: &Json, key: &str, roots: &[PathBuf]) -> Option<bool> {
+    let Some(Json::Arr(entries)) = reg.get("plugins").and_then(|p| p.get(key)) else { return None };
+    let mut found = None;
+    for e in entries {
+        match e.get("scope") {
+            Some(Json::Str(s)) if s == "user" => return Some(true),
+            Some(Json::Str(s)) if s == "local" || s == "project" => {
+                if let Some(Json::Str(p)) = e.get("projectPath") {
+                    let p = Path::new(p);
+                    let p = p.canonicalize().unwrap_or_else(|_| p.to_path_buf());
+                    if roots.contains(&p) {
+                        found = Some(false);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
 fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
     let dir = home.join(".claude");
     let layers = claude_layers(home, cwd);
@@ -273,8 +307,23 @@ fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
             let tries = layers.iter().map(|(scope, cfg)| from_json(cfg, id, label, scoped(scope, kind), f)).collect();
             first_on(id, label, tries)
         };
+        let installed = read_json(&dir.join("plugins").join("installed_plugins.json"));
+        let roots = project_roots(cwd);
         let hook = |sub: &'static str| across("hook", "hook", "hook", &|j| has_hook(j, sub));
-        let plugin = |key: &'static str| across("plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
+        let plugin = |key: &'static str| {
+            let mut i = across("plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
+            // Claude Code 2.1.335 records `--scope local` (and newer `user`/`project`) installs only in the registry.
+            if i.state == State::Off {
+                if let Cfg::Ok(reg) = &installed {
+                    match installed_plugin_scope(reg, key, &roots) {
+                        Some(true) => i = item("plugin", "plugin", State::On, "user plugin"),
+                        Some(false) => i = item("plugin", "plugin", State::On, "project plugin"),
+                        None => {}
+                    }
+                }
+            }
+            i
+        };
         items.push(first_on(
             "tripwires",
             "tripwires (instinct guard)",
@@ -287,7 +336,7 @@ fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
         ));
         let direct = from_json(&state_file, "mcp", "mcp", "mcp server", &mcp_anywhere);
         let via_plugin = plugin("instinct@koscak-labs");
-        let via_plugin = if via_plugin.state == State::On { item("mcp", "mcp", State::On, via_plugin.via) } else { via_plugin };
+        let via_plugin = if via_plugin.state == State::On { item("mcp", "mcp", State::On, "plugin") } else { via_plugin };
         items.push(first_on("mcp", "MCP server", vec![direct, via_plugin]));
     }
     Harness { id: "claude_code", name: "Claude Code", dir, found, items }

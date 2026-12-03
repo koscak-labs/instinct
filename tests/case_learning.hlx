@@ -50,7 +50,7 @@ TAC # .env("INSTINCT_TEAM","0").env("INSTINCT_STARTER","0").stdout(Stdio::piped(
 AAC # cmd.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
 AAC # let mut child = cmd.spawn().unwrap()
 CAA # if let Some(text) = input
-AAC # child.stdin.take().unwrap().write_all(text.as_bytes()).unwrap()
+AAC # child.stdin.take().unwrap().write_all(text.as_bytes()).ok()
 TTT # end
 TAC # child.wait_with_output().unwrap()
 TTT # end

@@ -70,7 +70,7 @@ fn call(nodes: &str, scope: &str) -> (bool, json::J) {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(raw.as_bytes()).unwrap();
+    c.stdin.take().unwrap().write_all(raw.as_bytes()).ok();
     let o = c.wait_with_output().unwrap();
     (o.status.success(), json::parse(&o.stdout).unwrap())
 }

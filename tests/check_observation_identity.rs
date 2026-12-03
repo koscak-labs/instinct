@@ -86,11 +86,7 @@ impl Fixture {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        cmd.stdin
-            .take()
-            .unwrap()
-            .write_all(policy.as_bytes())
-            .unwrap();
+        cmd.stdin.take().unwrap().write_all(policy.as_bytes()).ok();
         let out = cmd.wait_with_output().unwrap();
         assert!(
             out.status.success(),

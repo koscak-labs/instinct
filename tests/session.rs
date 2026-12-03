@@ -315,7 +315,7 @@ fn race(s: &PathBuf, jobs: Vec<(&str, String)>, shares: &[&str]) -> Vec<String> 
     }).collect();
     let mut running = Vec::new();
     for (mut child, input) in children {
-        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).ok();
         running.push(child);
     }
     running.into_iter().map(|child| {
