@@ -1,5 +1,13 @@
 > AI agent setting this up? Follow [AGENTS.md](AGENTS.md): run its install and connect commands. Connecting the hooks is part of setting Instinct up.
 
+# Instinct
+
+Instinct keeps the fix when the chat ends. Once you figure out how to run your project’s tests offline, you or your coding agent can save the command on your computer. The next time those tests fail, even a different connected agent can look up what worked.
+
+- **See it work:** [Claude saved a rule. A fresh Codex used it to print four correct badges.](bench/relay/README.md) No install needed.
+- **Try it yourself:** [Save a fix and find it in a fresh session.](#see-it-in-30-seconds)
+- **Already installed?** Run `instinct doctor` to see what’s connected and what still needs setup.
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
@@ -16,10 +24,6 @@
 </p>
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
-
-# Instinct
-
-**Instinct warns your agent before `rm -rf` on an empty variable or `git push --force`, and hands it the one lesson that fits instead of your whole CLAUDE.md. One local memory of what worked, shared by every agent you use.**
 
 Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
@@ -49,9 +53,9 @@ Inside a Claude Code session, the same steps are `/plugin marketplace add koscak
 
 ⭐ Star it if your agent should stop repeating your corrections.
 
-You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
+### What happens to a saved fix?
 
-Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, it saves the fix as a short lesson in a file on your machine. Before its next decision, any agent that reads that file gets the one lesson that fits, or nothing. Before a command a lesson is about, Claude Code and Codex get it as a warning. Lessons that keep getting marked wrong stop coming back.
+If no saved lesson fits, Instinct returns nothing. You or your agent can mark a lesson when it helps or gets in the way. Lessons that repeatedly miss stop being suggested. In Claude Code, the plugin can also warn before a risky command runs.
 
 It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
@@ -225,12 +229,12 @@ Instinct works with anything that can run a command or talk to an MCP server. Pi
 | --- | --- | --- |
 | Skill | [79 agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md), including Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, Windsurf, Cline, Roo Code, Kilo Code, Zed, Junie, Kiro, Goose, Amp, OpenCode and Warp | `npx skills add koscak-labs/instinct --skill instinct` |
 | MCP server | Claude Code, Codex, OpenCode, Copilot CLI, VS Code, Cursor, Gemini CLI, Qwen Code, Cline, Roo Code, Kilo Code, Continue, Zed, Junie, Kiro, Claude Desktop, Goose, Amp, Droid, Windsurf, Warp and Crush | `instinct mcp` over stdio. [Config for each agent](docs/connect.md) |
-| Prompt hook | Claude Code (tested), plus Codex, Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
-| Tool hook (tripwire) | Claude Code and Codex (payload-tested) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
+| Prompt hook | Claude Code and Codex (tested; Codex needs `instinct codex-trust` once), plus Gemini CLI and Qwen Code from their docs | `instinct prompt` looks up a lesson on every prompt. [Setup](docs/connect.md) |
+| Tool hook (tripwire) | Claude Code and Codex (live-tested; Codex needs `instinct codex-trust` once) | `instinct guard` warns before a command a lesson is about. [Setup](docs/connect.md#tripwires) |
 | Instructions file | Any agent with a shell, including Aider | Paste [a short block](docs/connect.md#any-agent-with-a-shell-the-instructions-file) into `AGENTS.md` or your agent's rules file |
 | Claude Code plugin | Claude Code | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs` (in a session: `/plugin marketplace add ...`, then `/plugin install ...`) |
 
-The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
+The skill route needs `instinct` on the agent's PATH. The MCP server gives the agent tools to record project defaults, save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check. Registering it by hand in Claude Code and Codex:
 
 ```sh
 claude mcp add --transport stdio --scope local instinct -- instinct mcp

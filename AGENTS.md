@@ -10,7 +10,7 @@ Everything below is copied from [README.md](README.md), [docs/connect.md](docs/c
 
 Every route below calls the `instinct` command, so install it before anything else.
 
-On Linux or macOS, take the prebuilt binary (about 20 seconds, no Rust needed). Download the script, read it, then run it:
+Use `install.sh`; build from source only if it fails. On Linux or macOS it takes the prebuilt binary (about 20 seconds, no Rust needed). Download the script, read it, then run it:
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/koscak-labs/instinct/main/install.sh
@@ -23,7 +23,7 @@ On Windows, in PowerShell:
 Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/install.ps1 -OutFile install.ps1; powershell -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-If you would rather build it, with Rust 1.89 or later:
+Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
 cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.6 instinct-cli
@@ -39,10 +39,10 @@ Pick the route your harness supports. If the user asked you to set Instinct up, 
 
 | Harness | Command |
 | --- | --- |
-| Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct && claude plugin install instinct@koscak-labs && claude plugin install instinct-autorecall@koscak-labs`. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
+| Claude Code plugin (tripwires, skill, MCP) | `claude plugin marketplace add koscak-labs/instinct --scope local && claude plugin install instinct@koscak-labs --scope local && claude plugin install instinct-autorecall@koscak-labs --scope local`. This only affects the current project (it writes `.claude/settings.local.json`); drop `--scope local` to enable it for every project. Tested: a fresh `claude -p` in that project ran the guard and showed the tripwire. Inside a Claude Code session the same steps are `/plugin marketplace add koscak-labs/instinct`, then `/plugin install instinct@koscak-labs` and `/plugin install instinct-autorecall@koscak-labs` |
 | Claude Code, MCP only | `claude mcp add --transport stdio --scope local instinct -- instinct mcp` |
-| Codex plugin | `codex plugin marketplace add koscak-labs/instinct` then `codex plugin add instinct@koscak-labs` |
-| Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires: the Codex plugin does not register the guard hook either (tested with Codex 0.172.0), so `instinct guard` does not run before shell commands there |
+| Codex plugin (tripwires, skill, MCP) | `codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs && codex plugin add instinct-autorecall@koscak-labs`, then `instinct codex-trust`. Codex skips a hook it has not trusted, with no message, so the last step is required: `instinct codex-trust` asks Codex to trust the `instinct guard` and `instinct prompt` hooks and checks that it took. If you cannot run it, approve the hooks once with `/hooks` inside Codex. Tested with Codex 0.172.0: the warning reached the model before a risky shell command |
+| Codex, MCP only | `codex mcp add instinct -- instinct mcp`. This gives MCP recall but no tripwires; use the plugin above for those |
 | Gemini CLI extension | `gemini extensions install https://github.com/koscak-labs/instinct` |
 | Cursor, VS Code, any MCP client | register a stdio server named `instinct` with command `instinct` and args `["mcp"]` |
 | Windsurf | add the `mcpServers` JSON to `~/.codeium/windsurf/mcp_config.json` or `~/.config/devin/mcp_config.json` (Cascade: Open MCP config file) |
@@ -55,7 +55,7 @@ The Cursor and VS Code one-click buttons are in the README Install section. Conf
 
 Custom commands for Codex and Gemini CLI are in `integrations/codex/prompts/` and `integrations/gemini/commands/`. Setup is in [docs/spells.md](docs/spells.md).
 
-Start a fresh session after you connect. The MCP server gives you six tools to save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
+Start a fresh session after you connect. The MCP server gives you tools to record project defaults, save or recall lessons, record feedback, list proven lessons, run a decision workflow and evaluate a defined check.
 
 ## 3. Verify
 

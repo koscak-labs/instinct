@@ -173,3 +173,27 @@ fn uniq() -> usize {
     static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
+
+/// Claude Code output must stay byte-for-byte what it was, and a real Codex 0.172 payload (extra fields:
+/// turn_id, model, permission_mode, transcript_path, tool_use_id) must produce the identical bytes: the one
+/// JSON form works in both, so nothing in `guard` branches on the harness.
+#[test]
+fn claude_code_output_is_byte_identical_and_codex_gets_the_same_bytes() {
+    let s = store("bytes");
+    bank(&s, WHEN, None);
+    let (_, claude_out) = guard(Some(&s), &[], &claude("pkill -f server", "/tmp/w"));
+    let codex_in = "{\"session_id\":\"s\",\"turn_id\":\"t1\",\"transcript_path\":\"/tmp/x.jsonl\",\"cwd\":\"/tmp/w\",\"hook_event_name\":\"PreToolUse\",\"model\":\"gpt\",\"permission_mode\":\"bypassPermissions\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"pkill -f server\"},\"tool_use_id\":\"exec-1\"}";
+    let s2 = store("bytes2");
+    bank(&s2, WHEN, None);
+    let (_, codex_out) = guard(Some(&s2), &[], codex_in);
+    // Lesson ids differ between two banks; compare with the id masked.
+    let mask = |o: &str| {
+        let a = o.find("[in-").expect("lesson id");
+        let b = a + o[a..].find(']').unwrap();
+        format!("{}[ID]{}", &o[..a], &o[b + 1..])
+    };
+    assert_eq!(mask(&claude_out), mask(&codex_out));
+    let expect_head = "{\"systemMessage\":\"Instinct tripwire: t (advisory, nothing was blocked)\",\"hookSpecificOutput\":{\"hookEventName\":\"PreToolUse\",\"additionalContext\":\"Instinct tripwire (advisory, nothing is blocked): a saved lesson fits this action.\\n[in-";
+    assert!(claude_out.starts_with(expect_head), "{claude_out}");
+    assert!(claude_out.ends_with("\"}}\n"), "{claude_out}");
+}
