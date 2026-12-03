@@ -524,3 +524,88 @@ fn the_tool_duration_the_harness_reports_wins_over_the_paired_start() {
     let file = std::fs::read_to_string(timing_file(&s)).unwrap();
     assert!(file.starts_with("make test\t1\t0\t0\t1\t61000\t"), "{file}");
 }
+
+#[test]
+fn load_is_recorded_and_a_busy_machine_is_called_out() {
+    let s = store("load");
+    for n in 1..=3 {
+        call(
+            &s,
+            n,
+            "cargo test",
+            false,
+            95_000,
+            &[("INSTINCT_TIMING_LOAD1", "999")],
+        );
+    }
+    let file = std::fs::read_to_string(timing_file(&s)).unwrap();
+    assert!(
+        file.trim_end().ends_with("\t3\t299700"),
+        "3 loaded runs, load sum 999.00 x 3 x 100: {file}"
+    );
+    let fourth = call(
+        &s,
+        4,
+        "cargo test",
+        false,
+        95_000,
+        &[("INSTINCT_TIMING_LOAD1", "999")],
+    );
+    assert!(
+        fourth.contains("but the machine was busy for 3 of 3 of them"),
+        "{fourth}"
+    );
+    let (_, text) = run(&s, &["speed"], "", &[]);
+    assert!(
+        text.contains("3 of 4 runs started with the machine overloaded")
+            || text.contains("runs started with the machine overloaded"),
+        "{text}"
+    );
+    let (_, json) = run(&s, &["speed", "--json"], "", &[]);
+    assert!(
+        json.contains("\"loaded_runs\":4") && json.contains("\"avg_load1\":999.00"),
+        "{json}"
+    );
+}
+
+#[test]
+fn compound_lines_are_classed_by_their_slowest_part_and_waits_are_first_class() {
+    let s = store("slowest");
+    call(
+        &s,
+        1,
+        "cd /home/me/p && sed -i s/a/b/ src/x.rs && cargo test --release",
+        false,
+        50_000,
+        &[],
+    );
+    call(
+        &s,
+        2,
+        "until gh pr view 7 --json state; do sleep 20; done",
+        false,
+        120_000,
+        &[],
+    );
+    call(
+        &s,
+        3,
+        "for i in 1 2 3; do pgrep -x cargo || break; sleep 5; done",
+        false,
+        40_000,
+        &[],
+    );
+    let file = std::fs::read_to_string(timing_file(&s)).unwrap();
+    for class in ["cargo test --release\t", "wait ci\t", "wait poll\t"] {
+        assert!(
+            file.lines().any(|l| l.starts_with(class)),
+            "{class:?} in {file}"
+        );
+    }
+    assert!(!file.contains("sed") && !file.contains("/home"), "{file}");
+    let (_, text) = run(&s, &["speed"], "", &[]);
+    assert!(
+        text.contains("Do not wait for CI") && text.contains("run_in_background"),
+        "{text}"
+    );
+}

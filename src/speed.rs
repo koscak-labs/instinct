@@ -402,29 +402,81 @@ fn class_of_segment(toks: &[String]) -> Option<String> {
     Some(class)
 }
 
-/// The class of a shell command line: `None` for an empty line or one made only of `cd`, `echo` and the like.
-/// A line that chains several real commands with `&&` or `;` gets a trailing `+` (`cargo build+`), because its
-/// time is the sum of all of them.
-pub fn class_of(cmd: &str) -> Option<String> {
-    let segs = segments(cmd);
-    let mut real: Vec<(String, bool)> = Vec::new();
-    for (toks, piped) in &segs {
-        if let Some(c) = class_of_segment(toks) {
-            real.push((c, *piped));
+/// How slow a class tends to be, for picking the slowest part of a compound line. Higher is slower.
+fn weight(class: &str) -> u8 {
+    let c = class.trim_end_matches('+');
+    let w: Vec<&str> = c.split(' ').collect();
+    match (w[0], w.get(1).copied().unwrap_or("")) {
+        ("wait", _) => 100,
+        ("gh", "run") if c.contains("watch") => 100,
+        ("cargo", "test" | "build" | "bench" | "check" | "clippy" | "install" | "doc") => 90,
+        ("docker" | "podman", "build" | "compose" | "buildx") => 85,
+        ("go", "test" | "build") | ("gradle" | "mvn" | "xcodebuild" | "terraform" | "make", _) => {
+            80
         }
+        ("npm" | "pnpm" | "yarn" | "bun", "install" | "ci" | "test" | "run" | "add")
+        | ("pip" | "pip3" | "uv" | "poetry" | "brew" | "apt" | "apt-get", _) => 70,
+        (
+            "pytest" | "jest" | "vitest" | "mocha" | "rspec" | "phpunit" | "tsc" | "webpack"
+            | "vite",
+            _,
+        ) => 70,
+        ("git", "push" | "clone" | "fetch" | "pull")
+        | ("gh", _)
+        | ("curl" | "wget" | "ssh" | "scp" | "rsync", _) => 40,
+        _ => 10,
     }
-    let (first, _) = real.first()?.clone();
-    // A pipeline's later stages (`| tail`, `| grep`) do not make a chain; separate commands do.
-    let extra = real
+}
+
+/// A polling loop is its own class: `until gh pr view ...; do sleep 5; done` is "wait ci", any other
+/// `until`/`while`/`for` loop that sleeps or polls is "wait poll". Only keywords are read, nothing is stored.
+fn wait_class(cmd: &str) -> Option<&'static str> {
+    let words: Vec<&str> = cmd
+        .split(|c: char| c.is_whitespace() || c == ';' || c == '(' || c == ')')
+        .filter(|w| !w.is_empty())
+        .collect();
+    if !words
+        .iter()
+        .any(|w| matches!(*w, "until" | "while" | "for"))
+    {
+        return None;
+    }
+    if !words
+        .iter()
+        .any(|w| matches!(*w, "sleep" | "pgrep" | "pidof" | "wait" | "gh" | "tail"))
+    {
+        return None;
+    }
+    Some(if words.contains(&"gh") {
+        "wait ci"
+    } else {
+        "wait poll"
+    })
+}
+
+/// The class of a shell command line: `None` for an empty line or one made only of `cd`, `echo` and the like.
+/// A line of several commands is classed by its SLOWEST part (`cd X && sed ... && cargo test` is a `cargo test`);
+/// a trailing `+` marks a line with more than one slow part (`cargo build && cargo test`).
+pub fn class_of(cmd: &str) -> Option<String> {
+    if let Some(w) = wait_class(cmd) {
+        return Some(w.to_string());
+    }
+    let segs = segments(cmd);
+    let real: Vec<String> = segs
+        .iter()
+        .filter_map(|(toks, _)| class_of_segment(toks))
+        .collect();
+    let best = real
         .iter()
         .enumerate()
-        .skip(1)
-        .filter(|(i, _)| !real[*i - 1].1)
-        .count();
-    Some(if extra > 0 {
-        format!("{first}+")
+        .max_by_key(|(i, c)| (weight(c), std::cmp::Reverse(*i)))?
+        .1
+        .clone();
+    let slow_parts = real.iter().filter(|c| weight(c) >= 70).count();
+    Some(if slow_parts > 1 {
+        format!("{best}+")
     } else {
-        first
+        best
     })
 }
 
@@ -458,6 +510,25 @@ pub fn quantile_ms(hist: &[u32; BUCKETS], q: f64) -> u64 {
     bucket_mid_ms(BUCKETS - 1).round() as u64
 }
 
+/// The 1-minute load average, so a slow command can be told from a busy machine. `INSTINCT_TIMING_LOAD1` is a test seam.
+pub fn load1() -> Option<f64> {
+    if let Ok(v) = std::env::var("INSTINCT_TIMING_LOAD1") {
+        return v.parse().ok();
+    }
+    fs::read_to_string("/proc/loadavg")
+        .ok()?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()
+}
+
+fn cores() -> f64 {
+    std::thread::available_parallelism()
+        .map(|n| n.get() as f64)
+        .unwrap_or(1.0)
+}
+
 // ---------------------------------------------------------------- the aggregate file
 
 #[derive(Clone, Debug, PartialEq)]
@@ -473,6 +544,10 @@ pub struct Stat {
     pub total_ms: u64,
     pub last: u64,
     pub hist: [u32; BUCKETS],
+    /// Foreground runs that started while the 1-minute load average was above the core count.
+    pub loaded: u32,
+    /// Sum of the 1-minute load average (times 100) at the start of each foreground run.
+    pub load_sum: u64,
 }
 
 impl Stat {
@@ -486,6 +561,8 @@ impl Stat {
             total_ms: 0,
             last: 0,
             hist: [0; BUCKETS],
+            loaded: 0,
+            load_sum: 0,
         }
     }
     pub fn p50_ms(&self) -> u64 {
@@ -503,7 +580,7 @@ impl Stat {
             .map(|(i, c)| format!("{i}:{c}"))
             .collect();
         format!(
-            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
+            "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n",
             self.class,
             self.fg,
             self.bg,
@@ -511,7 +588,9 @@ impl Stat {
             self.slow_fg,
             self.total_ms,
             self.last,
-            h.join(",")
+            h.join(","),
+            self.loaded,
+            self.load_sum
         )
     }
     fn parse(line: &str) -> Option<Stat> {
@@ -528,6 +607,9 @@ impl Stat {
             let i: usize = i.parse().ok()?;
             *s.hist.get_mut(i)? = c.parse().ok()?;
         }
+        // Older files end at the histogram.
+        s.loaded = f.next().and_then(|v| v.parse().ok()).unwrap_or(0);
+        s.load_sum = f.next().and_then(|v| v.parse().ok()).unwrap_or(0);
         Some(s)
     }
 }
@@ -558,7 +640,15 @@ fn write_atomic(path: &Path, body: &str) -> std::io::Result<()> {
 }
 
 /// Folds one finished call in. Errors are swallowed: a lost sample never fails a hook.
-pub fn record(store: &Path, class: &str, ms: u64, background: bool, failed: bool, now: u64) {
+pub fn record(
+    store: &Path,
+    class: &str,
+    ms: u64,
+    background: bool,
+    failed: bool,
+    now: u64,
+    load1: Option<f64>,
+) {
     let mut all = read_all(store);
     let at = match all.iter().position(|s| s.class == class) {
         Some(i) => i,
@@ -589,6 +679,12 @@ pub fn record(store: &Path, class: &str, ms: u64, background: bool, failed: bool
         let b = bucket_of(ms);
         s.hist[b] = s.hist[b].saturating_add(1);
         s.total_ms = s.total_ms.saturating_add(ms);
+        if let Some(l) = load1 {
+            s.load_sum = s.load_sum.saturating_add((l * 100.0) as u64);
+            if l > cores() {
+                s.loaded = s.loaded.saturating_add(1);
+            }
+        }
         if ms > SLOW_SECS * 1000 {
             s.slow_fg = s.slow_fg.saturating_add(1);
         }
@@ -703,6 +799,19 @@ pub fn before(store: &Path, input: &str) -> Option<String> {
     advisory(&stat)
 }
 
+/// ", the machine was busy for 3 of 4 of them" when most of a class's runs started under load, so a slow median is
+/// not read as a slow command.
+pub fn busy_note(s: &Stat) -> String {
+    if s.fg > 0 && s.loaded * 2 > s.fg {
+        format!(
+            ", but the machine was busy for {} of {} of them",
+            s.loaded, s.fg
+        )
+    } else {
+        String::new()
+    }
+}
+
 /// The advisory for a class, or `None` when it is not slow enough or has too few runs.
 pub fn advisory(s: &Stat) -> Option<String> {
     let p50 = s.p50_ms();
@@ -710,10 +819,11 @@ pub fn advisory(s: &Stat) -> Option<String> {
         return None;
     }
     Some(format!(
-        "Instinct timing: `{}` usually takes {} here (p50 of {} runs). {}",
+        "Instinct timing: `{}` usually takes {} here (p50 of {} runs{}). {}",
         s.class,
         human(p50),
         s.fg,
+        busy_note(s),
         faster_route(&s.class)
     ))
 }
@@ -722,8 +832,11 @@ pub fn advisory(s: &Stat) -> Option<String> {
 pub fn faster_route(class: &str) -> String {
     let c = class.trim_end_matches('+');
     let has = |f: &str| c.split(' ').any(|w| w == f);
-    if c.starts_with("gh run watch") {
-        return "Use `gh pr merge --auto` or `gh pr checks --required --watch`, or run the watch in the background.".into();
+    if c == "wait ci" || c.starts_with("gh run watch") || c.starts_with("gh pr checks") {
+        return "Do not wait for CI: push, dispatch, report and end. Or `gh pr merge --auto --merge` (or `gh pr checks --required --watch` in the background).".into();
+    }
+    if c == "wait poll" {
+        return "Run the long step with run_in_background and act on the notification, or save its PID and `wait` for it; no sleep or pgrep poll loops.".into();
     }
     if c.starts_with("cargo test")
         && !has("--test")
@@ -732,7 +845,7 @@ pub fn faster_route(class: &str) -> String {
         && !has("--doc")
         && !c.ends_with("+arg")
     {
-        return "Run it in the background, or narrow it (e.g. `cargo test --test NAME`).".into();
+        return "Run it in the background, or narrow it to the affected target (e.g. `cargo test --test NAME`) and let CI's required run do the full suite.".into();
     }
     if c.starts_with("cargo test")
         || c.starts_with("go test")
@@ -808,7 +921,15 @@ pub fn run_post(a: &Args) {
             resp.and_then(|r| r.get("interrupted")),
             Some(Json::Bool(true))
         );
-    record(&store, &class, ms, call.background, failed, now_ms() / 1000);
+    record(
+        &store,
+        &class,
+        ms,
+        call.background,
+        failed,
+        now_ms() / 1000,
+        load1(),
+    );
 }
 
 // ---------------------------------------------------------------- the report
@@ -879,7 +1000,7 @@ pub fn run(a: &Args) {
             .iter()
             .map(|(s, route, lesson)| {
                 format!(
-                    "{{\"class\":\"{}\",\"foreground_runs\":{},\"background_runs\":{},\"failed\":{},\"p50_ms\":{},\"p95_ms\":{},\"total_ms\":{},\"slow_foreground_runs\":{},\"last_seen\":{},\"faster_route\":{},\"lesson\":{}}}",
+                    "{{\"class\":\"{}\",\"foreground_runs\":{},\"background_runs\":{},\"failed\":{},\"p50_ms\":{},\"p95_ms\":{},\"total_ms\":{},\"slow_foreground_runs\":{},\"loaded_runs\":{},\"avg_load1\":{:.2},\"last_seen\":{},\"faster_route\":{},\"lesson\":{}}}",
                     escape_json(&s.class),
                     s.fg,
                     s.bg,
@@ -888,6 +1009,8 @@ pub fn run(a: &Args) {
                     s.p95_ms(),
                     s.total_ms,
                     s.slow_fg,
+                    s.loaded,
+                    if s.fg > 0 { s.load_sum as f64 / 100.0 / s.fg as f64 } else { 0.0 },
                     s.last,
                     route.as_ref().map_or("null".to_string(), |r| format!("\"{}\"", escape_json(r))),
                     lesson.as_ref().map_or("null".to_string(), |(id, h, m)| format!("{{\"id\":\"{}\",\"hits\":{h},\"misses\":{m}}}", escape_json(id))),
@@ -930,6 +1053,9 @@ pub fn run(a: &Args) {
             human(s.total_ms),
             s.slow_fg
         );
+        if s.loaded > 0 {
+            println!("    load: {} of {} runs started with the machine overloaded (average load {:.1}); read that p50 with care", s.loaded, s.fg, s.load_sum as f64 / 100.0 / s.fg.max(1) as f64);
+        }
         if let Some(r) = route {
             println!("    faster: {r}");
         }

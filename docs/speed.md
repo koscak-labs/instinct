@@ -30,6 +30,10 @@ The plugin's `hooks/hooks.json` carries all three hooks. By hand (Claude Code `s
 `<store>.timing` sits next to the bank, mode 600, one line per command class:
 class, foreground runs, background runs, failed runs, foreground runs over 30 s, total milliseconds, last-seen time, and a sparse histogram of 48 log buckets (each bucket spans a factor of 1.41, so p50 and p95 are within about 20%). At most 256 classes (the least recently seen is dropped) and about 60 KB.
 
+A line of several commands is classed by its slowest part (`cd X && sed ... && cargo test` is a `cargo test`; a trailing `+` marks more than one slow part). A polling loop (`until`/`while`/`for` with `sleep`, `pgrep` or `gh`) is its own class, `wait ci` (it mentions `gh`) or `wait poll`, with the routes "push, dispatch, report and end / `gh pr merge --auto --merge`" and "`run_in_background`, or save the PID and wait for it".
+
+Each foreground run also adds the 1-minute load average at its start to the class (a run count over the core count and a sum), so the report and the advisory can say "the machine was busy for 3 of 4 of these runs" and a slow median is not read as a slow command.
+
 A class is the program, its subcommand for known multi-command tools, and the names (never values) of a fixed allow-list of flags that change run time. Examples: `cargo test`, `cargo test --test`, `gh run watch`, `npm run build`, `git push`. A trailing `+arg` marks a test run narrowed by name, a trailing `+` marks a line that chains several commands. Never stored: the command line, arguments, paths, environment values, output, URLs, lesson text. A script or path program is stored as `<script>`; anything unrecognised as `<other>`.
 
 `<store>.timing-open` holds calls that have started and not finished: a one-way hash of the call id, the start time, and a background flag. Entries older than an hour are dropped. Deleting either file loses only the measurements. A write that races another hook can lose one sample; nothing else.
