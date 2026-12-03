@@ -100,3 +100,5 @@ Write `--when` in the words someone would use when the problem comes back. Then 
 ## Working on this repo
 
 Run `cargo test --locked --offline` before you push. `tests/readme_quickstart.rs` runs the README quickstart commands, so keep them working.
+
+For contributors: record your change in `changelog.d/<short-slug>.md` (format in `changelog.d/README.md`), never in `CHANGELOG.md`.

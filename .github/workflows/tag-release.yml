@@ -30,7 +30,7 @@ jobs:
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           tag="v$version"
           test "$HEAD_REF" = "release/$version" || { echo "::error::branch $HEAD_REF does not match Cargo.toml version $version"; exit 1; }
-          sh tools/bump-version.sh --check
+          sh tools/bump-version.sh --check --release
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "::notice::$tag already exists; not moving it"
           else
