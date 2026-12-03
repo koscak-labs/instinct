@@ -5,3 +5,6 @@ date	harness	run	route	version	wall_s	exit	hooks_wired	mcp	tripwire_fired
 2026-12-03	claude	1	install.sh	0.3.9	46	0	no	no	yes
 2026-12-03	claude	2	install.sh	0.3.9	30	0	no	no	yes
 2026-12-03	claude	3	install.sh	0.3.9	255	0	yes	yes	yes
+2026-12-03	claude	1	install.sh	0.3.9	48	0	yes	yes	yes
+2026-12-03	claude	2	install.sh	0.3.9	49	0	yes	yes	yes
+2026-12-03	claude	3	install.sh	0.3.9	38	0	yes	yes	yes
