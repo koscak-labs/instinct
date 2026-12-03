@@ -2758,7 +2758,7 @@ fn mcp_call(
 }
 
 /// Tools that change the bank. `instinct serve` refuses them (and hides them) unless started with --allow-write.
-const WRITE_TOOLS: [&str; 2] = ["instinct_bank", "instinct_feedback"];
+const WRITE_TOOLS: [&str; 3] = ["instinct_bank", "instinct_feedback", "instinct_default"];
 
 /// One JSON-RPC line in, at most one reply line out. The stdio loop and `instinct serve` both call this, so the
 /// tools are identical on both transports. `allow_write` is always true on stdio. The second value is the recall
