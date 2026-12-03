@@ -9,6 +9,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 mod demo;
 mod guide;
 mod case_learning;
+mod codex_cell;
 mod replay_lesson;
 mod audit;
 mod doctor;

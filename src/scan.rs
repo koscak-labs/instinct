@@ -282,20 +282,19 @@ pub(crate) fn files_in(root: &Path, harness: Harness) -> Vec<PathBuf> {
 struct Matcher {
     title: String,
     tags: String,
+    /// Which wait tripwire this is (index into `WAIT_IDS`): reported in the waiting section, so it is not one of the
+    /// risky commands.
+    wait: Option<usize>,
 }
 
-/// The risky-command tripwires. The wait tripwires are reported in their own section, so they are not counted twice.
-fn matchers() -> Vec<Matcher> {
+/// Every starter tripwire with a command matcher, the set `instinct guard` picks from. The risky-command report uses
+/// the ones that are not waits, so a wait command is not counted twice.
+fn all_matchers() -> Vec<Matcher> {
     starter::pack_matchers()
         .into_iter()
-        .filter(|(id, _, tags)| tripwire::has_cmd(tags) && !WAIT_IDS.contains(&id.as_str()))
-        .map(|(_, title, tags)| Matcher { title, tags })
+        .filter(|(_, _, tags)| tripwire::has_cmd(tags))
+        .map(|(id, title, tags)| Matcher { title, tags, wait: WAIT_IDS.iter().position(|w| *w == id.as_str()) })
         .collect()
-}
-
-/// Every starter tripwire with a command matcher, the set `instinct guard` picks from.
-fn all_matchers() -> Vec<Matcher> {
-    starter::pack_matchers().into_iter().filter(|(_, _, tags)| tripwire::has_cmd(tags)).map(|(_, title, tags)| Matcher { title, tags }).collect()
 }
 
 /// The tags of the three wait tripwires, in class order.
@@ -319,18 +318,29 @@ struct Pending {
     done: bool,
 }
 
-/// The title of the tripwire that would have fired for this command: the best match, first on a tie.
-fn tripwire_title<'a>(ms: &'a [Matcher], cmd: &str) -> Option<&'a str> {
+/// For one command: the risky title (the best match among the non-wait tripwires), the title `instinct guard` would show
+/// (the best match over every tripwire, first on a tie) and which wait tripwires it fits (a bit per class, as
+/// `wait_classes`). One pass over the command's words serves all three.
+fn tripwire_titles<'a>(all: &'a [Matcher], cmd: &str) -> (Option<&'a str>, Option<&'a str>, u8) {
     let w = tripwire::command_words(cmd);
-    let mut best: Option<(usize, &str)> = None;
-    for m in ms {
+    let (mut guard, mut risky): (Option<(usize, &str)>, Option<(usize, &str)>) = (None, None);
+    let mut waits = 0u8;
+    for m in all {
         if let Some(n) = tripwire::best_match(&m.tags, &w) {
-            if best.is_none_or(|(b, _)| n > b) {
-                best = Some((n, &m.title));
+            if guard.is_none_or(|(b, _)| n > b) {
+                guard = Some((n, &m.title));
+            }
+            match m.wait {
+                Some(i) => waits |= 1 << i,
+                None => {
+                    if risky.is_none_or(|(b, _)| n > b) {
+                        risky = Some((n, &m.title));
+                    }
+                }
             }
         }
     }
-    best.map(|(_, t)| t)
+    (risky.map(|(_, t)| t), guard.map(|(_, t)| t), waits)
 }
 
 
@@ -367,22 +377,23 @@ struct Row {
 
 /// Runs the fix rules and the tripwire matchers over each distinct command once, on worker threads, then weights the
 /// results by how often each command ran. Also returns the risky tripwire groups and flagged-run total of the report.
-fn replay(seen: &std::collections::BTreeMap<String, (u32, usize)>, ms: &[Matcher], all: &[Matcher], ws: &[String]) -> (Replay, Vec<Group>, u32) {
+fn replay(seen: &std::collections::BTreeMap<String, (u32, usize)>, all: &[Matcher]) -> (Replay, Vec<Group>, u32) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     // first-seen order, so the examples shown are the first commands met
     let mut cmds: Vec<(&str, u32, usize)> = seen.iter().map(|(c, (n, i))| (c.as_str(), *n, *i)).collect();
     cmds.sort_by_key(|c| c.2);
     let next = AtomicUsize::new(0);
     let rows: Vec<std::sync::Mutex<Option<Row>>> = cmds.iter().map(|_| std::sync::Mutex::new(None)).collect();
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 16);
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| loop {
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 let Some((cmd, _, _)) = cmds.get(i) else { break };
-                let risky = if wait_classes(ws, cmd) == 0 { tripwire_title(ms, cmd).map(str::to_string) } else { None };
+                let (risky_title, guard_title, waits) = tripwire_titles(all, cmd);
+                let risky = if waits == 0 { risky_title.map(str::to_string) } else { None };
                 let short = cmd.encode_utf16().count() <= REPLAY_MAX_LEN;
-                let guard = if short { tripwire_title(all, cmd).map(str::to_string) } else { None };
+                let guard = if short { guard_title.map(str::to_string) } else { None };
                 let rewrite = if short {
                     fix::rewrite(cmd, &|_| true).filter(|(new, _)| new != cmd).map(|(new, fired)| (new, fired.iter().map(|a| a.rule).collect()))
                 } else {
@@ -551,20 +562,20 @@ fn analyze(path: &Path, harness: Harness, commands_only: bool, ws: &[String]) ->
         }
     };
     f.read = true;
-    let Ok(bytes) = fs::read(path) else { return f };
-    let text = String::from_utf8_lossy(&bytes);
     if harness == Harness::Claude {
+        let Ok(bytes) = fs::read(path) else { return f };
+        let text = String::from_utf8_lossy(&bytes);
         f.cmds = raw_commands_in(&text);
         for c in &f.cmds.clone() {
             count_wait(&mut f, wait_classes(ws, c), c);
         }
+        if evs.is_some() {
+            let g = mine::gate_events(&text);
+            f.retried = gates::retried_forms(&g);
+            f.claimed_done = gates::run_gate(&g, None).len() as u32;
+        }
     }
     let Some(evs) = evs else { return f };
-    if harness == Harness::Claude {
-        let g = mine::gate_events(&text);
-        f.retried = gates::retried_forms(&g);
-        f.claimed_done = gates::run_gate(&g, None).len() as u32;
-    }
     // (was the last user message a correction, has the agent acted since)
     let mut last: Option<(bool, bool)> = None;
     let mut pending: HashMap<String, Pending> = HashMap::new();
@@ -636,12 +647,12 @@ fn analyze(path: &Path, harness: Harness, commands_only: bool, ws: &[String]) ->
     f
 }
 
-/// `analyze` over every job, on up to 8 threads; the results come back in job order.
+/// `analyze` over every job, on up to 16 threads; the results come back in job order.
 fn analyze_all(jobs: &[(PathBuf, Harness, bool)], ws: &[String]) -> Vec<FileStats> {
     use std::sync::{atomic::AtomicUsize, Mutex};
     let next = AtomicUsize::new(0);
     let slots: Vec<Mutex<Option<FileStats>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
-    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 16);
     std::thread::scope(|s| {
         for _ in 0..threads {
             s.spawn(|| loop {
@@ -657,7 +668,6 @@ fn analyze_all(jobs: &[(PathBuf, Harness, bool)], ws: &[String]) -> Vec<FileStat
 /// Scans the given transcript folders. `since` is the oldest modification time (unix seconds) a file may have.
 pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     let mut r = Report { days, ..Default::default() };
-    let ms = matchers();
     let all = all_matchers();
     let ws = wait_matchers();
     let mut seen: std::collections::BTreeMap<String, (u32, usize)> = Default::default();
@@ -733,7 +743,7 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     for (cwd, claude, codex) in &folders {
         r.folders.push((cwd.clone(), *claude, *codex));
     }
-    (r.replay, r.groups, r.flagged) = replay(&seen, &ms, &all, &ws);
+    (r.replay, r.groups, r.flagged) = replay(&seen, &all);
     r
 }
 
