@@ -141,7 +141,7 @@ Instinct also times your agent's shell commands by kind (`cargo test`, `gh run w
 
 ## Tripwires before risky commands
 
-Instinct can also speak up right before your agent acts. `instinct guard` runs as a pre-tool hook. When the agent is about to run a command that a saved lesson is about, the lesson reaches the agent as a warning. It never blocks the command, and it stays silent when nothing fits.
+Instinct can also speak up right before your agent acts. `instinct guard` runs as a pre-tool hook. When the agent is about to run a command that a saved lesson is about, the lesson reaches the agent as a warning. It never blocks the command. By default it also rewrites a few known-dangerous ones (`rm -rf $VAR/`, `git push --force`, wait loops) and says so in one line; `INSTINCT_FIX=0` turns that off. It stays silent when nothing fits.
 
 ```sh
 instinct bank --title 'pkill -f can kill your own shell' \
@@ -323,7 +323,7 @@ Every save, hit, miss, retraction and quarantine is written as a checksummed eve
 | `instinct default ID --project P --instruction … --source-ref …` | Attach a standing instruction from the bank's owner. `--clear` removes it. |
 | `instinct dream --q USUAL --changed CHANGED` | Show side by side which lessons the usual request and a changed one would get. Records nothing. |
 | `instinct prompt` | Hook mode: read a prompt and print at most one lesson. |
-| `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks. |
+| `instinct guard` | Tool hook mode: read a pre-tool payload and add a matching lesson as a warning. Never blocks; rewrites a few risky commands unless `INSTINCT_FIX=0`. |
 | `instinct mcp` | Run the MCP server over stdio. |
 | `instinct doctor` | Check your setup: the bank, when `prompt` and `guard` last ran, and which of Claude Code, Codex, Gemini CLI, Cursor, Windsurf and Warp are wired, with the next command for each gap. Reads only. It also flags another `instinct` on PATH that is older or newer than the one running (it reads their `--version`); `--online` adds one request to GitHub for the latest release. `--json`, `--online`, `--store PATH`. |
 | `instinct audit CLAUDE.md` | Grade a memory file: tokens it adds to every prompt, and what Instinct would add instead. `--share`, `--json`, `--k N`. |
