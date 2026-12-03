@@ -24,7 +24,7 @@ TAC # format!("event:{offset:016x}")
 TTT # end
 
 # Verify every immutable event in physical order. A skipped review could restore a withdrawn lesson.
-AAA # fn decode(records: &str) -> Result<String, String>
+AAA # pub(crate) fn decode(records: &str) -> Result<String, String>
 AAC # let mut events = String::with_capacity(records.len())
 AAC # let mut offset = 0u64
 AGA # for line in records.split_inclusive('\n')

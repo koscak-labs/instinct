@@ -250,17 +250,78 @@ fn attachment(path: &PathBuf, id: &str) -> Result<Option<Json>, String> {
     // hlx:44
 }
 // hlx:45
+/// Opt-in bounded attachment hint only. Reads no policy target, executes no observation and records nothing.
+// hlx:46
+pub(crate) fn recall_hint(path: &PathBuf, d: &Discovery) -> Option<String> {
+    // hlx:47
+    if std::env::var("INSTINCT_CHECK_HINTS").as_deref() != Ok("1") {
+        return None;
+    }
+    let p = sidecar(path);
+    let meta = std::fs::symlink_metadata(&p).ok()?;
+    if !meta.is_file() || meta.file_type().is_symlink() || meta.len() > 65536 {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    std::fs::File::open(&p)
+        .ok()?
+        .take(65537)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    if bytes.len() > 65536 {
+        return None;
+    }
+    let raw = std::str::from_utf8(&bytes).ok()?;
+    let events = super::super::helix_db::decode(raw).ok()?;
+    let mut found = None;
+    let mut count = 0;
+    for line in events.lines().filter(|s| !s.trim().is_empty()) {
+        count += 1;
+        if count > 128 {
+            return None;
+        }
+        let v = strict(line.as_bytes()).ok()?;
+        match text(&v, "schema") {
+            "instinct.check-revocation/v1" => validate_revocation(&v).ok()?,
+            "instinct.check-attachment/v1" => {}
+            _ => return None,
+        }
+        if text(&v, "lesson_id") == d.id {
+            found = Some(v)
+        }
+    }
+    let a = found?;
+    if text(&a, "schema") != "instinct.check-attachment/v1"
+        || text(&a, "bank_binding") != bank_binding(path).ok()?
+        || text(&a, "lesson_fingerprint") != fingerprint(d)
+    {
+        return None;
+    }
+    let policy = a.get("policy")?;
+    if hash(policy) != text(&a, "policy_sha256") {
+        return None;
+    }
+    valid_policy(json_out(policy).as_bytes(), d).ok()?;
+    let revision = a.get("revision")?.as_f64()?;
+    if !revision.is_finite() || revision < 1.0 || revision.fract() != 0.0 || revision > 2147483647.0
+    {
+        return None;
+    }
+    Some("Attached check available; not evaluated for this task. Use explicit authorized observation before check-verified feedback. Recall is not evidence that the check passed, and no action is authorized.".into())
+    // hlx:48
+}
+// hlx:49
 fn validate_revocation(v: &Json) -> Result<(), String> {
-    // hlx:46
+    // hlx:50
     let Json::Obj(fields) = v else {
         return Err("invalid revocation record".into());
     };
-    // hlx:47
+    // hlx:51
     let keys = ["schema", "bank_binding", "lesson_id", "revision"];
-    // hlx:48
+    // hlx:52
     let binding = text(v, "bank_binding");
     let revision = v.get("revision").and_then(Json::as_f64).unwrap_or(0.0);
-    // hlx:49
+    // hlx:53
     if fields.len() != keys.len()
         || fields.iter().any(|(k, _)| !keys.contains(&k.as_str()))
         || text(v, "lesson_id").is_empty()
@@ -275,35 +336,35 @@ fn validate_revocation(v: &Json) -> Result<(), String> {
     {
         return Err("invalid revocation record".into());
     }
-    // hlx:50
+    // hlx:54
     Ok(())
-    // hlx:51
+    // hlx:55
 }
-// hlx:52
+// hlx:56
 fn next_revision(previous: Option<&Json>) -> Result<u64, String> {
-    // hlx:53
+    // hlx:57
     let Some(previous) = previous else {
         return Ok(1);
     };
-    // hlx:54
+    // hlx:58
     let n = previous
         .get("revision")
         .and_then(Json::as_f64)
         .ok_or("attachment revision missing")?;
-    // hlx:55
+    // hlx:59
     if !n.is_finite() || n < 1.0 || n.fract() != 0.0 || n >= 2147483647.0 {
         return Err("attachment revision invalid or exhausted".into());
     }
-    // hlx:56
+    // hlx:60
     Ok(n as u64 + 1)
-    // hlx:57
+    // hlx:61
 }
-// hlx:58
+// hlx:62
 pub fn detach_cli(args: &[String]) -> Result<String, String> {
-    // hlx:59
+    // hlx:63
     let mut opts = std::collections::BTreeMap::new();
     let mut i = 0;
-    // hlx:60
+    // hlx:64
     while i < args.len() {
         let k = args[i].as_str();
         if !matches!(k, "--lesson" | "--store") || opts.contains_key(k) {
@@ -317,50 +378,50 @@ pub fn detach_cli(args: &[String]) -> Result<String, String> {
         opts.insert(k, v.as_str());
         i += 1;
     }
-    // hlx:61
+    // hlx:65
     let id = *opts.get("--lesson").ok_or("detach requires --lesson")?;
     let path = PathBuf::from(
         opts.get("--store")
             .ok_or("detach requires explicit --store")?,
     );
-    // hlx:62
+    // hlx:66
     let _bank = journal::identity_lock(&path)?;
     let _ = lesson(&path, id)?;
-    // hlx:63
+    // hlx:67
     let Some(previous) = attachment(&path, id)? else {
         return Ok(format!("no check attached to {id}"));
     };
-    // hlx:64
+    // hlx:68
     let binding = bank_binding(&path)?;
     if text(&previous, "bank_binding") != binding {
         return Err(binding_refusal(&path, id));
     }
-    // hlx:65
+    // hlx:69
     if text(&previous, "schema") == "instinct.check-revocation/v1" {
         return Ok(format!("check already detached from {id}"));
     }
-    // hlx:66
+    // hlx:70
     let revision = next_revision(Some(&previous))?;
-    // hlx:67
+    // hlx:71
     let event = object(vec![
         ("schema", s("instinct.check-revocation/v1")),
         ("bank_binding", s(binding)),
         ("lesson_id", s(id)),
         ("revision", Json::Num(revision as f64)),
     ]);
-    // hlx:68
+    // hlx:72
     let p = sidecar(&path);
     let _side = journal::identity_lock(&p)?;
     append(&p, &json_out(&event))?;
     Ok(format!("check detached from {id}"))
-    // hlx:69
+    // hlx:73
 }
-// hlx:70
+// hlx:74
 pub fn attach_cli(args: &[String]) -> Result<String, String> {
-    // hlx:71
+    // hlx:75
     let mut opts = std::collections::BTreeMap::new();
     let mut i = 0;
-    // hlx:72
+    // hlx:76
     while i < args.len() {
         let k = args[i].as_str();
         if !matches!(k, "--lesson" | "--store" | "--input") || opts.contains_key(k) {
@@ -374,14 +435,14 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
         opts.insert(k, v.as_str());
         i += 1;
     }
-    // hlx:73
+    // hlx:77
     let id = *opts.get("--lesson").ok_or("attach requires --lesson")?;
     let path = PathBuf::from(
         opts.get("--store")
             .ok_or("attach requires explicit --store")?,
     );
     let input = *opts.get("--input").ok_or("attach requires --input")?;
-    // hlx:74
+    // hlx:78
     let mut raw = Vec::new();
     if input == "-" {
         std::io::stdin()
@@ -396,16 +457,16 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
             .read_to_end(&mut raw)
             .map_err(|_| "cannot read attachment input")?;
     }
-    // hlx:75
+    // hlx:79
     let _bank = journal::identity_lock(&path)?;
     let d = lesson(&path, id)?;
     let policy = valid_policy(&raw, &d)?;
-    // hlx:76
+    // hlx:80
     let fp = fingerprint(&d);
     let ph = hash(&policy);
     let binding = bank_binding(&path)?;
     let previous = attachment(&path, id)?;
-    // hlx:77
+    // hlx:81
     if previous.as_ref().is_some_and(|a| {
         text(a, "schema") == "instinct.check-attachment/v1"
             && text(a, "bank_binding") == binding
@@ -414,9 +475,9 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
     }) {
         return Ok(format!("check already attached to {id}"));
     }
-    // hlx:78
+    // hlx:82
     let revision = next_revision(previous.as_ref())?;
-    // hlx:79
+    // hlx:83
     let event = object(vec![
         ("schema", s("instinct.check-attachment/v1")),
         ("bank_binding", s(binding)),
@@ -426,33 +487,33 @@ pub fn attach_cli(args: &[String]) -> Result<String, String> {
         ("revision", Json::Num(revision as f64)),
         ("policy", policy),
     ]);
-    // hlx:80
+    // hlx:84
     let p = sidecar(&path);
     let _side = journal::identity_lock(&p)?;
     append(&p, &json_out(&event))?;
     Ok(format!("check attached to {id}"))
-    // hlx:81
-}
-// hlx:82
-#[cfg(test)]
-// hlx:83
-mod lifecycle_tests {
-    // hlx:84
-    use super::*;
     // hlx:85
+}
+// hlx:86
+#[cfg(test)]
+// hlx:87
+mod lifecycle_tests {
+    // hlx:88
+    use super::*;
+    // hlx:89
     #[test]
-    // hlx:86
+    // hlx:90
     fn revocation_shape_rejects_malformed_and_unknown_fields() {
-        // hlx:87
+        // hlx:91
         let good = object(vec![
             ("schema", s("instinct.check-revocation/v1")),
             ("bank_binding", s("a".repeat(64))),
             ("lesson_id", s("in-test")),
             ("revision", Json::Num(2.0)),
         ]);
-        // hlx:88
+        // hlx:92
         assert!(validate_revocation(&good).is_ok());
-        // hlx:89
+        // hlx:93
         for (key, bad) in [
             ("revision", Json::Num(0.0)),
             ("revision", Json::Num(1.5)),
@@ -466,17 +527,17 @@ mod lifecycle_tests {
             }
             assert!(validate_revocation(&v).is_err());
         }
-        // hlx:90
+        // hlx:94
         let mut extra = good.clone();
         if let Json::Obj(fields) = &mut extra {
             fields.push(("ignored".into(), Json::Bool(true)));
         }
         assert!(validate_revocation(&extra).is_err());
-        // hlx:91
+        // hlx:95
     }
-    // hlx:92
+    // hlx:96
     #[test]
-    // hlx:93
+    // hlx:97
     fn revision_limits_never_wrap_or_round() {
         assert_eq!(next_revision(None).unwrap(), 1);
         for n in [0.0, -1.0, 1.5, 2147483647.0, f64::INFINITY] {
@@ -487,9 +548,9 @@ mod lifecycle_tests {
             2147483647
         );
     }
-    // hlx:94
+    // hlx:98
 }
-// hlx:95
+// hlx:99
 fn verification_digest(v: &Json) -> String {
     if let Json::Obj(o) = v {
         hash(&canonical(&Json::Obj(
@@ -502,11 +563,11 @@ fn verification_digest(v: &Json) -> String {
         String::new()
     }
 }
-// hlx:96
+// hlx:100
 pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
-    // hlx:97
+    // hlx:101
     let Json::Obj(o) = v else { return None };
-    // hlx:98
+    // hlx:102
     let keys = [
         "schema",
         "adapter",
@@ -523,11 +584,11 @@ pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
         "trusted_quiescent_staging",
         "receipt_sha256",
     ];
-    // hlx:99
+    // hlx:103
     if o.len() != keys.len() || o.iter().any(|(k, _)| !keys.contains(&k.as_str())) {
         return None;
     }
-    // hlx:100
+    // hlx:104
     if text(v, "schema") != "instinct.check-verification/v1"
         || text(v, "adapter") != "artifact-inventory/v1"
         || text(v, "lesson_id") != id
@@ -539,7 +600,7 @@ pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
     {
         return None;
     }
-    // hlx:101
+    // hlx:105
     for k in [
         "lesson_fingerprint",
         "policy_sha256",
@@ -556,22 +617,22 @@ pub(crate) fn metadata(v: &Json, id: &str, key: &str) -> Option<String> {
             return None;
         }
     }
-    // hlx:102
+    // hlx:106
     let r = v.get("check_revision")?.as_f64()?;
     if !r.is_finite() || r < 1.0 || r.fract() != 0.0 || r > 2147483647.0 {
         return None;
     }
-    // hlx:103
+    // hlx:107
     if !matches!(v.get("scope"), Some(Json::Obj(_)))
         || text(v, "receipt_sha256") != verification_digest(v)
     {
         return None;
     }
-    // hlx:104
+    // hlx:108
     Some(text(v, "lesson_fingerprint").to_owned())
-    // hlx:105
+    // hlx:109
 }
-// hlx:106
+// hlx:110
 pub(crate) fn hit(
     path: &PathBuf,
     id: &str,
@@ -580,54 +641,54 @@ pub(crate) fn hit(
     root: &str,
     trusted: bool,
 ) -> Result<String, String> {
-    // hlx:107
+    // hlx:111
     if cfg!(not(unix)) {
         return Err(
             "check-verified hits are not supported on this platform; nothing recorded".into(),
         );
     }
-    // hlx:108
+    // hlx:112
     if !trusted || root.is_empty() || key.trim().is_empty() {
         return Err(
             "checked hit requires root, trusted-staging and nonempty outcome-id; nothing recorded"
                 .into(),
         );
     }
-    // hlx:109
+    // hlx:113
     let key = key.trim();
     let _lock = journal::identity_lock(path)?;
     let d = lesson(path, id)?;
-    // hlx:110
+    // hlx:114
     eligibility::scope_check(&d.meta, &eligibility::env_scope(), now_secs())
         .map_err(|r| format!("check scope refused: {r}"))?;
-    // hlx:111
+    // hlx:115
     let a = attachment(path, id)?.ok_or("lesson has no attached check; nothing recorded")?;
-    // hlx:112
+    // hlx:116
     if text(&a, "bank_binding") != bank_binding(path)? {
         return Err(binding_refusal(path, id));
     }
-    // hlx:113
+    // hlx:117
     if text(&a, "schema") == "instinct.check-revocation/v1" {
         return Err("check attachment was revoked; explicitly reattach before verification; nothing recorded".into());
     }
-    // hlx:114
+    // hlx:118
     let fp = fingerprint(&d);
     if text(&a, "lesson_fingerprint") != fp {
         return Err("lesson changed since check attachment; reattach before verification".into());
     }
-    // hlx:115
+    // hlx:119
     if let Some(prior) = d.outcomes.get(key) {
         if *prior != Some(true) {
             return Err("outcome already has a conflicting verdict; nothing recorded".into());
         }
         return Ok(format!("outcome already recorded for {id}"));
     }
-    // hlx:116
+    // hlx:120
     let policy = a.get("policy").ok_or("attachment policy missing")?;
     if hash(policy) != text(&a, "policy_sha256") {
         return Err("attachment fingerprint mismatch".into());
     }
-    // hlx:117
+    // hlx:121
     let mut p = policy.clone();
     if let Json::Obj(o) = &mut p {
         o.retain(|(k, _)| k != "assumptions");
@@ -636,7 +697,7 @@ pub(crate) fn hit(
             object(vec![("trusted_quiescent_staging", Json::Bool(true))]),
         ));
     }
-    // hlx:118
+    // hlx:122
     let (out, error) = observe::observe(root, json_out(&p).as_bytes());
     if error {
         return Err(format!(
@@ -644,12 +705,12 @@ pub(crate) fn hit(
             text(&parse_json(&out)?, "reason")
         ));
     }
-    // hlx:119
+    // hlx:123
     let obs = parse_json(&out)?;
     let Some(Json::Arr(checks)) = obs.get("checks") else {
         return Err("check produced no predicates; nothing recorded".into());
     };
-    // hlx:120
+    // hlx:124
     if text(&obs, "validity") != "observed_snapshot"
         || checks.is_empty()
         || checks
@@ -658,7 +719,7 @@ pub(crate) fn hit(
     {
         return Err("observed check did not pass; nothing recorded".into());
     }
-    // hlx:121
+    // hlx:125
     let mut proof = object(vec![
         ("schema", s("instinct.check-verification/v1")),
         ("adapter", s("artifact-inventory/v1")),
@@ -682,12 +743,12 @@ pub(crate) fn hit(
         ("evidence_origin", s("adapter_observed")),
         ("trusted_quiescent_staging", Json::Bool(true)),
     ]);
-    // hlx:122
+    // hlx:126
     let proof_hash = verification_digest(&proof);
     if let Json::Obj(o) = &mut proof {
         o.push(("receipt_sha256".into(), s(proof_hash)));
     }
-    // hlx:123
+    // hlx:127
     let event = object(vec![
         ("kind", s("hit")),
         ("id", s(id)),
@@ -696,12 +757,12 @@ pub(crate) fn hit(
         ("outcome_id", s(key)),
         ("check_verification", proof),
     ]);
-    // hlx:124
+    // hlx:128
     append(path, &json_out(&event))?;
     Ok(format!("check-verified hit recorded for {id}"))
-    // hlx:125
+    // hlx:129
 }
-// hlx:126
+// hlx:130
 pub(crate) fn provenance(event: &Json, d: &Discovery) -> (u8, String) {
     match event.get("check_verification") {
         None => (0, String::new()),
@@ -711,14 +772,14 @@ pub(crate) fn provenance(event: &Json, d: &Discovery) -> (u8, String) {
         },
     }
 }
-// hlx:127
+// hlx:131
 pub(crate) fn annotate_eval(
     path: &PathBuf,
     mut output: String,
     json_mode: bool,
     since: Option<u64>,
 ) -> Result<String, String> {
-    // hlx:128
+    // hlx:132
     let raw = journal::read(path)?;
     let marker = raw
         .lines()
@@ -727,12 +788,12 @@ pub(crate) fn annotate_eval(
     if !marker {
         return Ok(output);
     }
-    // hlx:129
+    // hlx:133
     let mut total = 0u64;
     let mut verified = 0u64;
     let mut downgraded = 0u64;
     let mut invalid = 0u64;
-    // hlx:130
+    // hlx:134
     for line in raw.lines().filter(|l| !l.trim().is_empty()) {
         let v = parse_json(line)?;
         if let Some(meta) = v.get("check_verification") {
@@ -744,7 +805,7 @@ pub(crate) fn annotate_eval(
             }
         }
     }
-    // hlx:131
+    // hlx:135
     super::super::fold_bank_verified(path, |_, ts, hit, state| {
         if hit && since.is_none_or(|f| ts >= f) {
             total += 1;
@@ -755,7 +816,7 @@ pub(crate) fn annotate_eval(
             }
         }
     })?;
-    // hlx:132
+    // hlx:136
     let summary = object(vec![
         ("schema", s("instinct.verified-feedback-summary/v1")),
         ("claimed_hits", Json::Num((total - verified) as f64)),
@@ -763,7 +824,7 @@ pub(crate) fn annotate_eval(
         ("downgraded_hits", Json::Num(downgraded as f64)),
         ("invalid_records", Json::Num(invalid as f64)),
     ]);
-    // hlx:133
+    // hlx:137
     if json_mode {
         let mut v = parse_json(&output)?;
         if let Json::Obj(o) = &mut v {
@@ -774,5 +835,5 @@ pub(crate) fn annotate_eval(
         output.push_str(&format!("\n\nVerification: {verified} check-verified hits, {} claimed hits; {downgraded} downgraded, {invalid} invalid records.\nA check verifies its predicate under stated assumptions, not causation or authorization.",total-verified));
     }
     Ok(output)
-    // hlx:134
+    // hlx:138
 }
