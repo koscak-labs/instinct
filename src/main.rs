@@ -2520,7 +2520,8 @@ fn json_out(v: &Json) -> String {
 // ---------------------------------------------------------------- MCP (JSON-RPC 2.0 over newline-delimited stdio)
 
 fn tool_schema() -> &'static str {
-    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Supply applicability explicitly: omitted dimensions stay unspecified, not global.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+    r#"[{"name":"instinct_bank","description":"Call after a fix is verified (a command ran, a test passed, the error is gone) to save it as a lesson. Write `when` in the words a future question will use. Saved as an unverified candidate; evidence text does not make it verified. Set project for a project rule. Omit applicability_harness, applicability_version, applicability_machine and persona unless the rule actually depends on that exact dimension. Values like any or all are literal scope names, not wildcards.","inputSchema":{"type":"object","properties":{"title":{"type":"string"},"when":{"type":"string","description":"the situation/trigger where this applies"},"found":{"type":"string","description":"what was discovered (the fact/fix/lever)"},"how":{"type":"string","description":"the method that found it (probe, measurement, question asked)"},"evidence":{"type":"string","description":"the measured numbers or verification"},"reconsider":{"type":"string","description":"observed or explicitly stated change that would make this method unsuitable"},"tags":{"type":"string"},"project":{"type":"string","description":"exact project applicability; falls back only to explicit INSTINCT_PROJECT"},"persona":{"type":"string","description":"exact persona applicability; falls back only to explicit INSTINCT_PERSONA"},"applicability_harness":{"type":"string","description":"harness this lesson applies to, not the caller or receipt origin"},"applicability_version":{"type":"string","description":"exact applicable harness version, if known"},"applicability_machine":{"type":"string","description":"Restrict this lesson to a named machine only when its setup matters. Omit for portable methods."}},"required":["title","when","found","how","evidence"]}},
+{"name":"instinct_default","description":"After banking a lesson, record the user's explicit continuing instruction for its project. Supply their exact instruction and its source reference. Use clear=true to withdraw it. One-time approvals are not continuing instructions.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"instruction":{"type":"string"},"source_ref":{"type":"string"},"clear":{"type":"boolean"}},"required":["id","project"]}},
 {"name":"instinct_recall","description":"Call before starting a task that failed or was corrected before, with the task, requested format and any exceptions in q. Select the returned methods that apply to this request. Use none if none apply. Apply selected methods marked proven in use. Check the evidence for other selections. Pass project, persona and harness when known; unspecified context does not match explicitly scoped lessons.","inputSchema":{"type":"object","properties":{"q":{"type":"string"},"k":{"type":"integer"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string","description":"Exact local alias for matching machine-specific lessons."},"session":{"type":"string"}},"required":["q"]}},
 {"name":"instinct_guide","description":"List decision workflows or run one on the current task. Use example for an isolated walkthrough. Read-only. Rehearse and transfer take changed, retry takes correction, verify and debrief take expected and optionally observed. Debrief can include method and exception; transfer can include test and prediction.","inputSchema":{"type":"object","properties":{"mode":{"type":"string","enum":["list","run","prepare","investigate","review","start","options","challenge","explain","rehearse","transfer","verify","retry","handoff","debrief"]},"example":{"type":"string"},"steps":{"type":"string","description":"Comma-separated workflow names for run, in order."},"q":{"type":"string"},"changed":{"type":"string"},"expected":{"type":"string"},"observed":{"type":"string"},"correction":{"type":"string"},"method":{"type":"string"},"test":{"type":"string"},"prediction":{"type":"string"},"exception":{"type":"string"},"project":{"type":"string"},"persona":{"type":"string"},"harness":{"type":"string"},"harness_version":{"type":"string"},"machine":{"type":"string"}},"additionalProperties":false},"annotations":{"readOnlyHint":true,"destructiveHint":false,"openWorldHint":false}},
 {"name":"instinct_feedback","description":"Call after acting on a recalled lesson to record one outcome: paid_off true (hit) or false (miss), with a short note. Hits promote a lesson to proven in use.","inputSchema":{"type":"object","properties":{"id":{"type":"string"},"paid_off":{"type":"boolean"},"note":{"type":"string"},"outcome_id":{"type":"string","description":"Reuse the same key when retrying feedback for one observed outcome."},"check":{"type":"boolean","description":"Run the attached read-only check before recording a hit; requires a server root grant."},"trusted_staging":{"type":"boolean","description":"Explicitly acknowledge the granted tree is trusted and quiescent for this observation."}},"required":["id","paid_off"]}},
@@ -2702,6 +2703,20 @@ fn mcp_call(
                     .map(|v| v.as_str().unwrap_or("").to_owned()),
             },
         ),
+        "instinct_default" => {
+            let mut kv = vec![("project".into(), s("project"))];
+            for (key, option) in [("instruction", "instruction"), ("source_ref", "source-ref")] {
+                if let Some(value) = args.and_then(|a| a.get(key)) {
+                    kv.push((option.into(), value.as_str().ok_or("expected text in default instruction and source_ref")?.into()));
+                }
+            }
+            match args.and_then(|a| a.get("clear")) {
+                Some(Json::Bool(true)) => kv.push(("clear".into(), String::new())),
+                None | Some(Json::Bool(false)) => {}
+                _ => return Err("clear requires a boolean".into()),
+            }
+            rehearsal::set_default(path, &Args { pos: vec![s("id")], kv }, &request_scope())
+        }
         "instinct_guide" => {
             let empty = Json::Obj(vec![]);
             guide::run(|| Ok(path.clone()), args.unwrap_or(&empty), &request_scope()).map(|v| json_out(&v))
@@ -2772,7 +2787,7 @@ fn mcp_call(
 }
 
 /// Tools that change the bank. `instinct serve` refuses them (and hides them) unless started with --allow-write.
-const WRITE_TOOLS: [&str; 2] = ["instinct_bank", "instinct_feedback"];
+const WRITE_TOOLS: [&str; 3] = ["instinct_bank", "instinct_feedback", "instinct_default"];
 
 /// One JSON-RPC line in, at most one reply line out. The stdio loop and `instinct serve` both call this, so the
 /// tools are identical on both transports. `allow_write` is always true on stdio. The second value is the recall
@@ -3175,7 +3190,7 @@ fn run(argv: &[String]) -> Result<(), String> {
                 applicability_machine: a.opt("applicability-machine").map(str::to_owned),
             },
         )?,
-        "default" => rehearsal::set_default(&path, &a)?,
+        "default" => rehearsal::set_default(&path, &a, &eligibility::env_scope())?,
         "dream" => rehearsal::dream(
             &path,
             &a.text("q", &mut stdin_used)?,

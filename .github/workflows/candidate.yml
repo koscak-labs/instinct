@@ -38,6 +38,10 @@ jobs:
           rustc --edition 2021 --target wasm32-unknown-unknown --crate-type cdylib -O bench/capability/wasm_check.rs -o "$RUNNER_TEMP/check-kernel.wasm"
           rustc --edition 2021 bench/capability/wasm_parity.rs -o "$RUNNER_TEMP/check-parity"
           "$RUNNER_TEMP/check-parity" "$RUNNER_TEMP/check-kernel.wasm" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct" bench/capability/cases.json
+      - name: Compare exact fractions against an independent BigInt oracle
+        run: |
+          rustc --edition 2021 bench/capability/rational_oracle.rs -o "$RUNNER_TEMP/rational-oracle"
+          "$RUNNER_TEMP/rational-oracle" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
       - name: Check that the release respects changed briefs
         run: |
           cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"

@@ -5,7 +5,8 @@ import { appendFileSync } from 'node:fs';
 import { PyFloat, dumps, parse } from '../../lib/pyjson.mjs';
 
 const [native, bank, trace, ...extra] = process.argv.slice(2);
-if (trace === undefined || extra.length) {
+const traceDefaults = extra.length === 1 && extra[0] === '--trace-defaults';
+if (trace === undefined || (extra.length && !traceDefaults)) {
   console.error('usage: bridge.mjs NATIVE BANK TRACE');
   process.exit(1);
 }
@@ -71,7 +72,11 @@ lines(service.stdout, (line) => {
     for (const block of reply.split(/\n\n(?=\[)/)) {
       const how = field('HOW', block);
       const when = field('WHEN', block);
-      if (how !== undefined && when !== undefined) proposed.push({ when, method: how });
+      if (how !== undefined && when !== undefined) {
+        const method = { when, method: how };
+        if (traceDefaults) method.standing = block.match(/^  STANDING INSTRUCTION \(.*?\): (.+)$/m)?.[1] ?? null;
+        proposed.push(method);
+      }
     }
     append({ event: 'recall_returned', methods: proposed, error: get(result, 'isError', false) });
   } else if (typeof name === 'string' && name.startsWith('instinct_')) {
