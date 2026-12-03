@@ -74,6 +74,15 @@ impl Bank {
             _ => "instinct starter --apply".to_string(),
         }
     }
+    /// The arguments of `instinct` that add the starter tripwires to this bank (same as `starter_cmd`).
+    fn starter_args(&self) -> Vec<String> {
+        let mut a = vec!["starter".to_string(), "--apply".to_string()];
+        if let (Some(p), true) = (&self.path, self.explicit) {
+            a.push("--store".into());
+            a.push(p.display().to_string());
+        }
+        a
+    }
     /// An existing, readable bank that holds none of the starter tripwires: the guard stays silent on it.
     fn has_no_starter(&self) -> bool {
         self.exists && self.starter_held == Some(0) && self.starter_new.is_some_and(|n| n > 0)
@@ -236,7 +245,14 @@ fn claude_code(home: &Path, cwd: Option<&Path>) -> Harness {
             }
             i
         };
-        let plugin = |key: &'static str| from_json(&settings, "plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
+        // `claude plugin install --scope local|project` records the plugin in the project's settings, not the user's.
+        let plugin = |key: &'static str| {
+            let mut i = from_json(&settings, "plugin", "plugin", "plugin", &|j| plugin_enabled(j, key));
+            if i.state == State::Off && project.iter().any(|j| plugin_enabled(j, key)) {
+                i = item("plugin", "plugin", State::On, "project plugin");
+            }
+            i
+        };
         items.push(first_on(
             "tripwires",
             "tripwires (instinct guard)",
@@ -576,14 +592,8 @@ fn first_on_path(exe: Option<&Path>) -> PathBin {
 
 const CONNECT: &str = "https://github.com/koscak-labs/instinct/blob/main/docs/connect.md";
 
-fn next_steps(
-    bank: &Bank,
-    pb: &PathBin,
-    exe: Option<&Path>,
-    hs: &[Harness],
-    prompt: &Activity,
-    guard: &Activity,
-) -> Vec<String> {
+/// The steps about which `instinct` runs. `doctor --fix` only prints these: the other binary is not Instinct's own file.
+fn path_steps(pb: &PathBin, exe: Option<&Path>) -> Vec<String> {
     let mut v = version_notes(pb);
     match (&pb.found, pb.same) {
         (None, _) => {
@@ -593,6 +603,52 @@ fn next_steps(
         (Some(p), false) => v.push(format!("check the version your hooks run: {} --version, and update it if it is older", p.display())),
         _ => {}
     }
+    v
+}
+
+/// One safe repair `doctor --fix` runs: a subcommand of this same binary that only writes Instinct's own bank or hooks.
+struct Fix {
+    what: &'static str,
+    args: Vec<String>,
+}
+
+/// What `doctor --fix` would run for this state. Nothing here removes or replaces a file Instinct did not write.
+fn plan_fixes(bank: &Bank, hs: &[Harness]) -> Vec<Fix> {
+    let mut v = Vec::new();
+    let tripwire_on = hs.iter().any(|h| h.items.iter().any(|i| i.id == "tripwires" && i.state == State::On));
+    if bank.has_no_starter() || (bank.path.is_some() && !bank.exists && !bank.error && !tripwire_on) {
+        v.push(Fix { what: "add the starter tripwires to the bank", args: bank.starter_args() });
+    }
+    let state = |h: &Harness, id: &str| h.items.iter().find(|i| i.id == id).map(|i| i.state);
+    for h in hs.iter().filter(|h| h.found) {
+        if h.items.iter().any(|i| i.state == State::Unreadable) {
+            continue; // a config file we cannot read is left for a human
+        }
+        match h.id {
+            "claude_code" if state(h, "tripwires") != Some(State::On) || state(h, "autorecall") != Some(State::On) => {
+                v.push(Fix { what: "connect Claude Code (plugins at project scope)", args: vec!["connect".into(), "claude".into()] });
+            }
+            "codex" if state(h, "tripwires") != Some(State::On) => {
+                v.push(Fix { what: "write the Codex hooks and trust them", args: vec!["connect".into(), "codex".into(), "--trust".into()] });
+            }
+            "codex" if state(h, "trust") == Some(State::Off) => {
+                v.push(Fix { what: "trust the Instinct hooks in Codex", args: vec!["codex-trust".into()] });
+            }
+            _ => {}
+        }
+    }
+    v
+}
+
+fn next_steps(
+    bank: &Bank,
+    pb: &PathBin,
+    exe: Option<&Path>,
+    hs: &[Harness],
+    prompt: &Activity,
+    guard: &Activity,
+) -> Vec<String> {
+    let mut v = path_steps(pb, exe);
     let any = hs.iter().any(|h| h.found);
     if !any {
         v.push("npx skills add koscak-labs/instinct --skill instinct".into());
@@ -843,23 +899,27 @@ fn render_text(
     o
 }
 
+const USAGE: &str = "usage: instinct doctor [--json] [--online] [--store PATH] [--fix]";
+
 pub fn run(argv: &[String]) -> Result<(), String> {
     if argv.iter().any(|a| a == "--waits") {
         return super::waits::run(argv);
     }
     let mut json = false;
     let mut online = false;
+    let mut fix = false;
     let mut store: Option<PathBuf> = None;
     let mut i = 0;
     while i < argv.len() {
         match argv[i].as_str() {
             "--json" => json = true,
             "--online" => online = true,
+            "--fix" => fix = true,
             "--store" => {
                 i += 1;
-                store = Some(PathBuf::from(argv.get(i).ok_or("usage: instinct doctor [--json] [--online] [--store PATH]")?));
+                store = Some(PathBuf::from(argv.get(i).ok_or(USAGE)?));
             }
-            _ => return Err("usage: instinct doctor [--json] [--online] [--store PATH]".into()),
+            _ => return Err(USAGE.into()),
         }
         i += 1;
     }
@@ -879,16 +939,54 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         None => default_store().ok(),
     };
     let explicit = explicit_flag || std::env::var_os("INSTINCT_STORE").is_some_and(|v| !v.is_empty());
-    let bank = inspect_bank(store_path.as_deref(), explicit);
-    let (prompt, guard) = match &store_path {
-        Some(p) => activity(p),
-        None => (Activity { last: None }, Activity { last: None }),
-    };
     let cwd = std::env::current_dir().ok();
-    let hs = match &home {
-        Some(h) => vec![claude_code(h, cwd.as_deref()), codex(h), gemini(h), cursor(h), windsurf(h), warp(h)],
-        None => Vec::new(),
+    let gather = || {
+        let bank = inspect_bank(store_path.as_deref(), explicit);
+        let (prompt, guard) = match &store_path {
+            Some(p) => activity(p),
+            None => (Activity { last: None }, Activity { last: None }),
+        };
+        let hs = match &home {
+            Some(h) => vec![claude_code(h, cwd.as_deref()), codex(h), gemini(h), cursor(h), windsurf(h), warp(h)],
+            None => Vec::new(),
+        };
+        (bank, prompt, guard, hs)
     };
+    let (mut bank, mut prompt, mut guard, mut hs) = gather();
+    let mut failed = 0;
+    if fix {
+        let say = |l: String| if json { eprintln!("{l}") } else { println!("{l}") };
+        let plan = plan_fixes(&bank, &hs);
+        if plan.is_empty() {
+            say("fix: nothing to fix: no repair that only touches Instinct's own files or hooks is needed".into());
+        }
+        for f in &plan {
+            let exe = exe.clone().ok_or("cannot find the instinct binary to run the fixes")?;
+            say(format!("fix: {} ($ instinct {})", f.what, f.args.join(" ")));
+            match std::process::Command::new(&exe).args(&f.args).stdin(std::process::Stdio::null()).output() {
+                Ok(o) => {
+                    for l in String::from_utf8_lossy(&o.stdout).lines().chain(String::from_utf8_lossy(&o.stderr).lines()).filter(|l| !l.trim().is_empty()).take(8) {
+                        say(format!("    {l}"));
+                    }
+                    if o.status.success() {
+                        say("    done".into());
+                    } else {
+                        failed += 1;
+                        say(format!("    failed (exit {})", o.status.code().unwrap_or(-1)));
+                    }
+                }
+                Err(e) => {
+                    failed += 1;
+                    say(format!("    could not run: {e}"));
+                }
+            }
+        }
+        for l in path_steps(&pb, exe.as_deref()) {
+            say(format!("left for you (another binary is not Instinct's to change): {l}"));
+        }
+        (bank, prompt, guard, hs) = gather();
+        say(String::new());
+    }
     // The project bank above the working folder, if any: read-only like everything else here.
     let team = store_path.as_deref().and_then(super::team::find).map(|t| {
         let n = super::team::load(&t).ok().map(|v| v.len());
@@ -904,6 +1002,9 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         println!("{out}");
     } else {
         print!("{out}");
+    }
+    if failed > 0 {
+        return Err(format!("{failed} fix{} failed (see above)", if failed == 1 { "" } else { "es" }));
     }
     Ok(())
 }
