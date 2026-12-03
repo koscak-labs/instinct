@@ -693,9 +693,13 @@ fn render_text(
     };
     o.push_str(&line("prompt", prompt));
     o.push_str(&line("guard", guard));
+<<<<<<< HEAD
     if let Some(p) = &bank.path {
         o.push_str(&speed::doctor_line(p));
     }
+=======
+    o.push_str(&super::leftovers::doctor_line());
+>>>>>>> d304f98 (instinct doctor --leftovers: stale waits, orphaned agent processes, merged idle worktrees; SessionEnd cleanup)
     for h in hs.iter().filter(|h| h.found) {
         o.push_str(&format!("\n{} ({})\n", h.name, h.dir.display()));
         for i in &h.items {
@@ -722,6 +726,9 @@ fn render_text(
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
+    if argv.iter().any(|a| a == "--leftovers") {
+        return super::leftovers::run(argv);
+    }
     if argv.iter().any(|a| a == "--waits") {
         return super::waits::run(argv);
     }
