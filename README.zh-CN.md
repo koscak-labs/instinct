@@ -1,5 +1,13 @@
 > 如果你是正在安装它的 AI agent，请按 [AGENTS.md](AGENTS.md) 操作：运行其中的安装和连接命令。连接 hooks 也是安装 Instinct 的一部分。
 
+# Instinct
+
+有了 Instinct，聊天结束了，解决办法还在。比如，你找到了能离线运行项目测试的命令，你或编程助手都可以把它存在自己的电脑上。下次测试再出同样的问题，就算换了另一个已接入 Instinct 的助手，也能查到上次管用的命令。
+
+- **先看效果：** [Claude 记下规则，全新的 Codex 会话照着它打印了四张正确的胸牌。](bench/relay/README.md) 不用安装。
+- **自己试试：** [保存一个解决办法，再把它找回来。](#30-秒上手)
+- **已经装好了？** 运行 `instinct doctor`，看看哪些工具已经连上，还有哪些设置没做。
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
@@ -17,11 +25,7 @@
 
 [English](README.md) | **简体中文** | [日本語](README.ja.md)
 
-# Instinct
-
-**在你的 agent 对一个空变量执行 `rm -rf`、或执行 `git push --force` 之前先提醒它，并且只交给它当下用得上的那一条经验，而不是整个 CLAUDE.md。一份记下哪些做法有效的本地记忆，你用的每个 agent 都能共用。**
-
-Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
+适用于 Claude Code、Codex、Cursor、Copilot、Gemini CLI，以及其他支持 MCP 的编程助手。
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 40 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -49,9 +53,9 @@ claude plugin install instinct@koscak-labs
 
 ⭐ 如果你希望 agent 别再重复你已经纠正过的错误，欢迎点个 Star。
 
-周一你纠正了 agent 的一个错误。周二新开的会话又犯了同样的错，而你用的另一个 agent 根本不知道这回事。每次重犯都在消耗 token 和时间，还要再回头问你一遍。
+### 存下来的经验怎么用？
 
-Instinct 让你所有的 agent 共用一份记忆。agent 找到一个有效的方法，或者你纠正了它，它就把这个修正存成一条简短的经验条目，写进你机器上的一个文件。之后任何读这个文件的 agent，在下一次决策前都会拿到最贴合的那一条，没有合适的就什么也不给。遇到某条经验所针对的命令时，Claude Code 和 Codex 会先收到一条警告。总被标记为错误的经验条目不会再被召回。
+没有合适的经验时，Instinct 不会给出建议。你和编程助手都可以记录一条建议有没有帮上忙。多次不合用的经验就不再推荐了。在 Claude Code 里，插件还可以在执行有风险的命令前发出提醒。
 
 它通过 skill、MCP server、hooks 或 `AGENTS.md` 里的几行文字，接入 Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI、OpenCode 以及另外 70 多个 agent。它离线运行，不需要 API key，引擎本身没有任何第三方依赖。
 

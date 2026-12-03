@@ -37,6 +37,8 @@ Portable lessons can be proposed in the [community instincts PR](https://github.
 
 ## Check your change
 
+When behavior changes, reread the first paragraph under `# Instinct` in `README.md` and `CRATE.md` (the crates.io page). Keep the English paragraphs identical. Someone new should be able to say what Instinct does, how it works, and when they would use it, in their own words. Use an example that works in the version being released. Keep command names, architecture, and benchmarks below the introduction. If the promise changes, update the Japanese and Simplified Chinese introductions and the short package description in `Cargo.toml` too. GitHub reflects the merged README; crates.io shows the README and description packaged with each published version.
+
 ```sh
 cargo test --offline --locked
 cargo build --offline --locked --bin instinct --target-dir target
