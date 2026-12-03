@@ -89,7 +89,7 @@ fn is_ours(command: &str) -> bool {
     matches!(exe, "instinct" | "instinct.exe") && matches!(w.next(), Some("guard" | "prompt"))
 }
 
-fn list(s: &mut Server) -> Result<Vec<Hook>, String> {
+fn list(s: &mut Server, only_in: Option<&str>) -> Result<Vec<Hook>, String> {
     let cwd = std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_else(|_| ".".into());
     let r = s.call("hooks/list", &format!("{{\"cwds\":[\"{}\"]}}", escape_json(&cwd)))?;
     let mut out = Vec::new();
@@ -99,7 +99,7 @@ fn list(s: &mut Server) -> Result<Vec<Hook>, String> {
         for h in hooks {
             let text = |k: &str| h.get(k).and_then(Json::as_str).unwrap_or("").to_string();
             let command = text("command");
-            if !is_ours(&command) || out.iter().any(|x: &Hook| x.key == text("key")) {
+            if !is_ours(&command) || only_in.is_some_and(|p| !text("key").starts_with(p)) || out.iter().any(|x: &Hook| x.key == text("key")) {
                 continue;
             }
             // A plugin hook reports "<hook hash>/<plugin hash>"; the saved trust is the first part.
@@ -112,13 +112,17 @@ fn list(s: &mut Server) -> Result<Vec<Hook>, String> {
 }
 
 pub fn run(argv: &[String]) -> Result<(), String> {
-    let check = match argv {
-        [] => false,
-        [f] if f == "--check" => true,
-        _ => return Err("usage: instinct codex-trust [--check]".into()),
-    };
+    match argv {
+        [] => trust(false, None),
+        [f] if f == "--check" => trust(true, None),
+        _ => Err("usage: instinct codex-trust [--check]".into()),
+    }
+}
+
+/// `only_in`: trust only hooks whose key starts with this (the hooks.json `connect codex` just wrote).
+pub fn trust(check: bool, only_in: Option<&str>) -> Result<(), String> {
     let mut s = Server::start()?;
-    let hooks = list(&mut s)?;
+    let hooks = list(&mut s, only_in)?;
     if hooks.is_empty() {
         println!("Codex lists no `instinct guard` or `instinct prompt` hook. Install the plugin first: codex plugin marketplace add koscak-labs/instinct && codex plugin add instinct@koscak-labs");
         return Ok(());
@@ -139,7 +143,7 @@ pub fn run(argv: &[String]) -> Result<(), String> {
         .collect::<Vec<_>>()
         .join(",");
     s.call("config/batchWrite", &format!("{{\"edits\":[{{\"keyPath\":\"hooks.state\",\"value\":{{{value}}},\"mergeStrategy\":\"upsert\"}}]}}"))?;
-    let after = list(&mut s)?;
+    let after = list(&mut s, only_in)?;
     let mut bad = 0;
     for h in &after {
         println!("{}  {}  ({})", if h.trusted { "trusted  " } else { "untrusted" }, h.command, h.event);

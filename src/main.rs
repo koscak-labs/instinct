@@ -11,6 +11,7 @@ mod guide;
 mod audit;
 mod doctor;
 mod codex_trust;
+mod connect;
 mod waits;
 mod brief;
 mod brief_action;
@@ -2962,6 +2963,9 @@ everyday
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
+  connect codex [--trust] | connect claude [--user]
+                           wire the hooks: Codex hooks.json (--trust: trust only those), or the Claude Code
+                           plugins at project scope (--user: every project)
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--online] [--store PATH]
   doctor --waits [--min-age MIN] [--fix]
@@ -3061,6 +3065,9 @@ fn run(argv: &[String]) -> Result<(), String> {
             return Err("usage: instinct demo [quoted situation]".into());
         }
         return demo::run(argv.get(1).map(String::as_str));
+    }
+    if cmd == "connect" {
+        return connect::run(&argv[1..]);
     }
     if cmd == "codex-trust" {
         return codex_trust::run(&argv[1..]);
