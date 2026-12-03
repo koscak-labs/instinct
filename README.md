@@ -1,5 +1,13 @@
 > AI agent setting this up? Follow [AGENTS.md](AGENTS.md): run its install and connect commands. Connecting the hooks is part of setting Instinct up.
 
+# Instinct
+
+Instinct keeps the fix when the chat ends. Once you figure out how to run your project’s tests offline, you or your coding agent can save the command on your computer. The next time those tests fail, even a different connected agent can look up what worked.
+
+- **See it work:** [Claude saved a rule. A fresh Codex used it to print four correct badges.](bench/relay/README.md) No install needed.
+- **Try it yourself:** [Save a fix and find it in a fresh session.](#see-it-in-30-seconds)
+- **Already installed?** Run `instinct doctor` to see what’s connected and what still needs setup.
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
@@ -16,10 +24,6 @@
 </p>
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
-
-# Instinct
-
-**Instinct warns your agent before `rm -rf` on an empty variable or `git push --force`, and hands it the one lesson that fits instead of your whole CLAUDE.md. One local memory of what worked, shared by every agent you use.**
 
 Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
 
@@ -49,9 +53,9 @@ Inside a Claude Code session, the same steps are `/plugin marketplace add koscak
 
 ⭐ Star it if your agent should stop repeating your corrections.
 
-You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it. Every repeat costs tokens, time and another question back to you.
+### What happens to a saved fix?
 
-Instinct gives all your agents one memory of what worked. When an agent finds a method that works, or you correct it, it saves the fix as a short lesson in a file on your machine. Before its next decision, any agent that reads that file gets the one lesson that fits, or nothing. Before a command a lesson is about, Claude Code and Codex get it as a warning. Lessons that keep getting marked wrong stop coming back.
+If no saved lesson fits, Instinct returns nothing. You or your agent can mark a lesson when it helps or gets in the way. Lessons that repeatedly miss stop being suggested. In Claude Code, the plugin can also warn before a risky command runs.
 
 It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
