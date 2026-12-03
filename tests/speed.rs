@@ -36,8 +36,7 @@ fn run(s: &Path, args: &[&str], stdin: &str, env: &[(&str, &str)]) -> (i32, Stri
         .stdin
         .take()
         .unwrap()
-        .write_all(stdin.as_bytes())
-        .unwrap();
+        .write_all(stdin.as_bytes()).ok();
     let o = child.wait_with_output().unwrap();
     (
         o.status.code().unwrap_or(-1),

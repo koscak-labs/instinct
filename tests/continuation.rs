@@ -81,11 +81,7 @@ impl Fixture {
             .stderr(Stdio::piped())
             .spawn()
             .unwrap();
-        cmd.stdin
-            .take()
-            .unwrap()
-            .write_all(event.as_bytes())
-            .unwrap();
+        cmd.stdin.take().unwrap().write_all(event.as_bytes()).ok();
         cmd.wait_with_output().unwrap()
     }
 }

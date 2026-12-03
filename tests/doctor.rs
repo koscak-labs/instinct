@@ -57,7 +57,7 @@ impl Machine {
         let mut c = self.cmd(&["guard"]);
         c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = c.spawn().unwrap();
-        child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+        child.stdin.take().unwrap().write_all(payload.as_bytes()).ok();
         assert!(child.wait_with_output().unwrap().status.success());
     }
     /// Every path under the fixture with its size, to prove a run changed nothing.

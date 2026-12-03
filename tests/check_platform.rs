@@ -127,7 +127,7 @@ fn unsupported_observation_abstains_without_inventory() {
         .spawn()
         .unwrap();
     // hlx:23
-    child.stdin.take().unwrap().write_all(br#"{"schema":"instinct.artifact-policy/v1","assumptions":{"trusted_quiescent_staging":true},"allowed":[]}"#).unwrap();
+    child.stdin.take().unwrap().write_all(br#"{"schema":"instinct.artifact-policy/v1","assumptions":{"trusted_quiescent_staging":true},"allowed":[]}"#).ok();
     // hlx:24
     let output = child.wait_with_output().unwrap();
     // hlx:25

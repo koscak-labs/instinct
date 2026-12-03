@@ -24,7 +24,7 @@ fn run(store: &PathBuf, args: &[&str], stdin: &str) -> (i32, String, String) {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+    child.stdin.take().unwrap().write_all(stdin.as_bytes()).ok();
     let o = child.wait_with_output().unwrap();
     (o.status.code().unwrap(), String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap())
 }
@@ -41,7 +41,7 @@ fn bank(store: &PathBuf, title: &str, when: &str) -> String {
 
 fn append(path: &PathBuf, text: &str) {
     let mut f = fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
-    f.write_all(text.as_bytes()).unwrap();
+    f.write_all(text.as_bytes()).ok();
 }
 
 fn mark(store: &PathBuf, kind: &str, id: &str, days_ago: u64) {

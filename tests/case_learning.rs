@@ -170,12 +170,7 @@ impl Sandbox {
         // hlx:52
         if let Some(text) = input {
             // hlx:53
-            child
-                .stdin
-                .take()
-                .unwrap()
-                .write_all(text.as_bytes())
-                .unwrap();
+            child.stdin.take().unwrap().write_all(text.as_bytes()).ok();
             // hlx:54
         }
         // hlx:55

@@ -57,7 +57,7 @@ impl Fresh {
 
     fn run(&self, mut c: Command, stdin: &str) -> Output {
         let mut child = c.spawn().unwrap();
-        child.stdin.take().unwrap().write_all(stdin.as_bytes()).unwrap();
+        child.stdin.take().unwrap().write_all(stdin.as_bytes()).ok();
         child.wait_with_output().unwrap()
     }
 
@@ -220,7 +220,7 @@ fn two_concurrent_first_calls_give_exactly_the_pack() {
                 let mut c = if i % 2 == 0 { b.cmd(&["guard"]) } else { b.cmd(&["prompt"]) };
                 let mut child = c.spawn().unwrap();
                 let payload = if i % 2 == 0 { guard_payload(RM_RF) } else { PROMPT.to_string() };
-                child.stdin.take().unwrap().write_all(payload.as_bytes()).unwrap();
+                child.stdin.take().unwrap().write_all(payload.as_bytes()).ok();
                 child
             })
             .collect();
