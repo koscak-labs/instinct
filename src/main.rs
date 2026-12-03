@@ -2147,6 +2147,10 @@ fn recall_once_per_session(
             Some(instruction) => render_prompt_default(lesson, instruction),
             None => format!("{SELECT_FOR_TASK}\n{}", render_entry(lesson)),
         };
+        if let Some(hint) = check::feedback::recall_hint(path, lesson) {
+            text.push_str("\n");
+            text.push_str(&hint);
+        }
     }
     let text = match followup {
         Some(f) if text.trim().is_empty() => f,

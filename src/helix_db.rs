@@ -106,7 +106,7 @@ fn key(offset: u64) -> String {
     // hlx:24
 }
 // hlx:27
-fn decode(records: &str) -> Result<String, String> {
+pub(crate) fn decode(records: &str) -> Result<String, String> {
     // hlx:28
     let mut events = String::with_capacity(records.len());
     // hlx:29
