@@ -42,7 +42,9 @@ Scope keys: `project`, `persona`, `harness`, `version`, `machine`. Values are no
 - `int`: canonical decimal **string** within signed i128 range (`0`, `-1`, `123`; no plus, exponent, fraction, leading zeros or negative zero). This avoids the legacy JSON parser's f64 precision loss.
 - `set<string>`: array of unique exact strings. Input order is not semantic. Duplicate members are rejected, not silently counted twice.
 
-Rational values and graph-specific operations remain explicit unsupported features of this first vertical increment; they must not be emulated with floats. They are tracked in M1 before its overall completion.
+- `rational`: a string `numerator/denominator`; both components use the canonical signed-i128 decimal syntax above, with a strictly positive denominator. Equivalent unreduced forms (`2/4`, `1/2`) compare equal; input-byte receipt identity remains distinct. `eq`, `lt`, and `lte` accept two rational operands without implicit integer coercion. Comparisons use bounded continued-fraction descent, not floating point or overflowing cross-products, and charge each descent step to the evaluation budget.
+
+Graph-specific operations remain unsupported and tracked in M1. Older kernels reject the new rational type rather than approximate it.
 
 All supplied facts must be declared and correctly typed, even when a short-circuit could avoid reading them. Unknown keys or wrong types are errors. Missing declared facts are permitted and propagate abstention when needed. Conditions are a map of declared required-condition names to booleans. Missing/false required conditions abstain; unknown condition names are rejected. A caller saying true remains caller-reported, not independently observed evidence.
 
@@ -55,7 +57,7 @@ Operands are `{"fact":"declared-name"}` only in the first version. This keeps th
 | `subset`, `disjoint` | `op`, `left`, `right` | both `set<string>` |
 | `contains` | `op`, `left`, `right` | `set<string>`, `string` |
 | `eq` | `op`, `left`, `right` | identical supported types |
-| `lt`, `lte` | `op`, `left`, `right` | both `int` |
+| `lt`, `lte` | `op`, `left`, `right` | both `int`, or both `rational` |
 | `all`, `any` | `op`, `args` | nonempty array of predicates |
 | `not` | `op`, `arg` | one predicate |
 
