@@ -298,31 +298,72 @@ fn changed_window(old: &str, new: &str) -> (String, String) {
     (cut(&a, a.len() - e), cut(&b, b.len() - e))
 }
 
-/// Runs the fix rules and the tripwire matcher over each distinct command once, weighting by how often it ran.
-fn replay(seen: &std::collections::BTreeMap<String, u32>, ms: &[Matcher]) -> Replay {
+/// Per distinct command: the tripwire title (every command) and the fix rewrite (commands within the replay limit).
+struct Row {
+    title: Option<String>,
+    rewrite: Option<(String, Vec<&'static str>)>,
+}
+
+/// Runs the fix rules and the tripwire matcher over each distinct command once, on worker threads, then weights the
+/// results by how often each command ran. Also returns the tripwire groups and the flagged-run total of the report.
+fn replay(seen: &std::collections::BTreeMap<String, (u32, usize)>, ms: &[Matcher]) -> (Replay, Vec<Group>, u32) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // first-seen order, so the examples shown are the first commands met
+    let mut cmds: Vec<(&str, u32, usize)> = seen.iter().map(|(c, (n, i))| (c.as_str(), *n, *i)).collect();
+    cmds.sort_by_key(|c| c.2);
+    let next = AtomicUsize::new(0);
+    let rows: Vec<std::sync::Mutex<Option<Row>>> = cmds.iter().map(|_| std::sync::Mutex::new(None)).collect();
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some((cmd, _, _)) = cmds.get(i) else { break };
+                let title = tripwire_title(ms, cmd).map(str::to_string);
+                let rewrite = if cmd.encode_utf16().count() > REPLAY_MAX_LEN {
+                    None
+                } else {
+                    fix::rewrite(cmd, &|_| true).filter(|(new, _)| new != cmd).map(|(new, fired)| (new, fired.iter().map(|a| a.rule).collect()))
+                };
+                *rows[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(Row { title, rewrite });
+            });
+        }
+    });
     let mut rp = Replay { unique: seen.len() as u32, ..Default::default() };
+    let mut groups: Vec<Group> = Vec::new();
+    let mut flagged = 0u32;
     let mut rules: std::collections::BTreeMap<String, u32> = Default::default();
     let mut titles: std::collections::BTreeMap<String, u32> = Default::default();
     let mut rewrites: Vec<(u32, &str, String, String)> = Vec::new();
-    for (cmd, n) in seen {
-        if cmd.encode_utf16().count() > REPLAY_MAX_LEN {
-            continue;
-        }
-        if let Some((new, fired)) = fix::rewrite(cmd, &|_| true) {
-            if new != *cmd {
-                rp.rewritten_unique += 1;
-                rp.rewritten_runs += n;
-                let names: Vec<&str> = fired.iter().map(|a| a.rule).collect();
-                for r in &names {
-                    *rules.entry((*r).to_string()).or_default() += n;
+    for ((cmd, n, _), row) in cmds.iter().zip(rows) {
+        let Some(row) = row.into_inner().unwrap_or_else(|e| e.into_inner()) else { continue };
+        if let Some(t) = &row.title {
+            flagged += n;
+            let i = groups.iter().position(|g| &g.title == t).unwrap_or_else(|| {
+                groups.push(Group { title: t.clone(), ..Default::default() });
+                groups.len() - 1
+            });
+            let g = &mut groups[i];
+            g.count += n;
+            if g.examples.len() < EXAMPLES {
+                let s = snippet(cmd);
+                if !g.examples.contains(&s) {
+                    g.examples.push(s);
                 }
-                rewrites.push((*n, cmd, new, names.join(",")));
+            }
+            if cmd.encode_utf16().count() <= REPLAY_MAX_LEN {
+                rp.warned_unique += 1;
+                rp.warned_runs += n;
+                *titles.entry(t.chars().take(70).collect()).or_default() += n;
             }
         }
-        if let Some(t) = tripwire_title(ms, cmd) {
-            rp.warned_unique += 1;
-            rp.warned_runs += n;
-            *titles.entry(t.chars().take(70).collect()).or_default() += n;
+        if let Some((new, names)) = row.rewrite {
+            rp.rewritten_unique += 1;
+            rp.rewritten_runs += n;
+            for r in &names {
+                *rules.entry((*r).to_string()).or_default() += n;
+            }
+            rewrites.push((*n, cmd, new, names.join(",")));
         }
     }
     let by_runs = |m: std::collections::BTreeMap<String, u32>| {
@@ -339,43 +380,149 @@ fn replay(seen: &std::collections::BTreeMap<String, u32>, ms: &[Matcher]) -> Rep
         let (a, b) = changed_window(&redact_snippet(old), &redact_snippet(&new));
         rp.samples.push((names, a, b));
     }
-    rp
+    groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
+    (rp, groups, flagged)
 }
 
-fn shell_command(e: &mine::Ev, harness: Harness) -> Option<&str> {
-    let c = e.cmd.trim();
-    if c.is_empty() || e.kind != Kind::ToolUse {
-        return None;
+/// Counts one shell command: the run total and the distinct-command tally (with the order each was first met).
+fn note_command(r: &mut Report, seen: &mut std::collections::BTreeMap<String, (u32, usize)>, cmd: &str) {
+    r.commands += 1;
+    let next = seen.len();
+    seen.entry(cmd.to_string()).or_insert((0, next)).0 += 1;
+}
+
+/// Sub-agent transcripts sit below the session files (`<project>/<session>/subagents/*.jsonl`). They hold shell commands
+/// the agents ran but no typed prompts, so only their commands are read.
+fn nested_claude_files(root: &Path) -> Vec<PathBuf> {
+    fn walk(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+        let Ok(rd) = fs::read_dir(dir) else { return };
+        for p in rd.flatten().map(|e| e.path()) {
+            if p.is_dir() {
+                walk(&p, depth + 1, out);
+            } else if depth >= 2 && p.extension().is_some_and(|e| e == "jsonl") {
+                out.push(p);
+            }
+        }
     }
-    // Claude Code: only the Bash tool runs shell. Codex: every function call that carries a command does.
-    (harness == Harness::Codex || e.text == "Bash").then_some(c)
+    let mut out = Vec::new();
+    walk(root, 0, &mut out);
+    out.sort();
+    out
+}
+
+/// A Codex shell call, as `instinct mine` reads it (`["bash","-lc","the command"]` gives the command itself).
+fn codex_command(e: &mine::Ev) -> Option<&str> {
+    let c = e.cmd.trim();
+    (!c.is_empty() && e.kind == Kind::ToolUse).then_some(c)
+}
+
+/// Every Claude Code `Bash` command one transcript records, read straight from the lines so sub-agent logs (whose lines
+/// are flagged as side chains) count too.
+fn raw_commands_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in text.lines() {
+        if !line.contains("\"command\"") {
+            continue;
+        }
+        let Ok(j) = parse_json(line) else { continue };
+        let content = j.get("message").and_then(|m| m.get("content")).or_else(|| j.get("payload").and_then(|p| p.get("content")));
+        if let Some(Json::Arr(items)) = content {
+            for b in items {
+                let is_bash = b.get("type").and_then(Json::as_str) == Some("tool_use") && b.get("name").and_then(Json::as_str) == Some("Bash");
+                if let (true, Some(c)) = (is_bash, b.get("input").and_then(|i| i.get("command")).and_then(Json::as_str)) {
+                    out.push(c.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// What reading one transcript yields: the heavy part, done on a worker thread.
+struct Loaded {
+    /// `None` when the file could not be read (or, for a sub-agent log, is read for commands only).
+    evs: Option<Vec<mine::Ev>>,
+    cmds: Vec<String>,
+    retried: u32,
+    claimed_done: u32,
+}
+
+fn load(path: &Path, harness: Harness, commands_only: bool) -> Loaded {
+    let mut l = Loaded { evs: None, cmds: Vec::new(), retried: 0, claimed_done: 0 };
+    if !commands_only {
+        match mine::read_events_with(path, true) {
+            Ok(evs) => l.evs = Some(evs),
+            Err(_) => return l,
+        }
+    }
+    let Ok(bytes) = fs::read(path) else { return l };
+    let text = String::from_utf8_lossy(&bytes);
+    if harness == Harness::Claude {
+        l.cmds = raw_commands_in(&text);
+    }
+    if !commands_only && harness == Harness::Claude {
+        let g = mine::gate_events(&text);
+        l.retried = gates::retried_forms(&g);
+        l.claimed_done = gates::run_gate(&g, None).len() as u32;
+    }
+    l
+}
+
+/// `load` over every job, on up to 8 threads; the results come back in job order.
+fn load_all(jobs: &[(PathBuf, Harness, bool)]) -> Vec<Loaded> {
+    use std::sync::{atomic::AtomicUsize, Mutex};
+    let next = AtomicUsize::new(0);
+    let slots: Vec<Mutex<Option<Loaded>>> = jobs.iter().map(|_| Mutex::new(None)).collect();
+    let threads = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 8);
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some((path, harness, only)) = jobs.get(i) else { break };
+                *slots[i].lock().unwrap_or_else(|e| e.into_inner()) = Some(load(path, *harness, *only));
+            });
+        }
+    });
+    slots.into_iter().map(|m| m.into_inner().unwrap_or_else(|e| e.into_inner()).unwrap_or(Loaded { evs: None, cmds: Vec::new(), retried: 0, claimed_done: 0 })).collect()
 }
 
 /// Scans the given transcript folders. `since` is the oldest modification time (unix seconds) a file may have.
 pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
     let mut r = Report { days, ..Default::default() };
     let ms = matchers();
-    let mut seen: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut seen: std::collections::BTreeMap<String, (u32, usize)> = Default::default();
     let mut folders: Vec<(PathBuf, u32, u32)> = Vec::new();
-    let mut groups: Vec<Group> = Vec::new();
+    // The reading is the cost, so it runs on worker threads; counting stays here, in file order.
+    let mut jobs: Vec<(PathBuf, Harness, bool)> = Vec::new();
     for (root, harness) in roots {
         for path in files_in(root, *harness) {
             if modified_secs(&path).is_none_or(|m| m < since) {
                 r.skipped_old += 1;
-                continue;
+            } else {
+                jobs.push((path, *harness, false));
             }
-            let Ok(evs) = mine::read_events_with(&path, true) else {
+        }
+    }
+    let top = jobs.len();
+    for (root, harness) in roots {
+        if *harness == Harness::Claude {
+            jobs.extend(nested_claude_files(root).into_iter().filter(|p| modified_secs(p).is_some_and(|m| m >= since)).map(|p| (p, Harness::Claude, true)));
+        }
+    }
+    let mut loaded = load_all(&jobs).into_iter();
+    for (path, harness, _) in &jobs[..top] {
+        let l = loaded.next().expect("one result per job");
+        {
+            let Some(evs) = l.evs else {
                 r.unreadable += 1;
                 continue;
             };
             r.files += 1;
-            if *harness == Harness::Claude {
-                if let Ok(text) = fs::read_to_string(&path) {
-                    let g = mine::gate_events(&text);
-                    r.retried += gates::retried_forms(&g);
-                    r.claimed_done += gates::run_gate(&g, None).len() as u32;
-                }
+            for cmd in &l.cmds {
+                note_command(&mut r, &mut seen, cmd);
             }
+            r.retried += l.retried;
+            r.claimed_done += l.claimed_done;
             match harness {
                 Harness::Claude => r.claude_files += 1,
                 Harness::Codex => r.codex_files += 1,
@@ -407,23 +554,9 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
                         if let Some((_, acted)) = last.as_mut() {
                             *acted = true;
                         }
-                        if let Some(cmd) = shell_command(e, *harness) {
-                            r.commands += 1;
-                            *seen.entry(cmd.to_string()).or_default() += 1;
-                            if let Some(title) = tripwire_title(&ms, cmd) {
-                                r.flagged += 1;
-                                let i = groups.iter().position(|g| g.title == title).unwrap_or_else(|| {
-                                    groups.push(Group { title: title.to_string(), ..Default::default() });
-                                    groups.len() - 1
-                                });
-                                let g = &mut groups[i];
-                                g.count += 1;
-                                if g.examples.len() < EXAMPLES {
-                                    let s = snippet(cmd);
-                                    if !g.examples.contains(&s) {
-                                        g.examples.push(s);
-                                    }
-                                }
+                        if *harness == Harness::Codex {
+                            if let Some(cmd) = codex_command(e) {
+                                note_command(&mut r, &mut seen, cmd);
                             }
                         }
                     }
@@ -442,12 +575,16 @@ pub fn scan(roots: &[(PathBuf, Harness)], days: u64, since: u64) -> Report {
             }
         }
     }
+    // sub-agent logs: commands only
+    for l in loaded {
+        for cmd in &l.cmds {
+            note_command(&mut r, &mut seen, cmd);
+        }
+    }
     for (cwd, claude, codex) in &folders {
         r.folders.push((cwd.clone(), *claude, *codex));
     }
-    groups.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.title.cmp(&b.title)));
-    r.groups = groups;
-    r.replay = replay(&seen, &ms);
+    (r.replay, r.groups, r.flagged) = replay(&seen, &ms);
     r
 }
 

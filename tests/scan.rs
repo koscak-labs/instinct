@@ -550,7 +550,7 @@ fn a_notification_between_two_typed_messages_does_not_break_the_pair() {
 }
 
 #[test]
-fn subagent_and_meta_lines_are_ignored() {
+fn subagent_and_meta_prompts_are_ignored_but_subagent_commands_count() {
     let home = sandbox("sidechain");
     write(
         &home.join(".claude/projects/p/s.jsonl"),
@@ -564,8 +564,9 @@ fn subagent_and_meta_lines_are_ignored() {
         .concat(),
     );
     let out = json_scan(&home);
-    assert!(out.contains("\"prompts\":1,\"commands\":1,"), "{out}");
-    assert!(out.contains("\"flagged\":0,"), "{out}");
+    // side-chain prompts are not typed by the user, but a sub-agent's shell commands are real runs: they count (and are replayed)
+    assert!(out.contains("\"prompts\":1,\"commands\":2,"), "{out}");
+    assert!(out.contains("\"flagged\":1,"), "{out}");
     assert!(out.contains("\"corrections\":{\"count\":0,"), "{out}");
 }
 

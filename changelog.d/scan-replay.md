@@ -3,3 +3,4 @@
 
 ### Changed
 - The tripwire count in `instinct scan` uses the same command-aware word matcher as `instinct guard`, so the numbers agree with what the hook would have said.
+- Shell commands run by Claude Code sub-agents now count in `instinct scan` (they were skipped before and are most of the commands in a busy month); their lines still never count as typed prompts or corrections. Reading runs on up to 8 threads.
