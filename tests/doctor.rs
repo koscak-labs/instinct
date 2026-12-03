@@ -748,6 +748,7 @@ fn doctor_help_lists_fix() {
 }
 
 fn registry(project: &str, scope: &str) -> String {
+    let project = project.replace('\\', "\\\\");
     format!(
         "{{\"version\":2,\"plugins\":{{\"instinct@koscak-labs\":[{{\"scope\":\"{scope}\",\"projectPath\":\"{project}\",\"version\":\"0.3.8\"}}],\"instinct-autorecall@koscak-labs\":[{{\"scope\":\"{scope}\",\"projectPath\":\"{project}\",\"version\":\"0.3.8\"}}]}}}}"
     )
