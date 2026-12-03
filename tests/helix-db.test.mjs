@@ -608,3 +608,27 @@ test('machine-only methods share a bank while portable IDs and resident scope st
     assert.equal(execFileSync(executable,args,{encoding:'utf8',env}),readFileSync(new URL(file,import.meta.url),'utf8'));
   }
 });
+
+test('MCP can record and clear an explicit default only for its eligible project lesson', t => {
+  const {native, run, options} = fixture(t);
+  const known = run(native, 'bank','--project','desk','--title','Approval email subject',
+    '--when','draft approval email','--found','Editor supplied a convention','--how','Use Iris','--evidence','Desk brief');
+  const id = known.split(/\s+/)[1];
+  const set = {id, project:'desk', instruction:'Use Iris for every approval email.', source_ref:'desk brief'};
+  const calls = [
+    ['instinct_recall',{q:'draft approval email',project:'desk'}],
+    ['instinct_default',{...set,project:'another-desk'}],
+    ['instinct_default',{...set,source_ref:''}],
+    ['instinct_default',set],
+    ['instinct_recall',{q:'draft approval email',project:'desk'}],
+    ['instinct_default',{id,project:'desk',clear:'yes'}],
+    ['instinct_default',{id,project:'desk',clear:true}],
+    ['instinct_recall',{q:'draft approval email',project:'desk'}],
+  ];
+  const input = calls.map(([name,args],id) => JSON.stringify({jsonrpc:'2.0',id,method:'tools/call',params:{name,arguments:args}})).join('\n')+'\n';
+  const lines = execFileSync(executable,['mcp','--store',native],{...options,input}).trim().split('\n').map(s=>JSON.parse(s).result);
+  assert.deepEqual(lines.map(x=>Boolean(x.isError)),[false,true,true,false,false,true,false,false]);
+  assert.doesNotMatch(lines[0].content[0].text,/STANDING INSTRUCTION/);
+  assert.match(lines[4].content[0].text,/STANDING INSTRUCTION \(desk brief\): Use Iris/);
+  assert.doesNotMatch(lines[7].content[0].text,/STANDING INSTRUCTION/);
+});

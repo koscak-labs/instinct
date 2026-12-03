@@ -90,16 +90,18 @@ probe({a:'int',b:'int'},{a:'170141183460469231731687303715884105728',b:'0'},{op:
 // hlx:20
 probe({a:'string',b:'string'},{a:'é',b:'é'},{op:'eq',left:fact('a'),right:fact('b')},'fail');
 // hlx:21
-const states=['pass','fail','abstain'];for(const op of ['all','any'])for(const a of states)for(const b of states){const facts={truth:true};if(a!=='abstain')facts.a=a==='pass';if(b!=='abstain')facts.b=b==='pass';const leaf=n=>({op:'eq',left:fact(n),right:fact('truth')});const want=op==='all'?([a,b].includes('fail')?'fail':[a,b].includes('abstain')?'abstain':'pass'):([a,b].includes('pass')?'pass':[a,b].includes('abstain')?'abstain':'fail');probe({a:'bool',b:'bool',truth:'bool'},facts,{op,args:[leaf('a'),leaf('b')]},want);}
+for(const [op,a,b,want] of [['eq','2/4','1/2','pass'],['lt','-1/2','-1/3','pass'],['lte','0/17','0/1','pass'],['lt','9007199254740993/1','9007199254740992/1','fail'],['lt','170141183460469231731687303715884105727/170141183460469231731687303715884105726','170141183460469231731687303715884105726/170141183460469231731687303715884105725','pass'],['eq','1/0','1/0','error']]){probe({a:'rational',b:'rational'},{a,b},{op,left:fact('a'),right:fact('b')},want);}
 // hlx:22
-for(const state of states){const facts={truth:true};if(state!=='abstain')facts.a=state==='pass';probe({a:'bool',truth:'bool'},facts,{op:'not',arg:{op:'eq',left:fact('a'),right:fact('truth')}},state==='pass'?'fail':state==='fail'?'pass':'abstain');}
+const states=['pass','fail','abstain'];for(const op of ['all','any'])for(const a of states)for(const b of states){const facts={truth:true};if(a!=='abstain')facts.a=a==='pass';if(b!=='abstain')facts.b=b==='pass';const leaf=n=>({op:'eq',left:fact(n),right:fact('truth')});const want=op==='all'?([a,b].includes('fail')?'fail':[a,b].includes('abstain')?'abstain':'pass'):([a,b].includes('pass')?'pass':[a,b].includes('abstain')?'abstain':'fail');probe({a:'bool',b:'bool',truth:'bool'},facts,{op,args:[leaf('a'),leaf('b')]},want);}
 // hlx:23
-console.log(JSON.stringify({schema:'instinct.wasm-parity-development/v1',comparisons,mismatches:0,fixture_cases:fixture.cases.length,additional_controls:controls,wasm_sha256:crypto.createHash('sha256').update(bytes).digest('hex'),notice:'Same implementation, two runtimes; development cases, not independent correctness proof or full semantic coverage.'}));
+for(const state of states){const facts={truth:true};if(state!=='abstain')facts.a=state==='pass';probe({a:'bool',truth:'bool'},facts,{op:'not',arg:{op:'eq',left:fact('a'),right:fact('truth')}},state==='pass'?'fail':state==='fail'?'pass':'abstain');}
 // hlx:24
-})().catch(e=>{console.error(e);process.exitCode=1});
+console.log(JSON.stringify({schema:'instinct.wasm-parity-development/v1',comparisons,mismatches:0,fixture_cases:fixture.cases.length,additional_controls:controls,wasm_sha256:crypto.createHash('sha256').update(bytes).digest('hex'),notice:'Same implementation, two runtimes; development cases, not independent correctness proof or full semantic coverage.'}));
 // hlx:25
-"###;
+})().catch(e=>{console.error(e);process.exitCode=1});
 // hlx:26
+"###;
+// hlx:27
 fn main() {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.len() != 3 {
