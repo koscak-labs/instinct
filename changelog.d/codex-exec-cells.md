@@ -1,3 +1,4 @@
 ### Fixed
 - Codex code mode runs shell commands inside a JavaScript `exec` cell (`tools.exec_command({cmd, workdir})`), which transcripts record as a `custom_tool_call`, not a `function_call`. `instinct scan`, `learn` and the other transcript readers now read those commands (quoted or template literals, `${...}` kept as written; a variable or expression gives none). `instinct scan` reports Claude Code and Codex shell commands separately.
 - Verified in an isolated `codex exec` run against a local mock model: PreToolUse hooks fire for each `exec_command` inside a code-mode cell, with `tool_name` Bash and the command, exactly as for a plain `exec_command`, so tripwires and fix rewrites reach Codex code mode.
+- `instinct scan` now makes one tripwire pass per distinct command and reads Codex files once, on up to 16 threads: a real 30 days (89,500 shell commands, 2,847 transcripts) takes about 24 s on a busy machine.

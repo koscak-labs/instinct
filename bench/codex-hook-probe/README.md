@@ -9,7 +9,7 @@ bench/codex-hook-probe/run.sh fn   18431 false   # control: a plain exec_command
 bench/codex-hook-probe/run.sh cell 18432 true    # code mode: a JavaScript exec cell calling tools.exec_command
 ```
 
-Result, from each run's `hook.log`:
+Result, from each run's `hook.log` under `${TMPDIR:-/tmp}/codex-hook-probe/<mode>/`:
 
 | Run | Hook calls | `tool_name` | `tool_input` |
 | --- | ---: | --- | --- |

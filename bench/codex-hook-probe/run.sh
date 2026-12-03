@@ -2,7 +2,7 @@
 # usage: run.sh MODE PORT CODEFLAG
 set -u
 MODE=$1; PORT=$2; CM=$3
-D="$(cd "$(dirname "$0")" && pwd)"/$MODE; rm -rf $D; mkdir -p $D/home $D/work; cd $D
+HERE="$(cd "$(dirname "$0")" && pwd)"; D=${TMPDIR:-/tmp}/codex-hook-probe/$MODE; rm -rf "$D"; mkdir -p "$D/home" "$D/work"; cd "$D"
 cat > home/config.toml <<EOT
 model = "mock-model"
 model_provider = "mock"
@@ -24,7 +24,7 @@ chmod +x hook.sh
 cat > home/hooks.json <<EOT
 {"hooks":{"PreToolUse":[{"matcher":".*","hooks":[{"type":"command","command":"$D/hook.sh"}]}]}}
 EOT
-MODE=$MODE PORT=$PORT LOG=$D/mock.log node "$(cd "$(dirname "$0")" && pwd)"/mock.mjs &
+MODE=$MODE PORT=$PORT LOG=$D/mock.log node "$HERE/mock.mjs" &
 SP=$!
 sleep 1
 CODEX_HOME=$D/home MOCK_KEY=x timeout 60 codex exec --dangerously-bypass-hook-trust --skip-git-repo-check -C $D/work "run the probe" </dev/null > $D/out.txt 2>&1
