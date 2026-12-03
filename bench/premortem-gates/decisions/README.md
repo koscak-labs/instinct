@@ -26,3 +26,16 @@ python3 -B run.py --check-receipt fixed.jsonl --main "$MAIN" --pr116 "$PR"
 ```
 
 For the offline receipt replay, PR must be the repaired binary; use the original PR binary for initial.jsonl. An unavailable model is recorded as a transport error and earns no credit.
+
+## When did a failed input actually change?
+
+The original retry trial shows that a model can ignore an unnecessary warning. This follow-up tests whether the hook can avoid emitting it. The fixture runs the same Python process twice, passes its actual exception and event workspace to the tracker, changes one condition, invokes the real PreToolUse hook, then runs the process again.
+
+| Expected behavior | Gates at 94cc532 | Missing-input check |
+| --- | ---: | ---: |
+| Quiet after the exact known input became a regular file | 0/3 | 3/3 |
+| Warning preserved under stale or ambiguous evidence | 14/14 | 14/14 |
+
+The three newly quiet commands all exited zero. Several negative controls also exited zero, including the symbolic link. Their evidence was insufficient to suppress a warning. A relative-name pilot incorrectly suppressed a warning when a script changed directories and the rerun still failed. The shipped candidate requires an absolute exception path and two recorded observations of absence. It cannot infer a repaired input from the opaque exit code in the original agent trial. These results measure hook decisions on a supported command shape. No reduction in agent errors, time, or token use was measured here.
+
+To replay from this directory, run `python3 input-change.py /absolute/path/to/instinct`. [Paired cases and actual retry exit codes](input-change-results.json)

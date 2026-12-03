@@ -246,20 +246,26 @@ pub fn claim_index(store: &Path, sid: &str) -> bool {
     record_once(store, sid, Kind::Indexed, "-", Source::Prompt).unwrap_or(false)
 }
 
-/// Retry tripwire: one failed Bash command (form hash and exit status). Errors are swallowed: a hook stays silent.
-pub fn record_failure(store: &Path, sid: &str, form: &str, status: i32) {
-    let _ = record_once(store, sid, Kind::Failed, &format!("{form}:{status}"), Source::Unknown);
+/// Store only hashes and the exit status. Older rows have no missing-input witness.
+pub fn record_failure(store: &Path, sid: &str, form: &str, status: i32, missing: Option<String>) {
+    let mut entry = format!("{form}:{status}");
+    if let Some(hash) = missing {
+        entry.push_str(":missing=");
+        entry.push_str(&hash);
+    }
+    let _ = record_once(store, sid, Kind::Failed, &entry, Source::Unknown);
 }
 
-/// How many times this form failed in this session.
-pub fn failures(store: &Path, sid: &str, form: &str) -> usize {
+pub fn recent_failures(store: &Path, sid: &str, form: &str, limit: usize) -> Vec<String> {
     let prefix = format!("{form}:");
     let text = fs::read_to_string(file(store)).unwrap_or_default();
-    text.lines()
+    text.lines().rev()
         .filter(|l| l.contains(&prefix) && l.split('\t').nth(1) == Some(sid))
         .filter_map(parse_line)
         .filter(|r| r.kind == Kind::Failed && r.lesson.starts_with(&prefix))
-        .count()
+        .take(limit)
+        .map(|r| r.lesson)
+        .collect()
 }
 
 /// True once per (session, form): the caller that records the warning may show it.

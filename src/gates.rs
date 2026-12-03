@@ -416,6 +416,31 @@ fn exit_code(error: &str) -> Option<i32> {
     error.lines().next()?.trim().strip_prefix("Exit code ")?.trim().parse().ok()
 }
 
+/// A direct Python script with one literal input in the event workspace. This excludes shell
+/// expansions, wrappers, path traversal and nested symlink components.
+fn python_input(cmd: &str, cwd: Option<&str>) -> Option<PathBuf> {
+    let root = Path::new(cwd?);
+    if !root.is_absolute() || cmd.contains(['\n', '\r']) { return None; }
+    let mut words = cmd.split_ascii_whitespace();
+    let (python, script, name) = (words.next()?, words.next()?, words.next()?);
+    let literal = |s: &str| s.len() <= 255 && !s.starts_with(['-', '.']) &&
+        s.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-' | b'.'));
+    if !matches!(python, "python" | "python3") || !literal(script) || !script.ends_with(".py")
+        || !literal(name) || words.next().is_some() { return None; }
+    Some(root.join(name))
+}
+
+fn missing_input_witness(cmd: &str, cwd: Option<&str>, error: &str) -> Option<String> {
+    let message = error.lines().last()?.strip_prefix("FileNotFoundError: [Errno 2] No such file or directory: '")?
+        .strip_suffix('\'')?;
+    let path = python_input(cmd, cwd)?;
+    // A script can chdir before opening a relative operand. Only the absolute error identifies
+    // the same path the hook checks, even when both directories have a file with that name.
+    if Path::new(message) != path || !error.lines().any(|s| s == "Traceback (most recent call last):") { return None; }
+    let err = fs::symlink_metadata(&path).err()?;
+    (err.kind() == std::io::ErrorKind::NotFound).then(|| hash(&path.to_string_lossy()))
+}
+
 /// `instinct track`: PostToolUseFailure / PostToolUse. Records one row (form hash and exit status) for a failed
 /// Bash command. Silent, exit 0, nothing on stdout.
 pub fn track(a: &Args) {
@@ -430,30 +455,40 @@ pub fn track(a: &Args) {
     if matches!(ev.get("is_interrupt"), Some(Json::Bool(true))) {
         return;
     }
-    let status = match (ev.get("error").and_then(Json::as_str), ev.get("tool_response").and_then(Json::as_str)) {
-        (Some(e), _) => exit_code(e),
-        (None, Some(r)) => exit_code(r),
-        _ => None,
-    };
-    let Some(status) = status.filter(|c| *c != 0) else { return };
+    let Some(error) = ev.get("error").and_then(Json::as_str)
+        .or_else(|| ev.get("tool_response").and_then(Json::as_str)) else { return };
+    let Some(status) = exit_code(error).filter(|c| *c != 0) else { return };
     let cmd = ev.get("tool_input").and_then(|i| i.get("command")).and_then(Json::as_str).unwrap_or("");
     let Some(sid) = ev.get("session_id").and_then(Json::as_str).and_then(session::clean) else { return };
     if cmd.trim().is_empty() {
         return;
     }
     let Ok(path) = store_path(a) else { return };
-    session::record_failure(&path, &sid, &form_id(cmd), status);
+    let missing = if status == 1 {
+        missing_input_witness(cmd, ev.get("cwd").and_then(Json::as_str), error)
+    } else { None };
+    session::record_failure(&path, &sid, &form_id(cmd), status, missing);
 }
 
 /// For `guard`: the one warning line when this Bash command's form already failed twice in the session and
 /// has not been warned about yet. Records the warning so it is given once.
-pub fn retry_warning(path: &Path, sid: &str, cmd: &str) -> Option<&'static str> {
+pub fn retry_warning(path: &Path, sid: &str, cmd: &str, cwd: Option<&str>) -> Option<&'static str> {
     if !retry_on() {
         return None;
     }
     let form = form_id(cmd);
-    if session::failures(path, sid, &form) < RETRY_AFTER {
+    let failures = session::recent_failures(path, sid, &form, RETRY_AFTER);
+    if failures.len() < RETRY_AFTER {
         return None;
+    }
+    if failures.iter().all(|failure| failure == &failures[0]) {
+        if let Some((_, witness)) = failures[0].split_once(":missing=") {
+            if let Some(input) = python_input(cmd, cwd) {
+                if hash(&input.to_string_lossy()) == witness && fs::symlink_metadata(input).is_ok_and(|m| m.is_file()) {
+                    return None;
+                }
+            }
+        }
     }
     session::claim_warning(path, sid, &form).then_some(RETRY_LINE)
 }

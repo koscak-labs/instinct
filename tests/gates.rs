@@ -39,6 +39,29 @@ fn pre(sid: &str, cmd: &str) -> String {
 }
 
 #[test]
+fn restored_input_quiets_one_retry_without_spending_the_stale_warning() {
+    let d = dir("restored");
+    let store = d.join("bank.hxdb");
+    let name = "calendar.csv";
+    let cmd = "python3 prepare.py calendar.csv";
+    let cwd = d.to_string_lossy().replace('\\', "\\\\").replace('"', r#"\""#);
+    let path = d.join(name);
+    let absolute = path.to_string_lossy().replace('\\', "\\\\").replace('"', r#"\""#);
+    let event = |kind: &str, extra: &str| format!(r#"{{"session_id":"a","cwd":"{cwd}","hook_event_name":"{kind}","tool_name":"Bash","tool_input":{{"command":"{cmd}"}}{extra}}}"#);
+    let err = format!(r#","error":"Exit code 1\nTraceback (most recent call last):\nFileNotFoundError: [Errno 2] No such file or directory: '{absolute}'""#);
+    for _ in 0..2 {
+        run(&store, RETRY, &["track"], &event("PostToolUseFailure", &err));
+    }
+    std::fs::write(&path, "ready").unwrap();
+    let pre = event("PreToolUse", "");
+    assert!(!run(&store, RETRY, &["guard"], &pre).1.contains(LINE));
+    let ledger = std::fs::read_to_string(format!("{}.sessions", store.display())).unwrap();
+    assert!(ledger.contains(":missing=") && !ledger.contains(name) && !ledger.contains("prepare.py"));
+    std::fs::remove_file(&path).unwrap();
+    assert!(run(&store, RETRY, &["guard"], &pre).1.contains(LINE));
+}
+
+#[test]
 fn retry_warns_before_the_third_attempt_once_and_never_blocks() {
     let d = dir("retry");
     let s = d.join("bank.hxdb");

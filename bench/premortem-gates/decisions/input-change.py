@@ -23,7 +23,10 @@ CASES = [
     ("failure-without-event-cwd", "calendar.csv", "no-cwd", True),
     ("symlink-instead", "headings.woff", "link", True),
     ("failure-path-existed-at-tracking", "calendar.csv", "already-present", True),
+    ("relative-error-from-different-cwd", "calendar.csv", "different-cwd", True),
+    ("relative-error-from-same-cwd", "calendar.csv", "ambiguous", True),
 ]
+
 
 def trial(case):
     name, filename, mode, expected = case
@@ -34,7 +37,14 @@ def trial(case):
         env = {k:v for k,v in os.environ.items() if not k.startswith("INSTINCT_")}
         env.update(INSTINCT_RETRY="1", INSTINCT_STORE=str(root/"bank.hxdb"), INSTINCT_STARTER="0", INSTINCT_TEAM="0")
         program = "from pathlib import Path\nimport sys\n"
-        program += f"Path({filename!r}).read_text()\n" if mode=="implicit" else "Path(sys.argv[1]).read_text()\n"
+        if mode=="different-cwd":
+            (wd/"nested").mkdir()
+            program += "import os\nos.chdir('nested')\n"
+        operand = repr(filename) if mode=="implicit" else "sys.argv[1]"
+        path = f"Path({operand})"
+        if mode not in ("different-cwd","ambiguous"):
+            path += ".resolve()"
+        program += path + ".read_text()\n"
         (wd/"prepare.py").write_text(program)
         args = ["python3","prepare.py"] + ([] if mode=="implicit" else [filename])
         payload = dict(tool_name="Bash", tool_input={"command":" ".join(args)}, session_id="s")

@@ -157,7 +157,7 @@ pub fn run(a: &Args) {
         }
         let (lesson, ids) = render_recall(&methods);
         let retry = match (event.bash.as_deref(), sid) {
-            (Some(c), Some(s)) => super::gates::retry_warning(&path, s, c),
+            (Some(c), Some(s)) => super::gates::retry_warning(&path, s, c, event.cwd.as_deref()),
             _ => None,
         };
         let out = if lesson.trim().is_empty() && retry.is_none() { String::new() } else { render(&lesson, retry, &event.format) };
