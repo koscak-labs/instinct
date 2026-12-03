@@ -1,5 +1,13 @@
 > AI エージェントとしてセットアップする場合は [AGENTS.md](AGENTS.md) に従い、そのインストールと接続のコマンドを実行してください。hooks の接続も Instinct のセットアップに含まれます。
 
+# Instinct
+
+Instinct なら、チャットが終わっても解決方法は残ります。たとえば、プロジェクトのテストをオフラインで動かせるコマンドが見つかったら、自分でもエージェントでも手元のコンピューターに保存できます。次に同じテストで困ったときは、Instinct に接続した別のエージェントでも、そのコマンドを探せます。
+
+- **実例を見る：** [Claude が記録したルールで、新しい Codex セッションが正しい名札を4枚作れた例](bench/relay/README.md)。インストールは不要です。
+- **自分で試す：** [解決方法を一つ保存して、あとから呼び出す](#30-秒で試す)。
+- **設定を確認する：** インストール済みなら `instinct doctor` で、接続済みのツールと残りの設定を確認できます。
+
 <p align="center">
   <a href="https://koscak.ai/instinct/"><img src="docs/assets/readme/hero.svg" alt="instinct: a dark field of faint drifting nodes, one ignites lime and a single thread runs to one lesson that fits, or nothing." width="100%"></a>
 </p>
@@ -17,11 +25,7 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md) | **日本語**
 
-# Instinct
-
-**空の変数への `rm -rf` や `git push --force` の前にエージェントに警告し、CLAUDE.md 全体ではなく、その場に合うレッスンを 1 つだけ渡します。うまくいったやり方を残すローカルな記憶を、使っているすべてのエージェントで共有します。**
-
-Works with Claude Code · Codex · Cursor · Copilot · Gemini CLI · any MCP agent
+対応ツール：Claude Code、Codex、Cursor、Copilot、Gemini CLI など（MCP 対応エージェントでも利用できます）。
 
 <p align="center">
   <img src="docs/assets/readme/demo.gif" alt="Terminal demo: instinct starter --apply banks 40 tripwire lessons, instinct guard warns before rm -rf on an unset variable, then a lesson is banked, recalled, marked as a hit, and shown under Paid off in instinct eval." width="100%">
@@ -49,9 +53,9 @@ Claude Code のセッション内では、同じ手順は `/plugin marketplace a
 
 ⭐ エージェントに同じ指摘を繰り返させたくないなら、Star をお願いします。
 
-月曜日にエージェントの間違いを直したとします。火曜日に新しいセッションを開くと、同じ間違いをしますし、もう一つ使っているエージェントはその話を知りません。繰り返すたびにトークンと時間を使い、あなたへの聞き直しも発生します。
+### 保存したメモはどう使われる？
 
-Instinct は、すべてのエージェントに一つの記憶を持たせます。エージェントがうまくいく方法を見つけたとき、またはあなたが訂正したとき、その修正は短いレッスンとしてあなたのマシン上のファイルに保存されます。そのファイルを読むエージェントは、次の判断の前に、状況に合うレッスンを 1 件だけ受け取ります。合うものがなければ何も受け取りません。レッスンが対象とするコマンドの前では、Claude Code と Codex は警告としてそれを受け取ります。間違いと記録され続けたレッスンは、呼び出されなくなります。
+状況に合うメモがなければ、Instinct は何も返しません。提案が役に立ったかどうかは、ユーザーもエージェントも記録できます。何度も役に立たなかったメモは、提案されなくなります。Claude Code では、危険なコマンドを実行する前にプラグインが警告することもできます。
 
 skill、MCP server、hooks、または `AGENTS.md` に数行足す方法で、Claude Code、Codex、Cursor、GitHub Copilot、Gemini CLI、OpenCode、そのほか 70 以上のエージェントに接続できます。オフラインで動作し、API キーは不要で、エンジンはサードパーティの依存を持ちません。
 

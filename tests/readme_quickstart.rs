@@ -130,6 +130,21 @@ impl Drop for Bank {
 }
 
 #[test]
+fn github_and_crate_open_with_the_same_product_explanation() {
+    fn intro(doc: &str) -> String {
+        let doc = doc.replace("\r\n", "\n");
+        let mut lines = doc.lines().skip_while(|line| *line != "# Instinct");
+        assert_eq!(lines.next(), Some("# Instinct"), "missing product heading");
+        let text = lines.skip_while(|line| line.trim().is_empty())
+            .take_while(|line| !line.trim().is_empty()).collect::<Vec<_>>().join(" ");
+        assert!(text.starts_with("Instinct "), "expected product explanation directly after the title, got: {text}");
+        text
+    }
+    assert_eq!(intro(README), intro(include_str!("../CRATE.md")),
+        "update the GitHub and crates.io introductions together");
+}
+
+#[test]
 fn readme_quickstart_recalls_then_learns_from_a_hit() {
     // Git may check Markdown out with CRLF on Windows release runners.
     let readme = README.replace("\r\n", "\n");
