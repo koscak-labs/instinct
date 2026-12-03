@@ -747,6 +747,86 @@ fn doctor_help_lists_fix() {
     assert!(String::from_utf8_lossy(&o.stdout).contains("doctor [--json] [--online] [--store PATH] [--fix]"));
 }
 
+// ---- Claude Code settings layers: user, project and local, from the working folder up to the git root.
+
+const GUARD_HOOK: &str = "{\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash\",\"hooks\":[{\"type\":\"command\",\"command\":\"instinct guard\"}]}]}}";
+const PLUGINS_ON: &str = "{\"enabledPlugins\":{\"instinct@koscak-labs\":true,\"instinct-autorecall@koscak-labs\":true}}";
+
+impl Machine {
+    /// Write a file under the machine root (outside HOME), for project folders.
+    fn put_at(&self, rel: &str, text: &str) {
+        let p = self.root.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, text).unwrap();
+    }
+    /// Run `doctor` from a folder under the machine root.
+    fn doctor_in(&self, rel: &str) -> String {
+        let cwd = self.root.join(rel);
+        std::fs::create_dir_all(&cwd).unwrap();
+        let o = self.cmd(&["doctor"]).current_dir(cwd).output().unwrap();
+        String::from_utf8_lossy(&o.stdout).into_owned()
+    }
+}
+
+#[test]
+fn local_scope_plugins_are_found_and_named() {
+    let m = Machine::new("scope-local");
+    m.dir(".claude");
+    m.put_at("app/.claude/settings.local.json", PLUGINS_ON);
+    let out = m.doctor_in("app");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "automatic lookup").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "MCP server").contains("on (plugin)"), "{out}");
+}
+
+#[test]
+fn project_scope_plugins_and_hooks_are_found_and_named() {
+    let m = Machine::new("scope-project");
+    m.dir(".claude");
+    m.put_at("app/.claude/settings.json", "{\"enabledPlugins\":{\"instinct@koscak-labs\":true}}");
+    let out = m.doctor_in("app");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+    assert!(line_with(&out, "automatic lookup").contains("off"), "{out}");
+    let m = Machine::new("scope-project-hook");
+    m.put_at("app/.claude/settings.json", GUARD_HOOK);
+    let out = m.doctor_in("app");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project hook)"), "{out}");
+}
+
+#[test]
+fn settings_are_read_from_the_working_folder_up_to_the_git_root() {
+    let m = Machine::new("scope-root");
+    m.dir(".claude");
+    m.put_at("repo/.git/HEAD", "ref: refs/heads/main\n");
+    m.put_at("repo/.claude/settings.local.json", GUARD_HOOK);
+    let out = m.doctor_in("repo/packages/web/src");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project hook)"), "{out}");
+    // A repo above the git root is not read: settings outside it never apply.
+    let m = Machine::new("scope-above-root");
+    m.dir(".claude");
+    m.put_at(".claude/settings.local.json", GUARD_HOOK);
+    m.put_at("repo/.git/HEAD", "ref: refs/heads/main\n");
+    let out = m.doctor_in("repo/sub");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("off"), "{out}");
+}
+
+#[test]
+fn the_user_scope_keeps_its_plain_label_and_wins_when_first() {
+    let m = Machine::new("scope-user");
+    m.put(".claude/settings.json", PLUGINS_ON);
+    m.put_at("app/.claude/settings.local.json", PLUGINS_ON);
+    let out = m.doctor_in("app");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (plugin)"), "{out}");
+}
+
+#[test]
+fn a_project_with_settings_but_no_user_claude_folder_still_counts_as_wired() {
+    let m = Machine::new("scope-no-user-dir");
+    m.put_at("app/.claude/settings.local.json", PLUGINS_ON);
+    let out = m.doctor_in("app");
+    assert!(line_with(&out, "tripwires (instinct guard)").contains("on (project plugin)"), "{out}");
+}
+
 fn registry(project: &str, scope: &str) -> String {
     let project = project.replace('\\', "\\\\");
     format!(
