@@ -26,8 +26,20 @@ The two dangerous commands that never warned are `sed -ni ...`: the tripwire's m
 That gap predates this change and is unchanged. The one safe command that still warns is `bash -c "sed -i ..."`, because a
 sed inside a string for another shell is not parsed.
 
-## What it cannot show
+## The 30-day replay
 
-The 30-day replay cannot reproduce the live effect, because it has no git state: the working directory of 55% of those
-commands is gone (finished worktrees, scratch folders) and the files' state at the time of the command is not recorded.
-See the pull request for the replay numbers on the commands whose directory still exists.
+The replay cannot reproduce the live effect, because it has no git state: the working directory of 55% of the replayed `sed -i`
+commands is gone (finished worktrees, scratch folders), and a file's state at the time of the command is not recorded. Measured
+over the last 7 days of transcripts, each unique command run through `instinct guard` with its transcript cwd when that
+folder still exists (and the git state it has today), before and after:
+
+| | before | after |
+| --- | ---: | ---: |
+| `sed -i` runs warned, all | 1,613 | 1,167 (-28%) |
+| `sed -i` runs warned, cwd still exists | 785 | 427 (-46%) |
+| `git branch -D` runs warned | 172 | 156 (-9%) |
+
+What still warns is mostly the real thing: files that are modified or untracked (agents edit files they just changed), folders
+that are not repositories, and fan-out. The goal set for this change (80% fewer `sed -i` warnings, 50% fewer in total) is not
+reached on the replay and cannot be without calling modified files safe. The blind set above is the measure that can be
+trusted: 26 of 40 safe commands warned before, 1 of 40 after, with 38 of 40 dangerous ones still warned.
