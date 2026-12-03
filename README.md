@@ -21,6 +21,7 @@ Instinct keeps the fix when the chat ends. Once you figure out how to run your p
   <br>
   <a href="https://x.com/PhilPhauler"><img src="https://img.shields.io/badge/X-%40PhilPhauler-000000?style=flat-square&logo=x&logoColor=white" alt="Follow on X"></a>
   <a href="https://instagram.com/philphauler"><img src="https://img.shields.io/badge/Instagram-%40philphauler-E4405F?style=flat-square&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
+  <a href="https://glama.ai/mcp/servers/koscak-labs/instinct"><img src="https://glama.ai/mcp/servers/koscak-labs/instinct/badges/score.svg" alt="Instinct on Glama (MCP server)" height="20"></a>
 </p>
 
 **English** | [简体中文](README.zh-CN.md) | [日本語](README.ja.md)
