@@ -829,16 +829,16 @@ TAG #     }
 TAG # }
 TAG # // ---------------------------------------------------------------- types
 TAG # #[test]
-TAG # fn input_type_names_are_exactly_the_five_supported_ones() {
+TAG # fn input_type_names_are_exactly_the_six_supported_ones() {
 TAG #     let env = Env::new("typenames");
-TAG #     for t in ["string", "bool", "int", "rational", "set<string>"] {
+TAG #     for t in ["string", "bool", "int", "rational", "graph", "set<string>"] {
 TAG #         let doc = d(&format!("{{\"a\":\"{t}\"}}"), &op2("eq", "a", "a")).json();
 TAG #         valid(&env, &doc, t);
 TAG #     }
 TAG #     for t in [
 TAG #         "float", "number", "integer", "i64", "u32", "str", "boolean", "set<int>", "set<bool>", "set", "set<>", "set<string",
 TAG #         "Set<string>", "set< string >", "set<String>", "SET<STRING>", "String", "Bool", "INT", "list<string>", "array<string>",
-TAG #         "map<string,string>", "set<set<string>>", "graph", "node", "edge", "set<node>", "", " string", "string ", "null", "any",
+TAG #         "map<string,string>", "set<set<string>>", "node", "edge", "set<node>", "", " string", "string ", "null", "any",
 TAG #         "string|int", "string?", "option<string>",
 TAG #     ] {
 TAG #         let doc = d(&format!("{{\"a\":\"{t}\"}}"), &op2("eq", "a", "a")).json();

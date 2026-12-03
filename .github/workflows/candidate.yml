@@ -81,6 +81,10 @@ jobs:
         run: |
           rustc --edition 2021 bench/capability/rational_oracle.rs -o "$RUNNER_TEMP/rational-oracle"
           "$RUNNER_TEMP/rational-oracle" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
+      - name: Compare directed reachability against independent transitive closure
+        run: |
+          rustc --edition 2021 bench/capability/graph_oracle.rs -o "$RUNNER_TEMP/graph-oracle"
+          "$RUNNER_TEMP/graph-oracle" "$PWD/target/x86_64-unknown-linux-gnu/release/instinct"
       - name: Check that the release respects changed briefs
         run: |
           cli="$PWD/target/x86_64-unknown-linux-gnu/release/instinct"

@@ -331,12 +331,13 @@ fn fix_tags(tags: &str) -> Vec<String> {
     tags.split(';').filter_map(|t| t.trim().strip_prefix("fix:")).map(str::to_owned).collect()
 }
 
-/// Fix rules switched off because their pack lesson is in the bank but no longer deliverable (retracted, quiet,
-/// out of scope). A lesson that is not in the bank at all leaves its rules on: the starter fixes are on by default.
-pub fn fix_rules_off(path: &PathBuf, scope: &eligibility::Scope) -> HashSet<String> {
-    let mut off = HashSet::new();
-    let Ok(lessons) = pack() else { return off };
-    let Ok(plain) = load_plain(path) else { return off };
+/// The fix rules that are on for this bank: those whose pack lesson is in the bank and still deliverable (not
+/// retracted, quiet or out of scope). A bank without the starter lessons gets no rewrites, like it gets no
+/// tripwires; `instinct starter --apply` adds them.
+pub fn fix_rules_on(path: &PathBuf, scope: &eligibility::Scope) -> HashSet<String> {
+    let mut on = HashSet::new();
+    let Ok(lessons) = pack() else { return on };
+    let Ok(plain) = load_plain(path) else { return on };
     let present: HashSet<String> = plain.into_iter().map(|d| d.id).collect();
     let now = now_secs();
     let live = load_scoped_for_cmd(path, scope, now).unwrap_or_default();
@@ -351,11 +352,11 @@ pub fn fix_rules_off(path: &PathBuf, scope: &eligibility::Scope) -> HashSet<Stri
             eligibility::eligible(&d.meta, scope, now, None, d.hits, quiet.contains(&d.id)).is_ok()
                 && !eligibility::quiet(d.hits, d.misses)
         });
-        if !ok {
-            off.extend(rules);
+        if ok {
+            on.extend(rules);
         }
     }
-    off
+    on
 }
 
 /// The pack lesson id that carries a fix rule, for the "Instinct rewrote" line.

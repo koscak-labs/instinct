@@ -614,6 +614,7 @@ fn compound_lines_are_classed_by_their_slowest_part_and_waits_are_first_class() 
 fn a_slow_foreground_class_is_run_in_the_background_by_the_fix() {
     let s = store("bgfix");
     let on = [("INSTINCT_FIX", "1"), ("INSTINCT_FIX_BG", "1")];
+    assert_eq!(run(&s, &["starter", "--apply"], "", &[]).0, 0);
     for n in 1..=3 {
         let out = call(&s, n, "cargo test", false, 95_000, &on);
         assert!(!out.contains("updatedInput"), "run {n}: {out}");
@@ -635,6 +636,7 @@ fn a_slow_foreground_class_is_run_in_the_background_by_the_fix() {
 #[test]
 fn the_background_rewrite_is_off_by_default_and_the_advisory_is_what_the_agent_sees() {
     let s = store("bgdefault");
+    assert_eq!(run(&s, &["starter", "--apply"], "", &[]).0, 0);
     for n in 1..=3 {
         call(&s, n, "cargo test", false, 95_000, &[]);
     }
