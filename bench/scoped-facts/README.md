@@ -12,13 +12,13 @@ The original MCP interface could bank a candidate but could only record explicit
 
 See the individual answers in `facts.jsonl` and `relay.jsonl`. Stage labels distinguish development runs. Automated screening flags are preliminary: a single question mark can hide a compound question, and a response can mention the right answer while still asking the user to confirm it. Read the actual answer for first-attempt scoring. In the portable trial the older trace recorded only the method text. The traced repeat also records the explicit standing instruction in these fictional fixtures.
 
-To repeat live, use Node, Python 3 and signed-in Codex and Claude CLIs on a test account. The model calls incur usage. Each output path must be new.
+To repeat live, use Node and signed-in Codex and Claude CLIs on a test account. The model calls incur usage. Each output path must be new.
 
 ```sh
 cargo build --offline --locked
 git show 22a2da0:skills/instinct/SKILL.md > target/baseline-skill.md
-python3 bench/scoped-facts/run.py facts target/debug/instinct target/facts.jsonl --baseline target/baseline-skill.md
-python3 bench/scoped-facts/run.py relay target/debug/instinct target/relay.jsonl --baseline target/baseline-skill.md --with-defaults
+node bench/scoped-facts/run.mjs facts target/debug/instinct target/facts.jsonl --baseline target/baseline-skill.md
+node bench/scoped-facts/run.mjs relay target/debug/instinct target/relay.jsonl --baseline target/baseline-skill.md --with-defaults
 ```
 
 The fact run uses 24 model calls. The relay uses twelve, with only the bank, default and recall tools enabled for its respective roles. All projects and banks are disposable. The native integration test exercises recording, clearing, wrong-project rejection, and next-call visibility in a single MCP server.

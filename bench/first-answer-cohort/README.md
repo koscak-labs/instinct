@@ -11,4 +11,4 @@ Synthetic example of the event format:
 {"event":"outcome","episode":1,"first_answer":"resolved"}
 ```
 
-Run `python3 bench/first-answer-cohort/score.py LEDGER.jsonl`. Report resolved / enrolled, the issue mix and the pending and unverifiable counts. A zero denominator yields a null rate. A volunteer cohort measures its own cases; estimating coverage for a wider population requires a sample from that population. Compare matched tasks with and without Instinct separately to estimate benefit.
+Run `node bench/first-answer-cohort/score.mjs LEDGER.jsonl`. Report resolved / enrolled, the issue mix and the pending and unverifiable counts. A zero denominator yields a null rate. A volunteer cohort measures its own cases; estimating coverage for a wider population requires a sample from that population. Compare matched tasks with and without Instinct separately to estimate benefit.
