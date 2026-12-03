@@ -2944,7 +2944,9 @@ everyday
   eval [--since 7d|30d|all] [--json] [--apply-quarantine]
                            what the bank did for you: paid off, misled, never judged, never fired,
                            near-duplicates, savings, next three actions; reads only
-  connect codex [--trust]                    write the Instinct hooks into Codex CLI's hooks.json (--trust: also trust those hooks)
+  connect codex [--trust] | connect claude [--user]
+                           wire the hooks: Codex hooks.json (--trust: trust only those), or the Claude Code
+                           plugins at project scope (--user: every project)
   codex-trust [--check]                      trust the instinct hooks in Codex CLI (Codex skips untrusted hooks silently)
   doctor [--json] [--store PATH]
                            is Instinct wired up here: the bank, when each hook last ran, and each agent's

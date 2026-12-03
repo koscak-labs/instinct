@@ -74,33 +74,92 @@ fn merged(existing: &str) -> Result<(String, bool), String> {
     Ok((to_json(&root), changed))
 }
 
-pub fn run(argv: &[String]) -> Result<(), String> {
-    const USAGE: &str = "usage: instinct connect codex [--trust]";
-    let (target, rest) = argv.split_first().ok_or(USAGE)?;
-    if target != "codex" || rest.iter().any(|a| a != "--trust") {
-        return Err(USAGE.into());
-    }
-    let trust = !rest.is_empty();
-    let dir = codex_home()?;
-    let file = dir.join("hooks.json");
-    let existing = match fs::read_to_string(&file) {
+/// Adds both hooks to `file` (backing up an existing one as `<name>.bak-instinct`). Returns whether it changed.
+fn write_hooks(file: &Path) -> Result<bool, String> {
+    let existing = match fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(format!("cannot read {}: {e}", file.display())),
     };
     let (text, changed) = merged(&existing)?;
-    if changed {
-        fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
-        if !existing.trim().is_empty() {
-            let bak = dir.join("hooks.json.bak-instinct");
-            fs::write(&bak, &existing).map_err(|e| format!("cannot back up to {}: {e}", bak.display()))?;
-            println!("backed up the old file to {}", bak.display());
-        }
-        fs::write(&file, format!("{text}\n")).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
-        println!("wrote `{GUARD}` (PreToolUse, matcher Bash) and `{PROMPT}` (UserPromptSubmit) to {}", file.display());
-    } else {
+    if !changed {
         println!("{} already has both Instinct hooks", file.display());
+        return Ok(false);
     }
+    if let Some(dir) = file.parent() {
+        fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
+    }
+    if !existing.trim().is_empty() {
+        let bak = file.with_extension("json.bak-instinct");
+        fs::write(&bak, &existing).map_err(|e| format!("cannot back up to {}: {e}", bak.display()))?;
+        println!("backed up the old file to {}", bak.display());
+    }
+    fs::write(file, format!("{text}\n")).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
+    println!("wrote `{GUARD}` (PreToolUse, matcher Bash) and `{PROMPT}` (UserPromptSubmit) to {}", file.display());
+    Ok(true)
+}
+
+/// Runs `claude <args>` and prints what it did; false when it could not run or failed.
+fn claude_step(args: &[&str]) -> bool {
+    println!("$ claude {}", args.join(" "));
+    match std::process::Command::new("claude").args(args).stdin(std::process::Stdio::null()).output() {
+        Ok(o) => {
+            for l in String::from_utf8_lossy(&o.stdout).lines().chain(String::from_utf8_lossy(&o.stderr).lines()).filter(|l| !l.trim().is_empty()).take(6) {
+                println!("    {l}");
+            }
+            o.status.success()
+        }
+        Err(e) => {
+            println!("    could not run claude: {e}");
+            false
+        }
+    }
+}
+
+fn claude(rest: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: instinct connect claude [--user]";
+    if rest.iter().any(|a| a != "--user") {
+        return Err(USAGE.into());
+    }
+    let scope = if rest.is_empty() { "local" } else { "user" };
+    let have_cli = std::process::Command::new("claude").arg("--version").stdin(std::process::Stdio::null()).output().is_ok();
+    if have_cli {
+        println!("scope: {scope} ({})", if scope == "local" { "this project only, not shared" } else { "every project for this user" });
+        let mut ok = true;
+        // A marketplace that is already added reports an error; the installs below are what matter.
+        claude_step(&["plugin", "marketplace", "add", "koscak-labs/instinct", "--scope", scope]);
+        for p in ["instinct@koscak-labs", "instinct-autorecall@koscak-labs"] {
+            ok &= claude_step(&["plugin", "install", p, "--scope", scope]);
+        }
+        if !ok {
+            return Err("a claude command failed (see above); nothing else was changed".into());
+        }
+        println!("installed the Instinct plugin (tripwires, skill, MCP) and the autorecall plugin at {scope} scope. Start a new Claude Code session to load them.");
+        return Ok(());
+    }
+    let file = if scope == "local" {
+        std::env::current_dir().map_err(|e| e.to_string())?.join(".claude").join("settings.local.json")
+    } else {
+        PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).ok_or("no HOME")?).join(".claude").join("settings.json")
+    };
+    println!("the claude CLI is not on PATH, so the hooks go into the settings file instead");
+    write_hooks(&file)?;
+    println!("for MCP recall, run: claude mcp add --transport stdio --scope {scope} instinct -- instinct mcp");
+    Ok(())
+}
+
+pub fn run(argv: &[String]) -> Result<(), String> {
+    const USAGE: &str = "usage: instinct connect codex [--trust] | instinct connect claude [--user]";
+    let (target, rest) = argv.split_first().ok_or(USAGE)?;
+    if target == "claude" {
+        return claude(rest);
+    }
+    if target != "codex" || rest.iter().any(|a| a != "--trust") {
+        return Err(USAGE.into());
+    }
+    let trust = !rest.is_empty();
+    let file = codex_home()?.join("hooks.json");
+    write_hooks(&file)?;
     if trust {
         println!("--trust: recording trust only for the hooks in {} that run `{GUARD}` or `{PROMPT}`; no other hook is touched", file.display());
         codex_trust::trust(false, Some(&format!("{}:", file.display())))
