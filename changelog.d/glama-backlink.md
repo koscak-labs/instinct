@@ -1,1 +1,0 @@
-- README links the Glama MCP listing (required by the awesome-mcp-servers list).

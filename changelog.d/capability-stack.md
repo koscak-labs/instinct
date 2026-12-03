@@ -1,5 +1,0 @@
-### Added
-- Pure `implies` predicates compile to the existing three-valued `any(not(premise), conclusion)` evaluator, preserving unknowns and counting expanded nodes toward limits.
-- Complete inventory observations carry domain-separated grant, policy, root and metadata fingerprints. These do not hash file contents, authenticate evidence or remove the trusted-quiescent-tree assumption.
-- `instinct check pack preview|export|import`: explicit local declarative packages. Export requires the reviewed payload digest; import writes an inert quarantine envelope, preserves every scope and grants no authority. Unix output files are exclusive and owner-only; non-Unix writes currently refuse. Facts, transcripts and executable fields are rejected.
-- Pure checks accept bounded directed `graph` facts and a `reachable` predicate. Missing endpoints abstain, cycles terminate within fuel, and graph equality compares exact labels and edges rather than graph isomorphism. Inputs remain caller-reported evidence, not observed real-world dependencies.
