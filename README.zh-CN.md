@@ -171,7 +171,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 需要 Rust 1.89 或更高版本，从 GitHub 发布标签编译。crates.io 落后于 GitHub 发布，`cargo install --locked instinct-cli` 可能装到旧版本：
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.8 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.9 instinct-cli
 instinct demo
 ```
 

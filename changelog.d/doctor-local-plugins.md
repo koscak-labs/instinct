@@ -1,2 +1,0 @@
-### Fixed
-- `instinct doctor` sees plugins installed with `claude plugin install --scope local` on Claude Code 2.1.335, which records them only in `~/.claude/plugins/installed_plugins.json` (scope `local`, `projectPath`). An entry whose `projectPath` is the current folder or its git root counts as on, a `user` entry counts anywhere, so tripwires, automatic lookup and the MCP server report correctly.
