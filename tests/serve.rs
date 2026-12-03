@@ -156,7 +156,8 @@ fn missing_or_wrong_key_is_401() {
     let srv = start(&h, &[]);
     assert_eq!(raw(srv.port, &request("POST", &[], INIT)).0, 401);
     assert_eq!(raw(srv.port, &request("POST", &[("x-api-key", "wrong")], INIT)).0, 401);
-    let almost = format!("{}0", &srv.key[..srv.key.len() - 1]);
+    let flipped = if srv.key.ends_with('0') { '1' } else { '0' };
+    let almost = format!("{}{flipped}", &srv.key[..srv.key.len() - 1]);
     assert_eq!(raw(srv.port, &request("POST", &[("x-api-key", &almost)], INIT)).0, 401);
     assert_eq!(post(&srv, INIT).0, 200);
 }
