@@ -1,16 +1,18 @@
 # Instinct
 
+Instinct keeps the fix when the chat ends. Once you figure out how to run your project’s tests offline, you or your coding agent can save the command on your computer. The next time those tests fail, even a different connected agent can look up what worked.
+
+- **See it work:** [Claude saved a rule. A fresh Codex used it to print four correct badges.](https://github.com/koscak-labs/instinct/blob/b8b94001da0a7fac0f031ebc570a536ba6eb9424/bench/relay/README.md) No install needed.
+- **Try it yourself:** [Save a fix and find it in a fresh session.](https://github.com/koscak-labs/instinct/blob/b8b94001da0a7fac0f031ebc570a536ba6eb9424/README.md#see-it-in-30-seconds)
+- **Already installed?** Run `instinct doctor` to see what’s connected and what still needs setup.
+
 [![Give your AI better instincts. Koščák Labs.](https://raw.githubusercontent.com/koscak-labs/instinct/fbfdb8d0222dd389b8d2f132282197c785a7a898/docs/assets/readme/instinct.jpg)](https://koscak.ai/instinct/)
 
-**Instinct for your agent or harness: one local memory of what worked, shared by every agent you use.**
-
-You fix your agent's mistake on Monday. On Tuesday a fresh session makes it again, and the other agent you use never heard about it.
-
-Instinct gives all your agents one memory of what worked. Lessons live in a file on your machine. Before a decision, any agent that uses that file gets back the lesson that fits the situation, or nothing if none does. Lessons that keep getting marked wrong stop coming back.
+If no saved lesson fits, Instinct returns nothing. Mark a lesson when it helps or gets in the way; lessons that repeatedly miss stop being suggested.
 
 It plugs into Claude Code, Codex, Cursor, GitHub Copilot, Gemini CLI, OpenCode and more than 70 other agents through a skill, an MCP server, hooks or a few lines in `AGENTS.md`. It runs offline, needs no API key, and the engine has no third-party dependencies.
 
-## Try it
+## Try it: save a fix and find it again
 
 With Rust 1.89 or later:
 

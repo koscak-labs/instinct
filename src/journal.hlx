@@ -27,8 +27,16 @@ TAC # Ok(text)
 TTT # end
 
 AAA # pub fn append(path: &Path, line: &str) -> Result<(), String>
+TAC # append_many(path, &[line])
+TTT # end
+
+# Several events under one lock and one sync (sync pull). Same torn-tail checks as a single append.
+AAA # pub fn append_many(path: &Path, lines: &[&str]) -> Result<(), String>
+CAA # if lines.is_empty()
+AAC # return Ok(())
+TTT # end
 CAA # if super::helix_db::is_native(path)
-AAC # return super::helix_db::append(path, line)
+AAC # return super::helix_db::append_many(path, lines)
 TTT # end
 CAA # if let Some(dir) = path.parent()
 AAC # fs::create_dir_all(dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?
@@ -36,7 +44,7 @@ TTT # end
 AAC # let mut file = private_options().create(true).read(true).append(true).open(path).map_err(|e| format!("cannot open {}: {e}", path.display()))?
 AAC # let error = |e: std::io::Error| format!("cannot append to {}: {e}", path.display())
 AAC # file.lock().map_err(error)?
-AAC # let mut record = String::with_capacity(line.len() + 2)
+AAC # let mut record = String::with_capacity(lines.iter().map(|l| l.len() + 2).sum::<usize>())
 CAA # if file.metadata().map_err(error)?.len() > 0
 AAC # file.seek(SeekFrom::End(-1)).map_err(error)?
 AAC # let mut last = [0]
@@ -51,8 +59,10 @@ TTT # end
 AAC # record.push('\n')
 TTT # end
 TTT # end
+AGA # for line in lines
 AAC # record.push_str(line)
 AAC # record.push('\n')
+TTT # end
 AAC # file.write_all(record.as_bytes()).map_err(error)?
 TAC # file.sync_data().map_err(error)
 TTT # end

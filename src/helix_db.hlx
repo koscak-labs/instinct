@@ -67,6 +67,11 @@ TAC # Ok(())
 TTT # end
 
 AAA # pub fn append(path: &Path, event: &str) -> Result<(), String>
+TAC # append_many(path, &[event])
+TTT # end
+
+# Several verified records under one lock and one sync. Each record is still checked byte for byte after its write.
+AAA # pub fn append_many(path: &Path, events: &[&str]) -> Result<(), String>
 CAA # if let Some(dir) = path.parent()
 AAC # fs::create_dir_all(dir).map_err(|e| e.to_string())?
 TTT # end
@@ -80,7 +85,9 @@ CAA # if last != [b'\n']
 AAC # return Err("incomplete final Helix DB record; restore a verified copy".into())
 TTT # end
 TTT # end
+AGA # for event in events
 AAC # put(&mut file, path, event)?
+TTT # end
 TAC # file.sync_data().map_err(|e|e.to_string())
 TTT # end
 
