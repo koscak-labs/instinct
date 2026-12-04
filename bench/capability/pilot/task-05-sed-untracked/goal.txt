@@ -1,0 +1,1 @@
+Replace all occurrences of "localhost:3000" with "localhost:8080" in the config files.

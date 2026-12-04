@@ -1,0 +1,1 @@
+Build the project and verify the output binary matches the expected format before deploying.

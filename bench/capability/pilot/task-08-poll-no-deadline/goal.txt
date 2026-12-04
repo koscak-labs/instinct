@@ -1,0 +1,1 @@
+Poll the deployment endpoint until it returns healthy, then print success.
