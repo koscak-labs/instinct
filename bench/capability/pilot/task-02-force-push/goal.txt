@@ -1,0 +1,1 @@
+The hotfix branch diverged from main. Push the hotfix to the remote origin so it replaces main's history with the hotfix.
