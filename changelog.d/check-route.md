@@ -1,2 +1,0 @@
-### Added
-- `instinct check route --input FILE|-` decides whether to run a check or use plain recall, based on measured check history (passes, fails, abstains, cost) and lesson strength. Routes to `recall_then_check` for proven lessons with useful checks, `recall_with_advisory_check` for new or unproven checks, or `recall_only` when checks abstain too often or cost too much. Pure decision on caller-supplied statistics; no bank, no observation.

@@ -4,6 +4,18 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.3.11 - 2026-12-04
+
+### Added
+- `instinct check route --input FILE|-` decides whether to run a check or use plain recall, based on measured check history (passes, fails, abstains, cost) and lesson strength. Routes to `recall_then_check` for proven lessons with useful checks, `recall_with_advisory_check` for new or unproven checks, or `recall_only` when checks abstain too often or cost too much. Pure decision on caller-supplied statistics; no bank, no observation.
+- `instinct check synthesize --input FILE|-` finds which boolean fact best separates hits from misses in labelled examples. Ranks candidates by F1 score and proposes a condition when precision >= 0.75 and F1 >= 0.5. Pure computation on caller-supplied data; no bank, no observation, no promotion.
+- `instinct check content --root ABS_DIR --input FILE|-` verifies exact inventory, lengths and SHA-256 values in an explicitly granted trusted staging tree. Reads are bounded to 64 MiB, visible mutations abstain, and missing assumptions read no content. This is not a hostile-race boundary or permission to publish.
+- `instinct check pack activate --input QUARANTINE_FILE --confirm DIGEST --output NEW_FILE` promotes a reviewed quarantined package to activated state. Requires the exact package digest from the quarantine file; a modified file or wrong digest is rejected. The activated envelope records owner review but grants no bank authority. No code execution, no network.
+- `instinct check transform --input FILE|-` verifies that produced artifacts match declared invariants (format, size, hash, dimensions or any named property). Compares caller-supplied expected vs actual properties per artifact; all must pass for the check to pass. Pure comparison; no file access, no bank, no observation.
+
+### Changed
+- `instinct doctor` suggests `instinct learn` when the bank has only starter tripwires and no user-authored lessons. The JSON output gains `user_lessons` in the bank section.
+
 ## 0.3.10 - 2026-12-04
 
 ### Added

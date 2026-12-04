@@ -171,7 +171,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 Rust 1.89 以降が必要です。GitHub のリリースタグからビルドします。crates.io は GitHub のリリースより遅れるため、`cargo install --locked instinct-cli` では古いバージョンが入ることがあります。
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.10 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.11 instinct-cli
 instinct demo
 ```
 

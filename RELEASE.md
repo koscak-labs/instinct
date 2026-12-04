@@ -1,5 +1,18 @@
 # Instinct releases
 
+## 0.3.11
+
+**Six new check commands, a 10-task pilot for measured trials, and the doctor tells you when to mine your own transcripts.**
+
+- **`instinct check content`** verifies a file manifest (paths, sizes, SHA-256 hashes) against a trusted staging directory. It hashes the bytes but writes nothing, authorizes nothing, and never discloses paths outside the root. 8 CLI tests including symlink, traversal and mutation controls.
+- **`instinct check synthesize`** finds which boolean fact best separates hits from misses in labelled examples. It ranks candidates by F1 score and proposes a condition when the separator is strong enough. 6 CLI tests.
+- **`instinct check route`** decides whether to run a check or use plain recall, based on measured check history (passes, fails, abstains, cost) and lesson strength. The agent gets `recall_then_check`, `recall_with_advisory_check` or `recall_only`. 6 CLI tests.
+- **`instinct check transform`** verifies that produced artifacts match declared invariants (format, size, hash, dimensions). All properties of all artifacts must match for pass. 6 CLI tests.
+- **`instinct check pack activate`** promotes a reviewed quarantined package to activated state. It requires the exact package digest; a modified file is rejected. 2 CLI tests.
+- **`instinct doctor`** now suggests `instinct learn` when the bank has only starter tripwires and no lessons from your own work yet. The JSON output gains `user_lessons`.
+- **Fuzz tests** send 12 garbage inputs to all 15 check subcommands and verify none panic or crash.
+- **10 frozen pilot tasks** cover the main Instinct capabilities: rm-unset-var, force-push, stale-cache, pgrep-self-match, sed-untracked, orphan-launch, build-verify, poll-no-deadline, correction-carry and scope-isolation. The pilot protocol requires 3 arms × 2 seeds = 60 runs with blind acceptance scoring.
+
 ## 0.3.10
 
 **Lessons written in Slovak, Czech or Polish are found by inflected queries, the guard docs no longer contradict themselves, and check hints are opt-in.**
