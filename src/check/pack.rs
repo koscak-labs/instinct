@@ -245,16 +245,62 @@ pub(super) fn quarantine(raw: &[u8]) -> Result<String, String> {
     Ok(out)
 }
 // hlx:21
+pub(super) fn activate(raw: &[u8], confirm: &str) -> Result<String, String> {
+    let value = json::parse_with_limits(raw, json::MAX_BYTES, json::MAX_DEPTH + 2)?;
+    let fields = object(&value)?;
+    only(
+        fields,
+        &["schema", "state", "authority", "provenance", "package"],
+    )?;
+    if string(field(fields, "schema")?)? != "instinct.check-quarantine/v1" {
+        return Err("activate requires a quarantine envelope (import the package first)".into());
+    }
+    if string(field(fields, "state")?)? != "quarantined" {
+        return Err("already activated or in an unknown state".into());
+    }
+    let pkg = field(fields, "package")?;
+    let pkg_fields = object(pkg)?;
+    let hash = string(field(pkg_fields, "sha256")?)?;
+    if confirm != hash {
+        return Err(
+            "confirmation_required: pass the exact package sha256 from the quarantine file".into(),
+        );
+    }
+    let p = field(pkg_fields, "payload")?;
+    payload(p)?;
+    let recomputed = digest_of(p);
+    if recomputed != hash {
+        return Err("digest_mismatch: quarantine file has been modified".into());
+    }
+    let out = serialized(&J::Obj(vec![
+        (
+            "schema".into(),
+            J::Str("instinct.check-activated/v1".into()),
+        ),
+        ("state".into(), J::Str("activated".into())),
+        ("authority".into(), J::Str("owner_reviewed".into())),
+        (
+            "provenance".into(),
+            J::Str("activated from quarantine; digest is byte identity, not authentication".into()),
+        ),
+        ("package".into(), pkg.clone()),
+    ]));
+    if out.len() > json::MAX_BYTES {
+        return Err("limit_exceeded: activated envelope exceeds 1 MiB".into());
+    }
+    Ok(out)
+}
+// hlx:22
 pub(super) fn cli(args: &[String]) -> Result<String, String> {
     if args == ["--help"] {
-        return Ok("usage: instinct check pack preview --input FILE|-\n  export --input FILE|- --confirm DIGEST --output NEW_FILE\n  import --input FILE|- --output NEW_QUARANTINE_FILE\n  verify --input EXPORTED_PACK|- (synthetic fixtures only; no promotion)\nDefinitions and explicitly synthetic fixtures only; all scopes preserved. No bank activation or upload. Output must not exist.".into());
+        return Ok("usage: instinct check pack preview --input FILE|-\n  export --input FILE|- --confirm DIGEST --output NEW_FILE\n  import --input FILE|- --output NEW_QUARANTINE_FILE\n  activate --input QUARANTINE_FILE --confirm DIGEST --output NEW_FILE\n  verify --input EXPORTED_PACK|- (synthetic fixtures only; no promotion)\nDefinitions and explicitly synthetic fixtures only; all scopes preserved. No bank upload. Output must not exist.".into());
     }
     let operation = args
         .first()
-        .ok_or("usage: pack needs preview, export or import")?;
+        .ok_or("usage: pack needs preview, export, import, activate or verify")?;
     if !matches!(
         operation.as_str(),
-        "preview" | "export" | "import" | "verify"
+        "preview" | "export" | "import" | "verify" | "activate"
     ) {
         return Err("usage: unknown pack operation".into());
     }
@@ -278,9 +324,9 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
         *slot = Some(value.clone());
         i += 1;
     }
-    // hlx:22
-    let raw = super::read_input(input.as_deref().ok_or("usage: --input is required")?)?;
     // hlx:23
+    let raw = super::read_input(input.as_deref().ok_or("usage: --input is required")?)?;
+    // hlx:24
     if operation == "verify" {
         if output.is_some() || confirm.is_some() {
             return Err("usage: verify accepts only --input".into());
@@ -297,7 +343,7 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
         }
         return Ok(result);
     }
-    // hlx:24
+    // hlx:25
     let content = match operation.as_str() {
         "preview" => {
             if output.is_some() || confirm.is_some() {
@@ -311,6 +357,12 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
                 .as_deref()
                 .ok_or("confirmation_required: reviewed digest required")?,
         )?,
+        "activate" => activate(
+            &raw,
+            confirm
+                .as_deref()
+                .ok_or("confirmation_required: pass the package sha256 from the quarantine file")?,
+        )?,
         _ => {
             if confirm.is_some() {
                 return Err("usage: import does not accept --confirm".into());
@@ -318,11 +370,11 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
             quarantine(&raw)?
         }
     };
-    // hlx:25
+    // hlx:26
     if cfg!(not(unix)) {
         return Err("unsupported_platform: private package writes require owner-only permissions; use preview only on this platform".into());
     }
-    // hlx:26
+    // hlx:27
     let path = output.ok_or("usage: --output NEW_FILE is required")?;
     let mut file = super::super::journal::private_options()
         .write(true)
@@ -332,7 +384,7 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
     file.write_all(content.as_bytes())
         .and_then(|_| file.sync_all())
         .map_err(|e| format!("output_io: incomplete output ({})", e.kind()))?;
-    // hlx:27
+    // hlx:28
     Ok(serialized(&J::Obj(vec![
         (
             "schema".into(),
@@ -341,19 +393,19 @@ pub(super) fn cli(args: &[String]) -> Result<String, String> {
         (
             "state".into(),
             J::Str(
-                if operation == "import" {
-                    "quarantined"
-                } else {
-                    "exported"
+                match operation.as_str() {
+                    "import" => "quarantined",
+                    "activate" => "activated",
+                    _ => "exported",
                 }
                 .into(),
             ),
         ),
-        ("activated".into(), J::Bool(false)),
+        ("activated".into(), J::Bool(operation == "activate")),
         (
             "sha256".into(),
             J::Str(digest::hex(&digest::sha256(content.as_bytes()))),
         ),
     ])))
-    // hlx:28
+    // hlx:29
 }
