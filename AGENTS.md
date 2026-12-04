@@ -26,7 +26,7 @@ Invoke-WebRequest https://raw.githubusercontent.com/koscak-labs/instinct/main/in
 Only if `install.sh` fails (or you are on a system it does not support), build it with Rust 1.89 or later:
 
 ```sh
-cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.11 instinct-cli
+cargo install --locked --git https://github.com/koscak-labs/instinct --tag v0.3.12 instinct-cli
 ```
 
 crates.io lags the GitHub releases, so `cargo install --locked instinct-cli` can install an older version. Check `instinct --version` after any install.

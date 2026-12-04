@@ -4,6 +4,11 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.3.12 - 2026-12-04
+
+### Added
+- `instinct condition propose --id LESSON_ID --input FILE|-` runs condition synthesis on labelled examples and stores the proposal in the bank. The next session can see which fact best separated hits from misses. The full cycle: `check synthesize` (pure analysis) → `condition propose` (bank write) → `check refine` (validation).
+
 ## 0.3.11 - 2026-12-04
 
 ### Added
