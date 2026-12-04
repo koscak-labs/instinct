@@ -19,6 +19,7 @@ TAA # mod dependencies;
 TAA # mod refine;
 TAA # mod export_boundary;
 TAA # mod integrity;
+TAA # mod content;
 TAA # pub(crate) mod feedback;
 TAA # pub(crate) mod mcp;
 TAA # pub use kernel::{evaluate, Mode};
@@ -51,6 +52,7 @@ TAA #     Ok(buf)
 TAA # }
 TAA # /// Runs the subcommand and returns the process exit code. Output goes to stdout only, as one JSON object.
 TAA # pub fn cli(args: &[String]) -> i32 {
+TAA #     if args.first().map(String::as_str)==Some("content") {return match content::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
 TAA #     if args.first().map(String::as_str) == Some("pack") {
 TAA #         return match pack::cli(&args[1..]) { Ok(s) => { println!("{s}"); 0 }, Err(e) => fail(&kernel::error_json(&e)) };
 TAA #     }
