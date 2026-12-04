@@ -1,5 +1,13 @@
 # Instinct releases
 
+## 0.3.12
+
+**Persistent conditions, cross-transport parity tests, and correction carry-over proof.**
+
+- **`instinct condition propose`** stores a synthesized condition in the bank, closing the persistent lifecycle: an agent discovers which fact separates hits from misses, the proposal survives across sessions, and `check refine` validates it.
+- **Recall parity test.** CLI and MCP recall return the same lesson for the same query on the same bank, and both return nothing for unrelated queries.
+- **Correction carry-over tests.** A banked correction is found in a fresh recall with paraphrased words, a hit promotes to an instinct, and project scope isolates correctly. Addresses #2.
+
 ## 0.3.11
 
 **Six new check commands, a 10-task pilot for measured trials, and the doctor tells you when to mine your own transcripts.**
