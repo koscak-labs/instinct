@@ -21,6 +21,7 @@ TAA # mod export_boundary;
 TAA # mod integrity;
 TAA # mod content;
 TAA # mod synthesize;
+TAA # pub(crate) fn synthesize_raw(raw:&[u8])->Result<String,String>{synthesize::run(raw)}
 TAA # mod route;
 TAA # mod transform;
 TAA # pub(crate) mod feedback;
