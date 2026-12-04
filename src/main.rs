@@ -3554,6 +3554,7 @@ fn run(argv: &[String]) -> Result<(), String> {
     const STORE_CMDS: &[&str] = &[
         "migrate", "export", "bank", "default", "dream", "decide", "guide", "prompt", "recall", "probe", "show", "review", "hit", "miss",
         "instincts", "stats", "eval", "reembed", "unsupersede", "retract", "mcp", "serve", "guard", "settle", "track", "stop", "outcomes", "timing", "speed", "sync",
+        "condition",
     ];
     if !STORE_CMDS.contains(&cmd) {
         return Err(format!("unknown command {cmd}\n\n{USAGE}"));
@@ -3775,6 +3776,33 @@ fn run(argv: &[String]) -> Result<(), String> {
                 }
             }
         }
+        "condition" => {
+            let sub = a.pos.first().map(String::as_str).unwrap_or("");
+            if sub != "propose" {
+                return Err("usage: instinct condition propose --id LESSON_ID --input FILE|- [--store BANK]\nRuns condition synthesis on caller-supplied labelled examples and stores the proposal in the bank.".into());
+            }
+            let id = a.opt("id").ok_or("--id LESSON_ID required")?;
+            let all = load_plain(&path)?;
+            if !all.iter().any(|d| d.id == id) {
+                return Err(format!("no lesson {id}"));
+            }
+            let input_path = a.opt("input").ok_or("--input FILE|- required")?;
+            let raw_bytes = if input_path == "-" {
+                let mut buf = Vec::new();
+                std::io::stdin().read_to_end(&mut buf).map_err(|e| e.to_string())?;
+                buf
+            } else {
+                std::fs::read(input_path).map_err(|e| format!("cannot read input: {e}"))?
+            };
+            if raw_bytes.len() > 1_048_576 { return Err("input too large".into()); }
+            let result = check::synthesize_raw(&raw_bytes)?;
+            let proposal_event = format!(
+                "{{\"kind\":\"condition_proposal\",\"id\":\"{}\",\"ts\":{},\"result\":{}}}",
+                escape_json(id), now_secs(), result
+            );
+            append(&path, &proposal_event)?;
+            format!("condition proposal stored for {id}\n{result}")
+        },
         "outcomes" => outcomes::run(&path, &a)?,
         "sync" => op_sync(&path, &a)?,
         "show" => op_show(&path, &a.pos)?,

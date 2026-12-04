@@ -97,7 +97,7 @@ fn ser(v: &J) -> String {
     out
 }
 // hlx:10
-fn run(raw: &[u8]) -> Result<String, String> {
+pub(super) fn run(raw: &[u8]) -> Result<String, String> {
     let value = json::parse(raw)?;
     let top = object(&value)?;
     only(top, &["schema", "examples"])?;
