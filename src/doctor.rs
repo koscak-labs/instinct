@@ -753,6 +753,10 @@ fn next_steps(
             bank.starter_cmd()
         ));
     }
+    let user_lessons = bank.lessons.unwrap_or(0).saturating_sub(bank.starter_held.unwrap_or(0));
+    if bank.exists && !bank.error && user_lessons == 0 && bank.lessons.unwrap_or(0) > 0 {
+        v.push("your bank has only starter tripwires and no lessons from your own work yet; run `instinct learn` to mine corrections from your Claude Code and Codex transcripts, or bank one with `instinct bank`".into());
+    }
     if bank.path.is_none() {
         v.push("set INSTINCT_STORE to a bank file path, or set HOME".into());
     } else if bank.error {
@@ -841,7 +845,7 @@ fn render_json(
         format!(",\"version_check\":{{\"other_binaries\":[{}]{}}}", others.join(","), online)
     };
     format!(
-        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}}{},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"readable\":{},\"folder_writable\":{}{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
+        "{{\"schema\":1,\"binary\":{{\"version\":{},\"path\":{},\"on_path\":{},\"path_binary\":{},\"path_binary_is_this\":{}}}{},\"bank\":{{\"path\":{},\"exists\":{},\"lessons\":{},\"user_lessons\":{},\"readable\":{},\"folder_writable\":{}{}}}{},\"activity\":{{\"prompt\":{},\"guard\":{}}},\"harnesses\":[{}],\"next_steps\":[{}]}}",
         jstr(env!("CARGO_PKG_VERSION")),
         exe_s,
         pb.found.is_some(),
@@ -851,6 +855,7 @@ fn render_json(
         bank_path,
         bank.exists,
         lessons,
+        bank.lessons.unwrap_or(0).saturating_sub(bank.starter_held.unwrap_or(0)),
         !bank.error,
         bank.writable,
         bank.starter_new.filter(|&n| n > 0).map_or(String::new(), |n| format!(

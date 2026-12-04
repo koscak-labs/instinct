@@ -296,7 +296,7 @@ fn the_json_schema_is_stable() {
         v
     };
     let mut want: Vec<String> = [
-        "schema", "binary", "version", "path", "on_path", "path_binary", "path_binary_is_this", "bank", "path", "exists", "lessons", "readable",
+        "schema", "binary", "version", "path", "on_path", "path_binary", "path_binary_is_this", "bank", "path", "exists", "lessons", "user_lessons", "readable",
         "folder_writable", "activity", "prompt", "last_unix", "seconds_ago", "guard", "last_unix", "seconds_ago",
         "harnesses",
     ]
