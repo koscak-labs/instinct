@@ -3752,6 +3752,30 @@ fn run(argv: &[String]) -> Result<(), String> {
                     }
                 }
             }
+            if let (Some(s), Ok(tasks_root)) = (sid.as_deref(), std::env::var("INSTINCT_CONTINUE_TASKS")) {
+                let short = if s.len() >= 8 { &s[..8] } else { s };
+                let dir = std::path::PathBuf::from(&tasks_root).join(format!("session-{short}"));
+                let scan = if dir.is_dir() { Some(dir) } else {
+                    let d = std::path::PathBuf::from(&tasks_root);
+                    if d.is_dir() { Some(d) } else { None }
+                };
+                if let Some(task_dir) = scan {
+                    if let Ok(entries) = std::fs::read_dir(&task_dir) {
+                        let pending: Vec<String> = entries.filter_map(|e| e.ok())
+                            .filter(|e| e.path().extension().is_some_and(|x| x == "json"))
+                            .filter_map(|e| {
+                                let content = std::fs::read_to_string(e.path()).ok()?;
+                                if content.contains("in_progress") || (content.contains("\"pending\"") && !content.contains("\"completed\"")) {
+                                    content.split("\"subject\"").nth(1)?.split('"').nth(1).map(String::from)
+                                } else { None }
+                            }).take(5).collect();
+                        if !pending.is_empty() {
+                            let note = format!("Instinct continuation: {} unfinished task(s): {}", pending.len(), pending.join("; "));
+                            if text.trim().is_empty() { text = note; } else { text.push_str("\n\n"); text.push_str(&note); }
+                        }
+                    }
+                }
+            }
             if cline_json {
                 println!("{}", cline_reply(&text));
                 return Ok(());
