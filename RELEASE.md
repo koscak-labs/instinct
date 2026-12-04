@@ -1,5 +1,16 @@
 # Instinct releases
 
+## 0.3.10
+
+**Lessons written in Slovak, Czech or Polish are found by inflected queries, the guard docs no longer contradict themselves, and check hints are opt-in.**
+
+- **Slavic suffix folding.** A lesson banked as *zápis* is now found by queries using *zápisy*, *zápisov*, *zápisami* and other grammatical cases. After accent folding, common case and plural suffixes are stripped so inflected forms share a stem. English recall is unchanged on the blind holdout sets. Addresses the non-English matching part of #80.
+- **Opt-in check hints.** `INSTINCT_CHECK_HINTS=1` adds a bounded advisory to prompt recall when the selected lesson has a valid attached check. The hint is read-only: it evaluates nothing, grants no authority and records no feedback. Default recall is unchanged.
+- **Guard wording fix.** AGENTS.md no longer says the guard "never blocks" and then describes rewriting. It now says "does not block execution" and explains the rewrite reaches your permission rules. A fresh agent refused to connect because of the old contradiction.
+- **Narrower tripwires.** The `sed -i` tripwire stays quiet when every file it edits is tracked by git and unmodified (a wrong regex is one `git restore` away). The `git branch -D` tripwire stays quiet when every branch it deletes is fully merged. Both decisions run only when that tripwire would be shown, so the hook cost for other commands is unchanged.
+- **Doctor scopes.** `instinct doctor` reads every Claude Code settings layer up to the git root, so a local-scope plugin install shows as on. The demo uses a throwaway bank.
+- **Consent line.** One canonical sentence in README, AGENTS.md and llms.txt tells the agent what Instinct is before it sets it up.
+
 ## 0.3.9
 
 **`instinct scan` replays a month of your Claude Code and Codex history in about 20 seconds, `instinct doctor --fix` repairs the setup it finds broken, and the wait tripwires are in.**

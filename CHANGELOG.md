@@ -4,6 +4,19 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.3.10 - 2026-12-04
+
+### Added
+- `INSTINCT_CHECK_HINTS=1` adds a bounded advisory to prompt recall when the selected lesson has a valid current attached check. The hint says the check was not evaluated; it reads no target, grants no authority and records no feedback. Default recall is unchanged.
+
+### Changed
+- The `sed -i` tripwire stays quiet when it would be noise: every file the command edits is tracked by git and unmodified in the directory it runs in (a wrong regex is one `git restore` away), or the command runs no in-place sed at all (a heredoc that only writes the text, a backup suffix, a scratch copy it just made). It still warns for untracked or modified files, files outside the repository, globs, `find`/`xargs`/loops, variables and anything it cannot parse. The `git branch -D` tripwire stays quiet when every branch it deletes is absent or its commits are also reachable from another branch or tag. Both decisions run only when that tripwire is the one that would be shown, so the hook's cost for every other command is unchanged.
+- Slovak, Czech and Polish lessons are found when the query uses a different grammatical case. After accent folding, common Slavic case/plural suffixes (`-ov`, `-ach`, `-och`, `-ami`, `-mi`, `-ou`, `-ej` and consonant+`-y`) are stripped so that *zápis*, *zápisy* and *zápisov* share a stem. English recall is unaffected: the flat-file holdout scores are identical to the baseline. Addresses the non-English matching part of #80.
+
+### Fixed
+- `instinct doctor` reads every Claude Code settings layer: user, project `.claude/settings.json` and local `.claude/settings.local.json`, from the working folder up to the git root, and says which scope supplies each hook or plugin (for example `on (local plugin)`). A `--scope local` install no longer shows as off.
+- AGENTS.md: showing Instinct working uses `instinct demo` or a throwaway `INSTINCT_STORE`, so setup leaves no demo lessons in the default bank.
+
 ## 0.3.9 - 2026-12-03
 
 ### Added
