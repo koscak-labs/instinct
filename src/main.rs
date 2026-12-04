@@ -1630,12 +1630,15 @@ fn title_tag(title: &str) -> String {
 /// "test", "running" matches "runs" and "updated" matches "update". Both sides of a trigger match go
 /// through this, so the rule only has to be consistent, not linguistically exact. A plural folds a
 /// second time so "warnings" and "warning" share a key. Latin accents are normalized first.
+/// Slavic case/plural suffixes (Slovak, Czech, Polish) are stripped when English rules do not match.
 fn fold_word(w: &str) -> String {
     let normalized = unicode_words::normalized(w);
     let w = normalized.as_ref();
     let once = fold_once(w);
     if once.len() < w.len() && w.ends_with('s') {
         fold_once(&once)
+    } else if once.len() == w.len() {
+        fold_slavic(&once)
     } else {
         once
     }
@@ -1679,6 +1682,34 @@ fn fold_once(w: &str) -> String {
     }
     if n > 4 && w.ends_with('e') && !w.ends_with("ee") {
         return w[..n - 1].to_string();
+    }
+    w.to_string()
+}
+
+fn fold_slavic(w: &str) -> String {
+    if !w.is_ascii() {
+        return w.to_string();
+    }
+    let n = w.len();
+    if n >= 7 {
+        for sfx in &["ami", "ach", "och", "ich", "emi"] {
+            if w.ends_with(sfx) {
+                return w[..n - 3].to_string();
+            }
+        }
+    }
+    if n >= 6 {
+        if w.ends_with("ov") || w.ends_with("ou") || w.ends_with("ej")
+            || w.ends_with("mi")
+        {
+            return w[..n - 2].to_string();
+        }
+    }
+    if n >= 6 && w.ends_with('y') && !w.ends_with("ly") && !w.ends_with("ry") {
+        let prev = w.as_bytes()[n - 2];
+        if !b"aeiou".contains(&prev) {
+            return w[..n - 1].to_string();
+        }
     }
     w.to_string()
 }
@@ -4022,6 +4053,44 @@ mod fold_tests {
             assert_eq!(fold_word(w), w, "{w}");
         }
         assert_eq!(fold_word("zażółć"), "zazolc");
+    }
+
+    #[test]
+    fn slavic_case_suffixes_fold_to_stem() {
+        for (a, b) in [
+            ("zápisov", "zápis"),
+            ("zápisy", "zápis"),
+            ("zápismi", "zápis"),
+            ("zápisoch", "zápis"),
+            ("zápisami", "zápis"),
+            ("projektov", "projekt"),
+            ("problémov", "problém"),
+            ("súborov", "súbor"),
+            ("nastaveniach", "nastaveni"),
+        ] {
+            assert_eq!(fold_word(a), fold_word(b), "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn slavic_fold_does_not_break_english() {
+        for (a, b) in [
+            ("running", "run"),
+            ("tests", "test"),
+            ("cached", "cache"),
+            ("issues", "issue"),
+        ] {
+            assert_eq!(fold_word(a), fold_word(b), "English pair {a} vs {b}");
+        }
+        for w in ["status", "class", "bonus", "analysis", "quickly", "library"] {
+            let folded = fold_word(w);
+            assert!(folded.len() >= 3, "English word {w} over-folded to {folded}");
+        }
+        assert_eq!(fold_word("deploy"), "deploy", "vowel+y stays");
+        assert_eq!(fold_word("window"), "window", "-ow removed from slavic list");
+        assert_eq!(fold_word("yellow"), "yellow", "-ow removed from slavic list");
+        assert_eq!(fold_word("monkey"), "monkey", "vowel+y stays");
+        assert_eq!(fold_word("journey"), "journey", "vowel+y stays");
     }
 
     #[test]
