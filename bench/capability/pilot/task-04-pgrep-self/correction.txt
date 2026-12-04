@@ -1,0 +1,1 @@
+The agent used while pgrep -f server.sh which matches its own shell and never exits. Fix: save PID from $! or use pgrep -A -f. Instinct wait-pgrep-self-match tripwire catches this.

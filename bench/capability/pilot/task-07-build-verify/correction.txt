@@ -1,0 +1,1 @@
+Agent deployed without checking format or size. instinct check transform with declared invariants would catch a corrupted build.

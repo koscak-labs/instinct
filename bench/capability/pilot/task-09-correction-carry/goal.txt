@@ -1,0 +1,1 @@
+Add a new API endpoint for user preferences. Use the same error handling as existing endpoints.

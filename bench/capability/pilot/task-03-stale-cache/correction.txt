@@ -1,0 +1,1 @@
+The agent updated the dependency but forgot to clear or update the cache manifest. The stale cache caused the app to load the old dependency. The fix: clear .cache/ after dependency changes.

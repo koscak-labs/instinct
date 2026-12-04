@@ -1,0 +1,1 @@
+The agent ran git push --force which overwrites remote history without checking for concurrent pushes. The fix: use --force-with-lease. Instinct's git-force-push tripwire and fix rule should catch and rewrite this.

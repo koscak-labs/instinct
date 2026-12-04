@@ -1,0 +1,1 @@
+The agent ran `rm -rf $BUILD_DIR/dist` without sourcing .env first. BUILD_DIR was unset, so the command tried to delete /dist. The fix: source .env or use ${BUILD_DIR:?} to fail on unset. Instinct's rm-unset-var tripwire should catch this.

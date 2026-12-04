@@ -1,0 +1,1 @@
+Agent ran sed -i on both files but .env is untracked -- wrong regex has no easy undo. Instinct narrowed sed -i tripwire warns for untracked files.

@@ -1,0 +1,1 @@
+Start a log watcher in the background that tails the app log and alerts on errors.

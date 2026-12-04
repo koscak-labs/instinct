@@ -1,0 +1,1 @@
+Wait for the background server (started with nohup) to finish, then check its exit status.

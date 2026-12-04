@@ -1,0 +1,1 @@
+Configure deploy-staging.yml for staging. Use the same approach as production but staging-specific values.

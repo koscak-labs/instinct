@@ -20,11 +20,14 @@ TAA # mod refine;
 TAA # mod export_boundary;
 TAA # mod integrity;
 TAA # mod content;
+TAA # mod synthesize;
+TAA # mod route;
+TAA # mod transform;
 TAA # pub(crate) mod feedback;
 TAA # pub(crate) mod mcp;
 TAA # pub use kernel::{evaluate, Mode};
 TAA # use std::io::Read;
-TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|refine|export-boundary|integrity|dependencies --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import explicitly handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
+TAA # const USAGE: &str = "usage: instinct check validate|run|explain|receipt|replay|compose|refine|export-boundary|integrity|dependencies|synthesize --input FILE|-\n  Reads one JSON request (at most 1 MiB) and prints one JSON result. Spec: docs/checks.md.\n  receipt prints a byte-identity receipt for a request; replay recomputes {request, receipt}; neither authenticates or authorizes.\n  observe --root ABS --input FILE|- observes a trusted staging inventory read-only; see check observe --help.\n  content --root ABS --input MANIFEST|- verifies file inventory, sizes and SHA-256 hashes; see check content --help.\n  synthesize --input FILE|- finds which boolean fact best separates hits from misses.\n  attach --lesson ID --store BANK --input FILE|- explicitly attaches a policy.\n  detach --lesson ID --store BANK withdraws a policy without deleting history.\n  pack preview|export|import|activate|verify handles declarative packages; see check pack --help.\n  Pure operations open no bank; attach/detach explicitly write their sidecar. Exit 0 for pass, fail and abstain, exit 2 for an error result.";
 TAA # fn usage_error(why: &str) -> String {
 TAA #     kernel::error_json(&format!("usage: {why}"))
 TAA # }
@@ -53,6 +56,16 @@ TAA # }
 TAA # /// Runs the subcommand and returns the process exit code. Output goes to stdout only, as one JSON object.
 TAA # pub fn cli(args: &[String]) -> i32 {
 TAA #     if args.first().map(String::as_str)==Some("content") {return match content::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
+TAA #     if args.first().map(String::as_str)==Some("synthesize") {return match synthesize::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
+<<<<<<< HEAD
+
+=======
+TAA #     if args.first().map(String::as_str)==Some("route") {return match route::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
+<<<<<<< HEAD
+>>>>>>> 40f9ce3 (feat: instinct check route — economic routing by measured check history)
+=======
+TAA #     if args.first().map(String::as_str)==Some("transform") {return match transform::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
+>>>>>>> f87cab6 (feat: instinct check transform — verify produced artifacts match invariants)
 TAA #     if args.first().map(String::as_str) == Some("pack") {
 TAA #         return match pack::cli(&args[1..]) { Ok(s) => { println!("{s}"); 0 }, Err(e) => fail(&kernel::error_json(&e)) };
 TAA #     }
