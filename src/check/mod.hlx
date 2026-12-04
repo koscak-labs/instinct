@@ -22,6 +22,7 @@ TAA # mod integrity;
 TAA # mod content;
 TAA # mod synthesize;
 TAA # mod route;
+TAA # mod transform;
 TAA # pub(crate) mod feedback;
 TAA # pub(crate) mod mcp;
 TAA # pub use kernel::{evaluate, Mode};
@@ -60,7 +61,11 @@ TAA #     if args.first().map(String::as_str)==Some("synthesize") {return match 
 
 =======
 TAA #     if args.first().map(String::as_str)==Some("route") {return match route::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
+<<<<<<< HEAD
 >>>>>>> 40f9ce3 (feat: instinct check route — economic routing by measured check history)
+=======
+TAA #     if args.first().map(String::as_str)==Some("transform") {return match transform::cli(&args[1..]){Ok(s)=>{println!("{s}");0},Err(e)=>fail(&kernel::error_json(&e))};}
+>>>>>>> f87cab6 (feat: instinct check transform — verify produced artifacts match invariants)
 TAA #     if args.first().map(String::as_str) == Some("pack") {
 TAA #         return match pack::cli(&args[1..]) { Ok(s) => { println!("{s}"); 0 }, Err(e) => fail(&kernel::error_json(&e)) };
 TAA #     }
