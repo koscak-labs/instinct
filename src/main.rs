@@ -2187,6 +2187,9 @@ fn recall_once_per_session(
             text.push_str("\n");
             text.push_str(&hint);
         }
+        if lesson.hits + lesson.misses < 3 {
+            text.push_str(&format!("\nAfter acting: call instinct_feedback with id \"{}\" and paid_off true if this helped, false if it misled.", lesson.id));
+        }
     }
     let text = match followup {
         Some(f) if text.trim().is_empty() => f,
