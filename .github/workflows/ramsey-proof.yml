@@ -1,0 +1,22 @@
+name: Reproduce the 34-vertex Ramsey obstruction
+on:
+  pull_request:
+    paths:
+      - 'bench/ramsey-proof/**'
+      - '.github/workflows/ramsey-proof.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'bench/ramsey-proof/**'
+      - '.github/workflows/ramsey-proof.yml'
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 bench/ramsey-proof/reproduce.py

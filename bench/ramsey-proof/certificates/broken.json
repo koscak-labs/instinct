@@ -1,0 +1,4 @@
+[
+  {"flip": [0,1], "from": "blue", "forbidden": "red_clique", "vertices": [0,1,8,11]},
+  {"flip": [0,3], "from": "red", "forbidden": "blue_near_clique", "vertices": [0,1,3,5,22,27,35]}
+]
