@@ -337,6 +337,10 @@ fn dechunk(mut body: &[u8]) -> Result<Vec<u8>, String> {
 
 /// POST `body` as JSON to `path` on `addr`; returns the response body on HTTP 200.
 fn http_post_json(addr: &str, path: &str, body: &str) -> Result<String, String> {
+    http_post_json_timeout(addr, path, body, IO_TIMEOUT)
+}
+
+fn http_post_json_timeout(addr: &str, path: &str, body: &str, io_timeout: Duration) -> Result<String, String> {
     let sock = addr
         .to_socket_addrs()
         .map_err(|e| format!("cannot resolve {addr}: {e}"))?
@@ -344,8 +348,8 @@ fn http_post_json(addr: &str, path: &str, body: &str) -> Result<String, String> 
         .ok_or_else(|| format!("no address for {addr}"))?;
     let mut s = TcpStream::connect_timeout(&sock, CONNECT_TIMEOUT)
         .map_err(|e| format!("cannot connect to {addr}: {e}"))?;
-    let _ = s.set_read_timeout(Some(IO_TIMEOUT));
-    let _ = s.set_write_timeout(Some(IO_TIMEOUT));
+    let _ = s.set_read_timeout(Some(io_timeout));
+    let _ = s.set_write_timeout(Some(io_timeout));
     let req = format!(
         "POST {path} HTTP/1.1\r\nHost: {addr}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
         body.len()
@@ -422,7 +426,8 @@ fn embed(prefix: &str, text: &str) -> Result<Vec<f32>, String> {
         escape_json(&model),
         escape_json(&input)
     );
-    let resp = http_post_json(&addr, "/api/embed", &body)?;
+    let timeout = Duration::from_secs(env_or("INSTINCT_EMBED_TIMEOUT", "5").parse().unwrap_or(5));
+    let resp = http_post_json_timeout(&addr, "/api/embed", &body, timeout)?;
     parse_embedding(&resp)
 }
 
