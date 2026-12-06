@@ -1,5 +1,12 @@
 # Instinct releases
 
+## 0.3.13
+
+**Agents now learn from their own recall: a feedback prompt closes the loop, and unfinished tasks carry across prompts.**
+
+- **Feedback prompt.** A recalled lesson with fewer than 3 hits and misses tells the agent to call `instinct_feedback` after acting on it. Once the lesson is proven, the reminder disappears. This is what makes recall quality improve from real usage.
+- **Prompt continuation.** `INSTINCT_CONTINUE_TASKS` appends up to 5 unfinished task subjects to the prompt hook. No extra Stop hook, no blocking, no stderr noise.
+
 ## 0.3.12
 
 **Persistent conditions, cross-transport parity tests, and correction carry-over proof.**
