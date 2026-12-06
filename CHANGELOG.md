@@ -4,6 +4,12 @@ All notable changes to Instinct. The format follows [Keep a Changelog](https://k
 
 ## Unreleased
 
+## 0.3.13 - 2026-12-06
+
+### Changed
+- Recalled lessons with fewer than 3 hits and misses now include a one-line reminder to call `instinct_feedback` with the lesson ID and whether it helped. The reminder disappears once the lesson has enough feedback. This closes the feedback loop that makes recall quality improve from real usage.
+- `instinct prompt` appends up to 5 unfinished task subjects when `INSTINCT_CONTINUE_TASKS` points to a task directory. No extra Stop hook needed.
+
 ## 0.3.12 - 2026-12-04
 
 ### Added
