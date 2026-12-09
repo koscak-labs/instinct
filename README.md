@@ -409,6 +409,12 @@ Got Instinct working with an agent or harness that is not listed in [docs/connec
 
 To work on the engine, read [CONTRIBUTING.md](CONTRIBUTING.md) and run the offline tests with `cargo test --locked --offline`. The optional model benchmark needs an authenticated model CLI, jq, mktemp and GNU timeout.
 
+## MCP Server
+
+Instinct is listed in the [MCP Registry](https://registry.modelcontextprotocol.io) and on [Glama](https://glama.ai/mcp/servers/koscak-labs/instinct). Try it online before installing:
+
+<a href="https://glama.ai/mcp/servers/koscak-labs/instinct"><img src="https://glama.ai/mcp/servers/koscak-labs/instinct/badges/card.svg" alt="koscak-labs/instinct MCP server" /></a>
+
 ## Uninstall
 
 In Claude Code, run `/plugin uninstall instinct@koscak-labs` (and `instinct-autorecall@koscak-labs` if you added it). Elsewhere, remove the skill folder and the MCP server or hook entry. Remove the binary with `cargo uninstall instinct-cli`. Delete the bank file only if you want to erase its history.
